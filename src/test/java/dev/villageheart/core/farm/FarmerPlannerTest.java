@@ -13,9 +13,9 @@ class FarmerPlannerTest {
 	/** A builder over a snapshot with nothing going on. */
 	private static final class S {
 		boolean valid = true, deposit, blocked, progress, mature, collect, plant, fetch, ready, bone, swept = true, none;
-		int free = 8, surplus;
+		int surplus;
 
-		Snapshot snap() { return new Snapshot(valid, deposit, blocked, progress, free, surplus, mature, collect, plant, fetch, ready, bone, swept, none); }
+		Snapshot snap() { return new Snapshot(valid, deposit, blocked, progress, surplus, mature, collect, plant, fetch, ready, bone, swept, none); }
 
 		Decision d() { return FarmerPlanner.decide(snap()); }
 	}
@@ -60,17 +60,11 @@ class FarmerPlannerTest {
 	}
 
 	@Test
-	void slotPressureComposts() {
+	void slotPressureDoesNotInterruptHarvest() {
 		S s = new S();
-		s.free = 2;
 		s.surplus = 40;
 		s.mature = true;
-		assertEquals(COMPOST, act(s), "compost before harvesting more");
-		s.free = 3;
-		assertEquals(HARVEST, act(s));
-		s.free = 1;
-		s.surplus = 0;
-		assertEquals(HARVEST, act(s), "no surplus: nothing to compost");
+		assertEquals(HARVEST, act(s), "harvest even with surplus seeds");
 	}
 
 	@Test

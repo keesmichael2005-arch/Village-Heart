@@ -27,14 +27,13 @@ import net.minecraft.world.item.ItemStack;
  * when the cargo slots are full, or when work has ended (the meeting) or the walk home has started, with anything carried. The tool slot is
  * never handed in. It walks to a spot beside the chest that will take the goods and puts one item in every
  * {@link Balance#DEPOSIT_TICKS_PER_ITEM}. Whatever does not fit is kept. No Storage with space: status STORAGE_FULL (and the village's
- * "Storage full" alert is asked for). The walk times out after 600 ticks (STORAGE_UNREACHABLE); after any failed trip the worker waits 200
- * ticks before trying again. Trip state is not saved: after a reload the start condition is simply evaluated again.
+ * "Storage full" alert is asked for). The walk has no time limit: it ends only when the worker is stuck ({@link WalkTo}); after any failed
+ * trip the worker waits 200 ticks before trying again. Trip state is not saved: after a reload the start condition is simply evaluated again.
  */
 public final class DepositTrip extends Behavior<Villager> {
-	private static final int WALK_TIMEOUT = 600;
 	private static final int COOLDOWN = 200;
-	/** Walk budget plus a full villager inventory (8 slots of 64) at the deposit pace. */
-	private static final int MAX_RUN = WALK_TIMEOUT + 8 * 64 * Balance.DEPOSIT_TICKS_PER_ITEM;
+	/** No time limit on a trip: the behaviour runs until it delivers, is stuck, or the worker should stop. */
+	private static final int MAX_RUN = Integer.MAX_VALUE / 4;
 
 	private long cooldownUntil;
 	private BlockPos stand;
@@ -174,7 +173,6 @@ public final class DepositTrip extends Behavior<Villager> {
 	protected boolean canStillUse(ServerLevel level, Villager villager, long gameTime) {
 		if (Workers.shouldWander(level, villager)) return false; // the work-day stroll does not deliver
 		if (delivered || failed) return false;
-		if (!arrived && gameTime - started >= WALK_TIMEOUT) return false;
 		return load(villager) > 0;
 	}
 
@@ -249,7 +247,7 @@ public final class DepositTrip extends Behavior<Villager> {
 	protected void stop(ServerLevel level, Villager villager, long gameTime) {
 		Workers.setTripRunning(villager, false);
 		walk.release(villager);
-		if (!delivered && load(villager) > 0 && (failed || (!arrived && gameTime - started >= WALK_TIMEOUT))) {
+		if (!delivered && load(villager) > 0 && failed) {
 			dev.villageheart.VillageHeart.LOG.info("[trip] deposit trip failed: worker at {} could not reach the Storage chest at {} after {} ticks (failed={})",
 					villager.blockPosition().toShortString(), chest == null ? "?" : chest.toShortString(), gameTime - started, failed);
 			int leaves = dev.villageheart.worker.job.LeafEscape.free(level, villager);

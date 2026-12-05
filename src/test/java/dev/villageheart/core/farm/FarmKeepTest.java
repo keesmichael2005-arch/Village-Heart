@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 class FarmKeepTest {
 	@Test
 	void farmerKeepRules() {
-		assertEquals(50, FarmKeep.keep("minecraft:wheat_seeds", 50));
-		assertEquals(64, FarmKeep.keep("minecraft:wheat_seeds", 200), "one stack of seeds at most");
-		assertEquals(64, FarmKeep.keep("minecraft:beetroot_seeds", 200));
+		assertEquals(16, FarmKeep.keep("minecraft:wheat_seeds", 50));
+		assertEquals(16, FarmKeep.keep("minecraft:wheat_seeds", 200), "sixteen of each seed");
+		assertEquals(16, FarmKeep.keep("minecraft:beetroot_seeds", 200));
 		assertEquals(16, FarmKeep.keep("minecraft:carrot", 40));
 		assertEquals(5, FarmKeep.keep("minecraft:potato", 5));
 		assertEquals(5, FarmKeep.keep("minecraft:bone_meal", 5));

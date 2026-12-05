@@ -324,7 +324,10 @@ public final class Balance {
 	public static final double FARM_TICKS_PLANT = 10;
 	public static final double FARM_TICKS_BONEMEAL = 20;
 	public static final double FARM_TICKS_COMPOST = 10;
-	/** Seeds (and carrots, potatoes) of each kind the farmer keeps for replanting; seeds above this are composted. */
+	/**
+	 * Seeds, carrots and potatoes of each kind the farmer keeps for replanting (Kees, 2026-12-05: 16 of each, not a stack). The rest goes to
+	 * Storage with the harvest; surplus seeds are composted only when there is nothing to harvest, collect or plant.
+	 */
 	public static final int SEED_RESERVE = 16;
 	/** The farmer walks to the composter once this many seeds are surplus. */
 	public static final int COMPOST_BATCH = 8;
@@ -339,10 +342,6 @@ public final class Balance {
 	public static final int FIELD_INDEX_TTL = 1200;
 	/** Farm cells beyond this many per Farmhouse are ignored (nearest to a composter first). */
 	public static final int MAX_FIELD_CELLS = 4096;
-	/** At most one stack of each seed is kept, so seeds can never fill the inventory. */
-	public static final int SEED_KEEP_MAX = 64;
-	/** With this many free inventory slots or fewer the farmer composts its surplus before it harvests more. */
-	public static final int SLOT_PRESSURE_FREE_SLOTS = 2;
 
 	// ---- food, dinner and needs (M11) ----
 	/** The whole village eats at this day time (DESIGN section 6). */

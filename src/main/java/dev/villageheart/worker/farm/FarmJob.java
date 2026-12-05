@@ -221,12 +221,6 @@ public final class FarmJob {
 
 	private static int carried(Villager v, Item item) { return v.getInventory().countItem(item); }
 
-	private static int freeSlots(Villager v) {
-		int free = 0;
-		for (int i = 0; i < v.getInventory().getContainerSize(); i++) if (v.getInventory().getItem(i).isEmpty()) free++;
-		return free;
-	}
-
 	private static int surplusSeeds(Villager v) {
 		return FarmKeep.surplus(carried(v, Items.WHEAT_SEEDS)) + FarmKeep.surplus(carried(v, Items.BEETROOT_SEEDS));
 	}
@@ -396,7 +390,7 @@ public final class FarmJob {
 		boolean noFarmland = idx.sweepComplete() && idx.size() == 0 && !idx.sawUnloaded();
 
 		boolean inProgress = isTargeted(ws.action) && targetValid(level, v, rt, ws, surplus, ready, now);
-		Snapshot snap = new Snapshot(valid, deposit, blocked, inProgress, freeSlots(v), surplus, mature != null, collect != null,
+		Snapshot snap = new Snapshot(valid, deposit, blocked, inProgress, surplus, mature != null, collect != null,
 				plantAt != null, plantChest != null, ready, boneAt != null, idx.sweepComplete(), noFarmland, data.needs().speed() <= 0);
 		return new Probe(snap, mature, plantAt, plantKind, plantChest, boneAt, collect, wantedCount, cells.size(), surplus);
 	}
