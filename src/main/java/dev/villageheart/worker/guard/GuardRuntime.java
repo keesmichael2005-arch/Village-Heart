@@ -290,7 +290,7 @@ public final class GuardRuntime {
 		// the alarm: gather at the trouble together instead of patrolling the rounds
 		var alarm = GuardAlarm.spot(level);
 		if (alarm.isPresent() && guard.blockPosition().distSqr(alarm.get()) > 36) {
-			if (!s.walk.active() || s.walk.target().distSqr(alarm.get()) > 16) s.walk.begin(alarm.get(), 4.0, 8.0, now);
+			if (!s.walk.active() || s.walk.target().distSqr(alarm.get()) > 16) s.walk.begin(alarm.get(), 4.0, 8.0, now).fastest();
 			s.walk.tick(guard, now);
 			s.point = null;
 			return;
@@ -310,7 +310,7 @@ public final class GuardRuntime {
 			s.point = points.get(route.indexOf(next));
 			s.dwellUntil = 0;
 		}
-		if (!s.walk.active() || !s.walk.target().equals(s.point)) s.walk.begin(s.point, 1.5, 6.0, now);
+		if (!s.walk.active() || !s.walk.target().equals(s.point)) s.walk.begin(s.point, 1.5, 6.0, now).fastest();
 		WalkTo.State st = s.walk.tick(guard, now);
 		if (st == WalkTo.State.ARRIVED) {
 			s.arrivals++;

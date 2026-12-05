@@ -1,6 +1,7 @@
 package dev.villageheart.worker.pocket;
 
 import dev.villageheart.core.heart.JobLevels;
+import dev.villageheart.core.heart.VillagerNames;
 import dev.villageheart.core.job.PocketRules;
 import dev.villageheart.core.worker.JobType;
 import dev.villageheart.core.worker.WorkerData;
@@ -117,7 +118,8 @@ public class PocketMenu extends AbstractContainerMenu {
 			}
 			int lvl = data == null ? 1 : data.level();
 			int xp = data == null ? 0 : data.xp();
-			return new View(v.getName().getString(), job.id(), job.displayName(), lvl, xp, JobLevels.xpForNext(lvl), activity,
+			String name = v.hasCustomName() ? v.getCustomName().getString() : VillagerNames.of(v.getUUID());
+			return new View(name, job.id(), job.displayName(), lvl, xp, JobLevels.xpForNext(lvl), activity,
 					data == null || data.needs().fed(), data == null || data.needs().housed(), data == null || data.needs().paid(),
 					guard, pocket, gear);
 		}

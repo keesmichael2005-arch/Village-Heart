@@ -169,6 +169,7 @@ building behaves exactly as in vanilla.
   on duty, so a trainee waits in the Barracks instead of sparring. A raid or a siege still sends everyone to
   shelter; if it is still raining when the threat ends during work time, workers wait at the workplace. The
   Villagers tab says "Out of the rain". No new sound and no chat line.
+- **Walking**: hired villagers walk to a destination (kind + position) until they arrive. Pathfinding will not drop more than one block (`PATH_MAX_DROP`), so a two-block cliff is not a legal step. They prefer estimated village paths and stairs (a cheaper path cost, never a hard rail): a cell is on an estimated path if it is `villageheart:preferred_path`, or stairs, or it sits in a ribbon 1–3 blocks wide and at least 10 long whose top block is not `villageheart:natural_ground`. Grass is still allowed. There is no 40-second walk cap, and job fetches, item collects, cook prep walks, and a golem walk to the Smithy have no duration cap either. Stall with no 1-block move for 200 ticks is stuck: chat to owner, stewards, and residents with that villager’s block coordinates (a few names, then “and N more”), then they keep trying. The Villagers tab still uses Can’t reach storage / site. Guards on patrol or alarm take the fastest route with no path bias; off duty they walk like the others. Melee chase stays on `GuardCombat`. A golem that has arrived still waits at most `GOLEM_WAIT_TIMEOUT` for the smith. Unhired vanilla walk is unchanged.
 - **Delivery**: a worker carries goods in its eight inventory slots. A lumberjack, miner, hunter, or farmer keeps slot 0 for the tool, so goods use the other seven. When every cargo slot is taken, or when work ends at the meeting, the worker walks to a spot beside the chest in the nearest Storage with room and puts one item in every 5 ticks (a quarter of a second). The tool is not deposited. Fill order is unchanged: partial stacks of that item, then the first empty slot. Inputs (tools, seeds, raw food, ore) are fetched the same way.
 - **Pocket**: right-click a hired villager for a read-only view of those eight slots, their name, job, level (the same XP bar as the Heart), what they are doing, and whether they are fed, housed, and paid. A guard's card also shows the sword and armour they are wearing. An unhired villager still opens the trade window. A miner underground or a hunter out on a trip still cannot be clicked.
 - **Own chest**: hiring pairs the job block with the nearest chest in that room that no other worker owns. The tool lives in the pocket during the work day. At the end of work the worker puts it back, then dumps cargo at Storage. In the morning they take it out again. A full chest leaves the tool in slot 0 overnight. On death, or if a zombie converts them, the tool goes back into that chest and the cargo drops. A room with two job blocks and one chest hires one worker. A double chest is one chest. A missing chest keeps the link and the worker shows "Needs a chest". Another villager never takes from that chest. The smith delivers a new tool into it.
@@ -288,8 +289,8 @@ young crops. It **does not make new fields** in v1: the player or a Builder's Fa
   composter to level 1, every further seed adds 3 tenths of a level, so 21 seeds make one bone meal (the mean of vanilla's random composter); the
   farmer takes the bone meal at READY. Seeds above 16 per kind (wheat and beetroot seeds only) are surplus; a farmer composts a batch of 8, or
   anything left when there is nothing else to do. Bone meal goes to young crops, non-beetroot first, lowest age first, nearest the composter.
-  The farmer keeps one stack of each seed, 16 carrots and 16 potatoes for replanting, and all its bone meal; the rest of the harvest goes to
-  Storage. A farmer with a full Storage stops harvesting (planting, bone meal and composting go on). A **hoe** in the Farmhouse chest gives a flat
+  The farmer keeps 16 of each seed, 16 carrots and 16 potatoes for replanting, and all its bone meal; the rest of the harvest goes to
+  Storage. During work they walk to Storage only when every dumpable crop they carry is at least 32, or one of those crops is a full stack of 64. A full cargo pocket does not send them. A full stack of seeds is stashed in the Farmhouse chest (16 kept). With nothing to harvest they idle at the Farmhouse and deposit at the meeting. A farmer with a full Storage stops harvesting (planting, bone meal and composting go on). A **hoe** in the Farmhouse chest gives a flat
   ×1.25 (any tier, 1 durability per harvest, wears out in the chest); without one the farmer works at ×1.0 and nothing is reported. Every
   worker keeps up to 12 food points of bread, potatoes, carrots and beetroots (vanilla's breeding threshold, bread first) and hands in the rest.
 
@@ -566,6 +567,9 @@ Rules as built (M22, `docs/plans/M22.md`):
     unloaded ones keep their state (no catch-up). Food in a villager's own inventory is never eaten. Reserved items (M20) are never eaten.
     A day jump over the whole window (`/time add`) skips that dinner; `/time set` back re-serves it (`last_dinner_day` is compared with `!=`).
     Sleeping through a thunderstorm before 11000 also skips it. `last_dinner_day` is saved with the claim.
+  - **One player sleeps for the server** (Kees, 2026-12-05). With the mod installed, one player in bed skips the night (or a
+    thunderstorm) for everyone, village member or not. Vanilla's `players_sleeping_percentage` rule is ignored
+    (`SleepStatusMixin`, `Balance.SLEEPERS_TO_SKIP_NIGHT`). A skipped night is the same jump as in singleplayer.
   - **Need and order.** Adult 10, child (baby) 5. Best food first: prepared before raw (raw = beef, porkchop, chicken, mutton, rabbit, cod,
     salmon, potato), then nutrition, saturation, item id. Never eaten (= item tag `villageheart:not_village_food`): rotten flesh, spider eye,
     poisonous potato, pufferfish, suspicious stew, chorus fruit, golden apple, enchanted golden apple, golden carrot. Eaters: the hungriest
@@ -666,7 +670,7 @@ Rules as built (M23):
   has someone near is never removed, and nothing ever moves, pulls or kills a raider to finish a raid.
   The online owner, stewards and residents are the ones who hear a raid.
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
-- Deaths are tracked (cause and day) for the Overview tab and the simulation metrics.
+- Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.
   As built (M25 steps 1 and 4): the village keeps the last 32 (cause, day, whether it was in the claim, and whether
   a raid was on). A hired worker is logged wherever they die. Any other villager is logged only inside the claim.
   A conversion within one tick is the same loss as the death, whichever event arrives first. A witch conversion is
@@ -692,7 +696,7 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 
 ## 10. UI
 
-### Heart screen (right-click the Heart): tabbed
+### Heart screen (right-click the Heart, or press J anywhere): tabbed
 - **Overview**: name and tier, next-tier goal checklist, population/beds, workers/slots, food days left,
   treasury and tomorrow's wage bill, and alerts (raid, starving, storage full, strikes, invalid buildings).
 - **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid) and current activity.
@@ -724,6 +728,13 @@ client-to-server payloads that the server re-checks (rate limit, open screen, cu
 in the Heart's dimension only). The screen is drawn for a 427 x 240 GUI (854 x 480 at GUI scale 2); tabs and lists are our own widgets.
 Population counts loaded villagers plus recorded workers that are not loaded. Food days use 10 nutrition per adult and 5 per baby a day;
 foods in `#villageheart:not_village_food` do not count.
+
+As built (heart-key, `docs/plans/heart-key.md`): J (rebindable, Controls under "Village Heart") opens the same screen from anywhere, in any
+dimension, when no other screen is open. The client sends `OpenHeartPayload` (rate-limited per player); the server opens the menu of the world's
+village with the Heart's own level and position, or says "You have no village yet." on the action bar. Distance no longer closes the menu or
+rejects an action: it closes only when the village is released (breaking the Heart releases it) or claimed again, and every action keeps the
+other checks (rate limit, current village, rank re-read, villager and building looked up in the Heart's dimension). A Visitor still sees the
+Overview only. Far from home the snapshot only knows villagers in loaded chunks, so the hire list may be empty while recorded workers show.
 
 As built (M25): the Overview lists a raid first (danger: coming, the wave, or between waves), then a zombie siege
 ("Zombie siege! N zombies left"), then damaged walls ("Walls damaged: N broken, N cracked", warning, or danger during

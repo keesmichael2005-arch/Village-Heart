@@ -927,7 +927,7 @@ public class FarmerGameTests {
 
 	/**
 	 * A wheat item far from the farmer (no field), the farmer walks to it; mid-walk its inventory fills (a trip is now wanted) at a tick
-	 * chosen so that the trip starts first or the planner yields first. The trip takes longer than the 400-tick collect timeout, and the
+	 * chosen so that the trip starts first or the planner yields first. The trip is a long walk, and the
 	 * item must still be collected afterwards (it used to be blacklisted for 6000 ticks on the way back).
 	 */
 	private static void collectAcrossATrip(GameTestHelper h, boolean tripFirst) {

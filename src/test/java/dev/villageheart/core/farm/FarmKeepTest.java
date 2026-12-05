@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 class FarmKeepTest {
 	@Test
 	void farmerKeepRules() {
-		assertEquals(50, FarmKeep.keep("minecraft:wheat_seeds", 50));
-		assertEquals(64, FarmKeep.keep("minecraft:wheat_seeds", 200), "one stack of seeds at most");
-		assertEquals(64, FarmKeep.keep("minecraft:beetroot_seeds", 200));
+		assertEquals(16, FarmKeep.keep("minecraft:wheat_seeds", 50));
+		assertEquals(16, FarmKeep.keep("minecraft:wheat_seeds", 200), "sixteen of each seed");
+		assertEquals(16, FarmKeep.keep("minecraft:beetroot_seeds", 200));
 		assertEquals(16, FarmKeep.keep("minecraft:carrot", 40));
 		assertEquals(5, FarmKeep.keep("minecraft:potato", 5));
 		assertEquals(5, FarmKeep.keep("minecraft:bone_meal", 5));
@@ -19,6 +19,24 @@ class FarmKeepTest {
 		assertEquals(0, FarmKeep.keep("minecraft:beetroot", 64));
 		assertEquals(0, FarmKeep.keep("minecraft:poisonous_potato", 3));
 		assertEquals(0, FarmKeep.keep("minecraft:oak_log", 3));
+	}
+
+	@Test
+	void storageTripWaitsUntilEveryDumpableCropHasThirtyTwo() {
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 31)));
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 32)), "only wheat");
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat_seeds", 64)), "seeds never go to Storage");
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 1, "minecraft:wheat", 32)), "not every crop is 32");
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 32, "minecraft:wheat", 32)));
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 1, "minecraft:wheat", 64)), "one full stack dumps all");
+	}
+
+	@Test
+	void aFullSeedStackIsStashedInTheFarmhouse() {
+		assertFalse(FarmKeep.hasSeedStash(Map.of("minecraft:wheat_seeds", 63)));
+		assertTrue(FarmKeep.hasSeedStash(Map.of("minecraft:wheat_seeds", 64)));
+		assertEquals(48, FarmKeep.stashAmount("minecraft:wheat_seeds", 64));
+		assertEquals(0, FarmKeep.stashAmount("minecraft:wheat", 64));
 	}
 
 	@Test

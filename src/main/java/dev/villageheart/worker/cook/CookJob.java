@@ -381,28 +381,11 @@ public final class CookJob {
 		st.stops = 0;
 		st.stop = null;
 		st.action = Action.FETCH;
-		// deadline: the straight legs through the stops and back to the smoker
-		double legs = 0;
-		BlockPos prev = v.blockPosition();
-		for (StackKey key : st.wanted.keySet()) {
-			Optional<BlockPos> a = Stockpiles.nearestHolding(level, prev, key, me);
-			if (a.isPresent()) {
-				legs += dist(prev, a.get());
-				prev = a.get();
-			}
-		}
-		legs += dist(prev, bp(data.jobBlock()));
-		st.fetchDeadline = now + Balance.COOK_FETCH_TIMEOUT + (long) (Balance.COOK_FETCH_TICKS_PER_BLOCK * legs);
-		trace("{} fetches {} for {} x{} (deadline {})", v.getId(), st.wanted, f.r().id(), units, st.fetchDeadline);
+		trace("{} fetches {} for {} x{}", v.getId(), st.wanted, f.r().id(), units);
 	}
 
 	private static void fetchTick(ServerLevel level, Villager v, WorkerData data, CookState st, long now) {
 		UUID me = v.getUUID();
-		if (now > st.fetchDeadline) {
-			trace("{} fetch timed out", v.getId());
-			endFetch(level, v, data, st);
-			return;
-		}
 		if (st.wanted.isEmpty()) {
 			endFetch(level, v, data, st);
 			return;
@@ -512,7 +495,7 @@ public final class CookJob {
 			st.walk.begin(st.table, ARRIVE, CLOSEST, now);
 		}
 		WalkTo.State ws = st.walk.tick(v, now);
-		if (ws == WalkTo.State.UNREACHABLE || (ws == WalkTo.State.WALKING && now - st.prepStart > Balance.COOK_PREP_TIMEOUT)) {
+		if (ws == WalkTo.State.UNREACHABLE) {
 			skipPrep(v, st);
 			return;
 		}

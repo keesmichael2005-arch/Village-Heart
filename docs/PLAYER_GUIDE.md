@@ -28,6 +28,8 @@ If the chunks around the Heart are unloaded, the village pauses, the same way Mi
 
 Right-click the Heart to open its screen. Sneaking with an item in your hand does not open it. Right-click with emeralds in your main hand to deposit that stack, if your rank allows it.
 
+Press J anywhere, even in the Nether, to open the same screen. Rebind it in Controls under "Village Heart".
+
 ## Ranks
 
 Several players can run the one village. A new player is a Visitor.
@@ -162,13 +164,17 @@ For every job except the guard:
 | 11000–12000 | Walk home |
 | 12000 onward | Sleep in a bed |
 
+Hired villagers walk until they get there, including a fetch from Storage, walking to a dropped crop or log, the cook walking to the crafting table, and a hurt golem walking to the Smithy. They will not walk off a drop of two blocks or more. They like a village path (cobble, dirt path, gravel, stone bricks, stairs, or a 10-block ribbon of paving one to three blocks wide) but they will still cut across grass. A guard on patrol takes the shortest way; off duty they use the path like everyone else. If someone is truly stuck, Residents and above see a chat line with the block they are standing on, they keep trying, and the Villagers tab still says they cannot reach the place. When a villager dies, the same people see a line with their name, job, and the block they died on. A guard still gives up a fight chase, and a golem that has arrived will only wait so long for the smith.
+
+On a server, one player in bed is enough to skip the night or a thunderstorm for everyone. The others do not have to sleep.
+
 A lumberjack, miner, hunter, or farmer keeps the first slot for the tool. The other slots carry goods. When those are full, or when work ends, they walk up to the chest in the nearest Storage with room and put the goods in, one item every quarter of a second, then go on. The tool stays in the pocket. Tools, seeds, raw food, and ore are fetched the same way. At a workstation they stand beside the block, not on top of it.
 
 While it is raining, snowing, or thundering, workers stop during work time and wait inside their workplace, beside the workstation. They do not keep working there. A drop-off that has already started is finished; anything still in their hands stays until the usual deposit. The moment the sky clears, if it is still work time, they go straight back to work. Dinner, the walk home, and sleep happen on time even in the rain. The Villagers tab says "Out of the rain".
 
 ### Tools and levels
 
-Right-click a hired villager to see what they are carrying. It opens in the trading window: their name, job, level, and XP bar on the right, what they are doing, and whether they are fed, housed, and paid. The eight slots on the left are look-only. A guard's window also shows the sword and armour they are wearing. An unhired villager still opens their trades.
+Right-click a hired villager to see what they are carrying. The window title is their name. Job, level, and XP sit on the right, plus what they are doing and whether they are fed, housed, and paid. The eight slots on the left are look-only. A guard's window also shows the sword and armour they are wearing. An unhired villager still opens their trades.
 
 Each worker has their own chest in the workplace, the nearest one nobody else owns. A lumberjack, miner, hunter, or farmer keeps the first slot for their tool. During the work day the tool is in that slot. At the end of work they put it back in their chest, take gathered goods to Storage, then go home. In the morning they take the tool out again. If the chest is full, the tool stays in their pocket overnight. If they die, the tool goes back into the chest and the rest drops. A room with two workplaces and one chest hires one worker. The other, in an old village that already had two, waits until you add a chest and shows "Needs a chest".
 
@@ -216,7 +222,7 @@ Needs a Farmhouse and a composter. No tool is required. A hoe in that farmer's c
 
 They work the connected farmland. The seed is farmland within **24 blocks** horizontally of a composter and within 8 blocks of height. From there, farmland that shares a side is included, including a step of one block up or down. A two-block rise, a diagonal touch, or a one-block gap of path, fence, or water stops the field. Every farmer of that Farmhouse shares one field. They harvest ripe wheat, carrots, potatoes (age 7), and beetroots (age 3), and replant in the same moment. They do not till new ground, and they do not touch torchflowers, pitcher plants, stems, berries, or nether wart. Empty farmland in the field is planted with whichever of those four crops is most common next to it. Ties go wheat, then carrots, potatoes, beetroots.
 
-Surplus wheat seeds and beetroot seeds (above 16 of a kind) are composted. Composting is steady: 21 seeds make one bone meal. Bone meal goes on the youngest crops, crops other than beetroot first. They keep one stack of each seed, 16 carrots, and 16 potatoes for replanting. The rest of the harvest goes to Storage. A full Storage stops the harvest. Planting, bone meal, and composting continue.
+They harvest until the field is done, then wait at the Farmhouse. During work they go to Storage only when **every** crop they will hand in is at least **32**, or **one** of those crops is a full stack of 64 (then they dump everything). A full pocket does not send them. A full stack of seeds is put in the **Farmhouse chest**; they keep 16 in the pocket. If nothing is left to harvest they stay put and only empty at Storage at the end of the day. Composting does not interrupt a harvest. They keep **16 of each** seed, carrot, and potato for replanting, and bone meal. Surplus seeds above 16 are composted when there is nothing left to harvest and they do not have a stack to stash. Composting is steady: 21 seeds make one bone meal. Bone meal goes on the youngest crops, crops other than beetroot first. A full Storage stops the harvest. Planting, bone meal, and composting continue.
 
 ### Miner
 
@@ -525,14 +531,14 @@ These are blueprints, in the builder section, with their costs. How they behave:
 
 ## The Heart screen
 
-Right-click the claimed Heart.
+Right-click the claimed Heart, or press J from anywhere, in any dimension. Everything on the screen works from far away: hire, fire, ranks, shifts, reserves, and emeralds in and out. Walking away does not close it. Far from home, villagers in unloaded chunks are not in the hire list, while your workers still show. With no village, J says "You have no village yet."
 
 - **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
 - **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings.
 - **Ranks.** Owner only. Others see the tab greyed out ("Only the Owner can manage ranks").
-- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. The Barracks plan builds that yard on the side of the barracks: two targets inside a fence.
+- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (ten blocks of cobble or similar). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. The Barracks plan builds that yard on the side of the barracks: two targets inside a fence.
 
 A Visitor receives the Overview and the Guide.
 

@@ -20,6 +20,13 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.heart.HeartFacts;
 import dev.villageheart.heart.HeartMenu;
 import dev.villageheart.heart.net.HeartSnapshotPayload;
+import dev.villageheart.heart.HeartActions;
+import dev.villageheart.heart.net.OpenHeartPayload;
+import dev.villageheart.heart.net.TreasuryActionPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.Vec3;
 import dev.villageheart.world.VillageClaims;
 import java.util.List;
 import java.util.Optional;
@@ -107,28 +114,103 @@ public class HeartScreenGameTests {
 
 	// ---- T-L2-6 ---------------------------------------------------------------------------------
 
+	/**
+	 * heart-key: walking away no longer closes the screen (it works from anywhere). Breaking the Heart still does: that releases
+	 * the village, and the menu closes on the epoch check.
+	 */
 	@GameTest(environment = "villageheart-gametest:heart_close", structure = YARD, skyAccess = true, maxTicks = 600)
-	public void menuClosesWhenFarOrHeartGone(GameTestHelper h) {
+	public void menuStaysOpenWhenFarClosesWhenHeartGone(GameTestHelper h) {
 		ServerPlayer[] s = new ServerPlayer[1];
+		HeartMenu[] menu = new HeartMenu[1];
 		GameTestSequence seq = seed(h).thenExecute(() -> {
 			recorder();
 			s[0] = player(h, "stew", Rank.STEWARD);
-			open(h, s[0]);
+			menu[0] = open(h, s[0]);
 			BlockPos hp = heartPos(h);
 			s[0].setPos(hp.getX() + 0.5, hp.getY(), hp.getZ() + 12.5);
 		});
 		seq = seq.thenIdle(2).thenExecute(() -> {
-			h.assertTrue(s[0].containerMenu == s[0].inventoryMenu, "walking away closed the screen");
-			open(h, s[0]);
-		});
-		seq = seq.thenIdle(2).thenExecute(() -> {
-			h.assertTrue(s[0].containerMenu instanceof HeartMenu, "still open next to the Heart");
+			h.assertTrue(s[0].containerMenu == menu[0], "walking away keeps the screen open");
+			h.assertTrue(menu[0].stillValid(s[0]), "the menu is still valid out of reach");
 			h.getLevel().setBlock(heartPos(h), Blocks.AIR.defaultBlockState(), 3);
 		});
 		seq.thenIdle(2).thenExecute(() -> {
 			h.assertTrue(s[0].containerMenu == s[0].inventoryMenu, "breaking the Heart closed the screen");
 			done(h);
 		});
+	}
+
+	// ---- heart-key ------------------------------------------------------------------------------
+
+	/** Sends the J key's payload the way the client does. */
+	private static void pressJ(ServerPlayer p) {
+		send(p, OpenHeartPayload.CODEC, OpenHeartPayload.INSTANCE);
+	}
+
+	/**
+	 * heart-key: a Steward 200 blocks away and one in the Nether press J. Each gets the Heart menu of the world's village (the
+	 * Heart's own position), it stays open, and emeralds go in and come out from there.
+	 */
+	@GameTest(environment = "villageheart-gametest:heart_remote", structure = YARD, skyAccess = true, maxTicks = 700)
+	public void openHeartFromAfar(GameTestHelper h) {
+		ServerPlayer[] p = new ServerPlayer[2];
+		List<Sent>[] sent = new List[1];
+		GameTestSequence seq = seed(h).thenExecute(() -> {
+			sent[0] = recorder();
+			BlockPos hp = heartPos(h);
+			p[0] = player(h, "far", Rank.STEWARD);
+			p[0].setPos(hp.getX() + 200.5, hp.getY(), hp.getZ() + 0.5);
+			p[1] = player(h, "nether", Rank.STEWARD);
+			ServerLevel nether = server(h).getLevel(Level.NETHER);
+			h.assertTrue(nether != null, "the Nether exists");
+			p[1] = p[1].teleport(new TeleportTransition(nether, new Vec3(hp.getX() + 0.5, 70, hp.getZ() + 0.5), Vec3.ZERO, 0, 0,
+					TeleportTransition.DO_NOTHING));
+			h.assertTrue(p[1] != null && p[1].level() == nether, "the second player is in the Nether");
+			h.assertTrue(p[0].distanceToSqr(hp.getX() + 0.5, hp.getY(), hp.getZ() + 0.5) > 190 * 190, "the first player is far away");
+			for (ServerPlayer s : p) {
+				String who = s.getName().getString();
+				h.assertTrue(s.containerMenu == s.inventoryMenu, who + ": nothing open yet");
+				pressJ(s);
+				h.assertTrue(s.containerMenu instanceof HeartMenu, who + " has the Heart menu open");
+				HeartMenu m = (HeartMenu) s.containerMenu;
+				h.assertValueEqual(hp, m.heartPos(), who + ": the menu names the Heart's own position");
+				h.assertValueEqual(Rank.STEWARD, m.snapshot().viewerRank(), who + ": the full Steward screen");
+				h.assertFalse(m.snapshot().buildings().isEmpty(), who + ": the building rows are there");
+				s.getInventory().add(new ItemStack(Items.EMERALD, 5));
+			}
+		});
+		seq = seq.thenIdle(5).thenExecute(() -> {
+			for (ServerPlayer s : p) {
+				String who = s.getName().getString();
+				h.assertTrue(s.containerMenu instanceof HeartMenu m && m.stillValid(s), who + ": the Heart menu stayed open");
+				send(s, TreasuryActionPayload.CODEC, new TreasuryActionPayload(s.containerMenu.containerId, false, 0));
+				var r = lastResult(sent[0], s);
+				h.assertTrue(r.ok(), who + ": the deposit worked, got " + r);
+				h.assertValueEqual("message.villageheart.treasury.deposited", r.key(), who + ": deposit reply");
+				h.assertValueEqual(0, s.getInventory().countItem(Items.EMERALD), who + ": the emeralds left the pocket");
+			}
+			h.assertValueEqual(10, VillageClaims.current(server(h)).orElseThrow().treasury(), "both deposits are in the treasury");
+			ServerPlayer nether = p[1];
+			send(nether, TreasuryActionPayload.CODEC, new TreasuryActionPayload(nether.containerMenu.containerId, true, 4));
+			h.assertTrue(lastResult(sent[0], nether).ok(), "the withdraw from the Nether worked");
+			h.assertValueEqual(4, nether.getInventory().countItem(Items.EMERALD), "4 emeralds back in the pocket");
+			h.assertValueEqual(6, VillageClaims.current(server(h)).orElseThrow().treasury(), "6 left in the treasury");
+			done(h);
+		});
+	}
+
+	/** heart-key: J with no village in the world opens nothing and says so on the action bar. */
+	@GameTest(environment = "villageheart-gametest:heart_remote_none", structure = YARD, skyAccess = true, maxTicks = 100)
+	public void openHeartWithNoVillage(GameTestHelper h) {
+		VillageTestSupport.reset(h);
+		h.assertTrue(VillageClaims.current(server(h)).isEmpty(), "no village");
+		OverlayPlayer p = (OverlayPlayer) VillageTestSupport.player(h, "lost", GameType.SURVIVAL, OverlayPlayer::new);
+		pressJ(p);
+		h.assertTrue(p.containerMenu == p.inventoryMenu, "no menu opened");
+		h.assertTrue(p.overlays.size() == 1 && translatable(p.overlays.get(0)).getKey().equals("message.villageheart.heart.no_village_yet"),
+				"the action bar says so: " + p.overlays);
+		HeartActions.reset();
+		VillageTestSupport.done(h);
 	}
 
 	// ---- T-L2-8 ---------------------------------------------------------------------------------

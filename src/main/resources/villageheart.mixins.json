@@ -12,6 +12,7 @@
 		"RaidAccessor",
 		"RaidGroups",
 		"RaidsView",
+		"SleepStatusMixin",
 		"NodeEvaluatorAccess",
 		"VillageSiegeMixin",
 		"VillagerBrainMixin",
@@ -19,6 +20,7 @@
 		"IronGolemGoalsMixin",
 		"MobCreeperTargetMixin",
 		"WalkNodeEvaluatorMixin",
+		"MobMaxFallMixin",
 		"VillagerMakeLoveMixin",
 		"VillagerBreedingGateMixin",
 		"VillagerFoodAccess"

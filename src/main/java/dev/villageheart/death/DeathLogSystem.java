@@ -45,6 +45,7 @@ public final class DeathLogSystem {
 		String damage = source.typeHolder().unwrapKey().map(k -> k.identifier().toString()).orElse("unknown");
 		DeathCauses.Cause cause = DeathCauses.of(sourceId, source.getEntity() instanceof Enemy, damage);
 		remember(server, villager, worker, cause.cause(), cause.byMob(), inClaim, level);
+		DeathFeedback.tell(villager, worker);
 	}
 
 	private static void onConversion(Mob previous, Mob converted) {
@@ -63,6 +64,7 @@ public final class DeathLogSystem {
 		boolean raid = state.get().threats().raid().isPresent();
 		VillageClaims.data(server).update(s -> s.withDeaths(s.deaths().markConverted(villager.getUUID(), level.getGameTime(),
 				cause.get(), name, job, day, inClaim, raid, false)));
+		DeathFeedback.tell(villager, worker);
 	}
 
 	private static void remember(MinecraftServer server, Villager villager, Optional<WorkerData> worker, String cause, boolean byMob,

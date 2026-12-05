@@ -69,7 +69,6 @@ import net.minecraft.world.level.gamerules.GameRules;
 public final class LumberJob {
 	private static final String JOB = "lumberjack";
 	private static final int PLAN_INTERVAL = 20;
-	private static final int ITEM_TIMEOUT = 400;
 	private static final double COLLECT_TAKE = 2.2;
 	private static final double CHEST_REACH = 2.0;
 
@@ -827,12 +826,6 @@ public final class LumberJob {
 
 	private static void collect(ServerLevel level, Villager v, WorkerData data, LumberRuntime rt, WorkerState ws, long now) {
 		if (ws.item == null || !(level.getEntity(ws.item) instanceof ItemEntity e) || e.isRemoved()) {
-			ws.item = null;
-			ws.needsPlan = true;
-			return;
-		}
-		if (now - ws.itemSince > ITEM_TIMEOUT) {
-			rt.itemBlacklist.put(e.getUUID(), now + 6000);
 			ws.item = null;
 			ws.needsPlan = true;
 			return;

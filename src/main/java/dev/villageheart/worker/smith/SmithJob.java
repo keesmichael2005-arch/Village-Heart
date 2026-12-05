@@ -648,7 +648,7 @@ public final class SmithJob {
 		BlockPos furnace = SmithyLayout.block(data.jobBlock());
 		if (st.fetchAnchor != null) {
 			WalkTo.State ws = st.walk.tick(v, now);
-			if (ws == WalkTo.State.UNREACHABLE || now - st.fetchStart > Balance.SMITH_ORPHAN_TICKS) {
+			if (ws == WalkTo.State.UNREACHABLE) {
 				abortFetch(level, v, st, now);
 				return;
 			}

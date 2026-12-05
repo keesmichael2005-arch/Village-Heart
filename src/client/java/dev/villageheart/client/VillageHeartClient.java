@@ -24,6 +24,7 @@ public class VillageHeartClient implements ClientModInitializer {
 		GuideHud.register();
 		dev.villageheart.client.build.BlueprintPreview.register();
 		dev.villageheart.client.build.SchematicOverlay.register();
+		dev.villageheart.client.heart.HeartKey.register();
 		dev.villageheart.build.BlueprintBookHooks.openScreen = hand ->
 				net.minecraft.client.Minecraft.getInstance().setScreen(new dev.villageheart.client.build.BlueprintBookScreen(hand));
 		MenuScreens.register(ModMenus.BUILDERS_TABLE, dev.villageheart.client.build.BuildersTableScreen::new);

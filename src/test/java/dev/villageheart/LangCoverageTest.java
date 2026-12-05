@@ -21,6 +21,15 @@ class LangCoverageTest {
 		}
 	}
 
+	/** heart-key: the J key, its Controls category, and the line a player with no village sees. */
+	@Test
+	void heartKeyTexts() throws Exception {
+		Map<String, Object> lang = lang();
+		assertEquals("Open the Village Heart", lang.get("key.villageheart.open_heart"));
+		assertEquals("Village Heart", lang.get("key.category.villageheart.villageheart"));
+		assertEquals("You have no village yet.", lang.get("message.villageheart.heart.no_village_yet"));
+	}
+
 	/** Heart screen texts the server builds: each key exists and its English matches the fallback the server sends. */
 	@Test
 	void heartScreenServerTexts() throws Exception {
@@ -155,6 +164,9 @@ class LangCoverageTest {
 		Map<String, Object> lang = lang();
 		assertEquals("%s the %s reached level %s", lang.get("message.villageheart.worker_level_up"));
 		assertEquals("...and %s more workers levelled up", lang.get("message.villageheart.workers_level_up_more"));
+		assertEquals("%s cannot reach that place at %s, %s, %s", lang.get("message.villageheart.worker_stuck"));
+		assertEquals("%s the %s died at %s, %s, %s", lang.get("message.villageheart.villager_died"));
+		assertEquals("...and %s more cannot reach their destination", lang.get("message.villageheart.workers_stuck_more"));
 		assertEquals("%s has the experience for level %s. It needs a %s.", lang.get("message.villageheart.worker_level_capped"));
 		assertTrue(lang.containsKey("gui.villageheart.heart.villagers.level_capped"), "the Heart screen's capped-bar note");
 	}

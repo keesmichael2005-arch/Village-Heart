@@ -19,7 +19,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -44,8 +43,8 @@ public final class SchematicOverlay {
 	public static void accept(SchematicSyncPayload payload) { sites = payload.sites(); }
 
 	public static void register() {
-		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("villageheart", "villageheart"));
-		toggle = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.villageheart.schematics", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, category));
+		toggle = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.villageheart.schematics", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V,
+				dev.villageheart.client.ModKeys.CATEGORY));
 		ClientPlayNetworking.registerGlobalReceiver(SchematicSyncPayload.TYPE, (payload, ctx) -> accept(payload));
 		ClientTickEvents.END_CLIENT_TICK.register(SchematicOverlay::tick);
 	}
