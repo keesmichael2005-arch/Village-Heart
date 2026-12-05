@@ -12,6 +12,7 @@
 		"RaidAccessor",
 		"RaidGroups",
 		"RaidsView",
+		"SleepStatusMixin",
 		"NodeEvaluatorAccess",
 		"VillageSiegeMixin",
 		"VillagerBrainMixin",

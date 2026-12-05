@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Hired villagers walk until they arrive, and prefer a village path or stairs when they are not in a fight. Grass is still allowed. Guards on patrol take the fastest route, with no 40-second walk cap. If someone is stuck, Residents and above get a chat line and the villager keeps trying. The Hamlet Guide asks you to lay a path between buildings after Storage.
+- On a server, one player in bed skips the night (or a thunderstorm) for everyone. The rest can stay up.
 - A long walk home follows the meeting. A new tree 700 blocks out stops at day time 2000, and a level-1 hunt with no walk starts no later than 5700. A hunter who is still out reads Away on the Villagers tab.
 - Two blacksmiths at two furnaces each use their own anvil. A craft stays uncommitted on the walk back, so a tool put in the camp chest still cancels an order that has not started. If the other smith is blocking the furnace, the craft is saved from where this one stands. Work still pauses at dusk.
 - Hired villagers keep a villager's day. They work until late afternoon, meet at the bell, then go home. Someone already in bed stays there, and a guard on duty does not attend. They stand beside a workstation, and they walk up to the Storage chest and put goods away one item every quarter of a second. A cage of natural leaves still counts as boxed in, so they break out and finish that drop-off.

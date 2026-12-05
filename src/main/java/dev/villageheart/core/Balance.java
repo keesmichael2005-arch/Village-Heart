@@ -51,6 +51,8 @@ public final class Balance {
 	public static final int MEET_START = WORK_END;
 	public static final int HOME_START = 11000;
 	public static final int SLEEP_START = 12000;
+	/** Players who must be in bed to skip the night (or a thunderstorm). One, whatever the server's sleep percentage says (Kees, 2026-12-05). */
+	public static final int SLEEPERS_TO_SKIP_NIGHT = 1;
 	/** A worker carrying this many full stacks' worth walks to Storage. */
 	public static final int WORKER_CARRY_STACKS = 1;
 	/** Standing at a Storage chest, one carried item goes in every this many ticks (a quarter of a second). */

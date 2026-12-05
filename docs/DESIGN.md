@@ -567,6 +567,9 @@ Rules as built (M22, `docs/plans/M22.md`):
     unloaded ones keep their state (no catch-up). Food in a villager's own inventory is never eaten. Reserved items (M20) are never eaten.
     A day jump over the whole window (`/time add`) skips that dinner; `/time set` back re-serves it (`last_dinner_day` is compared with `!=`).
     Sleeping through a thunderstorm before 11000 also skips it. `last_dinner_day` is saved with the claim.
+  - **One player sleeps for the server** (Kees, 2026-12-05). With the mod installed, one player in bed skips the night (or a
+    thunderstorm) for everyone, village member or not. Vanilla's `players_sleeping_percentage` rule is ignored
+    (`SleepStatusMixin`, `Balance.SLEEPERS_TO_SKIP_NIGHT`). A skipped night is the same jump as in singleplayer.
   - **Need and order.** Adult 10, child (baby) 5. Best food first: prepared before raw (raw = beef, porkchop, chicken, mutton, rabbit, cod,
     salmon, potato), then nutrition, saturation, item id. Never eaten (= item tag `villageheart:not_village_food`): rotten flesh, spider eye,
     poisonous potato, pufferfish, suspicious stew, chorus fruit, golden apple, enchanted golden apple, golden carrot. Eaters: the hungriest
