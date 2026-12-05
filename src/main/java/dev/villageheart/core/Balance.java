@@ -329,6 +329,8 @@ public final class Balance {
 	 * Storage with the harvest; surplus seeds are composted only when there is nothing to harvest, collect or plant.
 	 */
 	public static final int SEED_RESERVE = 16;
+	/** A farmer does not walk to Storage during work until they have at least this many of some item they will hand in. */
+	public static final int FARM_STORAGE_MIN = 32;
 	/** The farmer walks to the composter once this many seeds are surplus. */
 	public static final int COMPOST_BATCH = 8;
 	/** Work speed with a hoe in the Farmhouse chest (any tier); without one it is 1.0. */

@@ -290,7 +290,7 @@ young crops. It **does not make new fields** in v1: the player or a Builder's Fa
   farmer takes the bone meal at READY. Seeds above 16 per kind (wheat and beetroot seeds only) are surplus; a farmer composts a batch of 8, or
   anything left when there is nothing else to do. Bone meal goes to young crops, non-beetroot first, lowest age first, nearest the composter.
   The farmer keeps 16 of each seed, 16 carrots and 16 potatoes for replanting, and all its bone meal; the rest of the harvest goes to
-  Storage. A farmer with a full Storage stops harvesting (planting, bone meal and composting go on). A **hoe** in the Farmhouse chest gives a flat
+  Storage. During work they walk to Storage only when they have at least 32 of some item they will hand in, or every cargo slot is taken. A farmer with a full Storage stops harvesting (planting, bone meal and composting go on). A **hoe** in the Farmhouse chest gives a flat
   ×1.25 (any tier, 1 durability per harvest, wears out in the chest); without one the farmer works at ×1.0 and nothing is reported. Every
   worker keeps up to 12 food points of bread, potatoes, carrots and beetroots (vanilla's breeding threshold, bread first) and hands in the rest.
 

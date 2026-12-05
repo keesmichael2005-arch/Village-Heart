@@ -22,4 +22,16 @@ public final class FarmKeep {
 
 	/** Seeds above the reserve: what the farmer composts. */
 	public static int surplus(int have) { return Math.max(0, have - Balance.SEED_RESERVE); }
+
+	/**
+	 * True when the farmer should start a Storage trip during work: they have at least {@link Balance#FARM_STORAGE_MIN} of some item
+	 * they will actually hand in (not only the replant keep).
+	 */
+	public static boolean hasStorageBatch(java.util.Map<String, Integer> have) {
+		for (var e : have.entrySet()) {
+			int n = e.getValue() == null ? 0 : e.getValue();
+			if (n >= Balance.FARM_STORAGE_MIN && keep(e.getKey(), n) < n) return true;
+		}
+		return false;
+	}
 }

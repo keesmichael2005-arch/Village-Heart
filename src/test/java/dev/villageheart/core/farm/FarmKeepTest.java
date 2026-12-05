@@ -22,6 +22,15 @@ class FarmKeepTest {
 	}
 
 	@Test
+	void storageTripWaitsForThirtyTwoOfSomethingToHandIn() {
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 31)));
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 32)));
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat_seeds", 16)), "all kept");
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat_seeds", 32)), "16 stay, 16 go");
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 1, "minecraft:wheat", 32)));
+	}
+
+	@Test
 	void surplusIsWhatIsAboveTheReserve() {
 		assertEquals(0, FarmKeep.surplus(16));
 		assertEquals(34, FarmKeep.surplus(50));
