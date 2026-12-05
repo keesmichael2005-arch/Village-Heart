@@ -164,7 +164,7 @@ class LangCoverageTest {
 		Map<String, Object> lang = lang();
 		assertEquals("%s the %s reached level %s", lang.get("message.villageheart.worker_level_up"));
 		assertEquals("...and %s more workers levelled up", lang.get("message.villageheart.workers_level_up_more"));
-		assertEquals("%s cannot reach that place", lang.get("message.villageheart.worker_stuck"));
+		assertEquals("%s cannot reach that place at %s, %s, %s", lang.get("message.villageheart.worker_stuck"));
 		assertEquals("...and %s more cannot reach their destination", lang.get("message.villageheart.workers_stuck_more"));
 		assertEquals("%s has the experience for level %s. It needs a %s.", lang.get("message.villageheart.worker_level_capped"));
 		assertTrue(lang.containsKey("gui.villageheart.heart.villagers.level_capped"), "the Heart screen's capped-bar note");

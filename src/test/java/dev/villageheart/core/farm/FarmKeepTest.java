@@ -22,12 +22,21 @@ class FarmKeepTest {
 	}
 
 	@Test
-	void storageTripWaitsForThirtyTwoOfSomethingToHandIn() {
+	void storageTripWaitsUntilEveryDumpableCropHasThirtyTwo() {
 		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 31)));
-		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 32)));
-		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat_seeds", 16)), "all kept");
-		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat_seeds", 32)), "16 stay, 16 go");
-		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 1, "minecraft:wheat", 32)));
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat", 32)), "only wheat");
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:wheat_seeds", 64)), "seeds never go to Storage");
+		assertFalse(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 1, "minecraft:wheat", 32)), "not every crop is 32");
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 32, "minecraft:wheat", 32)));
+		assertTrue(FarmKeep.hasStorageBatch(Map.of("minecraft:beetroot", 1, "minecraft:wheat", 64)), "one full stack dumps all");
+	}
+
+	@Test
+	void aFullSeedStackIsStashedInTheFarmhouse() {
+		assertFalse(FarmKeep.hasSeedStash(Map.of("minecraft:wheat_seeds", 63)));
+		assertTrue(FarmKeep.hasSeedStash(Map.of("minecraft:wheat_seeds", 64)));
+		assertEquals(48, FarmKeep.stashAmount("minecraft:wheat_seeds", 64));
+		assertEquals(0, FarmKeep.stashAmount("minecraft:wheat", 64));
 	}
 
 	@Test

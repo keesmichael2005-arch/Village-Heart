@@ -115,19 +115,21 @@ public final class DepositTrip extends Behavior<Villager> {
 		if (dev.villageheart.worker.pocket.Pockets.mustReturnTool(level, villager)) return false;
 		DayPhase phase = DaySchedule.phaseAt(level.getDayTime());
 		boolean handIn = phase == DayPhase.MEET || phase == DayPhase.GO_HOME;
-		boolean full = dev.villageheart.worker.pocket.Pockets.cargoFull(villager) || JobBehaviours.depositNow(villager);
-		if (handIn || full) return true;
 		var data = villager.getAttached(dev.villageheart.worker.WorkerAttachments.WORKER);
-		if (data == null || data.job() != dev.villageheart.core.worker.JobType.FARMER) return false;
-		java.util.Map<String, Integer> have = new java.util.HashMap<>();
-		SimpleContainer inv = villager.getInventory();
-		for (int i = 0; i < inv.getContainerSize(); i++) {
-			ItemStack s = inv.getItem(i);
-			if (s.isEmpty()) continue;
-			String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-			have.merge(id, s.getCount(), Integer::sum);
+		if (data != null && data.job() == dev.villageheart.core.worker.JobType.FARMER) {
+			if (handIn) return true;
+			java.util.Map<String, Integer> have = new java.util.HashMap<>();
+			SimpleContainer inv = villager.getInventory();
+			for (int i = 0; i < inv.getContainerSize(); i++) {
+				ItemStack s = inv.getItem(i);
+				if (s.isEmpty()) continue;
+				String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+				have.merge(id, s.getCount(), Integer::sum);
+			}
+			return FarmKeep.hasStorageBatch(have);
 		}
-		return FarmKeep.hasStorageBatch(have);
+		boolean full = dev.villageheart.worker.pocket.Pockets.cargoFull(villager) || JobBehaviours.depositNow(villager);
+		return handIn || full;
 	}
 
 	private static ItemStack firstCarried(Villager v) {

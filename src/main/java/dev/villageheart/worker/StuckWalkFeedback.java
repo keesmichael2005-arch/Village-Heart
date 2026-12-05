@@ -47,7 +47,8 @@ public final class StuckWalkFeedback {
 			overflow++;
 			return;
 		}
-		tell(server, Component.translatable("message.villageheart.worker_stuck", nameOf(villager)));
+		var at = villager.blockPosition();
+		tell(server, Component.translatable("message.villageheart.worker_stuck", nameOf(villager), at.getX(), at.getY(), at.getZ()));
 	}
 
 	private static boolean claim(MinecraftServer server) {

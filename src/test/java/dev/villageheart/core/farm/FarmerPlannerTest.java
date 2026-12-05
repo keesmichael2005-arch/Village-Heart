@@ -68,6 +68,12 @@ class FarmerPlannerTest {
 	}
 
 	@Test
+	void aSeedStackIsStashedBeforeHarvest() {
+		Snapshot snap = new Snapshot(true, false, false, false, 48, true, false, false, false, false, false, true, false, true, false);
+		assertEquals(STASH, FarmerPlanner.decide(snap).action());
+	}
+
+	@Test
 	void harvestBeatsCollectAndPlant() {
 		S s = new S();
 		s.mature = true;
