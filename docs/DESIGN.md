@@ -696,7 +696,7 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 
 ## 10. UI
 
-### Heart screen (right-click the Heart): tabbed
+### Heart screen (right-click the Heart, or press J anywhere): tabbed
 - **Overview**: name and tier, next-tier goal checklist, population/beds, workers/slots, food days left,
   treasury and tomorrow's wage bill, and alerts (raid, starving, storage full, strikes, invalid buildings).
 - **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid) and current activity.
@@ -728,6 +728,13 @@ client-to-server payloads that the server re-checks (rate limit, open screen, cu
 in the Heart's dimension only). The screen is drawn for a 427 x 240 GUI (854 x 480 at GUI scale 2); tabs and lists are our own widgets.
 Population counts loaded villagers plus recorded workers that are not loaded. Food days use 10 nutrition per adult and 5 per baby a day;
 foods in `#villageheart:not_village_food` do not count.
+
+As built (heart-key, `docs/plans/heart-key.md`): J (rebindable, Controls under "Village Heart") opens the same screen from anywhere, in any
+dimension, when no other screen is open. The client sends `OpenHeartPayload` (rate-limited per player); the server opens the menu of the world's
+village with the Heart's own level and position, or says "You have no village yet." on the action bar. Distance no longer closes the menu or
+rejects an action: it closes only when the village is released (breaking the Heart releases it) or claimed again, and every action keeps the
+other checks (rate limit, current village, rank re-read, villager and building looked up in the Heart's dimension). A Visitor still sees the
+Overview only. Far from home the snapshot only knows villagers in loaded chunks, so the hire list may be empty while recorded workers show.
 
 As built (M25): the Overview lists a raid first (danger: coming, the wave, or between waves), then a zombie siege
 ("Zombie siege! N zombies left"), then damaged walls ("Walls damaged: N broken, N cracked", warning, or danger during

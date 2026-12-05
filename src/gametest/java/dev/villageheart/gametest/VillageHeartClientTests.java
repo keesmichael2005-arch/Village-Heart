@@ -85,6 +85,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			GuideClientTests.tasksAndRecipe(context);
 			return;
 		}
+		if ("heart_remote".equals(System.getProperty("villageheart.l4.only"))) {
+			HeartRemoteClientTests.heartFromAfar(context);
+			return;
+		}
 		if ("art".equals(System.getProperty("villageheart.l4.only"))) {
 			placedHeart(context);
 			MarkerClientTests.markerWall(context);
@@ -110,6 +114,7 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		CookClientTests.cookAtSmoker(context);
 		CookClientTests.villagersTabNeedsFuel(context);
 		HeartScreenClientTests.heartTabs(context);
+		HeartRemoteClientTests.heartFromAfar(context);
 		GuideClientTests.tasksAndRecipe(context);
 		TreasuryClientTests.overviewStrike(context);
 		BuildClientTests.builderFlow(context);

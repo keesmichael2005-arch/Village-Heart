@@ -28,6 +28,8 @@ If the chunks around the Heart are unloaded, the village pauses, the same way Mi
 
 Right-click the Heart to open its screen. Sneaking with an item in your hand does not open it. Right-click with emeralds in your main hand to deposit that stack, if your rank allows it.
 
+Press J anywhere, even in the Nether, to open the same screen. Rebind it in Controls under "Village Heart".
+
 ## Ranks
 
 Several players can run the one village. A new player is a Visitor.
@@ -529,7 +531,7 @@ These are blueprints, in the builder section, with their costs. How they behave:
 
 ## The Heart screen
 
-Right-click the claimed Heart.
+Right-click the claimed Heart, or press J from anywhere, in any dimension. Everything on the screen works from far away: hire, fire, ranks, shifts, reserves, and emeralds in and out. Walking away does not close it. Far from home, villagers in unloaded chunks are not in the hire list, while your workers still show. With no village, J says "You have no village yet."
 
 - **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
