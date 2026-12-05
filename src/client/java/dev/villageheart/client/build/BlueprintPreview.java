@@ -1,5 +1,6 @@
 package dev.villageheart.client.build;
 
+import dev.villageheart.build.BlueprintItem;
 import dev.villageheart.build.BlueprintSite;
 import dev.villageheart.build.ModComponents;
 import dev.villageheart.core.blueprint.Blueprint;
@@ -51,13 +52,16 @@ public final class BlueprintPreview {
 			lastCount = 0;
 			return;
 		}
-		Blueprint unit = Blueprints.byId(id).orElse(null);
+		Blueprint unit = BlueprintItem.blueprintOf(held).orElse(null);
+		if (unit == null) unit = Blueprints.byId(id).orElse(null);
 		if (unit == null) return;
 		if (unit.mode() == PlacementMode.LINE && site.length() == 0) {
 			startColumn(mc, site);
 			return;
 		}
-		Blueprint bp = Blueprints.resolve(id, new BlueprintParams(site.length())).orElse(null);
+		Blueprint bp = unit.mode() == PlacementMode.LINE
+				? Blueprints.resolve(id, new BlueprintParams(site.length())).orElse(null)
+				: unit;
 		if (bp == null) return;
 		Placement pl = new Placement(new Pos(site.ground().getX(), site.ground().getY(), site.ground().getZ()), site.rotationEnum());
 		Pos min = pl.min(bp), max = pl.max(bp);

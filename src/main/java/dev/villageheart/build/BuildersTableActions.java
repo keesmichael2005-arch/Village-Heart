@@ -4,7 +4,7 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.Blueprints;
+import dev.villageheart.core.blueprint.PlayerBlueprintCapture;
 import dev.villageheart.core.blueprint.TableTexts;
 import dev.villageheart.core.heart.Permission;
 import dev.villageheart.core.heart.Permissions;
@@ -58,7 +58,7 @@ public final class BuildersTableActions {
 			reply(player, containerId, false, "no_permission", List.of());
 			return;
 		}
-		Optional<Blueprint> bp = Blueprints.byId(blueprintId);
+		Optional<Blueprint> bp = PlayerBlueprintCapture.resolve(blueprintId, village.get().playerPlans());
 		if (bp.isEmpty()) {
 			reply(player, containerId, false, "unknown", List.of());
 			return;
@@ -73,7 +73,7 @@ public final class BuildersTableActions {
 			return;
 		}
 		LAST_TAKE.put(player.getUUID(), now);
-		ItemStack stack = BlueprintItem.of(bp.get());
+		ItemStack stack = BlueprintItem.of(bp.get(), village.get().playerPlans());
 		if (!player.getInventory().add(stack)) player.drop(stack, false);
 		player.inventoryMenu.broadcastChanges(); // the open table menu has no inventory slots: tell the client now
 		reply(player, containerId, true, "taken", List.of(bp.get().name()));
@@ -103,5 +103,81 @@ public final class BuildersTableActions {
 		}
 		reply(player, containerId, true, "cancelled", List.of());
 		menu.markDirty();
+	}
+
+	public static void sandbox(ServerPlayer player, int containerId, String action, String arg) {
+		var server = player.level().getServer();
+		long now = server.getTickCount();
+		if (!HeartActions.RATE.tryAcquire(player.getUUID(), now)) {
+			reply(player, containerId, false, "too_fast", List.of());
+			return;
+		}
+		BuildersTableMenu menu = menu(player, containerId);
+		Optional<VillageState> village = VillageClaims.current(server);
+		if (menu == null || village.isEmpty()) {
+			reply(player, containerId, false, "stale", List.of());
+			return;
+		}
+		if (!Permissions.allows(village.get().rankOf(player.getUUID()), Permission.START_BLUEPRINT)) {
+			reply(player, containerId, false, "no_sandbox", List.of());
+			return;
+		}
+		var level = Sandbox.level(server);
+		switch (action) {
+			case "enter" -> {
+				player.closeContainer();
+				Sandbox.enter(player);
+				reply(player, containerId, true, "entered", List.of());
+			}
+			case "exit" -> {
+				player.closeContainer();
+				Sandbox.leave(player);
+				reply(player, containerId, true, "left", List.of());
+			}
+			case "reset" -> {
+				if (level != null) Sandbox.clearPlot(level);
+				reply(player, containerId, true, "reset_done", List.of());
+			}
+			case "save" -> {
+				if (level == null) {
+					reply(player, containerId, false, "stale", List.of());
+					return;
+				}
+				var result = PlayerBlueprintCapture.save(village.get().playerPlans(), arg, Sandbox.capture(level));
+				VillageClaims.data(server).update(v -> v.withPlayerPlans(result.plans()));
+				if (result.ok()) Sandbox.clearPlot(level);
+				reply(player, containerId, result.ok(), result.ok() ? "saved" : saveFail(result.message()),
+						result.ok() ? List.of(arg == null ? "" : arg.strip()) : List.of());
+				menu.markDirty();
+			}
+			case "edit" -> {
+				var plan = PlayerBlueprintCapture.byId(village.get().playerPlans(), arg);
+				if (plan.isEmpty() || level == null) {
+					reply(player, containerId, false, "unknown", List.of());
+					return;
+				}
+				if (!Sandbox.isSandbox(player.level())) {
+					player.closeContainer();
+					Sandbox.enter(player);
+					level = Sandbox.level(server);
+				}
+				if (level != null) Sandbox.stamp(level, plan.get());
+				reply(player, containerId, true, "edited", List.of(plan.get().name()));
+			}
+			case "delete" -> {
+				var plan = PlayerBlueprintCapture.byId(village.get().playerPlans(), arg);
+				VillageClaims.data(server).update(v -> v.withPlayerPlans(PlayerBlueprintCapture.delete(v.playerPlans(), arg)));
+				if (level != null) Sandbox.clearPlot(level);
+				reply(player, containerId, true, "deleted", List.of(plan.map(p -> p.name()).orElse(arg)));
+				menu.markDirty();
+			}
+			default -> reply(player, containerId, false, "stale", List.of());
+		}
+	}
+
+	private static String saveFail(String message) {
+		if (message.contains("full")) return "full";
+		if (message.contains("Nothing")) return "empty_plan";
+		return "need_name";
 	}
 }

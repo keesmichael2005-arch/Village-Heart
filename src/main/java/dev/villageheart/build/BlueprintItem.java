@@ -3,6 +3,7 @@ package dev.villageheart.build;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.BuildTexts;
 import dev.villageheart.core.blueprint.Blueprints;
+import dev.villageheart.core.blueprint.PlayerBlueprintCapture;
 import dev.villageheart.core.blueprint.LampLight;
 import dev.villageheart.core.blueprint.MaterialList;
 import dev.villageheart.core.blueprint.PlacementMode;
@@ -32,12 +33,27 @@ public final class BlueprintItem extends Item {
 	public BlueprintItem(Properties properties) { super(properties); }
 
 	public static ItemStack of(Blueprint bp) {
+		return of(bp, java.util.List.of());
+	}
+
+	public static ItemStack of(Blueprint bp, java.util.List<dev.villageheart.core.blueprint.PlayerPlan> plans) {
 		ItemStack stack = new ItemStack(ModItems.BLUEPRINT);
 		stack.set(ModComponents.BLUEPRINT, bp.id());
+		dev.villageheart.core.blueprint.PlayerPlan plan = PlayerBlueprintCapture.byId(plans, bp.id())
+				.orElseGet(() -> PlayerBlueprintCapture.fromBlueprint(bp));
+		stack.set(ModComponents.BLUEPRINT_SPEC, PlayerBlueprintCapture.encode(plan));
 		return stack;
 	}
 
 	public static Optional<Blueprint> blueprintOf(ItemStack stack) {
+		String spec = stack.get(ModComponents.BLUEPRINT_SPEC);
+		if (spec != null && !spec.isBlank()) {
+			try {
+				return Optional.of(PlayerBlueprintCapture.toBlueprint(PlayerBlueprintCapture.decode(spec)));
+			} catch (RuntimeException ignored) {
+				// fall through to a hidden fixture so an old stock job can finish
+			}
+		}
 		String id = stack.get(ModComponents.BLUEPRINT);
 		return id == null ? Optional.empty() : Blueprints.byId(id);
 	}

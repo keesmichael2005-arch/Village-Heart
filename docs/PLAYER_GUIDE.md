@@ -386,15 +386,19 @@ Each sale is 2 XP. Unemployed villagers keep their vanilla trades. The Stockpile
 
 ## The builder and blueprints
 
-At Village tier, craft a **Blueprint Book** from a book and two paper. It holds every plan. Use it to open the book. Buildings, Production, and Defence are on the left. The plans are tiles. Hover a tile to see its size and materials. Click one and the book closes with that plan armed.
+At Village tier, craft a **Blueprint Book** from a book and two paper. A new village starts with an empty book. You draw the plans.
 
-Using the armed book on the ground shows the footprint as particles: green if that site is allowed, red if it is not. The door faces you. Sneak-use rotates the plan by a quarter turn. Use it again inside the green outline to confirm. The book stays in your hand, so you can place the next plan straight away. Storage does not have to hold the blocks yet. The builder starts the site and pauses until the blocks arrive.
+The **Builder's Table** (Owner and Steward) has **Enter sandbox**. That opens a shared creative world: fly, any placeable block, no mobs, a 32×32 grass floor, 50 blocks tall, with barriers around it. Everyone in the village shares the same sandbox. **Save** asks for a name (up to 100 plans). **Edit** loads a saved plan back onto the grass. **Reset** or **Delete** clears the sandbox. **Leave sandbox** brings you back. If you log out in the sandbox, you return there.
+
+Unchanged grass is not in the plan. A grass cell you replace is. Air, item frames, and other non-blocks are not. Chests save empty. Walls are stamps you place next to each other; they do not stretch, and they are not village walls for sieges, lamp patrols, or builder wall-repair.
+
+Use the book (or Take at the table) to arm a plan. The hologram of the real blocks follows your look until you click to lock it. Arrow keys nudge one block (up = away from you, down = toward you, left/right sideways). Sneak-use rotates. A second click confirms. An invalid site stays visible and cannot confirm. The builder copies only those blocks. After it finishes, you still place markers yourself.
 
 Press **V** to show or hide the outlines of plans that are placed and not finished. The outline is blue. The Buildings tab lists eight of them; the outlines show the rest, up to 256 at once.
 
-The Builder's Table, in a valid Builder's Hut, still lists the builds and can cancel one. Anyone in the claim may open it. Cancel needs Steward or Owner. Taking a blueprint from the table still gives a single-use Blueprint item. The book is the one that stays.
+Anyone in the claim may open the table and read it. Cancel, sandbox, and Take need Steward or Owner. Taking a blueprint from the table still gives a single-use Blueprint item. The book is the one that stays.
 
-Wall Segment and Gate are a line, not a footprint. The first click sets the start (clicking grass or snow uses the block below). The second click sets the end. The line has to run straight along x or z, level with the start's ground, and be at most **32 blocks** including both ends. A gate is at least **5 blocks**. A diagonal, a line that is too long, or a gate that is too short keeps the start, so the next click is another try at the end. A good line is shown in green or red dust. Click the shown line to confirm. Any other click picks a new end. Sneak-click clears the start.
+Walls you draw in the sandbox are footprints, not stretch-to-length lines.
 
 The site check refuses a plan that fails any of these, and the particles go red:
 
@@ -412,23 +416,9 @@ Natural ground, which the builder may clear, is dirt, stone, sand, snow, plants,
 
 Dirt, stone, or sand you placed in the open, outside any marked room, can be cleared, because it looks like terrain. The same is true of a pumpkin or melon patch. Mark a room you want kept, or do not confirm a site on top of it. Drops from what is cleared go to Storage.
 
-The builder reserves every material for the build in Storage, fetches about a stack at a time, clears the top layer first, and places from the bottom, working from the ring around the site rather than from inside it. Pace is **one block per 3.5 seconds** at level 1, faster with level and with needs met. Torches, then water, then the marker go in last, so a finished house is complete the first time it is checked. If something is short, the build pauses and the Buildings tab names it, for example "Needs 12 more planks". It resumes on its own after the planks arrive. Cancelling keeps the blocks already placed. A blueprint taken from the table was used up when the site was confirmed. The Blueprint Book is not used up. Firing the builder sends what they are carrying back to Storage.
+The builder reserves every material for the build in Storage, fetches about a stack at a time, clears the touched cells (top first), and places from the bottom, working from the ring around the site rather than from inside it. Pace is **one block per 3.5 seconds** at level 1, faster with level and with needs met. Air inside a hollow plan is not cleared: put a floor in the sandbox if you want the grass gone. If something is short, the build pauses and the Buildings tab names it, for example "Needs 12 more planks". It resumes on its own after the planks arrive. Cancelling keeps the blocks already placed. A blueprint taken from the table was used up when the site was confirmed. The Blueprint Book is not used up. Firing the builder sends what they are carrying back to Storage.
 
-| Blueprint | Tier | What you get |
-|---|---|---|
-| Small House | Village | A 5×5 floor inside the walls (the shell is 7×7). 49 cobblestone, 119 planks, a door, a bed, a torch, and the House marker. 172 placements. It can turn green as a House when it finishes. |
-| Storage Shed | Village | The same shell, with two chests and the Storage marker. |
-| Farm Plot | Village | 11×11. 80 farmland around one water source, 39 fences, and a fence gate. The water is placed from a bucket, and the bucket comes back. The farmland is already moist. |
-| Farmhouse, Lumber Camp, Kitchen, Builder's Hut, Mine, Hunting Lodge, Market | Village | A plains cottage: log corners, cobblestone, glass panes, and a stair roof, with that job's block and a chest already inside. A finished one can turn green as that building. |
-| Hunting Grove | Village | Oak trunks and a leaf canopy, with the hunting flag. The flag can sit up to 128 blocks from the Heart, and not inside a house. |
-| Barracks | Village | A wider plains cottage, plus a fenced yard on the east side: two targets, and the Training Yard marker on the cottage wall. |
-| Smithy | Town | A slightly wider plains cottage, with a blast furnace, an anvil, and a chest. |
-| Wall Segment | Village | Cobblestone, 3 high, any straight length up to 32. 3 cobblestone per block of length. A wall of 20 is 60 cobblestone. |
-| Gate | Village | The same wall with a centred opening 3 wide: fence gates on the bottom, air above them, a cobblestone lintel. 3 cobblestone per block, minus 6, plus 3 fence gates. You can walk through when a gate is open. A closed gate is too tall to jump. |
-| Lamp Post | Village | 2 fences and a lantern on top. Stops monster spawns nearby. Details under gates and lamps. |
-| Watchtower | Town | A 3×3 cobblestone shaft, 5 high, with a ladder, a 2-high entrance, and a 5×5 plank platform with a fence rail. 38 cobblestone, 24 planks, 16 fences, 6 ladders. A guard patrol point. |
-
-Walls and gates are level. The line sits at the start's ground height. Higher natural ground inside that box is cleared. Lower ground is refused ("No ground under …"). A slope is several segments. A dirt path or farmland counts as ground. Short grass and a snow layer do not. Defences may touch — wall to wall, a corner, a lamp beside a wall — and they may not overlap.
+There is no stock Small House, Storage Shed, farm plot, wall, gate, lamp, or watchtower in the book. You build those shapes in the sandbox if you want them.
 
 ## Guards
 
@@ -538,7 +528,7 @@ Right-click the claimed Heart, or press J from anywhere, in any dimension. Every
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
 - **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings.
 - **Ranks.** Owner only. Others see the tab greyed out ("Only the Owner can manage ranks").
-- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (ten blocks of cobble or similar). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. The Barracks plan builds that yard on the side of the barracks: two targets inside a fence.
+- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (ten blocks of cobble or similar). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 
 A Visitor receives the Overview and the Guide.
 

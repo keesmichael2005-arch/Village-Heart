@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -171,6 +172,21 @@ public final class BlueprintUse {
 		stack.set(ModComponents.BLUEPRINT_SITE, new BlueprintSite(ground.immutable(), rotation.ordinal(), problem == null, reason));
 		player.displayClientMessage(problem == null ? Component.translatable("build.villageheart.msg.site_ok")
 				: Component.translatableWithFallback(problem.key(), problem.fallback(), problem.args().toArray()), true);
+	}
+
+	public static void nudge(ServerPlayer player, InteractionHand hand, BlockPos ground) {
+		ItemStack stack = player.getItemInHand(hand);
+		Optional<Blueprint> found = BlueprintItem.blueprintOf(stack);
+		if (found.isEmpty()) return;
+		if (!(player.level() instanceof ServerLevel level)) return;
+		Optional<VillageState> village = VillageClaims.current(level.getServer());
+		if (village.isEmpty()) return;
+		Blueprint bp = found.get();
+		if (bp.mode() == PlacementMode.LINE) return;
+		BlueprintSite pending = stack.get(ModComponents.BLUEPRINT_SITE);
+		Rotation4 rot = pending == null ? Rotation4.turning(bp.front(), Dir.valueOf(player.getDirection().getOpposite().name()))
+				: pending.rotationEnum();
+		show(player, level, village.get(), stack, bp, ground, rot, village.get().rankOf(player.getUUID()));
 	}
 
 	private static void confirm(ServerPlayer player, ServerLevel level, VillageState village, ItemStack stack, Blueprint bp, BlueprintSite site,

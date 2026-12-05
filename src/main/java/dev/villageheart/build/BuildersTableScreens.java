@@ -21,7 +21,8 @@ public final class BuildersTableScreens {
 
 	public static void open(ServerPlayer player, ServerLevel level, BlockPos table) {
 		Optional<VillageState> village = VillageClaims.current(level.getServer());
-		if (village.isEmpty() || !ClaimGeometry.inClaim(village.get().heart(), VillageClaims.locate(level, table))) {
+		boolean sandbox = Sandbox.isSandbox(level);
+		if (village.isEmpty() || (!sandbox && !ClaimGeometry.inClaim(village.get().heart(), VillageClaims.locate(level, table)))) {
 			player.sendSystemMessage(Component.translatable("build.villageheart.msg.not_in_village"));
 			return;
 		}

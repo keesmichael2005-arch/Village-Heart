@@ -3,9 +3,8 @@ package dev.villageheart.client.build;
 import dev.villageheart.client.art.ModTextures;
 import dev.villageheart.build.BuildersTableMenu;
 import dev.villageheart.build.net.CancelBuildPayload;
+import dev.villageheart.build.net.SandboxActionPayload;
 import dev.villageheart.build.net.TakeBlueprintPayload;
-import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BuildStatus;
 import dev.villageheart.core.blueprint.PlacementMode;
 import dev.villageheart.core.blueprint.TableSnapshot;
@@ -60,6 +59,13 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 	private int seenVersion = -1;
 	private Button take;
 	private Button done;
+	private Button enter;
+	private Button save;
+	private Button edit;
+	private Button reset;
+	private Button exit;
+	private Button delete;
+	private net.minecraft.client.gui.components.EditBox nameBox;
 	private Component status;
 	private int statusColor;
 	private int statusTicks;
@@ -105,20 +111,61 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 		TableBlueprint b = selectedBlueprint();
 		if (b == null) return t("select");
 		if (!mayStart()) return t("no_permission");
-		if (b.locked()) return t("locked", Blueprints.byId(b.id()).map(bp -> bp.tier().displayName()).orElse(dev.villageheart.core.Tier.VILLAGE.displayName()));
+		if (b.locked()) return t("locked", snap().tier().displayName());
 		return null;
 	}
 
 	@Override
 	protected void init() {
-		done = Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(width - MARGIN - 100, height - FOOTER_H + 6, 100, 20).build();
+		done = Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(width - MARGIN - 50, 2, 50, 18).build();
 		addRenderableWidget(done);
 		take = Button.builder(t("take"), b -> {
 			TableBlueprint bp = selectedBlueprint();
 			if (bp != null && takeProblem() == null) ClientPlayNetworking.send(new TakeBlueprintPayload(menu.containerId, bp.id()));
 		}).bounds(rightX(), TOP + 100, 130, 20).build();
 		addRenderableWidget(take);
+		nameBox = new net.minecraft.client.gui.components.EditBox(font, MARGIN, height - FOOTER_H + 6, 70, 16, t("name"));
+		nameBox.setMaxLength(32);
+		nameBox.setHint(t("name"));
+		addRenderableWidget(nameBox);
+		int bx = MARGIN + 74;
+		enter = Button.builder(t("enter"), b -> ClientPlayNetworking.send(new SandboxActionPayload(menu.containerId, "enter", "")))
+				.bounds(bx, height - FOOTER_H + 4, 56, 18).build();
+		save = Button.builder(t("save"), b -> ClientPlayNetworking.send(new SandboxActionPayload(menu.containerId, "save", nameBox.getValue())))
+				.bounds(bx + 58, height - FOOTER_H + 4, 44, 18).build();
+		edit = Button.builder(t("edit"), b -> {
+			TableBlueprint bp = selectedBlueprint();
+			if (bp != null) ClientPlayNetworking.send(new SandboxActionPayload(menu.containerId, "edit", bp.id()));
+		}).bounds(bx + 104, height - FOOTER_H + 4, 40, 18).build();
+		reset = Button.builder(t("reset"), b -> ClientPlayNetworking.send(new SandboxActionPayload(menu.containerId, "reset", "")))
+				.bounds(bx + 146, height - FOOTER_H + 4, 44, 18).build();
+		delete = Button.builder(t("delete"), b -> {
+			TableBlueprint bp = selectedBlueprint();
+			if (bp != null) ClientPlayNetworking.send(new SandboxActionPayload(menu.containerId, "delete", bp.id()));
+		}).bounds(bx + 192, height - FOOTER_H + 4, 48, 18).build();
+		exit = Button.builder(t("exit"), b -> ClientPlayNetworking.send(new SandboxActionPayload(menu.containerId, "exit", "")))
+				.bounds(bx + 242, height - FOOTER_H + 4, 70, 18).build();
+		addRenderableWidget(enter);
+		addRenderableWidget(save);
+		addRenderableWidget(edit);
+		addRenderableWidget(reset);
+		addRenderableWidget(delete);
+		addRenderableWidget(exit);
 		refreshTake();
+		refreshSandbox();
+	}
+
+	private void refreshSandbox() {
+		if (enter == null) return;
+		boolean sandbox = snap().inSandbox();
+		boolean start = mayStart();
+		enter.visible = !sandbox && start;
+		exit.visible = sandbox && start;
+		save.visible = start;
+		edit.visible = start;
+		reset.visible = start;
+		delete.visible = start;
+		nameBox.visible = start;
 	}
 
 	private int rightX() { return MARGIN + LIST_W + 8; }
@@ -140,6 +187,7 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 			scroll = Math.max(0, Math.min(scroll, maxScroll()));
 		}
 		refreshTake();
+		refreshSandbox();
 	}
 
 	public void showResult(HeartActionResultPayload p) {
@@ -271,10 +319,8 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 			boolean hover = mx >= MARGIN && mx < MARGIN + LIST_W && my >= y && my < y + ROW_H - 1;
 			if (i == selected) g.fill(MARGIN, y, MARGIN + LIST_W, y + ROW_H - 1, 0x66FFFFFF);
 			else if (hover) g.fill(MARGIN, y, MARGIN + LIST_W, y + ROW_H - 1, 0x33FFFFFF);
-			String name = Component.translatableWithFallback("build.villageheart.blueprint." + b.id(), b.id()).getString();
-			Blueprint bp = Blueprints.byId(b.id()).orElse(null);
-			String info = b.locked() ? (bp == null ? "" : bp.tier().displayName()) : bp != null && bp.mode() == PlacementMode.LINE ? t("line_tag").getString()
-					: b.width() + "x" + b.depth() + "x" + b.height();
+			String name = b.name();
+			String info = b.locked() ? snap().tier().displayName() : b.width() + "x" + b.depth() + "x" + b.height();
 			int iw = font.width(info);
 			ModTextures.blit(g, b.locked() ? ModTextures.TABLE_LOCKED : ModTextures.TABLE_BLUEPRINT, MARGIN + 2, y + 4, 8);
 			line(g, name, MARGIN + 12, y + 4, LIST_W - 20 - iw, b.locked() ? DARK_GREY : WHITE);
@@ -286,14 +332,13 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 		TableBlueprint sel = selectedBlueprint();
 		int rx = rightX(), rw = width - rx - MARGIN;
 		if (sel != null) {
-			String name = Component.translatableWithFallback("build.villageheart.blueprint." + sel.id(), sel.id()).getString();
+			String name = sel.name();
 			line(g, name, rx, TOP, rw, WHITE);
-			Blueprint selBp = Blueprints.byId(sel.id()).orElse(null);
-			boolean isLine = selBp != null && selBp.mode() == PlacementMode.LINE;
-			if (sel.locked() && selBp != null) {
-				line(g, t("locked", selBp.tier().displayName()).getString(), rx, TOP + 12, rw, RED);
+			boolean isLine = false;
+			if (sel.locked()) {
+				line(g, t("locked", snap().tier().displayName()).getString(), rx, TOP + 12, rw, RED);
 			} else {
-				line(g, isLine ? t("line_hint").getString() : t("size", sel.width(), sel.depth(), sel.height()).getString(), rx, TOP + 12, rw, GREY);
+				line(g, t("size", sel.width(), sel.depth(), sel.height()).getString(), rx, TOP + 12, rw, GREY);
 			}
 			ModTextures.blit(g, ModTextures.TABLE_MATERIALS, rx, TOP + 26, 8);
 			line(g, t(!isLine ? "materials" : sel.id().equals("gate") ? "materials_gate" : "materials_wall").getString(), rx + 10, TOP + 28, rw - 10, GREY);
@@ -324,7 +369,7 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 			int y = by + 12 + i * BUILD_H - scroll;
 			i++;
 			if (y + BUILD_H < by + 10 || y > buildsBottom() + 2) continue;
-			String bpName = Component.translatableWithFallback("build.villageheart.blueprint." + b.row().blueprintId(), b.row().blueprintId()).getString();
+			String bpName = b.row().blueprintId();
 			int w = line(g, bpName + " (" + b.row().x() + ", " + b.row().y() + ", " + b.row().z() + ")", MARGIN + 4, y + 2, 170, WHITE);
 			Component statusLine = b.row().missing().isEmpty() || b.row().state() != BuildStatus.NEEDS_MATERIALS ? text(b.row().status()) : text(b.row().missing().get(0));
 			int color = switch (b.row().state()) {

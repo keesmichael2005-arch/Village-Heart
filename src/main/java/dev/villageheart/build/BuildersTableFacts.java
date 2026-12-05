@@ -3,7 +3,7 @@ package dev.villageheart.build;
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.Blueprints;
+import dev.villageheart.core.blueprint.BlueprintCatalog;
 import dev.villageheart.core.blueprint.TableSnapshot;
 import dev.villageheart.core.blueprint.TableSnapshot.TableBlueprint;
 import dev.villageheart.core.blueprint.TableSnapshot.TableBuild;
@@ -33,7 +33,8 @@ public final class BuildersTableFacts {
 		var reservations = Stockpiles.reservations(server);
 		StockSnapshot<StackKey> stock = Stockpiles.snapshot(server);
 		List<TableBlueprint> bps = new ArrayList<>();
-		for (Blueprint bp : Blueprints.all()) {
+		for (Blueprint bp : BlueprintCatalog.visible(v.playerPlans())) {
+			if (bps.size() >= TableSnapshot.MAX_BLUEPRINTS) break;
 			List<TableMaterial> mats = new ArrayList<>();
 			for (var l : bp.materials().lines()) {
 				long have = 0;
@@ -42,7 +43,7 @@ public final class BuildersTableFacts {
 				}
 				mats.add(new TableMaterial(l.material().name(), l.count(), have));
 			}
-			bps.add(new TableBlueprint(bp.id(), v.tier().compareTo(bp.tier()) < 0, bp.width(), bp.height(), bp.depth(), mats));
+			bps.add(new TableBlueprint(bp.id(), bp.name(), v.tier().compareTo(bp.tier()) < 0, bp.width(), bp.height(), bp.depth(), mats));
 		}
 		List<TableBuild> builds = new ArrayList<>();
 		for (BuildSystem.BuildView b : BuildSystem.views(server)) {
@@ -51,7 +52,7 @@ public final class BuildersTableFacts {
 					b.status(), b.placed(), b.total(), b.line(), b.missing().subList(0, Math.min(2, b.missing().size())),
 					HeartLimits.cut(b.builderName(), HeartLimits.MAX_NAME))));
 		}
-		return Optional.of(new TableSnapshot(rank, v.tier(), bps, builds));
+		return Optional.of(new TableSnapshot(rank, v.tier(), bps, builds, Sandbox.isSandbox(player.level())));
 	}
 
 	/** The id of a build row's job, for the cancel button (a UUID of the snapshot's list). */

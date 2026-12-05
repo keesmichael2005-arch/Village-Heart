@@ -128,6 +128,15 @@ public final class Blueprints {
 		return Optional.empty();
 	}
 
+	/** Stock plans stay as hidden fixtures for tests and in-progress jobs; players cannot start a new one. */
+	public static boolean fixture(String id) { return byId(id).isPresent(); }
+
+	public static Optional<Blueprint> resolve(String id, BlueprintParams params, List<PlayerPlan> villagePlans) {
+		Optional<Blueprint> player = PlayerBlueprintCapture.resolve(id, villagePlans);
+		if (player.isPresent()) return player;
+		return resolve(id, params);
+	}
+
 	/**
 	 * The blueprint for an id and its parameters. FOOTPRINT blueprints are fixed (the params are ignored); a LINE blueprint is generated
 	 * for {@code params.length()} and is empty when the length is out of range (a saved build with such a length is dropped by the codec).

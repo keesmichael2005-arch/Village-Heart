@@ -140,7 +140,7 @@ public final class GuideSystem implements VillageSystem {
 		boolean wagesPaid = payroll.isPresent() && !jobs.isEmpty() && payroll.get().unpaid().isEmpty() && !payroll.get().paidToday().isEmpty();
 		int bill = WageRules.bill(levels);
 		int shortfall = Math.max(0, bill - village.treasury());
-		boolean smallHouse = false;
+		boolean smallHouse = !village.playerPlans().isEmpty();
 		for (BuildJob job : village.builds()) if ("small_house".equals(job.blueprintId())) smallHouse = true;
 		boolean stocked = progress.has(GuideTask.HOUSE_MATERIALS.id()) || smallHouse
 				|| (village.tier().ordinal() >= Tier.VILLAGE.ordinal() && stockCovers(server));

@@ -114,7 +114,7 @@ public final class BuilderJob {
 			idle(level, v, data, ws, now);
 			return;
 		}
-		Blueprint bp = BuildJobs.blueprint(job);
+		Blueprint bp = BuildJobs.blueprint(server, job);
 		List<Step> steps = BuildJobs.steps(server, job);
 		boolean fetching = ws.action.type() == Type.FETCH && ws.fetchTarget != null; // a fetch is carried out, not re-planned on the way
 		if (ws.needsPlan || (now >= ws.nextPlanAt && !fetching)) {

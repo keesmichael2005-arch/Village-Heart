@@ -146,11 +146,11 @@ public final class SiteRules {
 		}
 		// 5. Any number of sites may be placed. The builder finishes them as the blocks arrive. activeBuilds is kept on the facts
 		// for callers that still pass it; it does not refuse a site. TOO_MANY stays in the enum so old text keys still resolve.
-		// 6 loaded
-		for (int y = min.y(); y <= max.y(); y++) for (int z = min.z(); z <= max.z(); z++) for (int x = min.x(); x <= max.x(); x++) {
-			if (f.view().cell(new Pos(x, y, z)) == SiteCell.UNLOADED) return Optional.of(problem(Code.NOT_LOADED, "Part of the site is not loaded", new Pos(x, y, z)));
-		}
 		List<Pos> cells = touched(bp, p);
+		// 6 loaded: only the cells the builder will touch (a hollow player plan does not load its interior)
+		for (Pos c : cells) {
+			if (f.view().cell(c) == SiteCell.UNLOADED) return Optional.of(problem(Code.NOT_LOADED, "Part of the site is not loaded", c));
+		}
 		// 7 registered buildings
 		for (Pos c : cells) {
 			for (Protected area : f.protectedAreas()) {

@@ -1,6 +1,7 @@
 package dev.villageheart.client.build;
 
 import dev.villageheart.client.art.ModTextures;
+import dev.villageheart.build.net.RequestPlayerPlansPayload;
 import dev.villageheart.build.net.SelectBookBlueprintPayload;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.BlueprintCatalog;
@@ -69,7 +70,13 @@ public class BlueprintBookScreen extends Screen {
 		return Component.translatableWithFallback(BookTexts.key(suffix), BookTexts.english(suffix), args);
 	}
 
-	private List<Blueprint> plans() { return BlueprintCatalog.in(group); }
+	@Override
+	protected void init() {
+		super.init();
+		ClientPlayNetworking.send(new RequestPlayerPlansPayload());
+	}
+
+	private List<Blueprint> plans() { return BlueprintCatalog.in(group, ClientPlayerPlans.all()); }
 
 	private int gridX() { return MARGIN + GROUP_W + 8; }
 
@@ -184,7 +191,7 @@ public class BlueprintBookScreen extends Screen {
 			if (on) g.fill(MARGIN, y, MARGIN + GROUP_W, y + 16, 0x66FFFFFF);
 			else if (over) g.fill(MARGIN, y, MARGIN + GROUP_W, y + 16, 0x33FFFFFF);
 			String label = t(gr.id()).getString();
-			String count = Integer.toString(BlueprintCatalog.in(gr).size());
+			String count = Integer.toString(BlueprintCatalog.in(gr, ClientPlayerPlans.all()).size());
 			line(g, label, MARGIN + 4, y + 4, GROUP_W - 22, on ? WHITE : GREY);
 			g.drawString(font, count, MARGIN + GROUP_W - 4 - font.width(count), y + 4, DARK_GREY);
 		}
@@ -226,6 +233,7 @@ public class BlueprintBookScreen extends Screen {
 				y += 10;
 			}
 		}
+		if (list.isEmpty()) line(g, t("empty").getString(), gridX(), TOP + 8, gridRight() - gridX(), GREY);
 		line(g, t("pick").getString(), MARGIN, height - FOOTER_H + 8, width - 2 * MARGIN, GREY);
 		line(g, t("schematics").getString(), MARGIN, height - FOOTER_H + 18, width - 2 * MARGIN, DARK_GREY);
 	}

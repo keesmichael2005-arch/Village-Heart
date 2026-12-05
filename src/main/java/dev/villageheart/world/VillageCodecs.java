@@ -200,6 +200,45 @@ public final class VillageCodecs {
 		return java.util.List.copyOf(byId.values());
 	}
 
+	private static final Codec<dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock> PLACED_BLOCK = RecordCodecBuilder.create(i -> i.group(
+			Codec.INT.fieldOf("x").forGetter(dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock::x),
+			Codec.INT.fieldOf("y").forGetter(dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock::y),
+			Codec.INT.fieldOf("z").forGetter(dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock::z),
+			Codec.STRING.fieldOf("state").forGetter(dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock::state)
+	).apply(i, dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock::new));
+
+	public static final Codec<dev.villageheart.core.blueprint.PlayerPlan> PLAYER_PLAN = RecordCodecBuilder.create(i -> i.group(
+			Codec.STRING.fieldOf("id").forGetter(dev.villageheart.core.blueprint.PlayerPlan::id),
+			Codec.STRING.fieldOf("name").forGetter(dev.villageheart.core.blueprint.PlayerPlan::name),
+			Codec.INT.optionalFieldOf("base", 0).forGetter(dev.villageheart.core.blueprint.PlayerPlan::base),
+			Codec.INT.fieldOf("width").forGetter(dev.villageheart.core.blueprint.PlayerPlan::width),
+			Codec.INT.fieldOf("height").forGetter(dev.villageheart.core.blueprint.PlayerPlan::height),
+			Codec.INT.fieldOf("depth").forGetter(dev.villageheart.core.blueprint.PlayerPlan::depth),
+			Codec.INT.optionalFieldOf("anchor_x", 0).forGetter(dev.villageheart.core.blueprint.PlayerPlan::anchorX),
+			Codec.INT.optionalFieldOf("anchor_z", 0).forGetter(dev.villageheart.core.blueprint.PlayerPlan::anchorZ),
+			lenientList(PLACED_BLOCK).optionalFieldOf("blocks", java.util.List.of()).forGetter(dev.villageheart.core.blueprint.PlayerPlan::blocks)
+	).apply(i, dev.villageheart.core.blueprint.PlayerPlan::new));
+
+	private static java.util.List<BuildJob> keepKnownBuilds(java.util.List<BuildJob> in,
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> plans) {
+		java.util.List<BuildJob> out = new java.util.ArrayList<>();
+		for (BuildJob b : in) {
+			java.util.Optional<dev.villageheart.core.blueprint.Blueprint> bp =
+					dev.villageheart.core.blueprint.Blueprints.resolve(b.blueprintId(), b.params(), plans);
+			if (bp.isEmpty()) {
+				LOG.warn("Dropped a saved build with unknown blueprint {}", b.blueprintId());
+				continue;
+			}
+			int steps = dev.villageheart.core.blueprint.BuildPlan.of(bp.get(), b.placement()).size();
+			if (b.cursor() > steps) {
+				LOG.warn("Dropped a saved build whose cursor is past the last step");
+				continue;
+			}
+			out.add(b);
+		}
+		return dedupeBuilds(out);
+	}
+
 	/** A recorded defence (M21, M25). Length, opened and seen are omitted when empty so a pre-M25 site still round-trips. */
 	public static final Codec<dev.villageheart.core.defence.DefenceSite> DEFENCE_SITE = RecordCodecBuilder.create(i -> i.group(
 			UUID_STRING.fieldOf("id").forGetter(dev.villageheart.core.defence.DefenceSite::id),
@@ -366,7 +405,8 @@ public final class VillageCodecs {
 			dev.villageheart.core.tier.TierProgress tierProgress,
 			java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
-			dev.villageheart.core.death.DeathLog deaths, ThreatState threats) {}
+			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans) {}
 
 	/** One saved guard shift (M18): the villager, the shift id and whether it is pinned. */
 	public record GuardShiftEntry(UUID villager, dev.villageheart.core.guard.Shift shift, boolean pinned) {}
@@ -452,7 +492,8 @@ public final class VillageCodecs {
 			java.util.List<dev.villageheart.core.defence.DefenceSite> defences, java.util.List<dev.villageheart.core.gear.SelfCraft> selfCrafts,
 			dev.villageheart.core.tier.TierProgress tierProgress, java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
-			dev.villageheart.core.death.DeathLog deaths, ThreatState threats) {}
+			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans) {}
 
 	private static final com.mojang.serialization.MapCodec<RawA> RAW_A = RecordCodecBuilder.mapCodec(i -> i.group(
 			HEART_LOCATION.fieldOf("heart").forGetter(RawA::heart),
@@ -469,7 +510,7 @@ public final class VillageCodecs {
 
 	private static final com.mojang.serialization.MapCodec<RawB> RAW_B = RecordCodecBuilder.mapCodec(i -> i.group(
 			TREE_TASK.listOf().optionalFieldOf("tree_tasks", java.util.List.of()).forGetter(RawB::treeTasks),
-			lenientList(BUILD).optionalFieldOf("builds", java.util.List.of()).forGetter(RawB::builds),
+			lenientList(RAW_BUILD).optionalFieldOf("builds", java.util.List.of()).forGetter(RawB::builds),
 			lenientList(DEFENCE_SITE).optionalFieldOf("defences", java.util.List.of()).forGetter(RawB::defences),
 			lenientList(SELF_CRAFT).optionalFieldOf("self_crafts", java.util.List.of()).forGetter(RawB::selfCrafts),
 			TIER_PROGRESS.lenientOptionalFieldOf("tier_progress", dev.villageheart.core.tier.TierProgress.INITIAL).forGetter(RawB::tierProgress),
@@ -478,7 +519,8 @@ public final class VillageCodecs {
 			lenientList(GOLEM_BUILD).optionalFieldOf("golem_builds", java.util.List.of()).forGetter(RawB::golemBuilds),
 			lenientList(SAVED_SMITH).optionalFieldOf("smith_crafts", java.util.List.of()).forGetter(RawB::smithCrafts),
 			DEATH_LOG.optionalFieldOf("death_log", dev.villageheart.core.death.DeathLog.EMPTY).forGetter(RawB::deaths),
-			ThreatCodecs.lenient(ThreatCodecs.THREATS, "threats", ThreatState.EMPTY).forGetter(RawB::threats)
+			ThreatCodecs.lenient(ThreatCodecs.THREATS, "threats", ThreatState.EMPTY).forGetter(RawB::threats),
+			lenientList(PLAYER_PLAN).optionalFieldOf("player_plans", java.util.List.of()).forGetter(RawB::playerPlans)
 	).apply(i, RawB::new));
 
 	private static final Codec<Raw> RAW = Codec.mapPair(RAW_A, RAW_B).codec().xmap(
@@ -486,11 +528,11 @@ public final class VillageCodecs {
 					pair.getFirst().known(), pair.getFirst().treasury(), pair.getFirst().tier(), pair.getFirst().buildings(), pair.getFirst().workers(),
 					pair.getSecond().treeTasks(), pair.getSecond().builds(), pair.getSecond().defences(), pair.getSecond().selfCrafts(),
 					pair.getSecond().tierProgress(), pair.getSecond().smokerHeat(), pair.getSecond().guardShifts(), pair.getSecond().golemBuilds(), pair.getSecond().smithCrafts(),
-					pair.getSecond().deaths(), pair.getSecond().threats()),
+					pair.getSecond().deaths(), pair.getSecond().threats(), pair.getSecond().playerPlans()),
 			r -> com.mojang.datafixers.util.Pair.of(new RawA(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), r.ranks(), r.known(), r.treasury(), r.tier(),
 					r.buildings(), r.workers()),
 					new RawB(r.treeTasks(), r.builds(), r.defences(), r.selfCrafts(), r.tierProgress(), r.smokerHeat(), r.guardShifts(), r.golemBuilds(), r.smithCrafts(),
-							r.deaths(), r.threats())));
+							r.deaths(), r.threats(), r.playerPlans())));
 
 	public static final Codec<VillageState> VILLAGE_STATE = RAW.flatXmap(r -> {
 		try {
@@ -503,7 +545,8 @@ public final class VillageCodecs {
 			// a map that does not match the records is brought in line once, here
 			var shifts = dev.villageheart.core.guard.ShiftBalancer.rebalance(guards, saved);
 			return DataResult.success(new VillageState(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), m.ranks(), m.known(),
-					r.treasury(), r.tier(), dedupe(r.buildings()), r.workers(), dedupeTasks(r.treeTasks()), dedupeBuilds(r.builds()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats()));
+					r.treasury(), r.tier(), dedupe(r.buildings()), r.workers(), dedupeTasks(r.treeTasks()),
+					keepKnownBuilds(r.builds(), r.playerPlans()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats(), r.playerPlans()));
 		} catch (IllegalArgumentException e) {
 			return DataResult.error(() -> "Invalid village: " + e.getMessage());
 		}
@@ -511,7 +554,7 @@ public final class VillageCodecs {
 			v.treasury(), v.tier(), v.buildings(), v.workers(), v.treeTasks(), v.builds(), v.defences(), v.selfCrafts(), v.tierProgress(), heatList(v.furnaceHeat()),
 			v.guardShifts().entrySet().stream().map(e -> new GuardShiftEntry(e.getKey(), e.getValue().shift(), e.getValue().pinned())).toList(),
 			golemList(v.golemBuilds()), smithList(v.smithCrafts()),
-			v.deaths(), v.threats())));
+			v.deaths(), v.threats(), v.playerPlans())));
 
 	/** A striker and the wage it was charged at dawn (M12). */
 	public static final Codec<dev.villageheart.core.economy.Payee> PAYEE = RecordCodecBuilder.create(i -> i.group(

@@ -11,9 +11,13 @@ import java.util.UUID;
  * Everything one viewer's Builder's Table screen shows (docs/plans/M20.md 3.7): the blueprints with their lock state and material list
  * ("have" is what a new build could still reserve), and the builds in progress. Records and lists only, so {@code equals} is the refresh dedupe.
  */
-public record TableSnapshot(Rank viewerRank, Tier tier, List<TableBlueprint> blueprints, List<TableBuild> builds) {
-	public static final int MAX_BLUEPRINTS = 20;
+public record TableSnapshot(Rank viewerRank, Tier tier, List<TableBlueprint> blueprints, List<TableBuild> builds, boolean inSandbox) {
+	public static final int MAX_BLUEPRINTS = 100;
 	public static final int MAX_MATERIALS = 16;
+
+	public TableSnapshot(Rank viewerRank, Tier tier, List<TableBlueprint> blueprints, List<TableBuild> builds) {
+		this(viewerRank, tier, blueprints, builds, false);
+	}
 
 	public TableSnapshot {
 		Objects.requireNonNull(viewerRank, "viewerRank");
@@ -23,9 +27,14 @@ public record TableSnapshot(Rank viewerRank, Tier tier, List<TableBlueprint> blu
 	}
 
 	/** @param locked the village's tier is below the blueprint's */
-	public record TableBlueprint(String id, boolean locked, int width, int height, int depth, List<TableMaterial> materials) {
+	public record TableBlueprint(String id, String name, boolean locked, int width, int height, int depth, List<TableMaterial> materials) {
+		public TableBlueprint(String id, boolean locked, int width, int height, int depth, List<TableMaterial> materials) {
+			this(id, id, locked, width, height, depth, materials);
+		}
+
 		public TableBlueprint {
 			Objects.requireNonNull(id, "id");
+			Objects.requireNonNull(name, "name");
 			materials = List.copyOf(materials);
 		}
 	}

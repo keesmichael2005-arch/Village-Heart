@@ -69,6 +69,9 @@ public final class SchematicOverlay {
 		for (SchematicSyncPayload.Site site : sites) {
 			if (budget <= 0) break;
 			Blueprint bp = Blueprints.resolve(site.blueprintId(), new BlueprintParams(Math.max(site.length(), 1))).orElse(null);
+			if (bp == null) {
+				for (Blueprint p : ClientPlayerPlans.all()) if (p.id().equals(site.blueprintId())) { bp = p; break; }
+			}
 			if (bp == null) continue;
 			if (bp.mode() == PlacementMode.LINE && site.length() < 1) continue;
 			int rotation = Math.floorMod(site.rotation(), Rotation4.values().length);

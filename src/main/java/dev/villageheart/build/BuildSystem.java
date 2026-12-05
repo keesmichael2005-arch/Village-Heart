@@ -105,7 +105,8 @@ public final class BuildSystem implements VillageSystem {
 		}
 		List<BuildNeed<StackKey, UUID>> needs = new ArrayList<>();
 		for (BuildJob b : builds) {
-			Blueprint bp = BuildJobs.blueprint(b);
+			Blueprint bp = BuildJobs.blueprint(server, b);
+			for (var l : bp.materials().lines()) MATERIALS.putIfAbsent(l.material().id(), l.material());
 			ServerLevel level = Workers.levelOf(server, b.ground());
 			Map<String, Integer> need = new LinkedHashMap<>();
 			for (String m : stepMaterials(server, level, bp, b)) need.merge(m, 1, Integer::sum);
@@ -224,7 +225,7 @@ public final class BuildSystem implements VillageSystem {
 
 	public static BuildView view(MinecraftServer server, BuildJob job) {
 		BuildRuntime rt = BuildRuntime.get(server);
-		Blueprint bp = BuildJobs.blueprint(job);
+		Blueprint bp = BuildJobs.blueprint(server, job);
 		List<Step> steps = BuildJobs.steps(server, job);
 		long now = server.overworld().getGameTime();
 		int percent = BuildPlan.percent(steps, job.cursor());

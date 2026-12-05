@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stock blueprints are gone. Owner and Steward enter a shared creative sandbox from the Builder's Table, save named plans (up to 100) into the Blueprint Book, and place them as a see-through hologram of the real blocks. The builder copies only those blocks. You mark the room yourself afterwards. The Blueprint Book has an item texture.
 - Hired villagers will not path off a drop of two blocks or more, so they stop walking off roofs and dying to fall damage. They walk until they arrive, and prefer a village path or stairs when they are not in a fight. Grass is still allowed. Guards on patrol take the fastest route, with no 40-second walk cap. Fetches, dropped-item pickups, a cook's walk to the crafting table, and a golem's walk to the Smithy no longer abort because the walk took too long. If someone is stuck, Residents and above get a chat line with the block they are standing on, and the villager keeps trying. When a villager dies, Residents and above see their name, job, and the block they died on. The Hamlet Guide asks you to lay a path between buildings after Storage.
 - Right-click a hired villager and the pocket window shows their name in the title.
 - On a server, one player in bed skips the night (or a thunderstorm) for everyone. The rest can stay up.

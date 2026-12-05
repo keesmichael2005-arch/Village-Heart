@@ -44,12 +44,23 @@ public final class BuildJobs {
 	private BuildJobs() {}
 
 	public static Blueprint blueprint(BuildJob job) {
-		return Blueprints.resolve(job.blueprintId(), job.params()).orElseThrow(() -> new IllegalStateException("unknown blueprint " + job.blueprintId()));
+		return blueprint(job, java.util.List.of());
+	}
+
+	public static Blueprint blueprint(MinecraftServer server, BuildJob job) {
+		java.util.List<dev.villageheart.core.blueprint.PlayerPlan> plans =
+				VillageClaims.current(server).map(VillageState::playerPlans).orElse(java.util.List.of());
+		return blueprint(job, plans);
+	}
+
+	public static Blueprint blueprint(BuildJob job, java.util.List<dev.villageheart.core.blueprint.PlayerPlan> plans) {
+		return Blueprints.resolve(job.blueprintId(), job.params(), plans)
+				.orElseThrow(() -> new IllegalStateException("unknown blueprint " + job.blueprintId()));
 	}
 
 	/** The steps of a build (cached while the claim lasts). */
 	public static List<Step> steps(MinecraftServer server, BuildJob job) {
-		return BuildRuntime.get(server).plans.computeIfAbsent(job.id(), id -> BuildPlan.of(blueprint(job), job.placement()));
+		return BuildRuntime.get(server).plans.computeIfAbsent(job.id(), id -> BuildPlan.of(blueprint(server, job), job.placement()));
 	}
 
 	/** The packed cells the plan of a build touches (cached like the steps). */
@@ -134,7 +145,7 @@ public final class BuildJobs {
 		Optional<BuildJob> found = find(server, id);
 		if (found.isEmpty()) return new Advanced(0, false, "no such build");
 		BuildJob job = found.get();
-		Blueprint bp = blueprint(job);
+		Blueprint bp = blueprint(server, job);
 		Placement pl = job.placement();
 		List<Step> steps = steps(server, job);
 		java.util.Set<Long> touched = touched(server, job);
