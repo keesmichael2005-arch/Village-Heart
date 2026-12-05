@@ -1,6 +1,7 @@
 package dev.villageheart.worker.job;
 
 import dev.villageheart.core.Balance;
+import dev.villageheart.core.worker.WorkerStatus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -216,11 +217,12 @@ public final class WalkTo {
 			if (!stallTold) {
 				stallTold = true;
 				dev.villageheart.worker.StuckWalkFeedback.tell(v);
+				WorkerStatuses.set(v.getUUID(), WorkerStatus.SITE_UNREACHABLE);
 			}
 			anchorAt = now;
 			nextPathAt = now;
 			nav.stop();
-			return State.UNREACHABLE;
+			return State.WALKING;
 		}
 		if (TRACE && (now - start) % 40 == 0) {
 			Path cur = nav.getPath();
