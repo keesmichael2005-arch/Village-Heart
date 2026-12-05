@@ -69,6 +69,7 @@ public final class GuideBook {
 			case OPEN_HEART -> s.heartOpen();
 			case HOUSE -> s.valid("house");
 			case STORAGE -> s.valid("storage");
+			case LAY_PATH -> s.pathLaid();
 			case EMERALDS -> s.emeralds();
 			case FIELD -> s.field();
 			case FARMHOUSE -> s.valid("farmhouse");

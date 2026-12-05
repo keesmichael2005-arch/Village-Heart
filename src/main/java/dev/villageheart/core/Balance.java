@@ -109,9 +109,15 @@ public final class Balance {
 	public static final int TREE_INDEX_TTL = 1200;
 	/** A tree the worker could not reach is skipped for this many ticks. */
 	public static final int TREE_BLACKLIST_TICKS = 6000;
-	/** Unreachable: the best distance did not improve by 1 block in this many ticks, or this many ticks in total. */
+	/** Unreachable: the best distance did not improve by 1 block in this many ticks. There is no total walk time cap. */
 	public static final int WALK_STALL_TICKS = 200;
-	public static final int WALK_TOTAL_TICKS = 800;
+	/** Extra pathfinder cost of a grass (non-path) cell when a hired villager prefers village paths. */
+	public static final int PATH_GRASS_COST = 4;
+	/** Estimated path ribbon: at least this long, at most this wide. */
+	public static final int PATH_MIN_LENGTH = 10;
+	public static final int PATH_MAX_WIDTH = 3;
+	/** WalkTo plans at most this far; a farther goal uses a waypoint. */
+	public static final int WALK_RANGE = 48;
 	/** An open Heart screen sends a fresh snapshot at most this often (and only when it changed). */
 	public static final int HEART_REFRESH_TICKS = 20;
 	/** Heart screen actions per player: token bucket capacity and ticks per refilled token. */

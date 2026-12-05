@@ -64,6 +64,7 @@ public final class WorkerSystem implements VillageSystem {
 			}
 		});
 		LevelUpFeedback.register();
+		StuckWalkFeedback.register();
 		dev.villageheart.worker.pocket.PocketScreens.register();
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> WorkXp.clear());
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
