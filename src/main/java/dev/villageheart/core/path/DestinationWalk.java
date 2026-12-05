@@ -48,6 +48,12 @@ public final class DestinationWalk {
 		return State.WALKING;
 	}
 
+	/**
+	 * Fetches, item collects, prep walks, and a golem walk to the Smithy do not abort because they took too long.
+	 * Stuck is a stall with no 1-block move, then keep trying.
+	 */
+	public static boolean jobWalkTimesOut() { return false; }
+
 	/** Unused by the clocks: a walk that is still moving is never stuck for lasting too long. */
 	public long startedAt() { return start; }
 

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Hired villagers walk until they arrive, and prefer a village path or stairs when they are not in a fight. Grass is still allowed. Guards on patrol take the fastest route, with no 40-second walk cap. If someone is stuck, Residents and above get a chat line and the villager keeps trying. The Hamlet Guide asks you to lay a path between buildings after Storage.
+- Hired villagers walk until they arrive, and prefer a village path or stairs when they are not in a fight. Grass is still allowed. Guards on patrol take the fastest route, with no 40-second walk cap. Fetches, dropped-item pickups, a cook's walk to the crafting table, and a golem's walk to the Smithy no longer abort because the walk took too long. If someone is stuck, Residents and above get a chat line and the villager keeps trying. The Hamlet Guide asks you to lay a path between buildings after Storage.
 - On a server, one player in bed skips the night (or a thunderstorm) for everyone. The rest can stay up.
 - A farmer harvests until the field is done or the pocket is full, then empties at Storage and keeps 16 of each seed, carrot, and potato. Composting no longer interrupts a harvest. During work they wait until they have 32 of something to hand in before they walk to Storage, unless every cargo slot is already taken.
 - Press J anywhere, in any dimension, to open the Village Heart screen. It is the same screen as right-clicking the Heart, and everything on it works from far away, emeralds included. Walking away no longer closes the screen. Rebind J in Controls under "Village Heart". Far from home the hire list may be empty, because the screen only sees villagers in loaded chunks. With no village, J says "You have no village yet."

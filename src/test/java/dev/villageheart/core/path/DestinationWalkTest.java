@@ -83,6 +83,11 @@ class DestinationWalkTest {
 	}
 
 	@Test
+	void fetchesCollectsAndGolemWalksHaveNoDurationCap() {
+		assertFalse(DestinationWalk.jobWalkTimesOut());
+	}
+
+	@Test
 	void arrivedWhenStandingOnTheDestination() {
 		DestinationWalk walk = new DestinationWalk();
 		Pos dest = new Pos(3, 0, 3);

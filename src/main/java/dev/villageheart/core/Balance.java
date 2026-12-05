@@ -411,7 +411,7 @@ public final class Balance {
 	public static final int SELF_CRAFT_LAST_FETCH = WORK_END - 300;
 	/** With a smith serving, a MISSING required slot with no order for this many work ticks may be self-crafted. */
 	public static final int SELF_CRAFT_FALLBACK_TICKS = 3000;
-	/** The walk to Storage for a fetch is given up after this many ticks. */
+	/** Reservations of a self-craft fetch are released if the worker has not ticked for this long (unloaded, not a walk cap). */
 	public static final int SELF_FETCH_TIMEOUT = 600;
 	/** A building that stays registered but invalid this many work days refunds its self-crafts. */
 	public static final int SELF_CRAFT_INVALID_REFUND_DAYS = 3;
@@ -470,13 +470,8 @@ public final class Balance {
 	public static final int COOK_WALK_SLACK = 100;
 	/** Estimated ticks per block of straight distance walked (batch planning only). */
 	public static final int COOK_WALK_TICKS_PER_BLOCK = 10;
-	/** A fetch times out after this plus {@link #COOK_FETCH_TICKS_PER_BLOCK} per block of its legs. */
-	public static final int COOK_FETCH_TIMEOUT = 400;
-	public static final int COOK_FETCH_TICKS_PER_BLOCK = 20;
 	/** Most (key, Storage) stops of one fetch. */
 	public static final int COOK_MAX_STOPS = 6;
-	/** A crafting table the cook cannot reach within this many ticks is skipped. */
-	public static final int COOK_PREP_TIMEOUT = 200;
 	/** Fuel kinds in the order they are burnt: charcoal and coal before logs (building wood is protected). */
 	public static final java.util.List<String> COOK_FUEL_ORDER = java.util.List.of("minecraft:charcoal", "minecraft:coal");
 
@@ -538,7 +533,6 @@ public final class Balance {
 	public static final int GOLEM_REPAIR_TICKS = 40;
 	public static final double GOLEM_REPAIR_REACH = 3.0;
 	public static final double GOLEM_WAIT_RADIUS = 1.5;
-	public static final int GOLEM_WALK_TIMEOUT = 1200;
 	public static final int GOLEM_WAIT_TIMEOUT = 1800;
 	public static final int GOLEM_REPAIR_COOLDOWN = 1200;
 
