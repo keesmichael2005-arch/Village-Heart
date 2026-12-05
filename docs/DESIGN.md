@@ -670,7 +670,7 @@ Rules as built (M23):
   has someone near is never removed, and nothing ever moves, pulls or kills a raider to finish a raid.
   The online owner, stewards and residents are the ones who hear a raid.
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
-- Deaths are tracked (cause and day) for the Overview tab and the simulation metrics.
+- Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.
   As built (M25 steps 1 and 4): the village keeps the last 32 (cause, day, whether it was in the claim, and whether
   a raid was on). A hired worker is logged wherever they die. Any other villager is logged only inside the claim.
   A conversion within one tick is the same loss as the death, whichever event arrives first. A witch conversion is

@@ -164,7 +164,7 @@ For every job except the guard:
 | 11000–12000 | Walk home |
 | 12000 onward | Sleep in a bed |
 
-Hired villagers walk until they get there, including a fetch from Storage, walking to a dropped crop or log, the cook walking to the crafting table, and a hurt golem walking to the Smithy. They like a village path (cobble, dirt path, gravel, stone bricks, stairs, or a 10-block ribbon of paving one to three blocks wide) but they will still cut across grass. A guard on patrol takes the shortest way; off duty they use the path like everyone else. If someone is truly stuck, Residents and above see a chat line with the block they are standing on, they keep trying, and the Villagers tab still says they cannot reach the place. A guard still gives up a fight chase, and a golem that has arrived will only wait so long for the smith.
+Hired villagers walk until they get there, including a fetch from Storage, walking to a dropped crop or log, the cook walking to the crafting table, and a hurt golem walking to the Smithy. They like a village path (cobble, dirt path, gravel, stone bricks, stairs, or a 10-block ribbon of paving one to three blocks wide) but they will still cut across grass. A guard on patrol takes the shortest way; off duty they use the path like everyone else. If someone is truly stuck, Residents and above see a chat line with the block they are standing on, they keep trying, and the Villagers tab still says they cannot reach the place. When a villager dies, the same people see a line with their name, job, and the block they died on. A guard still gives up a fight chase, and a golem that has arrived will only wait so long for the smith.
 
 On a server, one player in bed is enough to skip the night or a thunderstorm for everyone. The others do not have to sleep.
 
@@ -174,7 +174,7 @@ While it is raining, snowing, or thundering, workers stop during work time and w
 
 ### Tools and levels
 
-Right-click a hired villager to see what they are carrying. It opens in the trading window: their name, job, level, and XP bar on the right, what they are doing, and whether they are fed, housed, and paid. The eight slots on the left are look-only. A guard's window also shows the sword and armour they are wearing. An unhired villager still opens their trades.
+Right-click a hired villager to see what they are carrying. The window title is their name. Job, level, and XP sit on the right, plus what they are doing and whether they are fed, housed, and paid. The eight slots on the left are look-only. A guard's window also shows the sword and armour they are wearing. An unhired villager still opens their trades.
 
 Each worker has their own chest in the workplace, the nearest one nobody else owns. A lumberjack, miner, hunter, or farmer keeps the first slot for their tool. During the work day the tool is in that slot. At the end of work they put it back in their chest, take gathered goods to Storage, then go home. In the morning they take the tool out again. If the chest is full, the tool stays in their pocket overnight. If they die, the tool goes back into the chest and the rest drops. A room with two workplaces and one chest hires one worker. The other, in an old village that already had two, waits until you add a chest and shows "Needs a chest".
 

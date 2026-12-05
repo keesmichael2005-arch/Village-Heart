@@ -56,8 +56,8 @@ public class PocketScreen extends AbstractContainerScreen<PocketMenu> {
 	@Override
 	protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
 		PocketMenu.View v = this.menu.view();
-		center(g, v.jobName(), 53, 6);
-		center(g, v.name(), 49 + this.imageWidth / 2, 6);
+		center(g, v.name(), 53, 6);
+		center(g, v.jobName(), 49 + this.imageWidth / 2, 6);
 		g.drawString(this.font, v.jobName() + " L" + v.level(), 136, 26, TEXT, false);
 		g.drawString(this.font, v.activity(), 136, 36, TEXT, false);
 		int nx = 136;

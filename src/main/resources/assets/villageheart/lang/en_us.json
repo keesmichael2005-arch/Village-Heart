@@ -78,6 +78,7 @@
 	"message.villageheart.worker_level_up": "%s the %s reached level %s",
 	"message.villageheart.workers_level_up_more": "...and %s more workers levelled up",
 	"message.villageheart.worker_stuck": "%s cannot reach that place at %s, %s, %s",
+	"message.villageheart.villager_died": "%s the %s died at %s, %s, %s",
 	"message.villageheart.workers_stuck_more": "...and %s more cannot reach their destination",
 	"message.villageheart.worker_level_capped": "%s has the experience for level %s. It needs a %s.",
 	"message.villageheart.hire.workers_header": "Workers (%s):",
