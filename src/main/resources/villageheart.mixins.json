@@ -20,6 +20,7 @@
 		"IronGolemGoalsMixin",
 		"MobCreeperTargetMixin",
 		"WalkNodeEvaluatorMixin",
+		"MobMaxFallMixin",
 		"VillagerMakeLoveMixin",
 		"VillagerBreedingGateMixin",
 		"VillagerFoodAccess"

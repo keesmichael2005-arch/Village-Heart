@@ -118,6 +118,8 @@ public final class Balance {
 	/** Estimated path ribbon: at least this long, at most this wide. */
 	public static final int PATH_MIN_LENGTH = 10;
 	public static final int PATH_MAX_WIDTH = 3;
+	/** Hired pathfinding will not step down more than this many blocks (2 or more is banned). */
+	public static final int PATH_MAX_DROP = 1;
 	/** WalkTo plans at most this far; a farther goal uses a waypoint. */
 	public static final int WALK_RANGE = 48;
 	/** An open Heart screen sends a fresh snapshot at most this often (and only when it changed). */
