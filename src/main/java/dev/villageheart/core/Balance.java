@@ -125,6 +125,9 @@ public final class Balance {
 	/** Heart screen actions per player: token bucket capacity and ticks per refilled token. */
 	public static final int HEART_RATE_CAPACITY = 8;
 	public static final int HEART_RATE_REFILL_TICKS = 5;
+	/** The Heart key (J), opening the screen from anywhere: presses per player, token bucket capacity and ticks per refilled token. */
+	public static final int HEART_OPEN_RATE_CAPACITY = 3;
+	public static final int HEART_OPEN_RATE_REFILL_TICKS = 10;
 	/** Death-log rows kept on the village (M25). Older rows drop; {@code nextSeq} and {@code inClaimLogged} do not. */
 	public static final int DEATH_LOG_MAX = 32;
 	/** How often a tracked raid re-reads waves, raiders and guards. The raid's status is read every tick. */

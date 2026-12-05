@@ -32,7 +32,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 /**
  * Server side of the Heart screen actions. Every C2S receiver calls {@link #handle}: rate limit first (a flood of bad packets
  * costs one map lookup each), then {@link ActionGate} (open screen, current village, rank re-read from the current state), then the
- * action itself, then a reply. Everything a client names (villager, building) is looked up in the Heart's own dimension.
+ * action itself, then a reply. Everything a client names (villager, building) is looked up in the Heart's own dimension. The menu
+ * may have been opened far away (the J key): distance is not checked.
  */
 public final class HeartActions {
 	private HeartActions() {}
@@ -51,6 +52,7 @@ public final class HeartActions {
 	/** Forget one player (disconnect). */
 	public static void forget(UUID player) {
 		RATE.forget(player);
+		HeartScreens.OPEN_RATE.forget(player);
 		RATE_REPLIED.remove(player);
 		WARNED.remove(player);
 	}
@@ -58,6 +60,7 @@ public final class HeartActions {
 	/** Forget everything (server stopping, and between GameTests). */
 	public static void reset() {
 		RATE.clear();
+		HeartScreens.OPEN_RATE.clear();
 		RATE_REPLIED.clear();
 		WARNED.clear();
 		warnCount = 0;
@@ -69,7 +72,7 @@ public final class HeartActions {
 		UUID id = player.getUUID();
 
 		boolean allowed = RATE.tryAcquire(id, now);
-		HeartMenu menu = player.containerMenu instanceof HeartMenu m && m.containerId == containerId && m.nearHeart(player) ? m : null;
+		HeartMenu menu = player.containerMenu instanceof HeartMenu m && m.containerId == containerId ? m : null; // any distance (heart-key)
 		boolean sameEpoch = menu != null && menu.epochCurrent();
 		Optional<VillageState> village = VillageClaims.current(server);
 		Optional<Rejection> rejected = ActionGate.check(allowed, menu != null, sameEpoch, village, id, action);

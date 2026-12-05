@@ -21,6 +21,15 @@ class LangCoverageTest {
 		}
 	}
 
+	/** heart-key: the J key, its Controls category, and the line a player with no village sees. */
+	@Test
+	void heartKeyTexts() throws Exception {
+		Map<String, Object> lang = lang();
+		assertEquals("Open the Village Heart", lang.get("key.villageheart.open_heart"));
+		assertEquals("Village Heart", lang.get("key.category.villageheart.villageheart"));
+		assertEquals("You have no village yet.", lang.get("message.villageheart.heart.no_village_yet"));
+	}
+
 	/** Heart screen texts the server builds: each key exists and its English matches the fallback the server sends. */
 	@Test
 	void heartScreenServerTexts() throws Exception {
