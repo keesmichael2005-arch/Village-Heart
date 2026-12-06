@@ -485,6 +485,7 @@ public final class BuilderJob {
 		ws.failed.values().removeIf(t -> t <= now);
 		Pos vp = new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ());
 		Pos cell = step.pos();
+		if (ws.leaving && leave(v, ws, bp, job, min, max, vp, now)) return;
 		Pos stand = ws.standTarget;
 		if (stand == null || ws.failed.containsKey(stand) || !ws.ring.contains(stand) || StandPoints.distance(stand, cell) > reach) {
 			List<Pos> c = new ArrayList<>(StandPoints.within(cell, ws.ring, reach, vp));
@@ -519,6 +520,7 @@ public final class BuilderJob {
 					ws.walk.reason(), Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.failed.put(stand, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.standTarget = null;
+			ws.leaving = insideBox(v, bp, job);
 			ws.walk.clear();
 			ws.needsPlan = true;
 		} else if (st == WalkTo.State.ARRIVED) {
@@ -531,6 +533,33 @@ public final class BuilderJob {
 			}
 			ws.needsPlan = true;
 		}
+	}
+
+	/**
+	 * Out of the site by the nearest ring column, for a builder whose walk stalled inside it (up on a low wall, say): the next stand point
+	 * may lie across the site, behind whatever stopped it. False when it is out already, or no column is left to try.
+	 */
+	private static boolean leave(Villager v, BuilderState ws, Blueprint bp, BuildJob job, Pos min, Pos max, Pos vp, long now) {
+		if (insideBox(v, bp, job) && (ws.exit == null || ws.failed.containsKey(ws.exit) || !ws.ring.contains(ws.exit))) {
+			ws.exit = StandPoints.nearest(ws.ring, vp, ws.failed.keySet()).orElse(null);
+			ws.walk.clear();
+		}
+		if (!insideBox(v, bp, job) || ws.exit == null) {
+			ws.leaving = false;
+			ws.exit = null;
+			ws.walk.clear();
+			return false;
+		}
+		Pos out = outward(ws, min, max, ws.exit);
+		BlockPos target = BuildExecutor.at(out != null ? out : ws.exit);
+		if (!ws.walk.active() || !ws.walk.target().equals(target)) ws.walk.begin(target, ARRIVE, now);
+		WalkTo.State st = ws.walk.tick(v, now);
+		// a column that cannot be walked to, or that ends the walk with the builder still inside, is not a way out
+		if (st == WalkTo.State.UNREACHABLE || st == WalkTo.State.ARRIVED && insideBox(v, bp, job)) {
+			ws.failed.put(ws.exit, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
+			ws.walk.clear();
+		}
+		return true;
 	}
 
 	// ---- clearing and placing -------------------------------------------------------------------------

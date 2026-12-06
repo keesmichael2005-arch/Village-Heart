@@ -76,6 +76,8 @@ public final class CookTestSupport {
 	/** Claim, sweep, grass, a valid Kitchen and Storage; ends when both are valid. */
 	public static GameTestSequence scene(GameTestHelper h) {
 		return BuildingTestSupport.begin(h).thenExecute(() -> {
+			// the dinner test waits for the clock, and an earlier test that stopped it may have failed before restarting it
+			h.getLevel().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME, true, h.getLevel().getServer());
 			LumberTestSupport.sweepStrayTrees(h, 40);
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
 			buildKitchen(h);

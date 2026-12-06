@@ -79,6 +79,11 @@ public final class StandPoints {
 		return nearest == Double.MAX_VALUE || nearest <= reach ? reach : nearest + FAR_SLACK;
 	}
 
+	/** The stand point nearest to {@code from} that is not in {@code skip} (ties: position order): the shortest way out of the site. */
+	public static java.util.Optional<Pos> nearest(List<Pos> points, Pos from, java.util.Set<Pos> skip) {
+		return points.stream().filter(p -> !skip.contains(p)).min(Comparator.comparingDouble((Pos p) -> sq(p, from)).thenComparing(p -> p));
+	}
+
 	private static double sq(Pos a, Pos b) {
 		double dx = a.x() - b.x(), dy = a.y() - b.y(), dz = a.z() - b.z();
 		return dx * dx + dy * dy + dz * dz;

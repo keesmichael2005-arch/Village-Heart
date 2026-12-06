@@ -56,6 +56,8 @@ public final class WorkerTestSupport {
 		discardSpawned(h.getLevel());
 		clearWeather(h.getLevel());
 		h.getLevel().setDayTime(savedDayTime);
+		// raid tests stop the day clock: leave it running for whatever test comes next
+		h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, true, h.getLevel().getServer());
 	}
 
 	public static void clearWeather(ServerLevel level) {

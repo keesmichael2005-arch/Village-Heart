@@ -56,6 +56,17 @@ class StandPointsTest {
 	}
 
 	@Test
+	void theWayOutIsTheNearestStandPointNotYetGivenUp() {
+		Pos min = new Pos(0, 65, 0), max = new Pos(6, 69, 7);
+		List<Pos> ring = StandPoints.ring(min, max, FLAT);
+		// up on a wall row at the east edge: straight out to the east, not across the site
+		Pos from = new Pos(6, 66, 3), east = new Pos(7, 65, 3);
+		assertEquals(east, StandPoints.nearest(ring, from, java.util.Set.of()).orElseThrow());
+		assertEquals(new Pos(7, 65, 2), StandPoints.nearest(ring, from, java.util.Set.of(east)).orElseThrow(), "the next one when that failed");
+		assertTrue(StandPoints.nearest(ring, from, java.util.Set.copyOf(ring)).isEmpty());
+	}
+
+	@Test
 	void aWalkAcrossTheBoxGoesViaACorner() {
 		Pos min = new Pos(0, 65, 0), max = new Pos(6, 69, 7);
 		List<Pos> ring = StandPoints.ring(min, max, FLAT);

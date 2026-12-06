@@ -29,6 +29,11 @@ public final class BuilderState {
 	final Map<Pos, Long> failed = new HashMap<>();
 	@Nullable
 	Pos standTarget;
+	/** True after a walk stalled inside the site box: the builder gets out by the nearest way before it walks on. */
+	boolean leaving;
+	/** The ring column it is leaving by. */
+	@Nullable
+	Pos exit;
 	/** Walks that ended near the stand point but not in reach of the cell since the last action: after a few the stand point is given up. */
 	int arrivals;
 	@Nullable
@@ -54,6 +59,8 @@ public final class BuilderState {
 		needsPlan = true;
 		failed.clear();
 		standTarget = null;
+		leaving = false;
+		exit = null;
 		arrivals = 0;
 		unreachableUntil = 0;
 		ring = List.of();
