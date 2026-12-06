@@ -39,7 +39,9 @@ class PathPlannerTest {
 		view.fill(12, 10, 12, 40, Terrain.ROAD);
 		PathPlanner.Route r = PathPlanner.plan(view, at(0, 40), at(12, 40));
 		assertNotNull(r);
-		assertEquals(73, r.roadCells(), "every cell from the start to the goal");
+		// the 72 steps of the road, less one cell at each of its two corners, which the walker cuts on the diagonal (14 beats 10 + 10)
+		assertEquals(71, r.roadCells(), "every cell from the start to the goal is on the road");
+		assertEquals(r.cells().size(), r.roadCells());
 		assertTrue(r.worthFollowing());
 		for (Pos p : r.cells()) assertEquals(Terrain.ROAD, view.terrain(p.x(), p.z()), "off the road at " + p);
 	}
