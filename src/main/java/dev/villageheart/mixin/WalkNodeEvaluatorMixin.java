@@ -1,11 +1,13 @@
 package dev.villageheart.mixin;
 
+import dev.villageheart.core.path.PathCost;
 import dev.villageheart.defence.GatePaths;
 import dev.villageheart.worker.path.PathPreference;
 import dev.villageheart.worker.path.VillagePaths;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
@@ -37,31 +39,16 @@ abstract class WalkNodeEvaluatorMixin {
 		return GatePaths.mayPass(mob, pos, state) ? PathType.DOOR_WOOD_CLOSED : type;
 	}
 
-	@Inject(method = "getCachedPathType", at = @At("RETURN"), cancellable = true)
-	private void villageheart$pathBiasCached(int x, int y, int z, CallbackInfoReturnable<PathType> cir) {
-		villageheart$preferPath(cir, x, y, z);
-	}
-
-	@Inject(method = "getPathTypeFromState", at = @At("RETURN"), cancellable = true)
-	private static void villageheart$pathBiasFromState(net.minecraft.world.level.BlockGetter level, BlockPos pos,
-			CallbackInfoReturnable<PathType> cir) {
-		if (!PathPreference.active()) return;
-		PathType type = cir.getReturnValue();
-		if (type != PathType.WALKABLE && type != PathType.OPEN) return;
-		if (VillagePaths.isPathBlock(level.getBlockState(pos)) || PathPreference.pathCell(pos.getX(), pos.getZ())) return;
-		if (VillagePaths.isPathBlock(level.getBlockState(pos.below()))) return;
-		cir.setReturnValue(PathType.DANGER_TRAPDOOR);
-	}
-
-	private void villageheart$preferPath(CallbackInfoReturnable<PathType> cir, int x, int y, int z) {
-		if (!PathPreference.active()) return;
-		PathType type = cir.getReturnValue();
-		if (type != PathType.WALKABLE && type != PathType.WALKABLE_DOOR && type != PathType.OPEN) return;
-		if (PathPreference.pathCell(x, z)) return;
+	/**
+	 * A hired walk's preference for village paths is an extra cost on walkable cells off the paths, never another path type: the types
+	 * are cached on the level for every mob, and the evaluator reads them to find ledges and the ground below open air.
+	 */
+	@Inject(method = "getNodeAndUpdateCostToMax", at = @At("RETURN"))
+	private void villageheart$preferPath(int x, int y, int z, PathType type, float malus, CallbackInfoReturnable<Node> cir) {
+		if (!PathPreference.active() || type != PathType.WALKABLE || PathPreference.pathCell(x, z)) return;
 		Mob mob = ((NodeEvaluatorAccess) (Object) this).villageheart$mob();
-		if (mob == null) return;
-		BlockState floor = mob.level().getBlockState(new BlockPos(x, y - 1, z));
-		if (VillagePaths.isPathBlock(floor)) return;
-		cir.setReturnValue(PathType.DANGER_TRAPDOOR);
+		if (mob == null || VillagePaths.isPathBlock(mob.level().getBlockState(new BlockPos(x, y - 1, z)))) return;
+		Node node = cir.getReturnValue();
+		node.costMalus = Math.max(node.costMalus, PathCost.cell(true, false));
 	}
 }

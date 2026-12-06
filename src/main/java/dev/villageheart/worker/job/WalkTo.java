@@ -2,6 +2,7 @@ package dev.villageheart.worker.job;
 
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.worker.WorkerStatus;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -281,21 +282,19 @@ public final class WalkTo {
 			// Accuracy 1 ends the path a block early, and the walk then never arrives.
 			int accuracy = reach < 1.0 ? 0 : 1;
 			BlockPos goal = waypoint(v, target);
-			Path path;
-			boolean bias = preferPath && dev.villageheart.worker.WorkerAttachments.isWorker(v);
-			if (bias) dev.villageheart.worker.path.PathPreference.push(dev.villageheart.worker.path.VillagePaths.cells());
-			try {
-				if (bias) {
-					float old = v.getPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.DANGER_TRAPDOOR);
-					v.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.DANGER_TRAPDOOR, Balance.PATH_GRASS_COST);
+			Path path = null;
+			// no path in the village: walk as vanilla plans it
+			Set<Long> paths = dev.villageheart.worker.path.VillagePaths.cells();
+			if (preferPath && !paths.isEmpty() && dev.villageheart.worker.WorkerAttachments.isWorker(v)) {
+				dev.villageheart.worker.path.PathPreference.push(paths);
+				try {
 					path = nav.createPath(goal, accuracy, RANGE);
-					v.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.DANGER_TRAPDOOR, old);
-				} else {
-					path = nav.createPath(goal, accuracy, RANGE);
+				} finally {
+					dev.villageheart.worker.path.PathPreference.pop();
 				}
-			} finally {
-				if (bias) dev.villageheart.worker.path.PathPreference.pop();
 			}
+			// the preference never costs a worker the way: when the biased search falls short, the plain one decides
+			if (path == null || !path.canReach()) path = nav.createPath(goal, accuracy, RANGE);
 			nav.setMaxVisitedNodesMultiplier(1.0F);
 			if (path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
 				nav.stop();
