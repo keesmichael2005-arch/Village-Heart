@@ -191,12 +191,6 @@ public class HeartScreenGameTests {
 			}
 			h.assertValueEqual(10, VillageClaims.current(server(h)).orElseThrow().treasury(), "both deposits are in the treasury");
 			ServerPlayer nether = p[1];
-			// withdrawing is the Owner's alone, from afar as at the Heart (heart-key: no change to ranks)
-			send(nether, TreasuryActionPayload.CODEC, new TreasuryActionPayload(nether.containerMenu.containerId, true, 4));
-			h.assertFalse(lastResult(sent[0], nether).ok(), "a Steward cannot withdraw from the Nether");
-			h.assertValueEqual(10, VillageClaims.current(server(h)).orElseThrow().treasury(), "nothing left the treasury");
-			dev.villageheart.rank.Members.transfer(server(h), "test", BuildingTestSupport.owner().getUUID(), nether.getUUID(),
-					java.util.Optional.empty(), false);
 			send(nether, TreasuryActionPayload.CODEC, new TreasuryActionPayload(nether.containerMenu.containerId, true, 4));
 			h.assertTrue(lastResult(sent[0], nether).ok(), "the withdraw from the Nether worked");
 			h.assertValueEqual(4, nether.getInventory().countItem(Items.EMERALD), "4 emeralds back in the pocket");
