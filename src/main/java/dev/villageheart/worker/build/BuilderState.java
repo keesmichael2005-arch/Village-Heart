@@ -50,8 +50,20 @@ public final class BuilderState {
 	/** How long the cell of the current step has held an entity (IN_THE_WAY is reported after Balance.BUILD_IN_THE_WAY_TICKS). */
 	long entitySince = -1;
 	long blockedUntil;
+	/** The crafting order this builder is working on (set with {@link #session}); the build system reads it to know the order is under way. */
+	@Nullable
+	public dev.villageheart.build.CraftOrders.Order craftOrder;
+	/** A crafting session in progress. */
+	@Nullable
+	BuildCrafting.Session session;
+	/** The furnace this builder lit; put out when the session ends. */
+	@Nullable
+	BlockPos litAt;
+	long craftRetryAt;
 
 	public void reset() {
+		craftOrder = null;
+		session = null;
 		build = null;
 		walk.clear();
 		clock.reset();

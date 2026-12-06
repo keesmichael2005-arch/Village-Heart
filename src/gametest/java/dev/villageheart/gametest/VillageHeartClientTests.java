@@ -19,6 +19,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			BuildClientTests.builderFlow(context);
 			return;
 		}
+		if ("getBook".equals(System.getProperty("villageheart.l4.only"))) {
+			BuildClientTests.builderFlow(context); // the flow opens the table, gets a book through the button, then builds with it
+			return;
+		}
 		if ("mp".equals(System.getProperty("villageheart.l4.only"))) {
 			MultiplayerClientTests.ownerAndResident(context);
 			return;

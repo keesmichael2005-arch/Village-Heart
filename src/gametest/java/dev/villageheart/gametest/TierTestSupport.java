@@ -52,10 +52,12 @@ public final class TierTestSupport {
 		BuildingTestSupport.placeMarker(h, BuildingType.KITCHEN, kitchenMarker(), Direction.NORTH);
 	}
 
-	/** The Hut is complete (table, chest, torch) but a Village building. */
+	/** The Hut is complete (table, crafting table, furnace, chest, torch) but a Village building. */
 	public static void buildHut(GameTestHelper h) {
 		BuildingTestSupport.room(h, HUT, 3, 3);
 		h.setBlock(BuildingTestSupport.inside(HUT, 0, 0, 0), JobBlocks.BLOCKS.get(JobBlockType.BUILDERS_TABLE));
+		h.setBlock(BuildingTestSupport.inside(HUT, 1, 0, 0), Blocks.CRAFTING_TABLE);
+		h.setBlock(BuildingTestSupport.inside(HUT, 0, 0, 2), Blocks.FURNACE);
 		h.setBlock(BuildingTestSupport.inside(HUT, 2, 0, 2), Blocks.CHEST);
 		h.setBlock(BuildingTestSupport.inside(HUT, 2, 0, 0), Blocks.TORCH);
 		BuildingTestSupport.placeMarker(h, BuildingType.BUILDERS_HUT, hutMarker(), Direction.NORTH);

@@ -194,7 +194,7 @@ public class DefenceGameTests {
 			BuildingTestSupport.rightClick(h, steward[0], start, Direction.UP, stack);
 			List<BuildJob> builds = BuildTestSupport.builds(h);
 			h.assertTrue(builds.size() == 1 && builds.get(0).params().length() == 20, "click 3 confirms a build of length 20: " + builds);
-			h.assertTrue(stack.isEmpty() && stack.get(ModComponents.BLUEPRINT_SITE) == null, "the blueprint is used up");
+			h.assertTrue(!stack.isEmpty() && stack.get(ModComponents.BLUEPRINT_SITE) == null, "the book is kept and forgets the site");
 			t0[0] = h.getTick();
 		}).thenWaitUntil(() -> {
 			boolean all = true;
@@ -368,7 +368,7 @@ public class DefenceGameTests {
 			BuildingTestSupport.rightClick(h, steward, rel(6, -1, 22), Direction.UP, ok);
 			List<BuildJob> builds = BuildTestSupport.builds(h);
 			h.assertTrue(builds.size() == 1 && builds.get(0).params().length() == 10, "a click on the shown line confirms: " + builds);
-			h.assertTrue(ok.isEmpty(), "and uses the blueprint");
+			h.assertTrue(!ok.isEmpty() && ok.get(ModComponents.BLUEPRINT_SITE) == null, "and the book forgets the site");
 			VillageTestSupport.done(h);
 		});
 	}

@@ -4,8 +4,6 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.build.net.BuildNetwork;
-import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.PlayerBlueprintCapture;
 import dev.villageheart.core.blueprint.PlayerPlan;
 import dev.villageheart.core.blueprint.TableTexts;
@@ -14,6 +12,7 @@ import dev.villageheart.core.heart.Permissions;
 import dev.villageheart.heart.HeartActions;
 import dev.villageheart.heart.net.HeartActionResultPayload;
 import dev.villageheart.heart.net.HeartNetwork;
+import dev.villageheart.item.ModItems;
 import dev.villageheart.world.VillageClaims;
 import java.util.HashMap;
 import java.util.List;
@@ -45,7 +44,13 @@ public final class BuildersTableActions {
 		HeartNetwork.send(player, new HeartActionResultPayload(containerId, ok, TableTexts.key(suffix), TableTexts.english(suffix), args));
 	}
 
-	public static void take(ServerPlayer player, int containerId, String blueprintId) {
+	/** True when the player carries a Blueprint Book anywhere in their inventory (main, hotbar, armour, off hand). */
+	public static boolean hasBook(ServerPlayer player) {
+		return player.getInventory().contains(s -> s.is(ModItems.BLUEPRINT_BOOK));
+	}
+
+	/** Free "Get a Blueprint Book": for those who may start a blueprint, and only when they carry no book already. */
+	public static void getBook(ServerPlayer player, int containerId) {
 		var server = player.level().getServer();
 		long now = server.getTickCount();
 		if (!HeartActions.RATE.tryAcquire(player.getUUID(), now)) {
@@ -67,13 +72,8 @@ public final class BuildersTableActions {
 			reply(player, containerId, false, "in_sandbox", List.of());
 			return;
 		}
-		Optional<Blueprint> bp = Blueprints.placeable(blueprintId, village.get().playerPlans());
-		if (bp.isEmpty()) {
-			reply(player, containerId, false, "unknown", List.of());
-			return;
-		}
-		if (village.get().tier().compareTo(bp.get().tier()) < 0) {
-			reply(player, containerId, false, "locked", List.of(bp.get().tier().displayName()));
+		if (hasBook(player)) {
+			reply(player, containerId, false, "have_book", List.of());
 			return;
 		}
 		Long last = LAST_TAKE.get(player.getUUID());
@@ -82,10 +82,10 @@ public final class BuildersTableActions {
 			return;
 		}
 		LAST_TAKE.put(player.getUUID(), now);
-		ItemStack stack = BlueprintItem.of(bp.get());
+		ItemStack stack = BlueprintBookItem.empty();
 		if (!player.getInventory().add(stack)) player.drop(stack, false);
 		player.inventoryMenu.broadcastChanges(); // the open table menu has no inventory slots: tell the client now
-		reply(player, containerId, true, "taken", List.of(bp.get().name()));
+		reply(player, containerId, true, "got_book", List.of());
 		menu.markDirty();
 	}
 

@@ -22,6 +22,7 @@ import dev.villageheart.world.VillageClaims;
 import dev.villageheart.world.VillageSystem;
 import dev.villageheart.world.VillageTicker;
 import dev.villageheart.worker.Workers;
+import dev.villageheart.worker.build.BuilderState;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -85,6 +86,7 @@ public final class BuildSystem implements VillageSystem {
 		rt.touched.keySet().removeIf(id -> village.build(id).isEmpty());
 		rt.missing.keySet().removeIf(id -> village.build(id).isEmpty());
 		rt.reservedKeys.keySet().removeIf(id -> village.build(id).isEmpty());
+		rt.crafts.keySet().removeIf(id -> village.build(id).isEmpty());
 		rt.pause.keySet().removeIf(id -> village.build(id).isEmpty());
 		List<BuildJob> builds = village.builds();
 		if (builds.isEmpty()) return;
@@ -118,15 +120,60 @@ public final class BuildSystem implements VillageSystem {
 		}
 		MaterialPlanner.Result<StackKey, UUID> r = MaterialPlanner.plan(needs, stock, (k, mid) -> BuildJobs.matches(k, materials.get(mid)),
 				StackKey::id);
-		for (BuildJob b : builds) {
+		// what is left once every build has its share: the raw materials that crafting may use (a hut with a crafting table and a furnace)
+		Map<StackKey, Integer> left = new HashMap<>(stock);
+		for (Map<StackKey, Integer> shares : r.reserve().values()) shares.forEach((k, n) -> left.merge(k, -n, Integer::sum));
+		boolean canCraft = !dev.villageheart.building.Buildings.valid(server, dev.villageheart.core.building.BuildingType.BUILDERS_HUT).isEmpty();
+		for (int i = 0; i < builds.size(); i++) {
+			BuildJob b = builds.get(i);
 			res.release(b.id());
 			Map<StackKey, Integer> mine = r.reserve().get(b.id());
 			for (Map.Entry<StackKey, Integer> e : mine.entrySet()) res.set(b.id(), e.getKey(), e.getValue());
 			rt.reservedKeys.put(b.id(), new HashMap<>(mine));
+			Map<String, Integer> short_ = new LinkedHashMap<>(r.missing().get(b.id()));
+			planCrafting(server, rt, res, b, needs.get(i), short_, materials, left, canCraft);
 			List<BuildRuntime.Missing> miss = new ArrayList<>();
-			for (Map.Entry<String, Integer> e : r.missing().get(b.id()).entrySet()) miss.add(new BuildRuntime.Missing(materials.get(e.getKey()), e.getValue()));
+			for (Map.Entry<String, Integer> e : short_.entrySet()) miss.add(new BuildRuntime.Missing(materials.get(e.getKey()), e.getValue()));
 			rt.missing.put(b.id(), miss);
 		}
+	}
+
+	/**
+	 * What a builder can make out of raw materials takes care of the shortfall (it is not reported as missing): a builder already making it
+	 * covers its amount; otherwise the first missing material in step order gets a new order when the stock allows one, and the raw items and
+	 * fuel are reserved for the build. A shortfall that no chain covers stays missing, and the builder pauses with the usual message.
+	 */
+	private static void planCrafting(MinecraftServer server, BuildRuntime rt, Reservations<StackKey> res, BuildJob b,
+			BuildNeed<StackKey, UUID> need, Map<String, Integer> short_, Map<String, Material> materials, Map<StackKey, Integer> left,
+			boolean canCraft) {
+		CraftOrders.Order active = rt.crafts.get(b.id());
+		if (active != null && active.started) {
+			BuilderState bs = active.owner == null ? null : rt.builders.get(active.owner);
+			if (bs != null && bs.craftOrder == active) {
+				cover(short_, active.material.id(), active.covers);
+				return;
+			}
+		}
+		rt.crafts.remove(b.id());
+		if (!canCraft || short_.isEmpty()) return;
+		String first = CraftOrders.firstMissing(need.need().keySet(), short_);
+		Material m = first == null ? null : materials.get(first);
+		if (m == null) return;
+		int missing = short_.get(first);
+		CraftOrders.Order o = CraftOrders.plan(server.overworld(), b, m, missing, left, res);
+		if (o == null) return;
+		rt.crafts.put(b.id(), o);
+		int covered = o.covers;
+		// the rest of the shortfall is promised too when the stock left could make it as well
+		if (missing > covered && CraftOrders.canMake(server.overworld(), m, missing - covered, left)) covered = missing;
+		cover(short_, first, covered);
+	}
+
+	private static void cover(Map<String, Integer> short_, String materialId, int n) {
+		Integer have = short_.get(materialId);
+		if (have == null) return;
+		if (have - n > 0) short_.put(materialId, have - n);
+		else short_.remove(materialId);
 	}
 
 	/** A claim stays only while its builder is loaded, a worker and in its WORK activity. */

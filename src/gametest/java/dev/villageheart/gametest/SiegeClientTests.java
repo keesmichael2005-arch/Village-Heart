@@ -70,6 +70,8 @@ final class SiegeClientTests {
 				srv.runCommand("setblock -6 " + y + " 7 minecraft:chest");
 				HeartScreenClientTests.room(srv, -3, y, 5, 4, "builders_hut_marker");
 				srv.runCommand("setblock -2 " + y + " 7 villageheart:builders_table[facing=south]");
+				srv.runCommand("setblock -1 " + y + " 7 minecraft:crafting_table");
+				srv.runCommand("setblock 0 " + y + " 7 minecraft:furnace[facing=south]");
 				srv.runCommand("setblock 2 " + y + " 10 minecraft:chest");
 				srv.runCommand("setblock 0 " + y + " 10 minecraft:torch");
 				srv.runCommand("item replace block -8 " + y + " 7 container.0 with minecraft:cobblestone 64");

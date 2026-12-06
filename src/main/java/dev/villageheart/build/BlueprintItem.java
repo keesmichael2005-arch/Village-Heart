@@ -8,7 +8,6 @@ import dev.villageheart.core.blueprint.LampLight;
 import dev.villageheart.core.blueprint.MaterialList;
 import dev.villageheart.core.blueprint.PlacementMode;
 import dev.villageheart.core.blueprint.TableTexts;
-import dev.villageheart.item.ModItems;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -38,8 +37,9 @@ public final class BlueprintItem extends Item {
 	/** The material lines of a village plan, for the tooltip. Only the client knows them; it sets this. */
 	public static Function<String, List<String>> planMaterials = id -> List.of();
 
+	/** A Blueprint Book armed with {@code bp}: the only blueprint item a player can hold now. */
 	public static ItemStack of(Blueprint bp) {
-		ItemStack stack = new ItemStack(ModItems.BLUEPRINT);
+		ItemStack stack = BlueprintBookItem.empty();
 		arm(stack, bp);
 		return stack;
 	}

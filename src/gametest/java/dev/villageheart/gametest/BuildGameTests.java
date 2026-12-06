@@ -9,7 +9,7 @@ import dev.villageheart.block.JobBlocks;
 import dev.villageheart.block.MarkerStatus;
 import dev.villageheart.build.BuildersTableMenu;
 import dev.villageheart.build.net.CancelBuildPayload;
-import dev.villageheart.build.net.TakeBlueprintPayload;
+import dev.villageheart.build.net.GetBookPayload;
 import dev.villageheart.item.ModItems;
 import net.minecraft.server.level.ServerPlayer;
 import dev.villageheart.build.BuildRuntime;
@@ -415,7 +415,7 @@ public class BuildGameTests {
 			h.assertTrue(builds.size() == 1, "the second click confirms: " + builds.size() + " builds");
 			h.assertTrue(builds.get(0).rotation() == Rotation4.CLOCKWISE_180, "with the shown rotation: " + builds.get(0).rotation());
 			h.assertTrue(builds.get(0).ground().x() == h.absolutePos(ground).getX() && builds.get(0).blueprintId().equals("small_house"), "at the shown site");
-			h.assertTrue(stack[0].isEmpty(), "the blueprint is used up");
+			h.assertTrue(!stack[0].isEmpty() && stack[0].get(ModComponents.BLUEPRINT_SITE) == null, "the book is kept and forgets the site");
 			h.assertTrue(steward[0].messages.size() == 2, "two chat lines: " + steward[0].messages.size());
 			var set = BuildingTestSupport.translatable(steward[0].messages.get(0));
 			h.assertTrue(set.getKey().equals("build.villageheart.msg.site_set"), "the site is named in chat: " + set.getKey());
@@ -768,7 +768,7 @@ public class BuildGameTests {
 			var visitor = atTable(h, "visitor", Rank.VISITOR);
 			var resident = atTable(h, "resident", Rank.RESIDENT);
 			var steward = atTable(h, "steward", Rank.STEWARD);
-			Item bpItem = ModItems.BLUEPRINT;
+			Item bpItem = ModItems.BLUEPRINT_BOOK;
 			// everybody in the claim may open the table and read it
 			for (var p : List.of(visitor, resident, steward)) {
 				var m = openTable(h, p);
@@ -781,33 +781,34 @@ public class BuildGameTests {
 			var first = ((BuildersTableMenu) steward.containerMenu).snapshot().blueprints().get(0);
 			h.assertTrue(first.id().equals("small_house") && first.materials().get(1).name().equals("planks") && first.materials().get(1).needed() == 119
 					&& first.materials().get(1).have() == 0, "planks 0 / 119: " + first.materials());
-			// Take: a Visitor and a Resident are refused and get nothing
+			// Get a Blueprint Book: a Visitor and a Resident are refused and get nothing
 			for (var p : List.of(visitor, resident)) {
-				HeartTestSupport.send(p, TakeBlueprintPayload.CODEC, new TakeBlueprintPayload(p.containerMenu.containerId, "small_house"));
-				h.assertTrue(p.getInventory().countItem(bpItem) == 0, p.getName().getString() + " got no blueprint");
+				HeartTestSupport.send(p, GetBookPayload.CODEC, new GetBookPayload(p.containerMenu.containerId));
+				h.assertTrue(p.getInventory().countItem(bpItem) == 0, p.getName().getString() + " got no book");
 				var r = HeartTestSupport.lastResult(sent, p);
 				h.assertTrue(!r.ok() && r.key().equals("gui.villageheart.table.no_permission"), "refused with the rank text: " + r.key());
 			}
-			// a Steward gets exactly one Blueprint of that id
-			HeartTestSupport.send(steward, TakeBlueprintPayload.CODEC, new TakeBlueprintPayload(steward.containerMenu.containerId, "small_house"));
-			h.assertTrue(steward.getInventory().countItem(bpItem) == 1, "the Steward got one blueprint");
+			// a Steward gets exactly one book, free, with no plan armed
+			HeartTestSupport.send(steward, GetBookPayload.CODEC, new GetBookPayload(steward.containerMenu.containerId));
+			h.assertTrue(steward.getInventory().countItem(bpItem) == 1, "the Steward got one book");
 			ItemStack got = ItemStack.EMPTY;
 			for (int i = 0; i < steward.getInventory().getContainerSize(); i++) if (steward.getInventory().getItem(i).is(bpItem)) got = steward.getInventory().getItem(i);
-			h.assertTrue("small_house".equals(got.get(ModComponents.BLUEPRINT)), "of the right id");
-			h.assertTrue(HeartTestSupport.lastResult(sent, steward).ok(), "and was told so");
-			// an unknown id, a stale container id
-			HeartTestSupport.send(steward, TakeBlueprintPayload.CODEC, new TakeBlueprintPayload(steward.containerMenu.containerId, "castle"));
-			h.assertTrue(HeartTestSupport.lastResult(sent, steward).key().equals("gui.villageheart.table.unknown"), "an unknown blueprint is refused");
-			HeartTestSupport.send(steward, TakeBlueprintPayload.CODEC, new TakeBlueprintPayload(steward.containerMenu.containerId + 50, "small_house"));
+			h.assertTrue(got.get(ModComponents.BLUEPRINT) == null, "an empty book");
+			h.assertTrue(steward.getInventory().countItem(ModItems.BLUEPRINT) == 0, "and no single-use blueprint exists any more");
+			var gotResult = HeartTestSupport.lastResult(sent, steward);
+			h.assertTrue(gotResult.ok() && gotResult.key().equals("gui.villageheart.table.got_book"), "and was told so: " + gotResult.key());
+			// asking again with a book in the pack gives nothing; a stale container id is refused
+			HeartTestSupport.send(steward, GetBookPayload.CODEC, new GetBookPayload(steward.containerMenu.containerId));
+			var again = HeartTestSupport.lastResult(sent, steward);
+			h.assertTrue(!again.ok() && again.key().equals("gui.villageheart.table.have_book"), "a second book is refused: " + again.key());
+			HeartTestSupport.send(steward, GetBookPayload.CODEC, new GetBookPayload(steward.containerMenu.containerId + 50));
 			h.assertTrue(HeartTestSupport.lastResult(sent, steward).key().equals("gui.villageheart.table.stale"), "a stale container id is refused");
-			h.assertTrue(steward.getInventory().countItem(bpItem) == 1, "no second blueprint");
-			// Hamlet tier: locked
-			BuildingTestSupport.setTier(h, dev.villageheart.core.Tier.HAMLET);
-			HeartTestSupport.send(steward, TakeBlueprintPayload.CODEC, new TakeBlueprintPayload(steward.containerMenu.containerId, "farm_plot"));
-			var locked = HeartTestSupport.lastResult(sent, steward);
-			h.assertTrue(!locked.ok() && locked.key().equals("gui.villageheart.table.locked") && locked.args().equals(List.of("Village")), "locked at Hamlet tier: " + locked);
-			h.assertTrue(steward.getInventory().countItem(bpItem) == 1, "nothing taken");
-			BuildingTestSupport.setTier(h, dev.villageheart.core.Tier.VILLAGE);
+			h.assertTrue(steward.getInventory().countItem(bpItem) == 1, "still one book");
+			// a book held in the off hand counts too
+			steward.getInventory().clearContent();
+			steward.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(bpItem));
+			HeartTestSupport.send(steward, GetBookPayload.CODEC, new GetBookPayload(steward.containerMenu.containerId));
+			h.assertTrue(steward.getInventory().countItem(bpItem) == 1, "an off-hand book is a book");
 			// Cancel: a Resident is refused, a Steward cancels and the reservations go
 			BuildTestSupport.stock(h, BuildTestSupport.houseMaterials(1));
 			BuildTestSupport.startBuild(h, Blueprints.SMALL_HOUSE, BuildTestSupport.GROUND, Rotation4.NONE);

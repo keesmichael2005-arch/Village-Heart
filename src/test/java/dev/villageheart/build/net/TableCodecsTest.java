@@ -47,8 +47,8 @@ class TableCodecsTest {
 		assertEquals(snap, roundTrip(TableCodecs.SNAPSHOT, snap));
 		BuildersTableSnapshotPayload p = new BuildersTableSnapshotPayload(7, snap);
 		assertEquals(p, roundTrip(BuildersTableSnapshotPayload.CODEC, p));
-		TakeBlueprintPayload take = new TakeBlueprintPayload(3, "small_house");
-		assertEquals(take, roundTrip(TakeBlueprintPayload.CODEC, take));
+		GetBookPayload getBook = new GetBookPayload(3);
+		assertEquals(getBook, roundTrip(GetBookPayload.CODEC, getBook));
 		CancelBuildPayload cancel = new CancelBuildPayload(3, new UUID(5, 6));
 		assertEquals(cancel, roundTrip(CancelBuildPayload.CODEC, cancel));
 	}
@@ -89,6 +89,6 @@ class TableCodecsTest {
 		ByteBuf longId = Unpooled.buffer();
 		net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(longId, 1);
 		net.minecraft.network.codec.ByteBufCodecs.stringUtf8(1000).encode(longId, "j".repeat(HeartLimits.MAX_ID + 1));
-		assertThrows(DecoderException.class, () -> TakeBlueprintPayload.CODEC.decode(longId));
+		assertThrows(DecoderException.class, () -> SelectBookBlueprintPayload.CODEC.decode(longId));
 	}
 }

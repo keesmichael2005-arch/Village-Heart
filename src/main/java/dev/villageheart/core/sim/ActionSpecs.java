@@ -14,7 +14,7 @@ public final class ActionSpecs {
 	private ActionSpecs() {}
 
 	public static final Set<String> DOORS = Set.of("north", "south", "east", "west");
-	public static final Set<String> CONTENTS = Set.of("bed", "light", "chest", "composter", "chopping_block", "smoker", "crafting_table", "grindstone", "target", "blast_furnace", "anvil", "builders_table", "stonecutter", "fletching_table", "market_stall");
+	public static final Set<String> CONTENTS = Set.of("bed", "light", "chest", "composter", "chopping_block", "smoker", "crafting_table", "furnace", "grindstone", "target", "blast_furnace", "anvil", "builders_table", "stonecutter", "fletching_table", "market_stall");
 	/** The standing-order conditions: the village has reached at least this tier. */
 	public static final Set<String> WHEN = Set.of("tier>=village", "tier>=town");
 	public static final Set<String> CROPS = Set.of("carrots", "potatoes", "wheat", "beetroots");

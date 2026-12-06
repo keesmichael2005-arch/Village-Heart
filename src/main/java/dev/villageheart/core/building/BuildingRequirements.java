@@ -20,6 +20,7 @@ public final class BuildingRequirements {
 	public static final String COMPOSTER = "minecraft:composter";
 	public static final String SMOKER = "minecraft:smoker";
 	public static final String CRAFTING_TABLE = "minecraft:crafting_table";
+	public static final String FURNACE = "minecraft:furnace";
 	public static final String STONECUTTER = "minecraft:stonecutter";
 	public static final String FLETCHING_TABLE = "minecraft:fletching_table";
 	public static final String GRINDSTONE = "minecraft:grindstone";
@@ -43,7 +44,9 @@ public final class BuildingRequirements {
 		put(BuildingType.LUMBER_CAMP, job(9, CHOPPING_BLOCK, need(Thing.CHOPPING_BLOCK, 1, CHOPPING_BLOCK), need(Thing.CHEST, 1, CHEST)));
 		put(BuildingType.KITCHEN, job(9, SMOKER, need(Thing.SMOKER, 1, SMOKER), need(Thing.CHEST, 1, CHEST),
 				need(Thing.CRAFTING_TABLE, 1, CRAFTING_TABLE)));
-		put(BuildingType.BUILDERS_HUT, job(9, BUILDERS_TABLE, need(Thing.BUILDERS_TABLE, 1, BUILDERS_TABLE), need(Thing.CHEST, 1, CHEST)));
+		// the crafting table and the furnace are where the builder makes the blocks a plan needs out of raw materials (2026-12-06)
+		put(BuildingType.BUILDERS_HUT, job(9, BUILDERS_TABLE, need(Thing.BUILDERS_TABLE, 1, BUILDERS_TABLE), need(Thing.CHEST, 1, CHEST),
+				need(Thing.CRAFTING_TABLE, 1, CRAFTING_TABLE), need(Thing.FURNACE, 1, FURNACE)));
 		put(BuildingType.MARKET, job(9, MARKET_STALL, need(Thing.MARKET_STALL, 1, MARKET_STALL), need(Thing.CHEST, 1, CHEST)));
 		put(BuildingType.SMITHY, job(12, BLAST_FURNACE, need(Thing.BLAST_FURNACE, 1, BLAST_FURNACE), need(Thing.ANVIL, 1, ANVIL),
 				need(Thing.CHEST, 1, CHEST)));

@@ -23,7 +23,7 @@ public final class BuilderPlanner {
 		FREE
 	}
 
-	public enum Type { IDLE, SKIP, YIELD, FETCH, WALK, CLEAR, PLACE, WAIT, FINISH }
+	public enum Type { IDLE, SKIP, YIELD, FETCH, WALK, CLEAR, PLACE, WAIT, FINISH, CRAFT }
 
 	public enum WaitReason { NEEDS_MATERIALS, BLOCKED, IN_THE_WAY, UNREACHABLE, NOT_LOADED }
 
@@ -42,9 +42,16 @@ public final class BuilderPlanner {
 	 * @param insideBox        the builder stands inside the site box
 	 * @param inReach          the builder stands within reach of the cell
 	 * @param unreachable      every stand point near the cell was tried and none could be reached lately
+	 * @param craftable        the material is not in Storage but can be crafted or smelted from raw materials that are reserved for the build
 	 */
 	public record Facts(boolean hasBuild, boolean finished, BuildPlan.Kind kind, CellState cell, boolean materialInHand,
-			boolean materialReserved, boolean depositWanted, boolean insideBox, boolean inReach, boolean unreachable) {}
+			boolean materialReserved, boolean depositWanted, boolean insideBox, boolean inReach, boolean unreachable, boolean craftable) {
+		/** Facts of a build whose material cannot be crafted. */
+		public Facts(boolean hasBuild, boolean finished, BuildPlan.Kind kind, CellState cell, boolean materialInHand, boolean materialReserved,
+				boolean depositWanted, boolean insideBox, boolean inReach, boolean unreachable) {
+			this(hasBuild, finished, kind, cell, materialInHand, materialReserved, depositWanted, insideBox, inReach, unreachable, false);
+		}
+	}
 
 	public static Action next(Facts f) {
 		if (!f.hasBuild()) return Action.of(Type.IDLE);
@@ -55,8 +62,10 @@ public final class BuilderPlanner {
 		boolean clearing = f.kind() == BuildPlan.Kind.CLEAR || f.cell() == CellState.CLEARABLE;
 		// a natural block under a PLACE step is replaced in one action (clear and place together), so the material must be in hand first
 		if (f.kind() != BuildPlan.Kind.CLEAR && !f.materialInHand()) {
-			return f.materialReserved() ? (f.depositWanted() ? Action.of(Type.YIELD) : Action.of(Type.FETCH))
-					: new Action(Type.WAIT, WaitReason.NEEDS_MATERIALS);
+			if (f.materialReserved()) return f.depositWanted() ? Action.of(Type.YIELD) : Action.of(Type.FETCH);
+			// not in Storage, but the builder can make it: a full inventory is handed in first
+			if (f.craftable()) return f.depositWanted() ? Action.of(Type.YIELD) : Action.of(Type.CRAFT);
+			return new Action(Type.WAIT, WaitReason.NEEDS_MATERIALS);
 		}
 		if (clearing && f.depositWanted()) return Action.of(Type.YIELD);
 		if (f.unreachable()) return new Action(Type.WAIT, WaitReason.UNREACHABLE);

@@ -104,6 +104,7 @@ public final class BuilderJob {
 		MinecraftServer server = level.getServer();
 		BuildRuntime rt = BuildRuntime.get(server);
 		BuilderState ws = rt.builder(v.getUUID());
+		BuildCrafting.settle(level, ws);
 		if (Workers.tripRunning(v)) return; // a deposit trip owns the walking
 		Optional<VillageState> village = VillageClaims.current(server);
 		if (village.isEmpty() || !campValid(server, village.get(), v)) return;
@@ -115,7 +116,8 @@ public final class BuilderJob {
 		Blueprint bp = BuildJobs.blueprint(job);
 		List<Step> steps = BuildJobs.steps(server, job);
 		boolean fetching = ws.action.type() == Type.FETCH && ws.fetchTarget != null; // a fetch is carried out, not re-planned on the way
-		if (ws.needsPlan || (now >= ws.nextPlanAt && !fetching)) {
+		boolean crafting = ws.session != null; // so is a crafting session
+		if (!crafting && (ws.needsPlan || (now >= ws.nextPlanAt && !fetching))) {
 			job = plan(level, v, data, rt, ws, job, bp, steps, now);
 			if (job == null) return; // finished or in a state that needs the next tick
 		}
@@ -127,6 +129,7 @@ public final class BuilderJob {
 		BuildRuntime rt = BuildRuntime.get(level.getServer());
 		BuilderState ws = rt.builders.get(v.getUUID());
 		if (ws == null) return;
+		BuildCrafting.stop(level, rt, ws);
 		if (ws.build != null) {
 			BuildRuntime.Pause waiting = rt.pause.get(ws.build);
 			VillageHeart.LOG.info("Builder {} leaves build {} at {} after {} steps (waiting: {})", v.getUUID(), ws.build, v.blockPosition().toShortString(),
@@ -226,7 +229,8 @@ public final class BuilderJob {
 		boolean inside = ownBody || insideBox(v, bp, job);
 		boolean reach = distanceTo(v, step.pos()) <= reach(level, ws, job, bp, step.pos(), now) + ARRIVE;
 		boolean unreachable = now < ws.unreachableUntil;
-		Action a = BuilderPlanner.next(new Facts(true, false, step.kind(), cs, inHand, reserved, deposit, inside, reach, unreachable));
+		boolean craftable = !inHand && !reserved && m != null && BuildCrafting.orderFor(level, data, rt, job, m) != null;
+		Action a = BuilderPlanner.next(new Facts(true, false, step.kind(), cs, inHand, reserved, deposit, inside, reach, unreachable, craftable));
 		trace("{} plans {} at cursor {} ({} {}): {}", v.getId(), a.type(), cursor, step.kind(), step.pos(), cs);
 		ws.action = a;
 		if (a.type() != Type.WAIT) {
@@ -237,6 +241,7 @@ public final class BuilderJob {
 			case WAIT -> wait(level, v, rt, ws, job, step, a.reason(), now);
 			case YIELD -> ws.nextPlanAt = now + 10;
 			case FETCH -> beginFetch(level, v, rt, ws, job, bp, now);
+			case CRAFT -> BuildCrafting.begin(level, v, data, rt, ws, job, now);
 			case WALK -> { }
 			case CLEAR, PLACE -> { }
 			default -> { }
@@ -260,7 +265,7 @@ public final class BuilderJob {
 		return changed ? save(server, job, job.cursor(), fixed, job.carrier()) : job;
 	}
 
-	private static BuildJob save(MinecraftServer server, BuildJob job, int cursor, Map<String, Integer> carried, @Nullable UUID carrier) {
+	static BuildJob save(MinecraftServer server, BuildJob job, int cursor, Map<String, Integer> carried, @Nullable UUID carrier) {
 		BuildJob next = job.withCursor(cursor).withCarried(carried).withCarrier(carrier);
 		VillageClaims.data(server).update(v -> v.build(job.id()).isPresent() ? v.withBuild(next) : v);
 		return next;
@@ -328,6 +333,7 @@ public final class BuilderJob {
 		Step step = steps.get(job.cursor());
 		switch (ws.action.type()) {
 			case FETCH -> fetch(level, v, rt, ws, job, bp, now);
+			case CRAFT -> BuildCrafting.run(level, v, data, rt, ws, job, now);
 			case WALK -> walk(level, v, ws, job, bp, step, now);
 			case CLEAR, PLACE -> act(level, v, data, rt, ws, job, bp, steps, step, now);
 			default -> { }
@@ -457,7 +463,7 @@ public final class BuilderJob {
 	}
 
 	/** Puts everything the builder carries for the build back into Storage and forgets it in {@code carried}. */
-	private static void returnCarried(ServerLevel level, Villager v, Map<String, Integer> carried) {
+	static void returnCarried(ServerLevel level, Villager v, Map<String, Integer> carried) {
 		for (Map.Entry<String, Integer> e : new ArrayList<>(carried.entrySet())) {
 			Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(e.getKey())).orElse(null);
 			if (item != null) {

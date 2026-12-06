@@ -2,6 +2,7 @@ package dev.villageheart.gametest;
 
 import dev.villageheart.block.MarkerBlock;
 import dev.villageheart.block.MarkerStatus;
+import dev.villageheart.build.BlueprintItem;
 import dev.villageheart.build.BlueprintSite;
 import dev.villageheart.build.BuildJobs;
 import dev.villageheart.build.BuildSystem;
@@ -96,12 +97,14 @@ final class BuildClientTests {
 					VillageClaims.data(server).update(v -> v.withTier(Tier.VILLAGE));
 					return 0;
 				});
-				// Storage (3x3, two chests) and a Builder's Hut (5x4, the table, a chest, a torch)
+				// Storage (3x3, two chests) and a Builder's Hut (5x4, the table, a crafting table, a furnace, a chest, a torch)
 				HeartScreenClientTests.room(srv, -9, y, 3, 3, "storage_marker");
 				srv.runCommand("setblock -8 " + y + " 7 minecraft:chest");
 				srv.runCommand("setblock -6 " + y + " 7 minecraft:chest");
 				HeartScreenClientTests.room(srv, -3, y, 5, 4, "builders_hut_marker");
 				srv.runCommand("setblock -2 " + y + " 7 villageheart:builders_table[facing=south]");
+				srv.runCommand("setblock -1 " + y + " 7 minecraft:crafting_table");
+				srv.runCommand("setblock 0 " + y + " 7 minecraft:furnace[facing=south]");
 				srv.runCommand("setblock 2 " + y + " 10 minecraft:chest");
 				srv.runCommand("setblock 0 " + y + " 10 minecraft:torch");
 				context.waitTicks(2);
@@ -144,22 +147,32 @@ final class BuildClientTests {
 					context.takeScreenshot(pick[1] == 0 ? "builders_table_gate" : "builders_table_watchtower");
 				}
 				HeartScreenClientTests.clickAt(context, context.computeOnClient(mc -> table(mc).blueprintRowCentre(0)));
-				// take the blueprint through the screen
-				boolean takeOn = context.computeOnClient(mc -> table(mc).takeButton().active);
-				if (!takeOn) throw new AssertionError("the Take button is off for the Owner");
-				HeartScreenClientTests.clickAt(context, context.computeOnClient(mc -> table(mc).takeButtonCentre()));
+				// get a Blueprint Book through the screen: the button shows only while the pack holds no book
+				boolean buttonShown = context.computeOnClient(mc -> table(mc).getBookButton().visible && table(mc).getBookButton().active);
+				if (!buttonShown) throw new AssertionError("the Get a Blueprint Book button is not on for the Owner");
+				context.takeScreenshot("builders_table_get_book");
+				HeartScreenClientTests.clickAt(context, context.computeOnClient(mc -> table(mc).getBookButtonCentre()));
 				boolean got = false;
 				for (int i = 0; i < 60 && !got; i++) {
 					context.waitTicks(1);
-					got = context.computeOnClient(mc -> mc.player.getInventory().countItem(dev.villageheart.item.ModItems.BLUEPRINT) == 1);
+					got = context.computeOnClient(mc -> mc.player.getInventory().countItem(dev.villageheart.item.ModItems.BLUEPRINT_BOOK) == 1);
 				}
-				if (!got) throw new AssertionError("the blueprint item did not arrive: screen says '" + context.computeOnClient(mc -> mc.screen instanceof BuildersTableScreen s ? s.statusText() : "(no table screen: " + mc.screen + ")")
-						+ "', server inventory has " + srv.computeOnServer(server -> server.getPlayerList().getPlayers().get(0).getInventory().countItem(dev.villageheart.item.ModItems.BLUEPRINT)));
+				if (!got) throw new AssertionError("the Blueprint Book did not arrive: screen says '" + context.computeOnClient(mc -> mc.screen instanceof BuildersTableScreen s ? s.statusText() : "(no table screen: " + mc.screen + ")")
+						+ "', server inventory has " + srv.computeOnServer(server -> server.getPlayerList().getPlayers().get(0).getInventory().countItem(dev.villageheart.item.ModItems.BLUEPRINT_BOOK)));
+				context.waitTicks(3);
+				if (context.computeOnClient(mc -> table(mc).getBookButton().visible)) throw new AssertionError("the button stays after the book arrived");
+				context.takeScreenshot("builders_table_have_book");
 				context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 				context.waitTicks(5);
-				if (!context.computeOnClient(mc -> mc.player.getMainHandItem().is(dev.villageheart.item.ModItems.BLUEPRINT))) {
-					throw new AssertionError("the blueprint is not in the hand (the first hotbar slot)");
+				if (!context.computeOnClient(mc -> mc.player.getMainHandItem().is(dev.villageheart.item.ModItems.BLUEPRINT_BOOK))) {
+					throw new AssertionError("the book is not in the hand (the first hotbar slot)");
 				}
+				// the book starts empty: arm it with the Small House (the book screen has its own client test)
+				srv.computeOnServer(server -> {
+					BlueprintItem.arm(server.getPlayerList().getPlayers().get(0).getMainHandItem(), Blueprints.SMALL_HOUSE);
+					return 0;
+				});
+				context.waitTicks(3);
 
 				// ---- 2: the footprint, green on free ground
 				final int gz = 22;

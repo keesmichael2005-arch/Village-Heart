@@ -15,14 +15,15 @@ public final class TableTexts {
 		EN.put("blueprints", "Blueprints");
 		EN.put("materials", "Materials (in Storage / needed)");
 		EN.put("size", "Size: %s x %s x %s");
-		EN.put("take", "Take blueprint");
+		EN.put("get_book", "Get a Blueprint Book");
 		EN.put("builds", "Builds");
 		EN.put("builds_none", "No builds in progress");
 		EN.put("cancel", "Cancel");
 		EN.put("locked", "Requires %s tier");
 		EN.put("no_permission", "Only a Steward or the Owner can start a blueprint");
 		EN.put("too_many", "Too many builds at once (max 8)");
-		EN.put("taken", "You took the %s blueprint");
+		EN.put("got_book", "You got a Blueprint Book");
+		EN.put("have_book", "You already have a Blueprint Book");
 		EN.put("cancelled", "Build cancelled");
 		EN.put("unknown", "Unknown blueprint");
 		EN.put("no_such_build", "That build is gone");

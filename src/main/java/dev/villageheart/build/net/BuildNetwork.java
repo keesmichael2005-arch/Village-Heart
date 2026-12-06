@@ -35,7 +35,7 @@ public final class BuildNetwork {
 
 	public static void register() {
 		PayloadTypeRegistry.playS2C().register(BuildersTableSnapshotPayload.TYPE, BuildersTableSnapshotPayload.CODEC);
-		PayloadTypeRegistry.playC2S().register(TakeBlueprintPayload.TYPE, TakeBlueprintPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(GetBookPayload.TYPE, GetBookPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(CancelBuildPayload.TYPE, CancelBuildPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SelectBookBlueprintPayload.TYPE, SelectBookBlueprintPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(RequestSchematicsPayload.TYPE, RequestSchematicsPayload.CODEC);
@@ -46,8 +46,8 @@ public final class BuildNetwork {
 		PayloadTypeRegistry.playC2S().register(RequestPlanPayload.TYPE, RequestPlanPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(PlanListPayload.TYPE, PlanListPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(PlanDataPayload.TYPE, PlanDataPayload.CODEC);
-		ServerPlayNetworking.registerGlobalReceiver(TakeBlueprintPayload.TYPE,
-				(p, ctx) -> BuildersTableActions.take(ctx.player(), p.containerId(), p.blueprintId()));
+		ServerPlayNetworking.registerGlobalReceiver(GetBookPayload.TYPE,
+				(p, ctx) -> BuildersTableActions.getBook(ctx.player(), p.containerId()));
 		ServerPlayNetworking.registerGlobalReceiver(CancelBuildPayload.TYPE,
 				(p, ctx) -> BuildersTableActions.cancel(ctx.player(), p.containerId(), p.buildId()));
 		ServerPlayNetworking.registerGlobalReceiver(SelectBookBlueprintPayload.TYPE,

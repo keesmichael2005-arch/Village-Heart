@@ -291,6 +291,8 @@
    "door": "north",
    "contents": [
     "builders_table",
+    "crafting_table",
+    "furnace",
     "chest",
     "light"
    ]

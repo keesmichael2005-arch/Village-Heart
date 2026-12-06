@@ -23,7 +23,7 @@
     {"action": "prefab", "building": "lumber_camp", "at": [36, 10], "size": [4, 3], "door": "north", "contents": ["chopping_block", "chopping_block", "chest", "chest", "light"], "chest_items": {"minecraft:diamond_axe": 1, "minecraft:oak_sapling": 8}},
     {"action": "grove", "area": [2, 20, 18, 10], "trees": 8, "spacing": 5, "seed": 11},
     {"action": "prefab", "building": "smithy", "at": [22, 22], "size": [5, 4], "door": "south", "contents": ["blast_furnace", "anvil", "chest", "light"]},
-    {"action": "prefab", "building": "builders_hut", "at": [30, 22], "size": [4, 3], "door": "south", "contents": ["builders_table", "chest", "light"]},
+    {"action": "prefab", "building": "builders_hut", "at": [30, 22], "size": [4, 3], "door": "south", "contents": ["builders_table", "crafting_table", "furnace", "chest", "light"]},
     {"action": "golems", "count": 1},
     {"action": "build", "day": 0, "tick": 200, "blueprint": "wall_segment", "from": [0, 0], "to": [31, 0]},
     {"action": "build", "day": 0, "tick": 200, "blueprint": "wall_segment", "from": [32, 0], "to": [43, 0]},

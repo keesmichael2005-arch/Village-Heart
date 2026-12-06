@@ -4,7 +4,7 @@ import dev.villageheart.client.art.ModTextures;
 import dev.villageheart.build.BuildersTableMenu;
 import dev.villageheart.build.net.CancelBuildPayload;
 import dev.villageheart.build.net.SandboxActionPayload;
-import dev.villageheart.build.net.TakeBlueprintPayload;
+import dev.villageheart.build.net.GetBookPayload;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BuildStatus;
@@ -38,7 +38,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * The Builder's Table screen (plan 3.7), sized for the smallest supported window (427 x 240 GUI pixels): the blueprints on the left, the
- * selected one on the right with its material list (what Storage could still give / what it costs) and the Take button, the builds in progress
+ * selected one on the right with its material list (what Storage could still give / what it costs) and the Get a Blueprint Book button, the builds in progress
  * below with a Cancel button each (Steward and above). Every write is a payload the server checks again.
  */
 @Environment(EnvType.CLIENT)
@@ -51,7 +51,7 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 	static final int FOOTER_H = 33;
 	/** Rows of the blueprint list that fit above the builds section. */
 	static final int LIST_ROWS = 7;
-	/** Material lines that fit above the Take button. */
+	/** Material lines that fit above the Get a Blueprint Book button. */
 	static final int MATERIAL_ROWS = 6;
 	static final int WHITE = 0xFFFFFFFF, GREY = 0xFFAAAAAA, DARK_GREY = 0xFF808080, GREEN = 0xFF55FF55, RED = 0xFFFF5555, YELLOW = 0xFFFFD45A;
 
@@ -61,7 +61,7 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 	private int listScroll;
 	private int materialScroll;
 	private int seenVersion = -1;
-	private Button take;
+	private Button getBook;
 	private Button done;
 	private Button enter;
 	private Button save;
@@ -114,24 +114,26 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 		return selected >= 0 && selected < l.size() ? l.get(selected) : null;
 	}
 
-	/** Why Take is off, or null when it is on. */
+	/** Why Get a Blueprint Book is off, or null when it is on. */
 	private Component takeProblem() {
-		TableBlueprint b = selectedBlueprint();
-		if (b == null) return t("select");
 		if (!mayStart()) return t("no_permission");
-		if (b.locked()) return t("locked", snap().tier().displayName());
 		return null;
+	}
+
+	/** True when the player already carries a Blueprint Book: the button then has nothing to give. */
+	private boolean hasBook() {
+		var player = net.minecraft.client.Minecraft.getInstance().player;
+		return player != null && player.getInventory().contains(s -> s.is(dev.villageheart.item.ModItems.BLUEPRINT_BOOK));
 	}
 
 	@Override
 	protected void init() {
 		done = Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(width - MARGIN - 50, 2, 50, 18).build();
 		addRenderableWidget(done);
-		take = Button.builder(t("take"), b -> {
-			TableBlueprint bp = selectedBlueprint();
-			if (bp != null && takeProblem() == null) ClientPlayNetworking.send(new TakeBlueprintPayload(menu.containerId, bp.id()));
+		getBook = Button.builder(t("get_book"), b -> {
+			if (takeProblem() == null) ClientPlayNetworking.send(new GetBookPayload(menu.containerId));
 		}).bounds(rightX(), TOP + 100, 130, 20).build();
-		addRenderableWidget(take);
+		addRenderableWidget(getBook);
 		int by = height - FOOTER_H + 4;
 		nameBox = new net.minecraft.client.gui.components.EditBox(font, MARGIN, by + 1, 88, 16, t("name"));
 		nameBox.setMaxLength(32);
@@ -199,16 +201,16 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 		// outside the sandbox only Enter, Edit and Delete show: they close the gap
 		edit.setX(sandbox ? MARGIN + 128 : MARGIN + 92);
 		delete.setX(sandbox ? MARGIN + 256 : MARGIN + 156);
-		take.visible = !sandbox;
+		getBook.visible = !sandbox && !hasBook();
 	}
 
 	private int rightX() { return MARGIN + LIST_W + 8; }
 
 	private void refreshTake() {
-		if (take == null) return;
+		if (getBook == null) return;
 		Component problem = takeProblem();
-		take.active = problem == null;
-		take.setTooltip(problem == null ? null : Tooltip.create(problem));
+		getBook.active = problem == null;
+		getBook.setTooltip(problem == null ? null : Tooltip.create(problem));
 	}
 
 	@Override
@@ -256,12 +258,12 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 	/** GUI coordinates of the middle of the blueprint row {@code i} (for tests). */
 	public int[] blueprintRowCentre(int i) { return new int[] {MARGIN + LIST_W / 2, listTop() + (i - listScroll) * ROW_H + ROW_H / 2}; }
 
-	/** GUI coordinates of the middle of the Take button (for tests). */
-	public int[] takeButtonCentre() { return new int[] {take.getX() + take.getWidth() / 2, take.getY() + take.getHeight() / 2}; }
+	/** GUI coordinates of the middle of the Get a Blueprint Book button (for tests). */
+	public int[] getBookButtonCentre() { return new int[] {getBook.getX() + getBook.getWidth() / 2, getBook.getY() + getBook.getHeight() / 2}; }
 
 	public int selectedIndex() { return selected; }
 
-	public Button takeButton() { return take; }
+	public Button getBookButton() { return getBook; }
 
 	// ---- input -----------------------------------------------------------------------------------
 
@@ -414,7 +416,8 @@ public class BuildersTableScreen extends Screen implements MenuAccess<BuildersTa
 			g.disableScissor();
 			if (sel.id().equals("gate")) line(g, t("gate_note").getString(), rx, TOP + 88, rw, DARK_GREY);
 		}
-		take.setPosition(rx, TOP + 100);
+		getBook.setPosition(rx, TOP + 100);
+		if (!snap().inSandbox() && !getBook.visible) line(g, t("have_book").getString(), rx, TOP + 106, rw, DARK_GREY);
 
 		// the builds
 		int by = buildsTop();

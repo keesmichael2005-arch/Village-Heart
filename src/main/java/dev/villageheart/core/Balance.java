@@ -235,6 +235,19 @@ public final class Balance {
 	public static final double BUILDER_FETCH_LOAD = 1.0;
 	/** ... or fills this many inventory slots. */
 	public static final int BUILDER_FETCH_SLOTS = 4;
+	/**
+	 * The builder's crafting (docs/plans/blueprint-book-only.md). Work-clock units, like {@link #BUILD_TICKS_PER_BLOCK}: at speed 1.0 a craft
+	 * at the crafting table takes 40 ticks (2 s), whatever the batch, and each item smelted takes the furnace's own 200 ticks. They scale with
+	 * the builder's level the way a placed block does.
+	 */
+	public static final double BUILD_CRAFT_UNITS = 40;
+	public static final double BUILD_SMELT_UNITS = 200;
+	/** The most items one crafting order makes (a stack). */
+	public static final int BUILD_CRAFT_MAX_ITEMS = 64;
+	/** Inventory slots one order's raw materials and fuel may take, so the products fit beside them. */
+	public static final int BUILD_CRAFT_SLOTS = 4;
+	/** The builder crafts and smelts from within this distance of the station (the Cook's smoker stand is 1.6). */
+	public static final double BUILD_STATION_REACH = 1.8;
 	/** The build system re-works the reservations this often. */
 	public static final int BUILD_REFRESH_TICKS = 100;
 	/** Ticks a player waits between two blueprints taken from a Builder's Table. */
