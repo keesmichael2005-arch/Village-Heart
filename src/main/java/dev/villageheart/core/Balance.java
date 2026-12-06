@@ -124,12 +124,14 @@ public final class Balance {
 	public static final int WALK_RANGE = 48;
 
 	// ---- Village routes: a hired walk follows a planned route (road, stairs and bridge cheap; water and hills dear) ----
-	/** Cost of entering a ground column, per block, for the route planner. A road may be this many times longer than open ground and still win. */
+	/**
+	 * Cost of entering a ground column, for the route planner. A road, stairs or a bridge is almost free (1, only so the shortest road wins
+	 * among roads) and open ground costs a thousand times that, so a road is taken whenever there is one in reach, however long. Water is dear.
+	 * Hills cost nothing extra: with no road the walk is the shortest distance.
+	 */
 	public static final int ROUTE_COST_ROAD = 1;
-	public static final int ROUTE_COST_GROUND = 8;
-	public static final int ROUTE_COST_WATER = 60;
-	/** Extra cost per block climbed onto open ground (a road, stairs or bridge pays none). */
-	public static final int ROUTE_COST_CLIMB = 12;
+	public static final int ROUTE_COST_GROUND = 1000;
+	public static final int ROUTE_COST_WATER = 7500;
 	/** A walk shorter than this (blocks, flat distance) is left to the vanilla pathfinder. */
 	public static final int ROUTE_MIN_WALK = 20;
 	/** The planner searches the box around the start and the goal grown by this many blocks, at most {@link #ROUTE_MAX_SIDE} on a side. */

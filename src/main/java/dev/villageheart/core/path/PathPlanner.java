@@ -9,14 +9,14 @@ import java.util.List;
 import java.util.PriorityQueue;
 
 /**
- * Plans a hired villager's route over a grid of ground columns. A road, stairs or bridge column is cheap, open ground costs
- * {@link Balance#ROUTE_COST_GROUND} times as much, water {@link Balance#ROUTE_COST_WATER}, and every block climbed onto open ground
- * {@link Balance#ROUTE_COST_CLIMB} more. So a road several times longer than the straight line still wins, and a lake or a hillside
- * is walked around. Nothing here is a hard rule except what cannot be walked at all: a blocked column, a step up of more than one
- * block, and a step down of more than {@link Balance#PATH_MAX_DROP}.
+ * Plans a hired villager's route over a grid of ground columns. A road, stairs or bridge column costs almost nothing, open ground
+ * {@link Balance#ROUTE_COST_GROUND} (a thousand times as much), water {@link Balance#ROUTE_COST_WATER}. So any road within reach is taken, however
+ * much longer it is than the straight line, a lake is crossed by a bridge when there is one, and with no road the route is the shortest distance
+ * over the ground: a hill is climbed, not walked round. Nothing here is a hard rule except what cannot be walked at all: a blocked column, a step
+ * up of more than one block, and a step down of more than {@link Balance#PATH_MAX_DROP}.
  * <p>
- * The vanilla pathfinder cannot do this: it searches at most 48 blocks around the walker and its cost has no sense of "a road".
- * The route is cut into legs ({@link Route#waypoints}) and the glue lets vanilla walk each short leg.
+ * The vanilla pathfinder cannot do this: it searches at most 48 blocks around the walker and its cost has no sense of "a road". The route is
+ * cut into legs ({@link Route#waypoints}) and the glue lets vanilla walk each short leg, on the surface, so a leg never goes down a cave.
  */
 public final class PathPlanner {
 	private PathPlanner() {}
@@ -87,7 +87,6 @@ public final class PathPlanner {
 				if (diagonal && (!sideOpen(grid, t, h, grid.index(nx, z)) || !sideOpen(grid, t, h, grid.index(x, nz)))) continue;
 				int base = nt == Terrain.ROAD ? Balance.ROUTE_COST_ROAD : nt == Terrain.WATER ? Balance.ROUTE_COST_WATER : Balance.ROUTE_COST_GROUND;
 				int step = base * (diagonal ? 14 : 10);
-				if (nt == Terrain.OPEN && nh > h) step += Balance.ROUTE_COST_CLIMB * 10 * (nh - h);
 				int next = cost[i] + step;
 				if (next < cost[ni]) {
 					cost[ni] = next;

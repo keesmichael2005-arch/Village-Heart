@@ -47,14 +47,23 @@ class PathPlannerTest {
 	}
 
 	@Test
-	void aRoadTwentyTimesLongerLosesToOpenGround() {
+	void aRoadTwentyTimesLongerStillBeatsOpenGround() {
+		// Roads are almost free: the road is 76 cells where the grass is 4, and it is still taken (it was not, when grass cost eight roads).
 		FakeRoute view = new FakeRoute();
 		view.fill(0, 4, 0, 40, Terrain.ROAD);
 		view.fill(0, 4, 4, 4, Terrain.ROAD);
 		view.fill(4, 4, 4, 40, Terrain.ROAD);
 		PathPlanner.Route r = PathPlanner.plan(view, at(0, 40), at(4, 40));
 		assertNotNull(r);
-		assertTrue(r.cells().size() <= 6, "walks across the grass: " + r.cells().size());
+		for (Pos p : r.cells()) assertEquals(Terrain.ROAD, view.terrain(p.x(), p.z()), "off the road at " + p);
+	}
+
+	@Test
+	void withNoRoadTheRouteIsTheShortestDistance() {
+		FakeRoute view = new FakeRoute();
+		PathPlanner.Route r = PathPlanner.plan(view, at(0, 0), at(30, 12));
+		assertNotNull(r);
+		assertEquals(31, r.cells().size(), "12 diagonal steps and 18 straight ones");
 	}
 
 	@Test
@@ -89,13 +98,17 @@ class PathPlannerTest {
 	}
 
 	@Test
-	void aHillsideIsWalkedAroundWhenTheRidgeEndsNear() {
-		// A ridge one block higher per column up to 30 and back down, along z below 40. The goal is on the far side, 60 blocks away.
+	void aHillIsClimbedNotWalkedAround() {
+		// A ridge one block higher per column up to 30 and back down, along z below 40. Climbing costs nothing extra: the route is the
+		// straight line over the top (61 cells), though the ridge ends only ten blocks away.
 		FakeRoute view = new FakeRoute();
 		view.heights((x, z) -> z < 40 && x >= 0 && x <= 60 ? Math.min(x, 60 - x) : 0);
 		PathPlanner.Route r = PathPlanner.plan(view, at(0, 30), at(60, 30));
 		assertNotNull(r);
-		for (Pos p : r.cells()) assertTrue(p.y() <= 6, "climbed to " + p);
+		assertEquals(61, r.cells().size());
+		int top = 0;
+		for (Pos p : r.cells()) top = Math.max(top, p.y());
+		assertEquals(30, top, "over the top");
 	}
 
 	@Test
