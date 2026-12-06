@@ -128,6 +128,10 @@ public final class BuilderJob {
 		BuilderState ws = rt.builders.get(v.getUUID());
 		if (ws == null) return;
 		if (ws.build != null) {
+			BuildRuntime.Pause waiting = rt.pause.get(ws.build);
+			VillageHeart.LOG.info("Builder {} leaves build {} at {} after {} steps (waiting: {})", v.getUUID(), ws.build, v.blockPosition().toShortString(),
+					VillageClaims.current(level.getServer()).flatMap(s -> s.build(ws.build)).map(BuildJob::cursor).orElse(-1),
+					waiting == null ? "no" : waiting.status() + " " + waiting.args());
 			rt.claims.remove(ws.build, v.getUUID());
 			rt.pause.remove(ws.build);
 		}
@@ -511,7 +515,8 @@ public final class BuilderJob {
 		if (!ws.walk.active() || !ws.walk.target().equals(target)) ws.walk.begin(target, ARRIVE, now);
 		WalkTo.State st = ws.walk.tick(v, now);
 		if (st == WalkTo.State.UNREACHABLE) {
-			trace("{} cannot reach {}: {}", v.getId(), target, ws.walk.reason());
+			VillageHeart.LOG.info("Builder {} cannot reach {} ({}): that spot is skipped for {} ticks", v.getUUID(), target.toShortString(),
+					ws.walk.reason(), Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.failed.put(stand, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.standTarget = null;
 			ws.walk.clear();
