@@ -17,6 +17,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.StairBlock;
@@ -43,6 +44,20 @@ public final class VillagePaths {
 	}
 
 	public static Set<Long> cells() { return cells; }
+
+	/** Tests set the path map by hand (no village ticks it). */
+	public static void setCellsForTest(Set<Long> testCells) { cells = Set.copyOf(testCells); }
+
+	/**
+	 * A bridge: a block that is not natural ground with water under it, or open air for the five blocks under it (a bridge over a gap,
+	 * never the roof of a room, which is at most four blocks above its floor).
+	 */
+	static boolean isBridge(ServerLevel level, BlockPos pos, BlockState top) {
+		if (top.isAir() || top.is(NATURAL_GROUND)) return false;
+		if (level.getBlockState(pos.below()).getFluidState().is(FluidTags.WATER)) return true;
+		for (int i = 1; i <= 5; i++) if (!level.getBlockState(pos.below(i)).isAir()) return false;
+		return true;
+	}
 
 	public static GroundKind classify(BlockState state) {
 		if (state.is(PREFERRED_PATH)) return GroundKind.TAGGED;
@@ -101,6 +116,8 @@ public final class VillagePaths {
 			if (state.isAir() && y > level.getMinY()) state = level.getBlockState(new BlockPos(x, y - 1, z));
 			// water is not paving: a river a few blocks wide must not read as a road
 			if (!state.getFluidState().isEmpty()) return GroundKind.NATURAL;
+			// a bridge is a path, whatever it is made of and however short
+			if (isBridge(level, new BlockPos(x, y, z), state)) return GroundKind.TAGGED;
 			return classify(state);
 		}
 

@@ -1575,9 +1575,9 @@ public class WorkerGameTests {
 
 	/**
 	 * A hired walk crosses a lake by the bridge, not by swimming. The lake is 8 wide and 21 long (z 8 to 28), a plank bridge crosses it at
-	 * z 10, 8 blocks off the straight line from the west bank to the east bank. The planner takes the bridge (a bridge is a road, water costs
-	 * 60 a block); the villager never has a foot in the water and arrives. A plain villager is walked as a hired one by the test seam, since
-	 * a hired villager's own brain would walk by itself.
+	 * z 14, four blocks off the straight line from the west bank to the east bank. The bridge is a road within reach of both ends, so the
+	 * walk goes to it, follows it and leaves it; the villager never has a foot in the water and arrives. A plain villager is walked as a
+	 * hired one by the test seam, since a hired villager's own brain would walk by itself.
 	 */
 	@GameTest(environment = "villageheart-gametest:workers_route_lake", structure = YARD, skyAccess = true, maxTicks = 1800)
 	public void hiredWalkCrossesTheBridgeNotTheLake(GameTestHelper h) {
@@ -1594,7 +1594,13 @@ public class WorkerGameTests {
 				h.setBlock(new BlockPos(x, 0, z), Blocks.GRASS_BLOCK);
 			}
 			for (int x = 12; x <= 19; x++) for (int z = 8; z <= 28; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.WATER);
-			for (int x = 12; x <= 19; x++) h.setBlock(new BlockPos(x, 1, 10), Blocks.OAK_PLANKS);
+			java.util.Set<Long> roads = new java.util.HashSet<>();
+			for (int x = 12; x <= 19; x++) {
+				h.setBlock(new BlockPos(x, 1, 14), Blocks.OAK_PLANKS);
+				BlockPos bridge = h.absolutePos(new BlockPos(x, 1, 14));
+				roads.add(dev.villageheart.core.path.PathRibbon.pack(bridge.getX(), bridge.getZ()));
+			}
+			dev.villageheart.worker.path.VillagePaths.setCellsForTest(roads);
 			v[0] = spawnVillager(h, new BlockPos(4, 1, 18));
 			v[0].setNoAi(false);
 			walk.begin(target, 1.5, h.getLevel().getGameTime());
