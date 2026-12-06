@@ -66,6 +66,19 @@ public final class StandPoints {
 		return out;
 	}
 
+	/** How much farther than the nearest stand point a builder may stand for a cell that none is within reach of. */
+	private static final double FAR_SLACK = 3;
+
+	/**
+	 * How far from {@code cell} the builder of a village plan may stand: {@code reach}, or, for a cell deep inside a wide or tall plan, a
+	 * little more than the nearest stand point.
+	 */
+	public static double reachFor(Pos cell, List<Pos> points, double reach) {
+		double nearest = Double.MAX_VALUE;
+		for (Pos p : points) nearest = Math.min(nearest, distance(p, cell));
+		return nearest == Double.MAX_VALUE || nearest <= reach ? reach : nearest + FAR_SLACK;
+	}
+
 	private static double sq(Pos a, Pos b) {
 		double dx = a.x() - b.x(), dy = a.y() - b.y(), dz = a.z() - b.z();
 		return dx * dx + dy * dy + dz * dz;

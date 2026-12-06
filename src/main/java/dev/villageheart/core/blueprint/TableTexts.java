@@ -53,6 +53,12 @@ public final class TableTexts {
 		EN.put("reset_done", "Sandbox cleared");
 		EN.put("edited", "Loaded %s into the sandbox");
 		EN.put("no_sandbox", "Only a Steward or the Owner can use the sandbox");
+		EN.put("need_sandbox", "Enter the sandbox first");
+		EN.put("cannot_enter", "The sandbox could not be entered");
+		EN.put("in_sandbox", "Not available in the sandbox");
+		EN.put("left_out", "%s blocks were left out: villagers cannot get them");
+		EN.put("sure", "Click again");
+		EN.put("plans_none", "No plans yet: build one in the sandbox");
 	}
 
 	public static String key(String suffix) {

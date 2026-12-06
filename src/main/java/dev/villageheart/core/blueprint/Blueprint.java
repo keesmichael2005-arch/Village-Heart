@@ -64,7 +64,7 @@ public record Blueprint(String id, String name, Tier tier, Kind kind, @Nullable 
 				PaletteEntry e = entry(x, y, z);
 				if (!e.primary() || e.pass() != pass || e == marker) continue;
 				mats.putIfAbsent(e.material().id(), e.material());
-				counts.merge(e.material().id(), 1, Integer::sum);
+				counts.merge(e.material().id(), e.units(), Integer::sum);
 			}
 		}
 		if (marker != null) {

@@ -161,8 +161,10 @@ public final class SiteRules {
 		}
 		// 8 other builds, each grown by one so the stand rings never touch
 		boolean defence = bp.kind() == Blueprint.Kind.DEFENCE;
+		// a village plan is a stamp: walls are placed end to end, so it may touch a pending build (never overlap it)
+		boolean stamp = PlayerBlueprintCapture.isPlayerPlanId(bp.id());
 		for (Box o : f.otherBuilds()) {
-			if (defence && o.defence()) {
+			if (stamp || defence && o.defence()) {
 				// M21: two defences may touch (walls end to end, a lamp beside a wall), never overlap
 				boolean overlap = min.x() <= o.max().x() && max.x() >= o.min().x() && min.z() <= o.max().z() && max.z() >= o.min().z()
 						&& min.y() <= o.max().y() && max.y() >= o.min().y();
@@ -215,6 +217,8 @@ public final class SiteRules {
 		}
 		// 12 a place to stand within reach of every touched cell
 		List<Pos> ring = StandPoints.ring(min, max, f.stand());
+		// A village plan may be wider or taller than a builder's reach: it needs one spot outside, and the far cells are worked from there
+		if (stamp && !ring.isEmpty()) return Optional.empty();
 		for (Pos c : cells) {
 			boolean ok = false;
 			for (Pos s : ring) {

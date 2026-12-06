@@ -46,6 +46,23 @@ public record TableSnapshot(Rank viewerRank, Tier tier, List<TableBlueprint> blu
 		}
 	}
 
+	/**
+	 * At most {@link #MAX_MATERIALS} rows: a plan with more kinds of block shows the first ones and one row for all the rest. That row's
+	 * "have" counts each kind only up to what it needs, so it reads as enough only when every one of them is.
+	 */
+	public static List<TableMaterial> capped(List<TableMaterial> all) {
+		if (all.size() <= MAX_MATERIALS) return all;
+		List<TableMaterial> out = new java.util.ArrayList<>(all.subList(0, MAX_MATERIALS - 1));
+		int needed = 0;
+		long have = 0;
+		for (TableMaterial m : all.subList(MAX_MATERIALS - 1, all.size())) {
+			needed += m.needed();
+			have += Math.min(m.have(), m.needed());
+		}
+		out.add(new TableMaterial((all.size() - MAX_MATERIALS + 1) + " other kinds", needed, have));
+		return out;
+	}
+
 	public record TableBuild(UUID id, BuildRow row) {
 		public TableBuild {
 			Objects.requireNonNull(id, "id");

@@ -23,7 +23,7 @@ public final class GuideBook {
 
 	/** The first task not yet done, or empty when the book is finished. */
 	public static String current(GuideProgress progress) {
-		for (GuideTask task : GuideTask.values()) if (!progress.has(task.id())) return task.id();
+		for (GuideTask task : GuideTask.values()) if (task.listed() && !progress.has(task.id())) return task.id();
 		return "";
 	}
 
@@ -38,7 +38,7 @@ public final class GuideBook {
 	public static List<String> upcoming(GuideProgress progress, int limit) {
 		List<String> ids = new ArrayList<>();
 		for (GuideTask task : GuideTask.values()) {
-			if (progress.has(task.id())) continue;
+			if (!task.listed() || progress.has(task.id())) continue;
 			ids.add(task.id());
 			if (ids.size() == limit) break;
 		}

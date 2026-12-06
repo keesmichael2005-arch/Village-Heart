@@ -15,7 +15,7 @@ public final class BookTexts {
 		EN.put("buildings", "Buildings");
 		EN.put("production", "Production");
 		EN.put("defence", "Defence");
-		EN.put("pick", "Click a plan. The hologram follows your look; click to lock. Arrows nudge. Sneak turns it.");
+		EN.put("pick", "Pick a plan. Click ground to lock; arrows nudge; sneak-use turns.");
 		EN.put("schematics", "V shows plans that are placed and not finished.");
 		EN.put("empty", "No plans yet. Enter the sandbox from the Builder's Table.");
 		EN.put("size", "Size: %s x %s x %s");

@@ -99,6 +99,8 @@ class VillageStateTierTest {
 			if (m.getName().equals("withTierProgress")) continue;
 			Object[] args = new Object[m.getParameterCount()];
 			for (int i = 0; i < args.length; i++) args[i] = arg(m.getParameterTypes()[i]);
+			if (m.getName().equals("withPlayerPlans")) args[0] = List.of(dev.villageheart.core.blueprint.PlayerBlueprintCapture.compile("plan_1", "Hut",
+					List.of(new dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock(0, 1, 0, "minecraft:oak_planks")))); // a List of plans, not of workers
 			VillageState out;
 			try {
 				out = (VillageState) m.invoke(seed, args);

@@ -128,13 +128,17 @@ public final class Blueprints {
 		return Optional.empty();
 	}
 
-	/** Stock plans stay as hidden fixtures for tests and in-progress jobs; players cannot start a new one. */
-	public static boolean fixture(String id) { return byId(id).isPresent(); }
+	/**
+	 * Whether the stock plans can be taken and placed. Always false in the game: the stock plans are hidden fixtures, kept so that a
+	 * stock build already running on an old save still finishes. The GameTests switch this on for their house, wall and gate fixtures.
+	 */
+	public static volatile boolean fixturesPlaceable;
 
-	public static Optional<Blueprint> resolve(String id, BlueprintParams params, List<PlayerPlan> villagePlans) {
-		Optional<Blueprint> player = PlayerBlueprintCapture.resolve(id, villagePlans);
-		if (player.isPresent()) return player;
-		return resolve(id, params);
+	/** The plan someone may take or place now: one of the village's own, else (tests only) a stock fixture. */
+	public static Optional<Blueprint> placeable(String id, List<PlayerPlan> villagePlans) {
+		Optional<Blueprint> own = PlayerBlueprintCapture.resolve(id, villagePlans);
+		if (own.isPresent() || !fixturesPlaceable) return own;
+		return byId(id);
 	}
 
 	/**

@@ -169,6 +169,14 @@ public enum GuideTask {
 	public String countsAs() { return countsAs; }
 	public String[] steps() { return steps.clone(); }
 
+	/**
+	 * Whether the book still asks for this step. A wall, gate, lamp post or watchtower is only recorded as a defence when it comes from a
+	 * stock blueprint, and players have none: these stay in the book only for a village that already did them.
+	 */
+	public boolean listed() {
+		return this != WALL && this != GATE && this != LAMP && this != WATCHTOWER;
+	}
+
 	/** Numbered steps for the Heart's detail box. */
 	public String detail() {
 		StringBuilder out = new StringBuilder();
