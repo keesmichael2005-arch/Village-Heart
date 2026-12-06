@@ -108,6 +108,13 @@ final class GuardClientTests {
 				boolean hideGui = context.computeOnClient(mc -> mc.options.hideGui);
 				context.runOnClient(mc -> mc.options.hideGui = true);
 				srv.runCommand("tp @a -0.5 " + y + " 1.2 0 6");
+				// A client that was still gliding the walking villager when it lay down adds the jump onto the bed to its glide and draws it a
+				// bed's height too high until the next position update (vanilla). Send that update now instead of hoping it has arrived.
+				srv.computeOnServer(sv -> {
+					sv.getPlayerList().getPlayers().get(0).connection.send(
+							net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(sv.overworld().getEntity(night)));
+					return null;
+				});
 				context.waitTicks(30);
 				sp.getClientWorld().waitForChunksRender();
 				int dayEid = srv.computeOnServer(sv -> sv.overworld().getEntity(day).getId());
