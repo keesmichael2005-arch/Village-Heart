@@ -47,12 +47,13 @@ class PathPlannerTest {
 	}
 
 	@Test
-	void aRoadTwentyTimesLongerStillBeatsOpenGround() {
-		// Roads are almost free: the road is 76 cells where the grass is 4, and it is still taken (it was not, when grass cost eight roads).
+	void aRoadSixteenTimesLongerStillBeatsOpenGround() {
+		// Roads are almost free: the road is 64 cells where the grass is 4, and it is still taken (it was not, when grass cost eight roads).
+		// The road stays inside the search box, which reaches ROUTE_MARGIN blocks beyond the two ends: z 8 to 72 here.
 		FakeRoute view = new FakeRoute();
-		view.fill(0, 4, 0, 40, Terrain.ROAD);
-		view.fill(0, 4, 4, 4, Terrain.ROAD);
-		view.fill(4, 4, 4, 40, Terrain.ROAD);
+		view.fill(0, 10, 0, 40, Terrain.ROAD);
+		view.fill(0, 10, 4, 10, Terrain.ROAD);
+		view.fill(4, 10, 4, 40, Terrain.ROAD);
 		PathPlanner.Route r = PathPlanner.plan(view, at(0, 40), at(4, 40));
 		assertNotNull(r);
 		for (Pos p : r.cells()) assertEquals(Terrain.ROAD, view.terrain(p.x(), p.z()), "off the road at " + p);
