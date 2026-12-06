@@ -1,6 +1,5 @@
 package dev.villageheart.client.build;
 
-import dev.villageheart.build.BlueprintItem;
 import dev.villageheart.build.BlueprintSite;
 import dev.villageheart.build.ModComponents;
 import dev.villageheart.core.blueprint.Blueprint;
@@ -8,6 +7,7 @@ import dev.villageheart.core.blueprint.BlueprintParams;
 import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.PlacementMode;
 import dev.villageheart.core.blueprint.Placement;
+import dev.villageheart.core.blueprint.PlayerPlan;
 import dev.villageheart.core.room.Pos;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -52,8 +52,11 @@ public final class BlueprintPreview {
 			lastCount = 0;
 			return;
 		}
-		Blueprint unit = BlueprintItem.blueprintOf(held).orElse(null);
-		if (unit == null) unit = Blueprints.byId(id).orElse(null);
+		Blueprint unit = Blueprints.byId(id).orElse(null);
+		if (unit == null) {
+			PlayerPlan plan = ClientPlayerPlans.plan(id);
+			if (plan != null) unit = plan.blueprint();
+		}
 		if (unit == null) return;
 		if (unit.mode() == PlacementMode.LINE && site.length() == 0) {
 			startColumn(mc, site);

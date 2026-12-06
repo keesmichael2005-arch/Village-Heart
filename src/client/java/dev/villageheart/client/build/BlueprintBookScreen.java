@@ -1,14 +1,11 @@
 package dev.villageheart.client.build;
 
 import dev.villageheart.client.art.ModTextures;
+import dev.villageheart.build.net.PlanListPayload;
 import dev.villageheart.build.net.RequestPlayerPlansPayload;
 import dev.villageheart.build.net.SelectBookBlueprintPayload;
-import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.BlueprintCatalog;
 import dev.villageheart.core.blueprint.BlueprintGroup;
 import dev.villageheart.core.blueprint.BookTexts;
-import dev.villageheart.core.blueprint.MaterialList;
-import dev.villageheart.core.blueprint.PlacementMode;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -21,7 +18,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
 /**
- * The Blueprint Book: groups on the left, plan tiles in the middle, the hovered plan on the right. A click arms that plan and closes the book.
+ * The Blueprint Book: groups on the left, the village's saved plans in the middle, the hovered plan on the right. A click arms that plan and
+ * closes the book. Saved plans are all in Buildings.
  * Drawn in the same bars and colours as the Heart and the Builder's Table.
  */
 @Environment(EnvType.CLIENT)
@@ -76,7 +74,11 @@ public class BlueprintBookScreen extends Screen {
 		ClientPlayNetworking.send(new RequestPlayerPlansPayload());
 	}
 
-	private List<Blueprint> plans() { return BlueprintCatalog.in(group, ClientPlayerPlans.all()); }
+	private static List<PlanListPayload.Summary> plans(BlueprintGroup g) {
+		return g == BlueprintGroup.BUILDINGS ? ClientPlayerPlans.all() : List.of();
+	}
+
+	private List<PlanListPayload.Summary> plans() { return plans(group); }
 
 	private int gridX() { return MARGIN + GROUP_W + 8; }
 
@@ -191,14 +193,14 @@ public class BlueprintBookScreen extends Screen {
 			if (on) g.fill(MARGIN, y, MARGIN + GROUP_W, y + 16, 0x66FFFFFF);
 			else if (over) g.fill(MARGIN, y, MARGIN + GROUP_W, y + 16, 0x33FFFFFF);
 			String label = t(gr.id()).getString();
-			String count = Integer.toString(BlueprintCatalog.in(gr, ClientPlayerPlans.all()).size());
+			String count = Integer.toString(plans(gr).size());
 			line(g, label, MARGIN + 4, y + 4, GROUP_W - 22, on ? WHITE : GREY);
 			g.drawString(font, count, MARGIN + GROUP_W - 4 - font.width(count), y + 4, DARK_GREY);
 		}
 
 		scroll = Math.max(0, Math.min(scroll, maxScroll()));
 		hover = tileIndex(mx, my);
-		List<Blueprint> list = plans();
+		List<PlanListPayload.Summary> list = plans();
 		int cols = columns();
 		int tw = tileW();
 		g.enableScissor(gridX(), TOP, gridRight(), gridBottom());
@@ -211,25 +213,20 @@ public class BlueprintBookScreen extends Screen {
 			boolean over = i == hover;
 			g.fill(x, y, x + tw, y + TILE_H, over ? 0x66FFFFFF : 0x33FFFFFF);
 			ModTextures.blit(g, ModTextures.TABLE_BLUEPRINT, x + 3, y + 7, 8);
-			String name = Component.translatableWithFallback("build.villageheart.blueprint." + list.get(i).id(), list.get(i).name()).getString();
-			line(g, name, x + 14, y + 7, tw - 18, WHITE);
+			line(g, list.get(i).name(), x + 14, y + 7, tw - 18, WHITE);
 		}
 		g.disableScissor();
 		scrollbar(g, list.size(), cols);
 
 		int rx = width - MARGIN - DETAIL_W;
-		Blueprint shown = hover >= 0 && hover < list.size() ? list.get(hover) : null;
+		PlanListPayload.Summary shown = hover >= 0 && hover < list.size() ? list.get(hover) : null;
 		if (shown != null) {
-			String name = Component.translatableWithFallback("build.villageheart.blueprint." + shown.id(), shown.name()).getString();
-			line(g, name, rx, TOP, DETAIL_W, WHITE);
-			String meta = shown.mode() == PlacementMode.LINE ? t("line").getString()
-					: t("size", shown.width(), shown.depth(), shown.height()).getString();
-			line(g, meta, rx, TOP + 12, DETAIL_W, GREY);
-			line(g, t("tier", shown.tier().displayName()).getString(), rx, TOP + 24, DETAIL_W, DARK_GREY);
-			int y = TOP + 40;
-			for (MaterialList.Line material : shown.materials().lines()) {
+			line(g, shown.name(), rx, TOP, DETAIL_W, WHITE);
+			line(g, t("size", shown.width(), shown.depth(), shown.height()).getString(), rx, TOP + 12, DETAIL_W, GREY);
+			int y = TOP + 28;
+			for (String material : shown.materials()) {
 				if (y > gridBottom() - 10) break;
-				line(g, material.material().words(material.count()), rx, y, DETAIL_W, GREY);
+				line(g, material, rx, y, DETAIL_W, GREY);
 				y += 10;
 			}
 		}

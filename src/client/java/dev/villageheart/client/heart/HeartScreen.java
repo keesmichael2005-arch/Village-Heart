@@ -880,10 +880,16 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		scrollbarRight = Math.max(scrollbarRight, x + SCROLLBAR_W);
 	}
 
+	/** The rows of the Guide tab: every step the book asks for, and any other the village has already done. */
+	private java.util.List<GuideTask> guideTasks() {
+		java.util.Set<String> done = new java.util.HashSet<>(snap().guideDone());
+		return java.util.Arrays.stream(GuideTask.values()).filter(t -> t.listed() || done.contains(t.id())).toList();
+	}
+
 	private int guideContentHeight() {
 		int h = 0;
 		GuideTask.Chapter chapter = null;
-		for (GuideTask task : GuideTask.values()) {
+		for (GuideTask task : guideTasks()) {
 			if (task.chapter() != chapter) {
 				h += 14;
 				chapter = task.chapter();
@@ -900,7 +906,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int grp = groupCounter++;
 		String current = "";
 		java.util.Set<String> done = new java.util.HashSet<>(s.guideDone());
-		for (GuideTask task : GuideTask.values()) {
+		for (GuideTask task : guideTasks()) {
 			if (!done.contains(task.id())) {
 				current = task.id();
 				break;
@@ -922,7 +928,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		g.enableScissor(r[0], r[1], r[0] + r[2], r[1] + r[3]);
 		int rowY = r[1] - scroll[TAB_GUIDE];
 		GuideTask.Chapter chapter = null;
-		for (GuideTask task : GuideTask.values()) {
+		for (GuideTask task : guideTasks()) {
 			if (task.chapter() != chapter) {
 				if (rowY + 14 > r[1] && rowY < r[1] + r[3]) {
 					text(g, t("guide.chapter." + task.chapter().name().toLowerCase(java.util.Locale.ROOT)), r[0], rowY, r[2] - 12, GOLD, AREA_BODY, grp);
@@ -963,7 +969,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int local = (int) my - r[1] + scroll[TAB_GUIDE];
 		GuideTask.Chapter chapter = null;
 		int y = 0;
-		for (GuideTask task : GuideTask.values()) {
+		for (GuideTask task : guideTasks()) {
 			if (task.chapter() != chapter) {
 				y += 14;
 				chapter = task.chapter();
@@ -977,7 +983,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private int guideRowTop(String id) {
 		GuideTask.Chapter chapter = null;
 		int y = 0;
-		for (GuideTask task : GuideTask.values()) {
+		for (GuideTask task : guideTasks()) {
 			if (task.chapter() != chapter) {
 				y += 14;
 				chapter = task.chapter();

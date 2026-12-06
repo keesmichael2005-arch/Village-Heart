@@ -3,12 +3,6 @@ package dev.villageheart.client.build;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.villageheart.build.net.RequestSchematicsPayload;
 import dev.villageheart.build.net.SchematicSyncPayload;
-import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.BlueprintParams;
-import dev.villageheart.core.blueprint.Blueprints;
-import dev.villageheart.core.blueprint.Placement;
-import dev.villageheart.core.blueprint.PlacementMode;
-import dev.villageheart.core.blueprint.Rotation4;
 import dev.villageheart.core.room.Pos;
 import java.util.List;
 import net.fabricmc.api.EnvType;
@@ -68,15 +62,7 @@ public final class SchematicOverlay {
 		DustParticleOptions dust = new DustParticleOptions(COLOR, 1.0F);
 		for (SchematicSyncPayload.Site site : sites) {
 			if (budget <= 0) break;
-			Blueprint bp = Blueprints.resolve(site.blueprintId(), new BlueprintParams(Math.max(site.length(), 1))).orElse(null);
-			if (bp == null) {
-				for (Blueprint p : ClientPlayerPlans.all()) if (p.id().equals(site.blueprintId())) { bp = p; break; }
-			}
-			if (bp == null) continue;
-			if (bp.mode() == PlacementMode.LINE && site.length() < 1) continue;
-			int rotation = Math.floorMod(site.rotation(), Rotation4.values().length);
-			Placement pl = new Placement(new Pos(site.x(), site.y(), site.z()), Rotation4.values()[rotation]);
-			Pos min = pl.min(bp), max = pl.max(bp);
+			Pos min = new Pos(site.minX(), site.minY(), site.minZ()), max = new Pos(site.maxX(), site.maxY(), site.maxZ());
 			drawn += dustBox(mc, dust, min, max, budget);
 			budget = MAX_PARTICLES - drawn;
 		}
