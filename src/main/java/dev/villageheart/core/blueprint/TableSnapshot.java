@@ -2,6 +2,7 @@ package dev.villageheart.core.blueprint;
 
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.Tier;
+import dev.villageheart.core.heart.HeartLimits;
 import dev.villageheart.core.heart.BuildRow;
 import java.util.List;
 import java.util.Objects;
@@ -35,6 +36,7 @@ public record TableSnapshot(Rank viewerRank, Tier tier, List<TableBlueprint> blu
 		public TableBlueprint {
 			Objects.requireNonNull(id, "id");
 			Objects.requireNonNull(name, "name");
+			name = HeartLimits.cut(name, HeartLimits.MAX_NAME); // the wire's bound
 			materials = List.copyOf(materials);
 		}
 	}
