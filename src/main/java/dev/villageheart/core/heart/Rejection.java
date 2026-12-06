@@ -5,7 +5,8 @@ import java.util.Locale;
 /** Why the server refused a Heart screen action. */
 public enum Rejection {
 	NOT_OPEN, STALE, NO_VILLAGE, NO_PERMISSION, RATE_LIMITED, UNKNOWN_JOB, VILLAGER_NOT_FOUND, NOT_A_BUILDING,
-	BAD_RANK, UNKNOWN_PLAYER, OWNER_RANK_FIXED, TOO_MANY_MEMBERS, NOT_A_MEMBER, TARGET_CHANGED, BAD_AMOUNT, BAD_RESERVE, BAD_SHIFT, NOT_A_GUARD;
+	BAD_RANK, UNKNOWN_PLAYER, OWNER_RANK_FIXED, TOO_MANY_MEMBERS, NOT_A_MEMBER, TARGET_CHANGED, BAD_AMOUNT, BAD_RESERVE, BAD_SHIFT, NOT_A_GUARD,
+	STEWARD_OWN_RANK, STEWARD_OVER_STEWARD, STEWARD_CANNOT_PROMOTE;
 
 	public String id() { return name().toLowerCase(Locale.ROOT); }
 
@@ -33,6 +34,9 @@ public enum Rejection {
 			case BAD_SHIFT -> "That shift does not exist.";
 			case NOT_A_GUARD -> "That villager is not a guard.";
 			case BAD_RESERVE -> "That reserve cannot be set.";
+			case STEWARD_OWN_RANK -> "You cannot change your own rank.";
+			case STEWARD_OVER_STEWARD -> "Only the Owner can change a Steward.";
+			case STEWARD_CANNOT_PROMOTE -> "Only the Owner can make someone a Steward.";
 		};
 	}
 }

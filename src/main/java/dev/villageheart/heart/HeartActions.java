@@ -5,6 +5,7 @@ import dev.villageheart.build.Sandbox;
 import dev.villageheart.building.Buildings;
 import dev.villageheart.core.HeartLocation;
 import dev.villageheart.core.Plural;
+import dev.villageheart.core.rank.RankRules;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.heart.ActionGate;
 import dev.villageheart.core.heart.HeartAction;
@@ -97,7 +98,7 @@ public final class HeartActions {
 			case HeartAction.Assign a -> assign(player, containerId, server, state, heartLevel, a);
 			case HeartAction.Fire f -> fire(player, containerId, server, f);
 			case HeartAction.Recheck r -> recheck(player, containerId, server, state, r);
-			case HeartAction.SetRank s -> setRank(player, containerId, server, s);
+			case HeartAction.SetRank s -> setRank(player, containerId, server, state, s);
 			case HeartAction.Transfer t -> transfer(player, containerId, server, t);
 			case HeartAction.Deposit d -> deposit(player, containerId);
 			case HeartAction.Withdraw w -> withdraw(player, containerId, w);
@@ -151,7 +152,10 @@ public final class HeartActions {
 	}
 
 	/** Rules and the change itself live in {@link Members}, shared with the op commands. The target is re-read from the state. */
-	private static boolean setRank(ServerPlayer player, int containerId, MinecraftServer server, HeartAction.SetRank s) {
+	private static boolean setRank(ServerPlayer player, int containerId, MinecraftServer server, VillageState state, HeartAction.SetRank s) {
+		// what this player's own rank allows, on the ranks as they are now (a Steward only changes players below Steward)
+		Optional<Rejection> refused = RankRules.setRankBy(state, player.getUUID(), s.player(), s.rank(), Members.online(server, s.player()) != null);
+		if (refused.isPresent()) return reject(player, containerId, refused.get(), server.getTickCount());
 		Members.Outcome o = Members.setRank(server, player.getGameProfile().name(), s.player(), s.rank());
 		if (o.rejected().isPresent()) return reject(player, containerId, o.rejected().get(), server.getTickCount());
 		if (o.changed()) {

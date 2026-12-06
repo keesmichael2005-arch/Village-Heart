@@ -43,12 +43,17 @@ Still one village per world, but several players can run it together.
 | Rank | Can |
 |---|---|
 | **Owner** (one) | Everything: set ranks, transfer ownership, break the Heart, withdraw from the treasury |
-| **Steward** | Hire and fire, start blueprints, change guard shifts, deposit to the treasury |
+| **Steward** | Everything a Resident can, plus hire and fire, start blueprints and use the sandbox, change guard shifts and reserves, withdraw from the treasury, and set Residents and Visitors to Resident or Visitor |
 | **Resident** | Open Storage and building chests in the claim, deposit to the treasury, view every tab |
 | **Visitor** (default) | View the Overview tab only. Cannot open chests inside claimed buildings |
 
-As built in M24 (`docs/plans/M24.md`): each permission has one minimum rank (`Permission.minimum()`, cumulative as the table). The Owner gives a rank in the
-Ranks tab (online or offline players the village has seen; at most 63 ranked players, the name book keeps 64) and can **transfer ownership** to a
+**Decision (owner, 2026-12-06):** Stewards act as co-owners, with these limits. Only the Owner breaks the Heart or hands the village over. A
+Steward may use the Ranks tab only on players below Steward, and may only give them Resident or Visitor: never the Owner, themselves or another
+Steward, and never make a Steward. The server checks this against the ranks as they are when the request arrives, for online and offline
+players alike. Resident and Visitor are unchanged, as are the ranks, the single recorded Owner, saved data and the operator commands.
+
+As built in M24 (`docs/plans/M24.md`): each permission has one minimum rank (`Permission.minimum()`, cumulative as the table). The Owner (or a Steward, within
+the limits above) gives a rank in the Ranks tab (online or offline players the village has seen; at most 63 ranked players, the name book keeps 64) and the Owner can **transfer ownership** to a
 Steward or Resident after a second click; the old Owner becomes a Steward and the village, treasury, buildings and workers stay as they are.
 An operator can take over an abandoned village with `/villageheart owner <player>` (and `rank`, `members`); ops get no other bypass.
 **Chest rule:** a Visitor cannot open or break a block that holds items (chests, barrels, furnaces, hoppers, shulker boxes, brewing stands,
@@ -593,13 +598,13 @@ Rules as built (M22, `docs/plans/M22.md`):
   - **Housing.** A worker is housed when its bed (HOME) is in a valid House (or its own building, M18); unhoused = x0.75. Every 100 ticks an
     awake unhoused worker moves into the nearest free House bed, else the nearest awake non-worker's; workers never take each other's beds.
   - *Food days left* uses the real daily need (adults x10 + children x5).
-- **Treasury**: emeralds deposited at the Heart (Resident+). Only the Owner can withdraw.
+- **Treasury**: emeralds deposited at the Heart (Resident+). The Owner and Stewards can withdraw.
 - **Wages**: paid at **dawn**: **1 / 1 / 2 emeralds** per day for levels 1 / 2 / 3 *(tunable)*. If the treasury is short,
   workers are paid in hiring order, and the rest strike for the day.
   Rules as built (M12):
   - **Deposit** = right-click the Heart with emeralds in the main hand: the whole stack goes in (as much as fits under 100 000), for Owner, Steward
     and Resident; a Visitor gets a message and the Overview opens instead. Sneaking with an item skips the block (vanilla). "Deposit all" on the
-    Overview takes every emerald in the inventory. **Withdraw 1 / 64** (Overview, Owner only) puts emeralds in the inventory (what does not fit drops at
+    Overview takes every emerald in the inventory. **Withdraw 1 / 64** (Overview, Owner and Stewards) puts emeralds in the inventory (what does not fit drops at
     the player). Any emerald counts (a renamed one loses its name). Every deposit and withdraw is one INFO log line with the player's name.
   - **Dawn** = the first tick of a new day index (`floorDiv(dayTime, 24000)`, also where sleeping lands). It runs once per index change and only while
     the Heart chunk is loaded: no catch-up for skipped days or unloaded time, `/time set` back pays once. A new claim or an old save starts at today
@@ -722,7 +727,7 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
   count is green when the market may sell some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
   sum); the bar at the bottom reads `Keep: food [-] 3 days [+]   other items [-16] 64 each [+16]` (buttons for a Steward or Owner, the values for
   Residents). The buttons send the absolute new pair, so a double click cannot drift.
-- **Ranks** (Owner only): players and their ranks.
+- **Ranks** (Owner and Stewards): players and their ranks.
 - **Guide**: the path from a new claim to a Town, one small step at a time. A building is craft the marker, then make the
   building count. The field comes after the Farmhouse. The wall, gate, lamp post and watchtower steps are hidden unless
   already done, because player plans are not recorded defences. Craft steps check off when that item is in an inventory. While playing, the next
@@ -730,9 +735,9 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
   and, when it is a craft, the recipe. Three lines can sit above the list when the village is waiting on the player: emeralds before
   dawn, a planted field for a hired farmer, and a Training Yard for a hired guard. A Visitor can read this tab.
 
-As built in M24: the fifth tab lists the Owner and every player the village has seen (online ones with a green dot), with their rank; the Owner picks a row, then
+As built in M24: the fifth tab lists the Owner and every player the village has seen (online ones with a green dot), with their rank; the Owner or a Steward picks a row, then
 `[Steward] [Resident] [Visitor]` or `[Transfer ownership]` (a second click on `[Confirm: give the village to X]` sends it; only a Steward or Resident can receive it).
-Only the Owner's snapshot carries the list, so other players never receive other players' UUIDs. After a transfer the old Owner's screen drops to the Overview.
+Only the Owner's and Stewards' snapshots carry the list, so other players never receive other players' UUIDs. For a Steward the buttons they may not use are greyed out with the reason (their own row, another Steward, Make Steward, Transfer ownership).
 
 As built in M8 (`docs/plans/M8.md`): the screen is a slotless menu (`ExtendedScreenHandlerType`) opened by right-clicking the claimed Heart with any item
 (not while sneaking with an item: vanilla keeps that for placing). The server sends each viewer a full snapshot at most once a second and only when it

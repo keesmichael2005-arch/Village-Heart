@@ -6,6 +6,7 @@ import dev.villageheart.core.building.BuildingType;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.guide.GuideRecipes;
 import dev.villageheart.core.guide.GuideTask;
+import dev.villageheart.core.rank.RankRules;
 import dev.villageheart.core.heart.AlertLine;
 import dev.villageheart.core.heart.BuildRow;
 import dev.villageheart.core.heart.BuildingRow;
@@ -514,8 +515,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				ClientPlayNetworking.send(new TransferOwnershipPayload(menu.containerId, id, current.ordinal()));
 				actionsDirty = true;
 			}).bounds(x + 4, y, pendingConfirm ? width - MARGIN - (x + 4) : 110, 20).build();
-			transfer.active = member;
-			if (!member) transfer.setTooltip(Tooltip.create(t("ranks.transfer_needs_member")));
+			boolean mayTransfer = allows(Permission.TRANSFER_OWNERSHIP);
+			transfer.active = mayTransfer && member;
+			if (!mayTransfer) transfer.setTooltip(Tooltip.create(t("ranks.transfer_owner_only")));
+			else if (!member) transfer.setTooltip(Tooltip.create(t("ranks.transfer_needs_member")));
 			addAction(transfer);
 		} else if (tab == 3) {
 			reserveBar(y);
@@ -623,7 +626,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			ClientPlayNetworking.send(new SetRankPayload(menu.containerId, id, target.ordinal()));
 			actionsDirty = true;
 		}).bounds(x, y, 66, 20).build();
-		b.active = current != target;
+		boolean self = minecraft != null && minecraft.player != null && minecraft.player.getUUID().equals(id);
+		var refused = RankRules.mayAssign(snap().viewerRank(), self, current, target);
+		b.active = current != target && refused.isEmpty();
+		refused.ifPresent(r -> b.setTooltip(Tooltip.create(Component.translatable(r.langKey()))));
 		addAction(b);
 		return x + 70;
 	}

@@ -37,11 +37,13 @@ Several players can run the one village. A new player is a Visitor.
 | Rank | What you can do |
 |---|---|
 | **Owner** (one) | Everything: set ranks, hand the village over, break the Heart, withdraw emeralds |
-| **Steward** | Hire and fire, start blueprints, set guard shifts, deposit emeralds |
+| **Steward** | Hire and fire, start blueprints and use the sandbox, set guard shifts and reserves, deposit and withdraw emeralds, and set ranks below Steward |
 | **Resident** | Open Storage and the chests inside claimed buildings, deposit emeralds, view every tab except Ranks |
 | **Visitor** | View the Overview tab. Chests inside claimed rooms stay shut |
 
-The Owner sets ranks on the Ranks tab. The list is players who are online and players the village has already seen, up to 63 people with a rank. The Owner can give the village to a Steward or a Resident. That takes a second click to confirm. The old Owner becomes a Steward. The treasury, buildings, and workers stay as they are.
+Stewards are close to co-owners. Only the Owner can break the Heart, hand the village over, make someone a Steward, or change a Steward. A Steward can set a Visitor or a Resident to Resident or Visitor, and cannot change the Owner, another Steward, or themselves. The buttons a Steward may not use are greyed out, and hovering one says why.
+
+The Owner and Stewards set ranks on the Ranks tab. The list is players who are online and players the village has already seen, up to 63 people with a rank. The Owner can give the village to a Steward or a Resident. That takes a second click to confirm. The old Owner becomes a Steward. The treasury, buildings, and workers stay as they are.
 
 A Visitor cannot open or break a block that holds items inside a room building: chests, barrels, furnaces, hoppers, shulker boxes, brewing stands, and the like. The personal ender chest is left alone. A Visitor also cannot break a building marker. Sneak-placing a block against a chest still works.
 
@@ -309,7 +311,7 @@ The treasury is emeralds stored in the Heart, capped at **100,000**.
 
 Deposit: right-click the Heart with emeralds in your main hand. The whole stack goes in, up to the cap. Owner, Steward, and Resident can deposit. A Visitor is told no, and the Overview opens instead. "Deposit all" on the Overview takes every emerald in your inventory. A renamed emerald still counts, and it loses its name.
 
-Withdraw 1 or 64 from the Overview. **Owner only.** What does not fit in your inventory drops at your feet.
+Withdraw 1 or 64 from the Overview. **Owner and Stewards.** What does not fit in your inventory drops at your feet.
 
 Wages are paid at **dawn**, once, while the Heart's chunk is loaded. There is no catch-up for days you skipped or spent elsewhere.
 
@@ -543,7 +545,7 @@ Right-click the claimed Heart, or press J from anywhere, in any dimension. Every
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
 - **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings.
-- **Ranks.** Owner only. Others see the tab greyed out ("Only the Owner can manage ranks").
+- **Ranks.** Owner and Stewards. Others see the tab greyed out ("Only the Owner and Stewards can manage ranks").
 - **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (ten blocks of cobble or similar). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 
 A Visitor receives the Overview and the Guide.

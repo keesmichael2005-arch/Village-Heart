@@ -15,6 +15,31 @@ public final class RankRules {
 	private RankRules() {}
 
 	/**
+	 * What the rank of the one asking allows, wherever the change comes from a player (owner decision 2026-12-06): the Owner may ask for
+	 * anything {@link #setRank} allows; a Steward may only change players below Steward, and only to a rank below Steward.
+	 *
+	 * @param self    the target is the one asking
+	 * @param current the target's rank now
+	 * @param wanted  the rank asked for
+	 */
+	public static Optional<Rejection> mayAssign(Rank actor, boolean self, Rank current, Rank wanted) {
+		if (actor == Rank.OWNER) return Optional.empty();
+		if (actor != Rank.STEWARD) return Optional.of(Rejection.NO_PERMISSION);
+		if (current == Rank.OWNER) return Optional.of(Rejection.OWNER_RANK_FIXED);
+		if (self) return Optional.of(Rejection.STEWARD_OWN_RANK);
+		if (current == Rank.STEWARD) return Optional.of(Rejection.STEWARD_OVER_STEWARD);
+		if (wanted == Rank.OWNER) return Optional.of(Rejection.BAD_RANK);
+		if (wanted == Rank.STEWARD) return Optional.of(Rejection.STEWARD_CANNOT_PROMOTE);
+		return Optional.empty();
+	}
+
+	/** A player's rank change: {@link #mayAssign} on the ranks as they are in {@code state}, then {@link #setRank}. */
+	public static Optional<Rejection> setRankBy(VillageState state, UUID actor, UUID target, Rank wanted, boolean online) {
+		Optional<Rejection> refused = mayAssign(state.rankOf(actor), actor.equals(target), state.rankOf(target), wanted);
+		return refused.isPresent() ? refused : setRank(state, target, wanted, online);
+	}
+
+	/**
 	 * @param online whether the target is on the server now (an online stranger can be ranked; an offline one must
 	 *               already be in the village's name book)
 	 */
