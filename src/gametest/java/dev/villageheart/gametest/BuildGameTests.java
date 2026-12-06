@@ -518,6 +518,119 @@ public class BuildGameTests {
 		});
 	}
 
+	// ---- builders craft what a plan needs (docs/plans/blueprint-book-only.md step 3) ---------------
+
+	/** Saves a village plan of {@code blocks} (one row along x, one item per block) and starts a build of it at {@code groundRel}. */
+	private static Blueprint startRowPlan(GameTestHelper h, String name, String state, int count, BlockPos groundRel) {
+		var server = h.getLevel().getServer();
+		List<dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock> blocks = new java.util.ArrayList<>();
+		for (int x = 0; x < count; x++) blocks.add(new dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock(x, 0, 0, state));
+		var save = dev.villageheart.core.blueprint.PlayerBlueprintCapture.save(List.of(), name, blocks);
+		VillageClaims.data(server).update(v -> v.withPlayerPlans(save.plans()));
+		Blueprint bp = Blueprints.placeable(save.saved().id(), save.plans()).orElseThrow();
+		var steward = BuildTestSupport.playerWithRank(h, "steward", Rank.STEWARD);
+		BuildJobs.start(h.getLevel(), bp, h.absolutePos(groundRel), Rotation4.NONE, steward.getUUID());
+		return bp;
+	}
+
+	private static void assertRowBuilt(GameTestHelper h, Blueprint bp, BlockPos groundRel, int count, net.minecraft.world.level.block.Block block) {
+		Placement pl = BuildTestSupport.placement(h, groundRel, Rotation4.NONE);
+		for (int x = 0; x < count; x++) {
+			BlockState s = h.getBlockState(BuildTestSupport.cell(h, bp, pl, x, 0, 0));
+			h.assertTrue(s.is(block), "block " + x + " of the row is " + block + ": " + s);
+		}
+	}
+
+	/** Logs in Storage, a gate to build: the builder makes planks, sticks and fence gates at the hut's crafting table and builds the gate. */
+	@GameTest(environment = "villageheart-gametest:build_crafts_planks", structure = YARD, skyAccess = true, maxTicks = 20000)
+	public void builderCraftsPlanksFromLogs(GameTestHelper h) {
+		var log = new BuildTestSupport.ActionLog[1];
+		WorkerTestSupport.begin(h);
+		BuildTestSupport.layout(h, With.STANDARD).thenExecute(() -> {
+			// the gate needs 3 fence gates (6 planks, 12 sticks): 3 oak logs make all of it, and 9 cobblestone are the wall
+			BuildTestSupport.stock(h, new ItemStack(Items.OAK_LOG, 3), new ItemStack(Items.COBBLESTONE, 9));
+			log[0] = BuildTestSupport.watchActions();
+			BuildTestSupport.hireBuilder(h);
+			h.getLevel().setDayTime(1000);
+			DefenceTestSupport.startLine(h, "gate", new BlockPos(13, -1, 20), new BlockPos(17, -1, 20));
+			h.assertTrue(BuildTestSupport.builds(h).size() == 1, "the gate build started");
+		}).thenWaitUntil(() -> h.assertTrue(BuildTestSupport.builds(h).isEmpty(), "the gate is built: cursor " + BuildTestSupport.cursor(h) + " places " + log[0].places))
+				.thenExecute(() -> {
+					for (int x = 14; x <= 16; x++) {
+						h.assertTrue(h.getBlockState(new BlockPos(x, 0, 20)).getBlock() instanceof FenceGateBlock, "a fence gate at x " + x + ": " + h.getBlockState(new BlockPos(x, 0, 20)));
+					}
+					var server = h.getLevel().getServer();
+					h.assertTrue(Stockpiles.count(server, Items.OAK_LOG) == 0, "the logs were used: " + Stockpiles.count(server, Items.OAK_LOG));
+					h.assertTrue(log[0].insideBox == 0, "every action was taken from outside the box: " + log[0].firstInside);
+					VillageTestSupport.done(h);
+				});
+	}
+
+	/** Sand and one coal in Storage, three glass blocks to build: the builder smelts the glass in the hut's furnace. */
+	@GameTest(environment = "villageheart-gametest:build_smelts_glass", structure = YARD, skyAccess = true, maxTicks = 30000)
+	public void builderSmeltsGlassFromSand(GameTestHelper h) {
+		Blueprint[] bp = new Blueprint[1];
+		BlockPos ground = BuildTestSupport.GROUND;
+		WorkerTestSupport.begin(h);
+		BuildTestSupport.layout(h, With.STANDARD).thenExecute(() -> {
+			BuildTestSupport.stock(h, new ItemStack(Items.SAND, 3), new ItemStack(Items.COAL, 1));
+			BuildTestSupport.hireBuilder(h);
+			h.getLevel().setDayTime(1000);
+			bp[0] = startRowPlan(h, "Glass Row", "minecraft:glass", 3, ground);
+		}).thenWaitUntil(() -> h.assertTrue(BuildTestSupport.builds(h).isEmpty(), "the glass row is built: cursor " + BuildTestSupport.cursor(h)))
+				.thenExecute(() -> {
+					assertRowBuilt(h, bp[0], ground, 3, Blocks.GLASS);
+					var server = h.getLevel().getServer();
+					h.assertTrue(Stockpiles.count(server, Items.SAND) == 0, "the sand was smelted");
+					VillageTestSupport.done(h);
+				});
+	}
+
+	/** Cobblestone and coal in Storage, stone bricks to build: smelt the cobblestone to stone, then craft the bricks. */
+	@GameTest(environment = "villageheart-gametest:build_crafts_bricks", structure = YARD, skyAccess = true, maxTicks = 30000)
+	public void builderMakesStoneBricksFromCobblestone(GameTestHelper h) {
+		Blueprint[] bp = new Blueprint[1];
+		BlockPos ground = BuildTestSupport.GROUND;
+		WorkerTestSupport.begin(h);
+		BuildTestSupport.layout(h, With.STANDARD).thenExecute(() -> {
+			BuildTestSupport.stock(h, new ItemStack(Items.COBBLESTONE, 4), new ItemStack(Items.COAL, 1));
+			BuildTestSupport.hireBuilder(h);
+			h.getLevel().setDayTime(1000);
+			bp[0] = startRowPlan(h, "Brick Row", "minecraft:stone_bricks", 4, ground);
+		}).thenWaitUntil(() -> h.assertTrue(BuildTestSupport.builds(h).isEmpty(), "the brick row is built: cursor " + BuildTestSupport.cursor(h)))
+				.thenExecute(() -> {
+					assertRowBuilt(h, bp[0], ground, 4, Blocks.STONE_BRICKS);
+					h.assertTrue(Stockpiles.count(h.getLevel().getServer(), Items.COBBLESTONE) == 0, "the cobblestone was used");
+					VillageTestSupport.done(h);
+				});
+	}
+
+	/** Sand but no fuel: the glass cannot be made, so the build waits and says what it needs; nothing is placed and nothing is wasted. */
+	@GameTest(environment = "villageheart-gametest:build_no_fuel", structure = YARD, skyAccess = true, maxTicks = 6000)
+	public void buildWaitsWhenThereIsNoFuel(GameTestHelper h) {
+		Blueprint[] bp = new Blueprint[1];
+		BlockPos ground = BuildTestSupport.GROUND;
+		WorkerTestSupport.begin(h);
+		BuildTestSupport.layout(h, With.STANDARD).thenExecute(() -> {
+			BuildTestSupport.stock(h, new ItemStack(Items.SAND, 3));
+			BuildTestSupport.hireBuilder(h);
+			h.getLevel().setDayTime(1000);
+			bp[0] = startRowPlan(h, "Glass Row", "minecraft:glass", 3, ground);
+		}).thenWaitUntil(() -> {
+			var view = BuildSystem.views(h.getLevel().getServer()).stream().findFirst().orElseThrow();
+			h.assertTrue(view.status() == dev.villageheart.core.blueprint.BuildStatus.NEEDS_MATERIALS, "the build waits for materials: " + view.status());
+			h.assertTrue(view.line().english().startsWith("Needs 3 more glass"), "and says what: " + view.line().english());
+		}).thenIdle(1200).thenExecute(() -> {
+			Placement pl = BuildTestSupport.placement(h, ground, Rotation4.NONE);
+			for (int x = 0; x < 3; x++) {
+				h.assertTrue(h.getBlockState(BuildTestSupport.cell(h, bp[0], pl, x, 0, 0)).isAir(), "nothing was placed at " + x);
+			}
+			h.assertTrue(BuildTestSupport.builds(h).size() == 1, "the build is still waiting");
+			h.assertTrue(Stockpiles.count(h.getLevel().getServer(), Items.SAND) == 3, "the sand is still in Storage");
+			VillageTestSupport.done(h);
+		});
+	}
+
 	// ---- T-L2-5 ----------------------------------------------------------------------------------
 
 	@GameTest(environment = "villageheart-gametest:build_site_refusals", structure = YARD, skyAccess = true, maxTicks = 600)

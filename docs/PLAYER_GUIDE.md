@@ -102,7 +102,7 @@ Each **job block** inside a valid building is one worker slot.
 | Farmhouse | Hamlet | 9 | composter, chest | dirt / wheat |
 | Lumber Camp | Hamlet | 9 | Chopping Block, chest | logs / stone axe on top, sticks on the other edges |
 | Kitchen | Hamlet | 9 | smoker, chest, crafting table | cobblestone / coal |
-| Builder's Hut | Village | 9 | Builder's Table, chest | brick / ladder |
+| Builder's Hut | Village | 9 | Builder's Table, chest, crafting table, furnace | brick / ladder |
 | Mine | Village | 9 | stonecutter, chest, a linked Mineshaft | cobblestone / stone pickaxe on top, rails on the other edges |
 | Hunting Lodge | Village | 9 | fletching table, chest | leather / arrow |
 | Barracks | Village | 16 | grindstone, 1 bed per guard slot, chest | cobblestone / iron ingot |
@@ -268,7 +268,9 @@ The cook stands at the smoker and converts what they are carrying. One item take
 
 ### Builder
 
-Needs a Builder's Hut and a Builder's Table. The blueprints, the site rules, and the pace are in [The builder and blueprints](#the-builder-and-blueprints).
+Needs a Builder's Hut with a Builder's Table, a chest, a crafting table, and a furnace. The blueprints, the site rules, and the pace are in [The builder and blueprints](#the-builder-and-blueprints).
+
+The builder **makes what Storage lacks**. If a plan needs planks and Storage has logs, glass and Storage has sand and fuel, or stone bricks and Storage has cobblestone and fuel, the builder takes those raw items, makes the block at the hut's crafting table and furnace, and builds with it. Raw items another build is waiting for are left alone. With no fuel, or no raw material, the build waits and says what it needs.
 
 ### Guard
 
@@ -406,7 +408,7 @@ The side of the sandbox with the table (north) is the side that faces you when y
 
 ### Placing a plan
 
-Use the book (or **Take** at the table) to arm a plan. A see-through copy of the real blocks follows your look.
+Use the book to arm a plan. (No book? Press **Get a Blueprint Book** at the Builder's Table. It is free and shows only when you carry none.) A see-through copy of the real blocks follows your look.
 
 - **Click** a block to lock it there.
 - **Arrow keys** move it one block: up = away from you, down = toward you, left and right = sideways.
@@ -417,7 +419,9 @@ Walls are stamps: place one next to the other. Nothing stretches. The builder co
 
 Press **V** to show or hide the outlines of plans that are placed and not finished. The outline is blue. The Buildings tab lists eight of them; the outlines show the rest, up to 256 at once.
 
-Anyone in the claim may open the table and read it. Cancel, the sandbox buttons, and Take need Steward or Owner. A blueprint taken from the table is single-use. The book is the one that stays.
+While you hold the book, every plan that is placed and not finished shows as a faint blue picture of what is still to build (the 32 oldest, within 96 blocks). Put the book away and they go.
+
+Anyone in the claim may open the table and read it. Cancel, the sandbox buttons, and Get a Blueprint Book need Steward or Owner. The book is the only blueprint item; an old single-use Blueprint turns into a book when you carry it.
 
 The site check refuses a plan that fails any of these, and the copy turns red:
 

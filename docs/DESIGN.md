@@ -112,7 +112,7 @@ Each **job block** inside a building is one worker slot.
 | **Farmhouse** | Hamlet | dirt / wheat | 9 | composter(s), chest | Farmer (per composter) |
 | **Lumber Camp** | Hamlet | log / stone axe ×1 + sticks | 9 | **Chopping Block**(s), chest | Lumberjack |
 | **Kitchen** | Hamlet | cobblestone / coal | 9 | smoker(s), chest, crafting table | Cook |
-| **Builder's Hut** | Village | brick (the item) / ladder | 9 | **Builder's Table**(s), chest | Builder |
+| **Builder's Hut** | Village | brick (the item) / ladder | 9 | **Builder's Table**(s), chest, crafting table, furnace | Builder |
 | **Mine** | Village | cobblestone / stone pickaxe ×1 + rail | 9 | stonecutter(s), chest, linked Mineshaft | Miner |
 | **Hunting Lodge** | Village | leather / arrow | 9 | fletching table(s), chest | Hunter |
 | **Barracks** | Village | cobblestone / iron ingot | 16 | grindstone(s), 1 bed per guard slot, chest | Guard |
@@ -468,9 +468,25 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
   A plan is placed as a see-through hologram of its real blocks. The book is not used up, and Storage does not have
   to hold the blocks yet. Any number of sites may be placed. The builder finishes them as the blocks arrive. **V**
   draws a blue outline of placed plans that are not finished (up to 256 on screen). The Buildings tab still lists eight.
-- The Builder's Table lists village plans and builds, and can cancel a build. Take still hands out a single-use
-  Blueprint item. Take, Cancel, Enter sandbox, Save, Edit, Reset and Delete are Steward or Owner. Leaving the sandbox
-  needs no rank (the table button or `/leavesandbox`).
+- The Builder's Table lists village plans and builds, and can cancel a build. **Get a Blueprint Book** is free, is shown
+  only when the player has no book (any slot, either hand), and gives an empty book. The old single-use `villageheart:blueprint`
+  item stays registered so old worlds load, is not obtainable, and turns into a book (armed with the same plan while that
+  plan exists) wherever it is found in an inventory (`LegacyBlueprints`, every 20 ticks). Get a book, Cancel, Enter sandbox,
+  Save, Edit, Reset and Delete are Steward or Owner. Leaving the sandbox needs no rank (the table button or `/leavesandbox`).
+- **Pending holograms.** A player holding the book (either hand) sees every placed-and-unfinished village plan as a faint blue
+  hologram of what is still to build (`PendingBuilds`: village plans only, oldest first, at most 32, drawn within 96 blocks;
+  `PendingBuildsSync` sends the list when it changes, and an empty one when the book is put away). The picture of the plan being
+  placed is brighter. The **V** outline is separate.
+- **The builder crafts.** When the next material of a build is missing from Storage but can be made from raw Storage items that no
+  other build has reserved, the build system plans a craft chain (`CraftChain`, over the vanilla crafting and furnace recipes in
+  `CraftBook`: fewest steps, then fewest items, at most 4 slots of raw items and one stack) and reserves its raw items and fuel
+  under the build (`CraftOrders`). The builder fetches them, walks to the hut's crafting table (a craft is 40 work units) and
+  furnace (a smelt is 200 units, the furnace shown lit, fuel from the same heat bank as the cook), and carries the product for the
+  build. No fuel or not enough raw material: no order, and the build waits with its usual "Needs ..." line. The Builder's Hut needs a
+  crafting table and a furnace beside the Builder's Table and the chest.
+
+**Decisions (owner, 2026-12-06):** the Blueprint Book is the only blueprint item; holding it shows pending plans as holograms;
+builders craft and smelt what a plan needs from raw Storage materials; the Builder's Hut needs a crafting table and a furnace.
 - The builder **reserves materials** in the stockpile, fetches them, clears natural blocks (dirt, stone,
   plants and leaves, with drops returned to the stockpile) and places blocks layer by layer. It will
   **never break player-placed blocks**: a site that overlaps a valid room or claimed building is refused.
