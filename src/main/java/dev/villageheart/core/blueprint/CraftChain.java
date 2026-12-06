@@ -111,7 +111,7 @@ public final class CraftChain {
 	public static Optional<Result> resolve(Collection<String> targets, int need, Map<String, Integer> stock, Book book) {
 		if (need < 1) return Optional.empty();
 		Search s = new Search(book);
-		Plan start = new Plan(new TreeMap<>(stock), List.of(), new TreeMap<>());
+		Plan start = new Plan(new TreeMap<>(stock), new TreeMap<>(), List.of(), new TreeMap<>());
 		Plan best = null;
 		String bestTarget = null;
 		for (String t : new java.util.TreeSet<>(targets)) {
@@ -126,22 +126,33 @@ public final class CraftChain {
 	}
 
 	/** One search state. Immutable: every change copies, so a failed branch leaves nothing behind. */
-	private record Plan(TreeMap<String, Integer> stock, List<Step> steps, TreeMap<String, Integer> consumed) {
+	private record Plan(TreeMap<String, Integer> stock, TreeMap<String, Integer> spare, List<Step> steps, TreeMap<String, Integer> consumed) {
+		/** What can be taken now: the real stock plus what earlier steps made beyond their own need. */
+		int avail(String item) { return stock.getOrDefault(item, 0) + spare.getOrDefault(item, 0); }
+
+		/** Takes {@code n} of {@code item}: earlier steps' surplus first (it costs nothing from Storage), then the stock (counted as consumed). */
 		Plan take(String item, int n) {
 			if (n <= 0) return this;
-			TreeMap<String, Integer> s = new TreeMap<>(stock);
-			s.merge(item, -n, Integer::sum);
-			TreeMap<String, Integer> c = new TreeMap<>(consumed);
-			c.merge(item, n, Integer::sum);
-			return new Plan(s, steps, c);
+			int fromSpare = Math.min(spare.getOrDefault(item, 0), n);
+			int fromStock = n - fromSpare;
+			TreeMap<String, Integer> sp = new TreeMap<>(spare);
+			if (fromSpare > 0) sp.merge(item, -fromSpare, Integer::sum);
+			TreeMap<String, Integer> s = stock, c = consumed;
+			if (fromStock > 0) {
+				s = new TreeMap<>(stock);
+				s.merge(item, -fromStock, Integer::sum);
+				c = new TreeMap<>(consumed);
+				c.merge(item, fromStock, Integer::sum);
+			}
+			return new Plan(s, sp, steps, c);
 		}
 
 		Plan add(Step step, String output, int surplus) {
 			List<Step> st = new ArrayList<>(steps);
 			st.add(step);
-			TreeMap<String, Integer> s = new TreeMap<>(stock);
-			if (surplus > 0) s.merge(output, surplus, Integer::sum);
-			return new Plan(s, st, consumed);
+			TreeMap<String, Integer> sp = new TreeMap<>(spare);
+			if (surplus > 0) sp.merge(output, surplus, Integer::sum);
+			return new Plan(stock, sp, st, consumed);
 		}
 
 		int used() {
@@ -165,8 +176,8 @@ public final class CraftChain {
 		/** {@code p} with {@code n} of {@code item} taken from the stock or made; null when that cannot be done. */
 		Plan obtain(Plan p, String item, int n, Set<String> path, int depth) {
 			if (n <= 0) return p;
-			Plan q = p.take(item, Math.min(p.stock.getOrDefault(item, 0), n));
-			int rest = n - Math.min(p.stock.getOrDefault(item, 0), n);
+			Plan q = p.take(item, Math.min(p.avail(item), n));
+			int rest = n - Math.min(p.avail(item), n);
 			if (rest == 0) return q;
 			if (depth >= MAX_DEPTH || path.contains(item)) return null;
 			path.add(item);
@@ -191,10 +202,10 @@ public final class CraftChain {
 		Plan obtainAny(Plan p, List<String> options, int n, Set<String> path, int depth) {
 			List<String> byStock = new ArrayList<>(options);
 			Plan q = p;
-			byStock.sort(Comparator.comparingInt((String o) -> -p.stock.getOrDefault(o, 0)).thenComparing(Comparator.naturalOrder()));
+			byStock.sort(Comparator.comparingInt((String o) -> -p.avail(o)).thenComparing(Comparator.naturalOrder()));
 			int rest = n;
 			for (String o : byStock) {
-				int t = Math.min(q.stock.getOrDefault(o, 0), rest);
+				int t = Math.min(q.avail(o), rest);
 				if (t <= 0) continue;
 				q = q.take(o, t);
 				rest -= t;

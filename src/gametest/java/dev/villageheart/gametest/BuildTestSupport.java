@@ -63,7 +63,7 @@ public final class BuildTestSupport {
 	/** The hut's crafting table and furnace, where the builder makes the blocks a plan needs. */
 	public static BlockPos craftingTable() { return BuildingTestSupport.inside(HUT, 1, 0, 0); }
 
-	public static BlockPos furnace() { return BuildingTestSupport.inside(HUT, 2, 0, 0); }
+	public static BlockPos furnace() { return BuildingTestSupport.inside(HUT, 3, 0, 0); }
 
 	/** Puts the crafting table and the furnace into a hut built at {@link #HUT} (a valid Builder's Hut needs both). */
 	public static void hutStations(GameTestHelper h) {
