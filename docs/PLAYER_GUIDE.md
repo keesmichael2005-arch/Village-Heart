@@ -137,7 +137,7 @@ These have no room and no floor size. The marker goes on a post or a fence. The 
 | Mineshaft | Village | rail / torch | The entrance is a player-dug hole. Connected air drops **at least 12 blocks** below the marker, with **at least 8 rails** and a light. The hole has to be under the post or next to it: near the surface the check only spreads one block around the marker. It links to the nearest Mine within **48 blocks**. |
 | Hunting Flag | Village | stick / feather | Outside any House or Farmhouse. It links to the nearest Hunting Lodge that does not have one yet. There is no grass quota and no distance limit from the lodge. |
 | Chopping Flag | Hamlet | logs / saplings | Links to the nearest Lumber Camp that does not have one yet. The camp cuts nothing until the flag is placed. |
-| Training Yard | Village | hay bale / wooden sword | **At least 2** armor stands or target blocks within 6 blocks. It links to the nearest Barracks. Optional. Guards gain sparring experience only here. The Barracks plan builds one: two targets inside a fence, the marker on the barracks wall. |
+| Training Yard | Village | hay bale / wooden sword | **At least 2** armor stands or target blocks within 6 blocks. It links to the nearest Barracks. Optional. Guards gain sparring experience only here. You build the targets yourself. |
 
 The Mineshaft's deepest point picks the ore table in the miner section. A light set into the shaft wall counts. The fill stops at 4096 cells and at 16 blocks sideways.
 
@@ -336,8 +336,8 @@ Population is the villagers loaded inside the claim, babies included, plus hired
 | Tier | Reached when | What it unlocks | Job level cap |
 |---|---|---|---|
 | Hamlet | Heart placed | House, Storage, Farmhouse, Lumber Camp, Kitchen | 1 |
-| Village | population at least 6, at least 3 workers, a valid Storage, Farmhouse, and Kitchen, and fed 3 days in a row | Builder's Hut, Mine and Mineshaft, Hunting Lodge and Hunting Flag, Barracks and Training Yard, Market, and every blueprint except the Watchtower | 2 |
-| Town | population at least 12, at least 8 workers, at least 2 guards, fed 7 days in a row, and treasury at least 32 at some dawn | Watchtower. The Smithy (blacksmith, gear, golems). | 3 |
+| Village | population at least 6, at least 3 workers, a valid Storage, Farmhouse, and Kitchen, and fed 3 days in a row | Builder's Hut, Mine and Mineshaft, Hunting Lodge and Hunting Flag, Barracks and Training Yard, Market, and your own blueprints | 2 |
+| Town | population at least 12, at least 8 workers, at least 2 guards, fed 7 days in a row, and treasury at least 32 at some dawn | The Smithy (blacksmith, gear, golems). | 3 |
 
 On the way up, everyone online at Resident or above gets a chat line and a sound, and every building is re-checked.
 
@@ -386,21 +386,38 @@ Each sale is 2 XP. Unemployed villagers keep their vanilla trades. The Stockpile
 
 ## The builder and blueprints
 
-At Village tier, craft a **Blueprint Book** from a book and two paper. A new village starts with an empty book. You draw the plans.
+At Village tier, craft a **Blueprint Book** from a book and two paper. A new village starts with an empty book. You draw the plans. There are no ready-made houses, walls, gates, lamps, or towers.
 
-The **Builder's Table** (Owner and Steward) has **Enter sandbox**. That opens a shared creative world: fly, any placeable block, no mobs, a 32×32 grass floor, 50 blocks tall, with barriers around it. Everyone in the village shares the same sandbox. **Save** asks for a name (up to 100 plans). **Edit** loads a saved plan back onto the grass. **Reset** or **Delete** clears the sandbox. **Leave sandbox** brings you back. If you log out in the sandbox, you return there.
+### The sandbox
 
-Unchanged grass is not in the plan. A grass cell you replace is. Air, item frames, and other non-blocks are not. Chests save empty. Walls are stamps you place next to each other; they do not stretch, and they are not village walls for sieges, lamp patrols, or builder wall-repair.
+The **Builder's Table** has **Enter sandbox** (Owner and Steward). It is a creative world shared by the whole village: you can fly and use any block, with no mobs, a 32×32 grass floor, 50 blocks of height, and barriers around it.
 
-Use the book (or Take at the table) to arm a plan. The hologram of the real blocks follows your look until you click to lock it. Arrow keys nudge one block (up = away from you, down = toward you, left/right sideways). Sneak-use rotates. A second click confirms. An invalid site stays visible and cannot confirm. The builder copies only those blocks. After it finishes, you still place markers yourself.
+Your things stay safe. Going in, the game puts away your inventory, ender chest, experience, health, food, effects, game mode and position. Coming out gives all of it back, and nothing you picked up inside comes with you. Leave with **Leave sandbox** on the table in the north wall, or type `/leavesandbox`. Dying there, losing your rank, or releasing the village also sends you out. If you log out in the sandbox, you are still there when you return. The Heart screen does not open inside, items and animals you drop or spawn disappear, nothing grows, and portals do not work.
+
+- **Save** asks for a name (up to 100 plans). Saving under a name you already used replaces that plan. The grass is cleared afterwards.
+- **Edit** loads a saved plan back onto the grass.
+- **Reset** clears the grass. **Delete** removes a plan, and clears the grass if you are inside.
+
+A plan is the blocks you placed. Untouched grass is not in it; a grass cell you replace is. Air, item frames, paintings and armor stands are not. Chests and other containers are saved empty. Crops and the like are saved ungrown, potted plants become empty pots, waterlogging and flowing water are dropped, and markers, the Village Heart and blocks you cannot get in survival are left out (the save tells you how many).
+
+The side of the sandbox with the table (north) is the side that faces you when you place the plan.
+
+### Placing a plan
+
+Use the book (or **Take** at the table) to arm a plan. A see-through copy of the real blocks follows your look.
+
+- **Click** a block to lock it there.
+- **Arrow keys** move it one block: up = away from you, down = toward you, left and right = sideways.
+- **Sneak-use** turns it.
+- **Click again** to confirm. A spot the village cannot build in stays visible in red and cannot be confirmed; click somewhere else to move it.
+
+Walls are stamps: place one next to the other. Nothing stretches. The builder copies only the blocks in the plan. After it finishes, you still place the markers yourself.
 
 Press **V** to show or hide the outlines of plans that are placed and not finished. The outline is blue. The Buildings tab lists eight of them; the outlines show the rest, up to 256 at once.
 
-Anyone in the claim may open the table and read it. Cancel, sandbox, and Take need Steward or Owner. Taking a blueprint from the table still gives a single-use Blueprint item. The book is the one that stays.
+Anyone in the claim may open the table and read it. Cancel, the sandbox buttons, and Take need Steward or Owner. A blueprint taken from the table is single-use. The book is the one that stays.
 
-Walls you draw in the sandbox are footprints, not stretch-to-length lines.
-
-The site check refuses a plan that fails any of these, and the particles go red:
+The site check refuses a plan that fails any of these, and the copy turns red:
 
 - You are a Visitor or a Resident, the blueprint's tier is above the village, or the spot is in the wrong dimension or out of height
 - It is outside the 80-block claim
@@ -410,15 +427,14 @@ The site check refuses a plan that fails any of these, and the particles go red:
 - A natural tree is in the way (fell it first)
 - A block that is not natural ground is in the way
 - The builder would have nowhere to stand within 7 blocks of every cell
-- For a wall or gate, some cell has no solid ground under it
 
 Natural ground, which the builder may clear, is dirt, stone, sand, snow, plants, flowers, saplings, leaves, coal, iron, and copper ore, and a few wild crops. Player-placed leaves are left. Fluids and blocks with an inventory are left. A torch, ladder, door, sign, rail, lantern, item frame, or painting that would fall because the build clears its support refuses the site, or stops a build that is already going. The builder never breaks those.
 
 Dirt, stone, or sand you placed in the open, outside any marked room, can be cleared, because it looks like terrain. The same is true of a pumpkin or melon patch. Mark a room you want kept, or do not confirm a site on top of it. Drops from what is cleared go to Storage.
 
-The builder reserves every material for the build in Storage, fetches about a stack at a time, clears the touched cells (top first), and places from the bottom, working from the ring around the site rather than from inside it. Pace is **one block per 3.5 seconds** at level 1, faster with level and with needs met. Air inside a hollow plan is not cleared: put a floor in the sandbox if you want the grass gone. If something is short, the build pauses and the Buildings tab names it, for example "Needs 12 more planks". It resumes on its own after the planks arrive. Cancelling keeps the blocks already placed. A blueprint taken from the table was used up when the site was confirmed. The Blueprint Book is not used up. Firing the builder sends what they are carrying back to Storage.
+The builder reserves every material for the build in Storage, fetches about a stack at a time, clears the touched cells (top first), and places from the bottom, working from the ring around the site rather than from inside it. Pace is **one block per 3.5 seconds** at level 1, faster with level and with needs met. Air inside a hollow plan is not cleared: put a floor in the sandbox if you want the grass inside gone. For the far parts of a large plan the builder reaches in from outside. If something is short, the build pauses and the Buildings tab names it, for example "Needs 12 more planks". It resumes on its own after the planks arrive. Cancelling keeps the blocks already placed. A blueprint taken from the table was used up when the site was confirmed. The Blueprint Book is not used up. Firing the builder sends what they are carrying back to Storage.
 
-There is no stock Small House, Storage Shed, farm plot, wall, gate, lamp, or watchtower in the book. You build those shapes in the sandbox if you want them.
+Editing or deleting a plan does not change a build that is already placed.
 
 ## Guards
 
@@ -469,7 +485,7 @@ Below half health, a guard falls back to within 5 blocks of a healthy awake guar
 
 ### On patrol, and the alarm
 
-On duty they patrol the Heart, a point just outside each valid building's door, and every finished Lamp Post and Watchtower.
+On duty they patrol the Heart, a point just outside each valid building's door, and every Lamp Post and Watchtower the village built from the old ready-made plans.
 
 They attack hostile mobs and raiders inside the claim, within 24 blocks. A neutral mob is attacked when it is hunting a villager. **Creepers are ignored**, because guards are melee. Flying mobs are not chosen. A sword wears down per hit. Armour wears down when they are hit.
 
@@ -503,13 +519,13 @@ A Village or Town can be besieged at night (the game rule `villageheart:sieges`,
 
 ### Walls take damage
 
-Zombies, raiders, and creepers break defence blocks (game rule `villageheart:siege_damage`, on by default). Gates are the weak point. Stone cracks before it breaks. A hired builder repairs gates first, then broken stone, then cracked stone, from cobblestone in Storage (a fence gate for a gate). Nothing is repaired during a raid or a siege. The Overview lists the raid or siege, then "Walls damaged".
+Zombies, raiders, and creepers break the blocks of walls and gates built from the old ready-made plans (game rule `villageheart:siege_damage`, on by default). Gates are the weak point. Stone cracks before it breaks. A hired builder repairs gates first, then broken stone, then cracked stone, from cobblestone in Storage (a fence gate for a gate). Nothing is repaired during a raid or a siege. The Overview lists the raid or siege, then "Walls damaged".
 
 The honest summary: a village with no player in it can lose people to a raid, even behind walls. Stay near, bring a sword, keep the guards fed and equipped, and keep the builder hired.
 
 ## Gates, lamp posts, and walls
 
-These are blueprints, in the builder section, with their costs. How they behave:
+The ready-made Wall, Gate, Lamp Post and Watchtower plans are gone. Ones already built keep working as below. Walls, gates and lamps you draw yourself are ordinary blocks: light and fence gates behave the same, but guards do not patrol to them, sieges do not target them, and the builder does not repair them.
 
 **Gates.** Hired workers and guards open and close the village's fence gates as they pass, the same way they open doors. Mobs cannot. A gate opens only inside the claim, never while a hostile is within **8 blocks** (a guard who is already fighting may still open it), and never when redstone is powering it. It closes once nobody needs it.
 
@@ -528,7 +544,7 @@ Right-click the claimed Heart, or press J from anywhere, in any dimension. Every
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
 - **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings.
 - **Ranks.** Owner only. Others see the tab greyed out ("Only the Owner can manage ranks").
-- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (ten blocks of cobble or similar). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
+- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (ten blocks of cobble or similar). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 
 A Visitor receives the Overview and the Guide.
 

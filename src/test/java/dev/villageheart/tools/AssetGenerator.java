@@ -148,6 +148,12 @@ public final class AssetGenerator {
 				"parent", "minecraft:item/generated", "textures", map("layer0", NS + ":item/blueprint"))));
 		out.put(A + "textures/item/blueprint.png", png(BlueprintArt.render()));
 
+		// ---- blueprint book item ----
+		out.put(A + "items/blueprint_book.json", json(itemDef(NS + ":item/blueprint_book")));
+		out.put(A + "models/item/blueprint_book.json", json(map(
+				"parent", "minecraft:item/generated", "textures", map("layer0", NS + ":item/blueprint_book"))));
+		out.put(A + "textures/item/blueprint_book.png", png(BlueprintArt.book()));
+
 		// ---- job blocks ----
 		for (JobBlockType t : JobBlockType.values()) {
 			Map<String, Object> variants = new LinkedHashMap<>();

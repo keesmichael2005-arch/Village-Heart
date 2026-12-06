@@ -125,7 +125,7 @@ Each **job block** inside a building is one worker slot.
 - **Chopping Flag** (marker: logs in the corners, saplings on the edges, Hamlet). Links to the nearest Lumber Camp that has none, the same way. The camp cuts nothing until it has one. The circle is 32 blocks horizontally and 16 vertically of the flag.
 - **Training Yard** (marker: hay bale / wooden sword). Valid if there are **≥2 armor stands or target
   blocks** within 6 blocks. It links to the nearest Barracks. It is optional, but guards only gain XP
-  by sparring here. The Barracks blueprint places this yard on the barracks wall, with two targets inside a fence.
+  by sparring here. The player builds the yard: stock plans are gone, and a plan never places markers.
 
 ### 3.4 Job blocks: vanilla first
 Vanilla workstations are reused where the job fits. Those inside a valid building are **reserved**: vanilla
@@ -140,7 +140,7 @@ villagers cannot claim them, and a villager assigned there takes the mod's profe
 | Guard | Grindstone | vanilla |
 | Blacksmith | Blast Furnace | vanilla |
 | Lumberjack | **Chopping Block** | new (log stump with an axe in it) |
-| Builder | **Builder's Table** | new (opens the blueprint list) |
+| Builder | **Builder's Table** | new (lists builds and village plans, enters the sandbox) |
 | Merchant | **Market Stall** | new |
 
 These vanilla workstations have no mod job and keep only their normal trading use: lectern, cartography
@@ -460,28 +460,55 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
 ### 5.8 Builder (Builder's Hut, Builder's Table)
 - A Steward crafts one **Blueprint Book** (a book and two paper). A new village's book is empty. Owner and Steward
   enter the shared sandbox from the Builder's Table, save named plans (up to 100), and pick one from the book.
-  The hologram of the real blocks follows look until click-lock; arrows nudge; sneak-use rotates; a second click
-  confirms. The book is not used up, and Storage does not have to hold the blocks. Any number of sites may be placed.
-  The builder finishes them as the blocks arrive. **V** draws a blue outline of placed plans that are not finished
-  (up to 256 on screen). The Buildings tab still lists eight.
-- The Builder's Table still lists builds and can cancel one. Take still hands out a single-use Blueprint item. Enter sandbox, Save, Edit, Reset, Delete, and Leave sandbox are Steward or Owner.
+  A plan is placed as a see-through hologram of its real blocks. The book is not used up, and Storage does not have
+  to hold the blocks yet. Any number of sites may be placed. The builder finishes them as the blocks arrive. **V**
+  draws a blue outline of placed plans that are not finished (up to 256 on screen). The Buildings tab still lists eight.
+- The Builder's Table lists village plans and builds, and can cancel a build. Take still hands out a single-use
+  Blueprint item. Take, Cancel, Enter sandbox, Save, Edit, Reset and Delete are Steward or Owner. Leaving the sandbox
+  needs no rank (the table button or `/leavesandbox`).
 - The builder **reserves materials** in the stockpile, fetches them, clears natural blocks (dirt, stone,
   plants and leaves, with drops returned to the stockpile) and places blocks layer by layer. It will
   **never break player-placed blocks**: a site that overlaps a valid room or claimed building is refused.
 - Pace: one block per 3.5 seconds at level 1 (70 ticks; faster with level). If materials run out, it pauses and the reason appears on the Buildings tab.
-- **Player blueprints.** Stock plans are hidden fixtures for tests and in-progress jobs on old saves. Players never start them. Owner and Steward share one creative sandbox per village (Builder's Table only): 32×32 grass, 50 tall, barriers, fly, any placeable block, no mobs. Capture keeps placed blocks only (skip default grass, include replaced grass, never air or entities; chests empty). Save names a plan into `VillageState.playerPlans` (RAW_B `player_plans`, max 100). Placement is a hologram of the real blocks: follow look, click lock, arrows nudge, sneak rotate, click confirm. Custom stamps are not defence records. Markers are placed by the player after the build.
-  Built rooms do not include a marker unless you built one in the sandbox.
+- **Stock plans** (houses, job cottages, farm plot, wall, gate, lamp post, watchtower) are removed from the book and
+  the table. Their data stays as hidden fixtures so a stock build already running on an old save finishes, and so
+  tests have a house. Players cannot start one.
 
-**Rules as built (M20)** (`docs/plans/M20.md`):
+**Player blueprints** (`docs/plans/player-blueprints.md`):
+- **Sandbox.** One per world, shared by the village's Owner and Stewards, entered only from the Builder's Table:
+  creative with flight, a 32x32 grass floor, 50 blocks tall, barriers around and above. No entities other than
+  players (and tamed pets and falling blocks), no random ticks, portals do not work, and the Heart screen is refused.
+- **Nothing crosses over.** On entry the player's position, game mode, inventory, ender chest, experience, health,
+  food and effects are saved on the player and the player is emptied. Any way out (the table button, the command,
+  death, a teleport, losing the rank, a released village) gives that record back and discards what they held in the
+  sandbox. A disconnect or server restart inside keeps both; they come back in the sandbox.
+- **Capture** keeps placed blocks only: never air or entities, not the untouched grass floor (replaced grass is kept).
+  Containers are saved empty. Growth, honey, charges, signals and waterlogging are reset; potted plants become empty
+  pots; flowing liquid is skipped (a source costs its bucket). Markers, the Village Heart and blocks a survival
+  village cannot obtain are left out, and the save says how many.
+- **Book.** Up to 100 plans with names up to 32 characters, in `VillageState` (`player_plans` on RAW_B). Saving under
+  an existing name replaces that plan. Save, Reset, and Delete (when used inside) clear the grass; Edit loads a plan
+  back onto it. A build keeps its own copy of the plan, so editing or deleting it does not change a running build.
+- **Placement.** The hologram follows the look until a click locks it. Arrow keys nudge one block (up = away from the
+  player, down = toward, left/right = sideways). Sneak-use rotates. A second click confirms. An invalid site stays
+  visible in red and cannot be confirmed. Plans may stand right against each other (walls are stamps; nothing
+  stretches).
+- **Building.** Only the touched cells are cleared and built; air inside a plan is not cleared. The builder still works
+  from outside the site and may reach farther for the far cells of a large plan.
+- A plan is only blocks: no building type, no marker, no furniture the player did not build. The player places markers
+  afterwards. Player walls, gates and lamps are not recorded as defences (no siege lure, patrol point or repair).
+
+**Rules as built (M20)** (`docs/plans/M20.md`; the stock plans below are now hidden fixtures):
 - "5x5" means a 5x5 floor inside the walls (a 7x7 shell): a 5x5 outside gives 9 floor cells, under the House minimum of 12. Small House: 49 cobblestone, 119 planks, a door, a bed, a torch and the House marker (172 placements, the door and the bed one step each); Storage Shed: the same shell with two chests; Farm Plot: 11x11, 80 farmland (placed moist, moisture 7) around one water source (from a bucket, placed last, the bucket comes back), 39 fences and a gate.
 - A blueprint is data in `core.blueprint` (palette, layers, `base`, anchor, front), parsed once; rotation about the anchor in 90 degree steps (vanilla's position rule, `BlockState.rotate` for the states). An L1 test runs the real `RoomScanner` and `BuildingRules` over both houses in all four rotations.
-- At the Builder's Table (anyone in the claim may read it; Take, Cancel, and the sandbox need Steward, `Permission.START_BLUEPRINT`) a Steward takes a Blueprint of a village plan. The hologram follows look until click-lock; arrows nudge; sneak-use rotates; a second click confirms. Invalid sites stay visible and cannot confirm. The check (`SiteRules`) uses touched cells only (a hollow plan does not load or clear its interior).
+- Anyone in the claim may read the Builder's Table; its actions need `Permission.START_BLUEPRINT` (Steward). The site check (`SiteRules`) uses touched cells only (a hollow plan does not load or clear its interior).
 - "Natural" = in `#villageheart:builder_clearable` (dirt, stone, sand, snow, replaceable plants, flowers, saplings, leaves, coal/iron/copper ore, a few crops of the wild) and, for leaves, not persistent (a player placed it), with no fluid and no block entity. The builder never breaks anything else; it stops on such a block that appears later ("glass in the way at ...", retried every 5 s). Known gap: dirt, stone or sand a player placed outside any marked room cannot be told from terrain and may be cleared (its drops go to Storage). The same holds for a player's pumpkin or melon patch (both are in the tag as crops of the wild).
 - A natural cell is only cleared when nothing of a player rests on it: the site check (rule 11b, `SiteSupport`) refuses a site where a block outside the touched cells would lose its support (a torch, ladder, door, sign, rail or lantern on or against a cell the build clears, found by asking `canSurvive` with the cell as air) or a hanging entity (item frame, painting) is attached to one, naming the thing and its cell ("torch at (x, y, z) would fall: it rests on the site"). The builder asks the same before every clear step; a thing attached after the confirm stops the build with "torch in the way at (x, y, z)" and nothing is broken. Natural neighbours that pop or fall with the cell (flowers, sand) are not protected.
 - The builder reserves the whole build's materials (keyed by the build id, oldest build first, one wood type when possible, transient like all reservations), fetches about a stack at a time, clears (top layer first, drops to Storage), places layer by layer from the bottom in perimeter order, then torches, then water, then a check pass that puts back anything a player removed, and the marker last, so the room is complete when it is first checked. It works only from the ring of columns around the site, never from inside it. 1 action per second at level 1.
 - A pause names the first material in step order that is short ("Needs 12 more planks"); it resumes by itself within a refresh (100 ticks) plus the walk after the planks arrive. Cancelling keeps the placed blocks and loses the blueprint; firing a builder hands the materials it carries back to Storage; a dead builder's carried materials are lost (vanilla villagers drop nothing), the shortfall is reserved again.
 
-**Rules as built (M21)** (`docs/plans/M21.md`):
+**Rules as built (M21)** (`docs/plans/M21.md`). Wall, Gate, Lamp Post and Watchtower can no longer be started; what is
+already built (and a build already running) keeps these rules:
 - **Two-click lines.** Wall Segment and Gate are LINE blueprints (`mode LINE`). With one in hand: click 1 sets the start (a short grass or snow click means the block below), click 2 sets the end, straight along x or z and at most 32 blocks including both ends (a gate at least 5): a diagonal is "A wall must run straight along x or z (n off the line)", a long one "Too long: 33 blocks (max 32)", a short gate "Too short: 4 blocks (min 5)", and the start is kept so the next click is another end. A good line is checked with the same twelve rules as any site and shown green or red as dust along its outline. A click on the shown line confirms, any other click is a new end (to shorten a line, sneak-click to clear the start and begin again). `/villageheart build line <wall_segment|gate> <from> <to>` is the same for operators.
 - **Level, no terrain following.** The whole line is level at the start's ground height (the ok text says "level at y 65"). Higher ground inside the box is natural and is cleared; a block of a player there refuses as usual. Lower ground is the new rule 11c FOOTING ("No ground under (x, y, z): defences need level ground"): every ground cell under a defence must be solid (a dirt path or farmland counts, short grass and snow layer do not). A sloped wall is several segments.
 - **Defences may touch** each other (wall end to end, a corner, a lamp beside a wall) but never overlap; a House still keeps a block of room from a pending defence. A builder never stands in a column that belongs to another pending build.
@@ -671,8 +698,8 @@ Rules as built (M23):
 | Tier | Reached when | Unlocks |
 |---|---|---|
 | **Hamlet** | Heart placed | House, Storage, Farmhouse, Lumber Camp, Kitchen. Job level cap 1 |
-| **Village** | population ≥6, ≥3 workers, valid Storage + Farmhouse + Kitchen, fed 3 days in a row | Builder's Hut, Mine + Mineshaft, Hunting Lodge + Hunting Flag, Barracks + Training Yard, Market. Blueprints except Watchtower. Level cap 2 |
-| **Town** | population ≥12, ≥8 workers, ≥2 guards, fed 7 days in a row, treasury ≥32 at some dawn | Smithy (golems, gear), Watchtower. Level cap 3 |
+| **Village** | population ≥6, ≥3 workers, valid Storage + Farmhouse + Kitchen, fed 3 days in a row | Builder's Hut, Mine + Mineshaft, Hunting Lodge + Hunting Flag, Barracks + Training Yard, Market. Blueprint Book and player plans. Level cap 2 |
+| **Town** | population ≥12, ≥8 workers, ≥2 guards, fed 7 days in a row, treasury ≥32 at some dawn | Smithy (golems, gear). Level cap 3 |
 
 The tier never goes down in v1. The Overview tab shows each goal's progress.
 
@@ -689,7 +716,7 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 - **Buildings**: every marker, with type, position, valid or invalid and the reasons, worker slots used,
   and an active blueprint with its missing materials.
   As built in M20: a "Builds" section under the buildings lists each build in progress (blueprint, where, "Building: 50%", what it is short of, the builder's name); Residents and above see it (at most 8 rows).
-  The Builder's Table has its own screen (blueprints with their material list and what Storage could still give, Take, the builds with Cancel).
+  The Builder's Table has its own screen (village plans with their material list and what Storage could still give, Take, the builds with Cancel, and the sandbox buttons).
 - **Stockpile**: item totals across Storage, food nutrition total, and surplus reserve settings.
   As built in M22: a third header line shows "Market: sold N emeralds today" (or "No merchant: nothing is sold" while the storage alert is not showing); an item
   count is green when the market may sell some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
@@ -697,7 +724,8 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
   Residents). The buttons send the absolute new pair, so a double click cannot drift.
 - **Ranks** (Owner only): players and their ranks.
 - **Guide**: the path from a new claim to a Town, one small step at a time. A building is craft the marker, then make the
-  building count. The field comes after the Farmhouse. Craft steps check off when that item is in an inventory. While playing, the next
+  building count. The field comes after the Farmhouse. The wall, gate, lamp post and watchtower steps are hidden unless
+  already done, because player plans are not recorded defences. Craft steps check off when that item is in an inventory. While playing, the next
   three tasks sit on the left under an underlined Tasks, numbered. H, beside that word, folds the list. Checking a step off plays the advancement sound. In the Heart, click a task for its steps
   and, when it is a craft, the recipe. Three lines can sit above the list when the village is waiting on the player: emeralds before
   dawn, a planted field for a hired farmer, and a Training Yard for a hired guard. A Visitor can read this tab.
@@ -729,7 +757,7 @@ builder's line is that. Recent deaths are at most three rows.
 ### In the world
 - Marker colours (grey, red, green). Right-clicking a marker prints its validation report.
 - Particles for work-site status (chopping, hauling).
-- Blueprint footprint particles while placing.
+- A see-through hologram of the plan's blocks while placing (red when the site is refused).
 
 ## 11. Explicitly OUT of v1
 - Fire, lightning strikes, crop blight, seasons
