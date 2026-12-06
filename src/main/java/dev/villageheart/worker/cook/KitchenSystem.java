@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Every 100 ticks (M13 plan 3.2 #9 and 3.4): turns off the light of a Kitchen smoker that no cook is working at and that does not burn by itself
  * (a crash, a reload, a fired cook), and drops the heat bank of a smoker that is no longer one (its block is gone, or the village has no Kitchen
- * left). A Kitchen that is only briefly invalid keeps its banks.
+ * left); a Builder's Hut furnace keeps its bank while the village has a Hut. A Kitchen that is only briefly invalid keeps its banks.
  */
 public final class KitchenSystem implements VillageSystem {
 	public static final KitchenSystem INSTANCE = new KitchenSystem();
@@ -55,6 +55,10 @@ public final class KitchenSystem implements VillageSystem {
 		boolean anySmithy = VillageClaims.current(server).map(v -> v.buildings().stream()
 				.anyMatch(b -> b.type().filter(t -> t == dev.villageheart.core.building.BuildingType.SMITHY).isPresent())).orElse(false);
 		if (state.is(Blocks.BLAST_FURNACE)) return !anySmithy;
+		// a Builder's Hut furnace banks heat for the builder's smelting (docs/plans/blueprint-book-only.md)
+		boolean anyHut = VillageClaims.current(server).map(v -> v.buildings().stream()
+				.anyMatch(b -> b.type().filter(t -> t == BuildingType.BUILDERS_HUT).isPresent())).orElse(false);
+		if (state.is(Blocks.FURNACE)) return !anyHut;
 		return true;
 	}
 
