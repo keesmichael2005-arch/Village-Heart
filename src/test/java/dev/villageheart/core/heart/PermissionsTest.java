@@ -52,7 +52,7 @@ class PermissionsTest {
 		for (Map.Entry<Permission, Boolean[]> e : TABLE.entrySet()) {
 			for (Rank r : Rank.values()) {
 				if (e.getValue()[r.ordinal()] == null) continue;
-				assertEquals(e.getValue()[r.ordinal()], Permissions.allows(r, e.getKey()), r + " / " + e.getKey());
+				assertEquals(e.getValue()[r.ordinal()].booleanValue(), Permissions.allows(r, e.getKey()), r + " / " + e.getKey());
 			}
 		}
 	}
