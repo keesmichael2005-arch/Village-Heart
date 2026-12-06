@@ -2,12 +2,14 @@ package dev.villageheart.worker.job;
 
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.worker.WorkerStatus;
-import java.util.Set;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -28,6 +30,10 @@ public final class WalkTo {
 	private static final float NODES = 4.0F;
 	private static final float SPEED = 0.5F;
 	private static final int REPATH_TICKS = 10;
+	/** A leg of a planned route is done when the villager is this close (flat) to its waypoint. */
+	private static final double LEG_REACH = 3.0;
+	/** Vanilla's path cost of a water cell. */
+	private static final float VANILLA_WATER_MALUS = 8.0F;
 	/** Two villagers squeezing through one door push each other off the doorway and both stop: after this long without a step, one waits. */
 	private static final int JAM_TICKS = 30;
 
@@ -47,8 +53,16 @@ public final class WalkTo {
 	/** Jam breaker: where the villager was {@link #JAM_TICKS} ago. */
 	private Vec3 jamAnchor;
 	private long jamAt;
-	/** False for a guard on patrol / alarm: fastest route, no ribbon bias. */
+	/** False for a guard on patrol / alarm: fastest route, vanilla's own, no planned route. */
 	private boolean preferPath = true;
+	/**
+	 * The legs of a planned long walk: the waypoints before the final leg to the target, in order (null when this walk has none). Each
+	 * leg is a short vanilla path, so vanilla's search range never decides where a long walk goes.
+	 */
+	private List<BlockPos> legs;
+	private int legIdx;
+	/** The route was planned for this walk (or could not be): it is not planned again until the walk begins or retargets. */
+	private boolean routeTried;
 	/** A walk with no other place to go: a stall does not end it. */
 	private boolean keepTrying;
 	/** True from a stall of a walk that keeps trying until it moves a block or arrives. */
@@ -82,6 +96,9 @@ public final class WalkTo {
 		this.lastPath = null;
 		this.reason = "";
 		this.preferPath = true;
+		this.legs = null;
+		this.legIdx = 0;
+		this.routeTried = false;
 		this.keepTrying = false;
 		this.stalled = false;
 		return this;
@@ -119,12 +136,20 @@ public final class WalkTo {
 		target = newTarget;
 		settled = null;
 		nextPathAt = 0;
+		legs = null;
+		legIdx = 0;
+		routeTried = false;
 	}
 
 	/** Called with each villager a walker asks to step aside (tests observe it; null in play). */
 	private static java.util.function.Consumer<Villager> nudgeSeam;
 
 	public static void setNudgeListenerForTest(java.util.function.Consumer<Villager> listener) { nudgeSeam = listener; }
+
+	/** Tests walk a plain villager as a hired one (route planning, dear water): a hired villager's brain would walk by itself. */
+	private static boolean routeAllForTest;
+
+	public static void setRouteAllForTest(boolean on) { routeAllForTest = on; }
 
 	/**
 	 * A plain villager that stands in this walker's way: on one of the next cells of its path (the node it is heading for, the one before
@@ -244,6 +269,15 @@ public final class WalkTo {
 			anchorAt = now;
 			stalled = false;
 		}
+		if (legs != null && now - anchorAt > Balance.WALK_STALL_TICKS / 2) {
+			// the planned route does not work on the ground (a wall the planner could not see): walk as vanilla plans it
+			legs = null;
+			nav.stop();
+			mine = null;
+			anchorAt = now;
+			nextPathAt = now;
+			return State.WALKING;
+		}
 		if (now - anchorAt > Balance.WALK_STALL_TICKS) {
 			reason = "no movement for " + (now - anchorAt) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
 					+ ", at " + v.blockPosition();
@@ -305,28 +339,55 @@ public final class WalkTo {
 			mine = null;
 			nextPathAt = now;
 		}
+		// a leg ends a few blocks short of its waypoint: the next one is planned at once, not after the repath timer
+		if (legs != null && legIdx < legs.size() && nearWaypoint(v, legs.get(legIdx))) {
+			legIdx++;
+			if (!nav.isDone()) {
+				nav.stop();
+				mine = null;
+			}
+			nextPathAt = now;
+		}
 		if (nav.isDone() && now >= nextPathAt) {
 			nextPathAt = now + REPATH_TICKS;
+			boolean hired = preferPath && (routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v));
+			if (hired && !routeTried) {
+				// a long walk is planned once over the village's roads, bridges and slopes and then walked in short legs
+				if (!dev.villageheart.worker.path.VillageRoutes.takePlan(now)) {
+					nextPathAt = now + 1;
+					return State.WALKING;
+				}
+				routeTried = true;
+				if (v.level() instanceof ServerLevel sl) {
+					List<BlockPos> planned = dev.villageheart.worker.path.VillageRoutes.waypoints(sl, v.blockPosition(), target);
+					legs = planned.isEmpty() ? null : planned;
+					legIdx = 0;
+				}
+			}
+			// water is dear for a hired walk even on a leg of vanilla's own, so it does not swim a short way to save a few blocks
+			v.setPathfindingMalus(PathType.WATER, hired ? Balance.WORKER_WATER_MALUS : VANILLA_WATER_MALUS);
 			nav.setMaxVisitedNodesMultiplier(NODES);
 			// A reach under one block means the villager has to stand in the target cell (beside a workstation or a chest).
 			// Accuracy 1 ends the path a block early, and the walk then never arrives.
 			int accuracy = reach < 1.0 ? 0 : 1;
 			BlockPos goal = waypoint(v, target);
-			Path path = null;
-			// no path in the village: walk as vanilla plans it
-			Set<Long> paths = dev.villageheart.worker.path.VillagePaths.cells();
-			if (preferPath && !paths.isEmpty() && dev.villageheart.worker.WorkerAttachments.isWorker(v)) {
-				dev.villageheart.worker.path.PathPreference.push(paths);
-				try {
-					path = nav.createPath(goal, accuracy, RANGE);
-				} finally {
-					dev.villageheart.worker.path.PathPreference.pop();
-				}
+			while (legs != null && legIdx < legs.size() && nearWaypoint(v, legs.get(legIdx))) legIdx++;
+			boolean leg = legs != null && legIdx < legs.size();
+			if (leg) {
+				goal = legs.get(legIdx);
+				accuracy = 2;
 			}
-			// the preference never costs a worker the way: when the biased search falls short, the plain one decides
-			if (path == null || !path.canReach()) path = nav.createPath(goal, accuracy, RANGE);
+			Path path = nav.createPath(goal, accuracy, RANGE);
+			if (leg && (path == null || !path.canReach())) {
+				// vanilla cannot walk the planner's leg (a wall it could not see): the whole walk goes the vanilla way
+				legs = null;
+				leg = false;
+				goal = waypoint(v, target);
+				accuracy = reach < 1.0 ? 0 : 1;
+				path = nav.createPath(goal, accuracy, RANGE);
+			}
 			nav.setMaxVisitedNodesMultiplier(1.0F);
-			if (path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
+			if (!leg && path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
 				nav.stop();
 				v.getBrain().eraseMemory(MemoryModuleType.PATH);
 				settled = v.position();
@@ -347,6 +408,11 @@ public final class WalkTo {
 			v.getBrain().setMemory(MemoryModuleType.PATH, nav.getPath());
 		}
 		return State.WALKING;
+	}
+
+	private static boolean nearWaypoint(Villager v, BlockPos wp) {
+		double dx = v.getX() - (wp.getX() + 0.5), dz = v.getZ() - (wp.getZ() + 0.5);
+		return dx * dx + dz * dz <= LEG_REACH * LEG_REACH && Math.abs(v.getY() - wp.getY()) <= 3.0;
 	}
 
 	private static BlockPos waypoint(Villager v, BlockPos target) {

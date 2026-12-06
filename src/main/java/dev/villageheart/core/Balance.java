@@ -122,6 +122,33 @@ public final class Balance {
 	public static final int PATH_MAX_DROP = 1;
 	/** WalkTo plans at most this far; a farther goal uses a waypoint. */
 	public static final int WALK_RANGE = 48;
+
+	// ---- Village routes: a hired walk follows a planned route (road, stairs and bridge cheap; water and hills dear) ----
+	/** Cost of entering a ground column, per block, for the route planner. A road may be this many times longer than open ground and still win. */
+	public static final int ROUTE_COST_ROAD = 1;
+	public static final int ROUTE_COST_GROUND = 8;
+	public static final int ROUTE_COST_WATER = 60;
+	/** Extra cost per block climbed onto open ground (a road, stairs or bridge pays none). */
+	public static final int ROUTE_COST_CLIMB = 12;
+	/** A walk shorter than this (blocks, flat distance) is left to the vanilla pathfinder. */
+	public static final int ROUTE_MIN_WALK = 20;
+	/** The planner searches the box around the start and the goal grown by this many blocks, at most {@link #ROUTE_MAX_SIDE} on a side. */
+	public static final int ROUTE_MARGIN = 32;
+	public static final int ROUTE_MAX_SIDE = 256;
+	/** The route is walked in legs this many blocks long: one vanilla path each, so vanilla's search range never matters. */
+	public static final int ROUTE_WAYPOINT_SPACING = 12;
+	/** Each end of a walk is moved to the nearest column within this many blocks (same floor, within {@link #ROUTE_SNAP_DY}) that the planner can use. */
+	public static final int ROUTE_SNAP_RADIUS = 10;
+	public static final int ROUTE_SNAP_DY = 2;
+	/** A route is walked only when it leaves the straight line by this many blocks, or runs on at least {@link #ROUTE_MIN_ROAD} road columns. */
+	public static final int ROUTE_DETOUR = 5;
+	public static final int ROUTE_MIN_ROAD = 4;
+	/** Route plans per game tick, over all villagers (a search reads a whole box of columns). */
+	public static final int ROUTE_PLANS_PER_TICK = 2;
+	/** Columns read by the planner are remembered this long. */
+	public static final int ROUTE_CACHE_TICKS = 100;
+	/** Vanilla path cost of a water cell for a hired villager on a leg of its walk (vanilla's own is 8). */
+	public static final float WORKER_WATER_MALUS = 32.0F;
 	/** An open Heart screen sends a fresh snapshot at most this often (and only when it changed). */
 	public static final int HEART_REFRESH_TICKS = 20;
 	/** Heart screen actions per player: token bucket capacity and ticks per refilled token. */

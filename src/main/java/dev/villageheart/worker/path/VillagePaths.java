@@ -99,6 +99,8 @@ public final class VillagePaths {
 			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
 			BlockState state = level.getBlockState(new BlockPos(x, y, z));
 			if (state.isAir() && y > level.getMinY()) state = level.getBlockState(new BlockPos(x, y - 1, z));
+			// water is not paving: a river a few blocks wide must not read as a road
+			if (!state.getFluidState().isEmpty()) return GroundKind.NATURAL;
 			return classify(state);
 		}
 
