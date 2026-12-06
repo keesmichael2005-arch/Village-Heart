@@ -15,7 +15,9 @@ import net.minecraft.world.phys.Vec3;
  * 16 blocks (FOLLOW_RANGE) and gives up on the first dead end: a worker inside a room whose tree stands on the far side of a wall walks to
  * the nearest wall and stops. So this plans its own path with a longer range and more search nodes ({@link #RANGE}, {@link #NODES}) and
  * hands it to the navigation, and publishes the path in the PATH memory so {@code InteractWithDoor} still opens the doors on the way.
- * It gives up when the villager has not moved a block in {@link Balance#WALK_STALL_TICKS}. There is no total walk time cap.
+ * There is no total walk time cap. A walk whose villager has not moved a block in {@link Balance#WALK_STALL_TICKS} is stalled and said so in
+ * chat. A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk with
+ * no other place to go ({@link #keepTrying}: home, Storage, the bell, the tool chest) keeps walking.
  * Not saved. WALK_TARGET is never set, so it does not collide with {@code DepositTrip}.
  */
 public final class WalkTo {
@@ -47,7 +49,12 @@ public final class WalkTo {
 	private long jamAt;
 	/** False for a guard on patrol / alarm: fastest route, no ribbon bias. */
 	private boolean preferPath = true;
-	private boolean stallTold;
+	/** A walk with no other place to go: a stall does not end it. */
+	private boolean keepTrying;
+	/** True from a stall of a walk that keeps trying until it moves a block or arrives. */
+	private boolean stalled;
+	/** Whether {@link #showStall} put the status on the Villagers tab (kept across {@link #begin}: it still has to be taken down). */
+	private boolean stallShown;
 
 	public boolean active() { return target != null; }
 
@@ -75,7 +82,8 @@ public final class WalkTo {
 		this.lastPath = null;
 		this.reason = "";
 		this.preferPath = true;
-		this.stallTold = false;
+		this.keepTrying = false;
+		this.stalled = false;
 		return this;
 	}
 
@@ -83,6 +91,26 @@ public final class WalkTo {
 	public WalkTo fastest() {
 		this.preferPath = false;
 		return this;
+	}
+
+	/** Home, Storage, the bell, the tool chest: after a stall go on walking instead of giving the target up. */
+	public WalkTo keepTrying() {
+		keepTrying = true;
+		return this;
+	}
+
+	/** True while a walk that keeps trying is stalled. */
+	public boolean stalled() { return stalled; }
+
+	/** For a walk that keeps trying: the Villagers tab says the place cannot be reached while it is stalled. */
+	public void showStall(Villager v) {
+		if (stalled) {
+			WorkerStatuses.set(v.getUUID(), WorkerStatus.SITE_UNREACHABLE);
+			stallShown = true;
+		} else if (stallShown) {
+			if (WorkerStatuses.get(v.getUUID()) == WorkerStatus.SITE_UNREACHABLE) WorkerStatuses.set(v.getUUID(), null);
+			stallShown = false;
+		}
 	}
 
 	/** Keeps the stall statistics but points at a new spot (an item that rolled). */
@@ -192,6 +220,7 @@ public final class WalkTo {
 		if (settled != null && v.position().distanceTo(settled) <= 1.5) {
 			start = now;
 			anchorAt = now;
+			stalled = false;
 			return State.ARRIVED;
 		}
 		settled = null;
@@ -203,6 +232,7 @@ public final class WalkTo {
 			start = now;
 			anchorAt = now;
 			anchor = null;
+			stalled = false;
 			nav.stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
 			return State.ARRIVED;
@@ -210,19 +240,17 @@ public final class WalkTo {
 		if (anchor == null || v.position().distanceTo(anchor) >= 1.0) {
 			anchor = v.position();
 			anchorAt = now;
-			stallTold = false;
+			stalled = false;
 		}
 		if (now - anchorAt > Balance.WALK_STALL_TICKS) {
 			reason = "no movement for " + (now - anchorAt) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
 					+ ", at " + v.blockPosition();
-			if (!stallTold) {
-				stallTold = true;
-				dev.villageheart.worker.StuckWalkFeedback.tell(v);
-				WorkerStatuses.set(v.getUUID(), WorkerStatus.SITE_UNREACHABLE);
-			}
+			dev.villageheart.worker.StuckWalkFeedback.tell(v);
+			nav.stop();
+			if (!keepTrying) return State.UNREACHABLE;
+			stalled = true;
 			anchorAt = now;
 			nextPathAt = now;
-			nav.stop();
 			return State.WALKING;
 		}
 		if (TRACE && (now - start) % 40 == 0) {

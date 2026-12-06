@@ -20,6 +20,8 @@ public final class StuckWalkFeedback {
 	public static final int MAX_LINES_PER_TICK = LevelUpFeedback.MAX_LINES_PER_TICK;
 
 	private static Consumer<UUID> sink;
+	/** Where each villager was when it was last reported: standing there still is not news (a job tries the same target again). */
+	private static final java.util.Map<UUID, net.minecraft.core.BlockPos> TOLD_AT = new java.util.HashMap<>();
 	private static int linesThisTick;
 	private static int overflow;
 	private static long tick = Long.MIN_VALUE;
@@ -34,12 +36,14 @@ public final class StuckWalkFeedback {
 
 	public static void resetForTests() {
 		sink = null;
+		TOLD_AT.clear();
 		linesThisTick = 0;
 		overflow = 0;
 		tick = Long.MIN_VALUE;
 	}
 
 	public static void tell(Villager villager) {
+		if (villager.blockPosition().equals(TOLD_AT.put(villager.getUUID(), villager.blockPosition()))) return;
 		if (sink != null) sink.accept(villager.getUUID());
 		MinecraftServer server = villager.level().getServer();
 		if (server == null) return;

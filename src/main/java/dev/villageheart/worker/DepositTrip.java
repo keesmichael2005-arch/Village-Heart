@@ -28,12 +28,13 @@ import net.minecraft.world.item.ItemStack;
  * when the cargo slots are full, or when work has ended (the meeting) or the walk home has started, with anything carried. The tool slot is
  * never handed in. It walks to a spot beside the chest that will take the goods and puts one item in every
  * {@link Balance#DEPOSIT_TICKS_PER_ITEM}. Whatever does not fit is kept. No Storage with space: status STORAGE_FULL (and the village's
- * "Storage full" alert is asked for). The walk has no time limit: it ends only when the worker is stuck ({@link WalkTo}); after any failed
- * trip the worker waits 200 ticks before trying again. Trip state is not saved: after a reload the start condition is simply evaluated again.
+ * "Storage full" alert is asked for). The walk has no time limit and is not given up when the worker is stuck: it keeps trying, breaks out of
+ * a cage of natural leaves, and shows STORAGE_UNREACHABLE until it gets there. After a failed trip the worker waits 200 ticks before trying
+ * again. Trip state is not saved: after a reload the start condition is simply evaluated again.
  */
 public final class DepositTrip extends Behavior<Villager> {
 	private static final int COOLDOWN = 200;
-	/** No time limit on a trip: the behaviour runs until it delivers, is stuck, or the worker should stop. */
+	/** No time limit on a trip: the behaviour runs until it delivers, fails, or the worker should stop. */
 	private static final int MAX_RUN = Integer.MAX_VALUE / 4;
 
 	private long cooldownUntil;
@@ -43,6 +44,8 @@ public final class DepositTrip extends Behavior<Villager> {
 	private boolean delivered;
 	private boolean failed;
 	private boolean arrived;
+	/** The walk is stalled and has been dealt with (status shown, leaves broken). */
+	private boolean stuck;
 	private long nextPut;
 	private final WalkTo walk = new WalkTo();
 
@@ -181,7 +184,8 @@ public final class DepositTrip extends Behavior<Villager> {
 		arrived = false;
 		villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET); // a trip walks with WalkTo; a left-over vanilla target would pull elsewhere
 		Workers.setTripRunning(villager, true);
-		walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, gameTime);
+		stuck = false;
+		walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, gameTime).keepTrying();
 	}
 
 	@Override
@@ -199,11 +203,18 @@ public final class DepositTrip extends Behavior<Villager> {
 			Workers.setTripRunning(villager, true); // refreshes the flag's clock: see Workers.tripRunning
 			if (!arrived) {
 				WalkTo.State st = walk.tick(villager, gameTime);
-				if (st == WalkTo.State.UNREACHABLE) {
-					failed = true;
+				if (st == WalkTo.State.WALKING) {
+					if (walk.stalled() && !stuck) {
+						dev.villageheart.VillageHeart.LOG.info("[trip] the worker at {} is stuck on the way to the Storage chest at {}",
+								villager.blockPosition().toShortString(), chest == null ? "?" : chest.toShortString());
+						Workers.setTripStatus(villager.getUUID(), WorkerStatus.STORAGE_UNREACHABLE);
+						int leaves = dev.villageheart.worker.job.LeafEscape.free(level, villager);
+						if (leaves > 0) dev.villageheart.VillageHeart.LOG.info("[trip] the worker was boxed in by leaves: {} broken", leaves);
+					}
+					stuck = walk.stalled();
 					return;
 				}
-				if (st == WalkTo.State.WALKING) return;
+				if (Workers.tripStatus(villager.getUUID()) == WorkerStatus.STORAGE_UNREACHABLE) Workers.setTripStatus(villager.getUUID(), null);
 				arrived = true;
 				walk.release(villager);
 				nextPut = gameTime + Balance.DEPOSIT_TICKS_PER_ITEM;
@@ -250,7 +261,7 @@ public final class DepositTrip extends Behavior<Villager> {
 			stand = spot;
 			arrived = false;
 			started = level.getGameTime();
-			walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, started);
+			walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, started).keepTrying();
 			return false;
 		}
 		stack.shrink(1);
