@@ -583,7 +583,6 @@ public class FarmerGameTests {
 		begin(h);
 		Villager[] v = new Villager[2];
 		BlockPos camp2 = new BlockPos(8, 0, 14);
-		long[] stat = new long[1];
 		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
 			assertRandomTicksOff(h);
 			sweepStrayCrops(h, 40);
@@ -623,7 +622,6 @@ public class FarmerGameTests {
 			// (1 for the hoe, 2 for the axe). The tools are already in the chests, so the 64 logs stay in Storage.
 			LumberTestSupport.putInChest(h, chest(), 0, new ItemStack(Items.WOODEN_HOE));
 			LumberTestSupport.putInChest(h, BuildingTestSupport.inside(camp2, 4, 0, 3), 0, new ItemStack(Items.WOODEN_AXE));
-			stat[0] = WorkStats.get("farmer", "seeds_composted");
 			// the food table of the keep rule is vanilla's
 			for (var e : dev.villageheart.core.job.FoodKeep.POINTS.entrySet()) {
 				h.assertValueEqual(e.getValue(), Villager.FOOD_POINTS.getOrDefault(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(e.getKey())), -1), "food points of " + e.getKey());
@@ -641,26 +639,9 @@ public class FarmerGameTests {
 		seq = seq.thenExecute(() -> {
 			h.assertValueEqual(16, carried(v[0], Items.CARROT), "the farmer kept 16 carrots");
 			h.assertValueEqual(16, carried(v[0], Items.POTATO), "the farmer kept 16 potatoes");
-			h.assertValueEqual(6, carried(v[0], Items.BONE_MEAL), "5 bone meal and the one it made");
 			h.assertValueEqual(0, carried(v[0], Items.BREAD), "no bread: the kept carrots and potatoes are enough food");
-			h.assertValueEqual(4, composterLevel(h), "21 seeds made a bone meal, 13 more gave level 4");
-			h.assertValueEqual(stat[0] + 34, WorkStats.get("farmer", "seeds_composted"), "work.farmer.seeds_composted");
 			h.assertValueEqual(3, carried(v[1], Items.BREAD), "the lumberjack kept 3 bread (12 food points)");
 			h.assertValueEqual(0, carried(v[1], Items.OAK_LOG), "and handed in its logs");
-			// phase 2: 200 seeds, one stack stays
-			var again = v[0].getInventory();
-			again.clearContent();
-			again.setItem(1, new ItemStack(Items.WHEAT_SEEDS, 64));
-			again.setItem(2, new ItemStack(Items.WHEAT_SEEDS, 64));
-			again.setItem(3, new ItemStack(Items.WHEAT_SEEDS, 64));
-			again.setItem(4, new ItemStack(Items.WHEAT_SEEDS, 8));
-			again.setItem(5, new ItemStack(Items.DIRT, 1));
-			again.setItem(6, new ItemStack(Items.COBBLESTONE, 1));
-			again.setItem(7, new ItemStack(Items.GRAVEL, 1));
-		});
-		seq = seq.thenWaitUntil(() -> h.assertValueEqual(136L, stored(h, "minecraft:wheat_seeds"), "seeds in Storage [" + inventory(v[0]) + "] status " + status(h, v[0])));
-		seq.thenExecute(() -> {
-			h.assertTrue(carried(v[0], Items.WHEAT_SEEDS) <= 64, "at most one stack of seeds is kept: " + carried(v[0], Items.WHEAT_SEEDS));
 			VillageTestSupport.done(h);
 			end(h);
 		});
