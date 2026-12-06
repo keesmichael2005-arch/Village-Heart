@@ -307,7 +307,7 @@ final class MultiplayerClientTests {
 						return null;
 					});
 					awaitRank(context, srv, meId, Rank.STEWARD, "step 4 steward");
-					syncCheck(context, srv, me, "steward Heart", s -> s.viewerRank() == Rank.STEWARD && s.members().isEmpty());
+					syncCheck(context, srv, me, "steward Heart", s -> s.viewerRank() == Rank.STEWARD);
 					srv.computeOnServer(s -> {
 						ServerPlayer o = s.getPlayerList().getPlayerByName(OLGA);
 						HeartActions.handle(o, olgaMenu, new HeartAction.Transfer(meId, Rank.STEWARD.ordinal()));

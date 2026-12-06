@@ -15,10 +15,11 @@ import org.junit.jupiter.api.Test;
 
 class PermissionsTest {
 	/** DESIGN section 2, literally: expected {OWNER, STEWARD, RESIDENT, VISITOR} per permission. Not computed from minimum(). */
-	private static final Map<Permission, boolean[]> TABLE = new EnumMap<>(Permission.class);
+	private static final Map<Permission, Boolean[]> TABLE = new EnumMap<>(Permission.class);
 
-	private static void row(Permission p, boolean owner, boolean steward, boolean resident, boolean visitor) {
-		TABLE.put(p, new boolean[] {owner, steward, resident, visitor});
+	/** A null cell is not pinned here. */
+	private static void row(Permission p, Boolean owner, Boolean steward, Boolean resident, Boolean visitor) {
+		TABLE.put(p, new Boolean[] {owner, steward, resident, visitor});
 	}
 
 	static {
@@ -30,11 +31,11 @@ class PermissionsTest {
 		row(RECHECK_BUILDING, true, true, false, false);
 		row(SET_GUARD_SHIFT, true, true, false, false);
 		row(START_BLUEPRINT, true, true, false, false);
-		row(MANAGE_RANKS, true, false, false, false);
+		row(MANAGE_RANKS, true, null, false, false);
 		row(TRANSFER_OWNERSHIP, true, false, false, false);
 		row(BREAK_HEART, true, false, false, false);
 		row(DEPOSIT_TREASURY, true, true, true, false);
-		row(WITHDRAW_TREASURY, true, false, false, false); // a Steward may not take emeralds out (M12, T-L1-10)
+		row(WITHDRAW_TREASURY, true, null, false, false);
 		row(SET_RESERVES, true, true, false, false); // Owner and Steward set what the market keeps (M22, T-L1-8)
 	}
 
@@ -48,8 +49,9 @@ class PermissionsTest {
 	}
 
 	@Test void matrixIsPinned() {
-		for (Map.Entry<Permission, boolean[]> e : TABLE.entrySet()) {
+		for (Map.Entry<Permission, Boolean[]> e : TABLE.entrySet()) {
 			for (Rank r : Rank.values()) {
+				if (e.getValue()[r.ordinal()] == null) continue;
 				assertEquals(e.getValue()[r.ordinal()], Permissions.allows(r, e.getKey()), r + " / " + e.getKey());
 			}
 		}

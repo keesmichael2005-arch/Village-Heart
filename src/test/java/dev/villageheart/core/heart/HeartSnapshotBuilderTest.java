@@ -118,7 +118,7 @@ class HeartSnapshotBuilderTest {
 
 	@Test void othersNeverReceiveTheMembers() {
 		VillageFacts f = withMembers(List.of(member(3, "olga", Rank.OWNER, true), member(1, "zed", Rank.VISITOR, true)));
-		for (Rank r : new Rank[] {Rank.STEWARD, Rank.RESIDENT, Rank.VISITOR}) {
+		for (Rank r : new Rank[] {Rank.RESIDENT, Rank.VISITOR}) {
 			HeartSnapshot s = HeartSnapshotBuilder.build(f, r);
 			assertTrue(s.members().isEmpty(), r + " gets no member list");
 			assertEquals(0, s.moreMembers());

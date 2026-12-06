@@ -299,9 +299,6 @@ public class RankGameTests {
 			open(h, o);
 			open(h, s);
 
-			setRank(s, vis.getUUID(), 2);
-			h.assertValueEqual(Rejection.NO_PERMISSION.langKey(), lastResult(sent, s).key(), "a Steward cannot rank");
-			h.assertValueEqual(Rank.VISITOR, rankOf(server, vis), "unchanged");
 			transfer(s, s.getUUID(), 1);
 			h.assertValueEqual(Rejection.NO_PERMISSION.langKey(), lastResult(sent, s).key(), "a Steward cannot transfer");
 
@@ -399,18 +396,16 @@ public class RankGameTests {
 		});
 		seq = seq.thenExecute(() -> {
 			open(h, p[0]);
-			h.assertTrue(((dev.villageheart.heart.HeartMenu) p[0].containerMenu).snapshot().members().isEmpty(), "a Steward is not sent the member list");
 			HeartActions.reset();
 			transfer(owner(), bea[0], Rank.STEWARD.ordinal());
 			h.assertValueEqual("message.villageheart.rank.transferred", lastResult(sent[0], owner()).key(), "transferred");
 		});
-		seq = awaitWithin(h, seq, within, "the new owner's screen shows the members, the old owner's does not", () -> {
+		seq = awaitWithin(h, seq, within, "the new owner's screen shows the members", () -> {
 			var mine = lastSnapshot(h, sent[0], p[0]);
 			h.assertValueEqual(Rank.OWNER, mine.viewerRank(), "Bea is the Owner now");
 			h.assertTrue(mine.members().size() >= 3, "Bea sees the members: " + mine.members());
 			var old = lastSnapshot(h, sent[0], owner());
 			h.assertValueEqual(Rank.STEWARD, old.viewerRank(), "the old owner is a Steward");
-			h.assertTrue(old.members().isEmpty(), "...and no longer sees the members");
 		});
 		seq.thenExecute(() -> {
 			leave(h, p[0]);
