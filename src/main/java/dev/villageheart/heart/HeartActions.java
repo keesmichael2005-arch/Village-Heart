@@ -1,6 +1,7 @@
 package dev.villageheart.heart;
 
 import dev.villageheart.VillageHeart;
+import dev.villageheart.build.Sandbox;
 import dev.villageheart.building.Buildings;
 import dev.villageheart.core.HeartLocation;
 import dev.villageheart.core.Plural;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,6 +72,11 @@ public final class HeartActions {
 		MinecraftServer server = player.level().getServer();
 		long now = server.getTickCount();
 		UUID id = player.getUUID();
+		// nothing from the creative sandbox may reach the village (its emeralds would be free)
+		if (Sandbox.isSandbox(player.level())) {
+			player.displayClientMessage(Component.translatable("message.villageheart.sandbox.not_here"), true);
+			return;
+		}
 
 		boolean allowed = RATE.tryAcquire(id, now);
 		HeartMenu menu = player.containerMenu instanceof HeartMenu m && m.containerId == containerId ? m : null; // any distance (heart-key)

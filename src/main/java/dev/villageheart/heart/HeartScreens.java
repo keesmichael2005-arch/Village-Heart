@@ -34,6 +34,10 @@ public final class HeartScreens {
 		MinecraftServer server = player.level().getServer();
 		if (!OPEN_RATE.tryAcquire(player.getUUID(), server.getTickCount())) return;
 		if (player.containerMenu != player.inventoryMenu) return;
+		if (dev.villageheart.build.Sandbox.isSandbox(player.level())) {
+			player.displayClientMessage(Component.translatable("message.villageheart.sandbox.not_here"), true);
+			return;
+		}
 		Optional<VillageState> village = VillageClaims.current(server);
 		ServerLevel heartLevel = village.map(v -> Workers.levelOf(server, v.heart())).orElse(null);
 		if (heartLevel == null) {

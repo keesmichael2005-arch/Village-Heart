@@ -3,7 +3,6 @@ package dev.villageheart.build;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BuildJob;
 import dev.villageheart.core.blueprint.BuildPlan;
 import dev.villageheart.core.blueprint.BuildPlan.Step;
@@ -47,19 +46,17 @@ import org.jetbrains.annotations.Nullable;
 public final class BuildSystem implements VillageSystem {
 	public static final BuildSystem INSTANCE = new BuildSystem();
 
-	/** Material id to material, over all blueprints (the same id is the same material everywhere). */
-	private static final Map<String, Material> MATERIALS = new LinkedHashMap<>();
-
-	static {
-		for (Blueprint bp : Blueprints.all()) for (var l : bp.materials().lines()) MATERIALS.putIfAbsent(l.material().id(), l.material());
-	}
-
 	/** A builder's pause counts for this long after it was set: longer than the longest wait between two of its decisions (a blocked cell: 100). */
 	private static final int PAUSE_FRESH_TICKS = 150;
 
 	private BuildSystem() {}
 
-	public static Material material(String id) { return MATERIALS.get(id); }
+	/** The material with this id in a build's list, or null. */
+	@Nullable
+	public static Material material(BuildJob job, String id) {
+		for (var l : job.materials().lines()) if (l.material().id().equals(id)) return l.material();
+		return null;
+	}
 
 	@Override
 	public void tick(MinecraftServer server, VillageState village) {
@@ -104,9 +101,11 @@ public final class BuildSystem implements VillageSystem {
 			if (avail > 0) stock.put(k, (int) Math.min(Integer.MAX_VALUE, avail));
 		}
 		List<BuildNeed<StackKey, UUID>> needs = new ArrayList<>();
+		// material id to material, over the running builds (the same id is the same material everywhere)
+		Map<String, Material> materials = new HashMap<>();
 		for (BuildJob b : builds) {
-			Blueprint bp = BuildJobs.blueprint(server, b);
-			for (var l : bp.materials().lines()) MATERIALS.putIfAbsent(l.material().id(), l.material());
+			Blueprint bp = BuildJobs.blueprint(b);
+			for (var l : b.materials().lines()) materials.putIfAbsent(l.material().id(), l.material());
 			ServerLevel level = Workers.levelOf(server, b.ground());
 			Map<String, Integer> need = new LinkedHashMap<>();
 			for (String m : stepMaterials(server, level, bp, b)) need.merge(m, 1, Integer::sum);
@@ -115,9 +114,9 @@ public final class BuildSystem implements VillageSystem {
 				int h = res.reservedBy(b.id(), k);
 				if (h > 0) held.put(k, h);
 			}
-			needs.add(new BuildNeed<>(b.id(), need, carriedByMaterial(bp, b), held));
+			needs.add(new BuildNeed<>(b.id(), need, carriedByMaterial(b), held));
 		}
-		MaterialPlanner.Result<StackKey, UUID> r = MaterialPlanner.plan(needs, stock, (k, mid) -> BuildJobs.matches(k, MATERIALS.get(mid)),
+		MaterialPlanner.Result<StackKey, UUID> r = MaterialPlanner.plan(needs, stock, (k, mid) -> BuildJobs.matches(k, materials.get(mid)),
 				StackKey::id);
 		for (BuildJob b : builds) {
 			res.release(b.id());
@@ -125,7 +124,7 @@ public final class BuildSystem implements VillageSystem {
 			for (Map.Entry<StackKey, Integer> e : mine.entrySet()) res.set(b.id(), e.getKey(), e.getValue());
 			rt.reservedKeys.put(b.id(), new HashMap<>(mine));
 			List<BuildRuntime.Missing> miss = new ArrayList<>();
-			for (Map.Entry<String, Integer> e : r.missing().get(b.id()).entrySet()) miss.add(new BuildRuntime.Missing(MATERIALS.get(e.getKey()), e.getValue()));
+			for (Map.Entry<String, Integer> e : r.missing().get(b.id()).entrySet()) miss.add(new BuildRuntime.Missing(materials.get(e.getKey()), e.getValue()));
 			rt.missing.put(b.id(), miss);
 		}
 	}
@@ -164,22 +163,24 @@ public final class BuildSystem implements VillageSystem {
 		for (int i = job.cursor(); i < steps.size(); i++) {
 			Step s = steps.get(i);
 			if (s.kind() == BuildPlan.Kind.PLACE) {
-				out.add(s.materialId());
+				for (int u = 0; u < s.entry().units(); u++) out.add(s.materialId());
 			} else if (s.kind() == BuildPlan.Kind.CHECK && job.cursor() >= firstCheck && level != null) {
 				CellState cs = BuildExecutor.cellState(level, s, BuildJobs.touched(server, job));
-				if (cs == CellState.FREE || cs == CellState.CLEARABLE || cs == CellState.ENTITY) out.add(s.materialId());
+				if (cs == CellState.FREE || cs == CellState.CLEARABLE || cs == CellState.ENTITY) {
+					for (int u = 0; u < s.entry().units(); u++) out.add(s.materialId());
+				}
 			}
 		}
 		return out;
 	}
 
 	/** Material id to the amount the builder carries for this build (its carried items, by the materials they serve). */
-	public static Map<String, Integer> carriedByMaterial(Blueprint bp, BuildJob job) {
+	public static Map<String, Integer> carriedByMaterial(BuildJob job) {
 		Map<String, Integer> out = new LinkedHashMap<>();
 		for (Map.Entry<String, Integer> e : job.carried().entrySet()) {
 			Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(e.getKey())).orElse(null);
 			if (item == null) continue;
-			for (var l : bp.materials().lines()) {
+			for (var l : job.materials().lines()) {
 				if (PaletteStates.satisfies(l.material(), item)) {
 					out.merge(l.material().id(), e.getValue(), Integer::sum);
 					break;
@@ -194,10 +195,12 @@ public final class BuildSystem implements VillageSystem {
 		BuildRuntime rt = BuildRuntime.get(server);
 		Reservations<StackKey> res = Stockpiles.reservations(server);
 		Map<String, Integer> out = new LinkedHashMap<>();
+		var lines = job.materials().lines();
 		for (StackKey k : rt.reservedKeys.getOrDefault(job.id(), Map.of()).keySet()) {
 			int n = res.reservedBy(job.id(), k);
 			if (n <= 0) continue;
-			for (Material m : MATERIALS.values()) {
+			for (var l : lines) {
+				Material m = l.material();
 				if (BuildJobs.matches(k, m)) {
 					out.merge(m.id(), n, Integer::sum);
 					break;
@@ -225,7 +228,7 @@ public final class BuildSystem implements VillageSystem {
 
 	public static BuildView view(MinecraftServer server, BuildJob job) {
 		BuildRuntime rt = BuildRuntime.get(server);
-		Blueprint bp = BuildJobs.blueprint(server, job);
+		Blueprint bp = BuildJobs.blueprint(job);
 		List<Step> steps = BuildJobs.steps(server, job);
 		long now = server.overworld().getGameTime();
 		int percent = BuildPlan.percent(steps, job.cursor());

@@ -16,6 +16,8 @@ public final class SimulationBootstrap implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		// Players have no stock plans. The tests and simulations still build their house, wall and gate fixtures with them.
+		dev.villageheart.core.blueprint.Blueprints.fixturesPlaceable = true;
 		SimTickets.register(); // also used by the L2 test of the follow tickets
 		String request = System.getProperty(REQUEST_PROPERTY);
 		if (request == null) {

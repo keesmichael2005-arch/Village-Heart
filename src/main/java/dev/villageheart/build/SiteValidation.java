@@ -84,7 +84,7 @@ public final class SiteValidation {
 		for (BuildJob j : village.builds()) {
 			if (j.id().equals(except)) continue;
 			if (!j.ground().dimension().equals(level.dimension().identifier().toString())) continue;
-			out.add(SiteRules.box(BuildJobs.blueprint(j, village.playerPlans()), j.placement()));
+			out.add(SiteRules.box(BuildJobs.blueprint(j), j.placement()));
 		}
 		return out;
 	}

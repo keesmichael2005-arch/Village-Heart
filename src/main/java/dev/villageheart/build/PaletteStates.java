@@ -1,6 +1,7 @@
 package dev.villageheart.build;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.villageheart.VillageHeart;
 import dev.villageheart.core.blueprint.Material;
 import dev.villageheart.core.blueprint.PaletteEntry;
 import dev.villageheart.core.blueprint.Rotation4;
@@ -13,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -33,7 +35,9 @@ public final class PaletteStates {
 			try {
 				return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, s, false).blockState();
 			} catch (CommandSyntaxException e) {
-				throw new IllegalStateException("Bad blueprint block state '" + s + "': " + e.getMessage(), e);
+				// a saved plan can name a block this game no longer has: it is left out of the build, never a crash
+				VillageHeart.LOG.warn("Unknown block state in a blueprint, left out: '{}': {}", s, e.getMessage());
+				return Blocks.AIR.defaultBlockState();
 			}
 		});
 	}

@@ -23,7 +23,9 @@
 		"MobMaxFallMixin",
 		"VillagerMakeLoveMixin",
 		"VillagerBreedingGateMixin",
-		"VillagerFoodAccess"
+		"VillagerFoodAccess",
+		"SandboxPortalMixin",
+		"SandboxGrowthMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
