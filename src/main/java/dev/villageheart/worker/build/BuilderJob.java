@@ -220,7 +220,10 @@ public final class BuilderJob {
 		boolean inHand = m == null || carriedAvailable(v, job, m) >= step.entry().units();
 		boolean reserved = !inHand && BuildSystem.reservedByMaterial(server, job).getOrDefault(m.id(), 0) > 0;
 		boolean deposit = DepositTrip.wanted(level, v);
-		boolean inside = insideBox(v, bp, job);
+		// up on the edge of the floor the feet are outside the box while the body still fills the cell: it is itself what is in the way
+		boolean ownBody = cs == CellState.ENTITY && standsIn(v, step);
+		if (ownBody) ws.leaving = true;
+		boolean inside = ownBody || insideBox(v, bp, job);
 		boolean reach = distanceTo(v, step.pos()) <= reach(level, ws, job, bp, step.pos(), now) + ARRIVE;
 		boolean unreachable = now < ws.unreachableUntil;
 		Action a = BuilderPlanner.next(new Facts(true, false, step.kind(), cs, inHand, reserved, deposit, inside, reach, unreachable));
@@ -485,7 +488,7 @@ public final class BuilderJob {
 		ws.failed.values().removeIf(t -> t <= now);
 		Pos vp = new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ());
 		Pos cell = step.pos();
-		if (ws.leaving && leave(v, ws, bp, job, min, max, vp, now)) return;
+		if (ws.leaving && leave(v, ws, bp, job, step, vp, now)) return;
 		Pos stand = ws.standTarget;
 		if (stand == null || ws.failed.containsKey(stand) || !ws.ring.contains(stand) || StandPoints.distance(stand, cell) > reach) {
 			List<Pos> c = new ArrayList<>(StandPoints.within(cell, ws.ring, reach, vp));
@@ -520,7 +523,7 @@ public final class BuilderJob {
 					ws.walk.reason(), Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.failed.put(stand, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.standTarget = null;
-			ws.leaving = insideBox(v, bp, job);
+			ws.leaving = onSite(v, bp, job, step);
 			ws.walk.clear();
 			ws.needsPlan = true;
 		} else if (st == WalkTo.State.ARRIVED) {
@@ -536,30 +539,47 @@ public final class BuilderJob {
 	}
 
 	/**
-	 * Out of the site by the nearest ring column, for a builder whose walk stalled inside it (up on a low wall, say): the next stand point
-	 * may lie across the site, behind whatever stopped it. False when it is out already, or no column is left to try.
+	 * Out of the site by the nearest ring column, for a builder whose walk stalled inside it (up on a low wall, say) or whose body is in the
+	 * cell it has to fill: the next stand point may lie across the site, behind whatever stopped it. False when it is off already, or no
+	 * column is left to try.
 	 */
-	private static boolean leave(Villager v, BuilderState ws, Blueprint bp, BuildJob job, Pos min, Pos max, Pos vp, long now) {
-		if (insideBox(v, bp, job) && (ws.exit == null || ws.failed.containsKey(ws.exit) || !ws.ring.contains(ws.exit))) {
+	private static boolean leave(Villager v, BuilderState ws, Blueprint bp, BuildJob job, Step step, Pos vp, long now) {
+		Placement pl = job.placement();
+		boolean on = onSite(v, bp, job, step);
+		if (on && (ws.exit == null || ws.failed.containsKey(ws.exit) || !ws.ring.contains(ws.exit))) {
 			ws.exit = StandPoints.nearest(ws.ring, vp, ws.failed.keySet()).orElse(null);
 			ws.walk.clear();
 		}
-		if (!insideBox(v, bp, job) || ws.exit == null) {
+		if (!on || ws.exit == null) {
 			ws.leaving = false;
 			ws.exit = null;
 			ws.walk.clear();
 			return false;
 		}
-		Pos out = outward(ws, min, max, ws.exit);
+		Pos out = outward(ws, pl.min(bp), pl.max(bp), ws.exit);
 		BlockPos target = BuildExecutor.at(out != null ? out : ws.exit);
 		if (!ws.walk.active() || !ws.walk.target().equals(target)) ws.walk.begin(target, ARRIVE, now);
 		WalkTo.State st = ws.walk.tick(v, now);
-		// a column that cannot be walked to, or that ends the walk with the builder still inside, is not a way out
-		if (st == WalkTo.State.UNREACHABLE || st == WalkTo.State.ARRIVED && insideBox(v, bp, job)) {
+		// a column that cannot be walked to, or that ends the walk with the builder still on the site, is not a way out
+		if (st == WalkTo.State.UNREACHABLE || st == WalkTo.State.ARRIVED && onSite(v, bp, job, step)) {
 			ws.failed.put(ws.exit, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.walk.clear();
 		}
 		return true;
+	}
+
+	private static boolean onSite(Villager v, Blueprint bp, BuildJob job, Step step) {
+		return insideBox(v, bp, job) || standsIn(v, step);
+	}
+
+	/** True when the builder's own body is in a cell the step fills. */
+	private static boolean standsIn(Villager v, Step step) {
+		if (step.kind() == BuildPlan.Kind.CLEAR) return false;
+		if (v.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(BuildExecutor.at(step.pos())))) return true;
+		for (BuildPlan.Part part : step.parts()) {
+			if (v.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(BuildExecutor.at(part.pos())))) return true;
+		}
+		return false;
 	}
 
 	// ---- clearing and placing -------------------------------------------------------------------------
