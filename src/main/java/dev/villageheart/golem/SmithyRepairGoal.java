@@ -60,7 +60,6 @@ public final class SmithyRepairGoal extends Goal {
 		if (!(golem.level() instanceof ServerLevel level)) return false;
 		if (offer == null) return false;
 		long now = level.getGameTime();
-		if (arrived < 0 && now - started > Balance.GOLEM_WALK_TIMEOUT) return false;
 		if (arrived >= 0 && now - arrived > Balance.GOLEM_WAIT_TIMEOUT) return false;
 		if (GolemRules.ingotsFor(golem.getHealth(), golem.getMaxHealth()) < 1) return false;
 		return offerStands(level, offer);
@@ -86,7 +85,7 @@ public final class SmithyRepairGoal extends Goal {
 			lastMove = now;
 		}
 		// A wide mob's path ends on a node corner and counts as done within about 0.7 of it, so the golem can stop 1.4 to 1.7 blocks short
-		// of the spot, outside GOLEM_WAIT_RADIUS, and stay there until the walk times out. The last stretch is walked with the move control.
+		// of the spot, outside GOLEM_WAIT_RADIUS. The last stretch is walked with the move control.
 		if (golem.getNavigation().isDone() && dist <= Balance.GOLEM_WAIT_RADIUS + NAV_SLACK) {
 			golem.getMoveControl().setWantedPosition(offer.spot().getX() + 0.5, offer.spot().getY(), offer.spot().getZ() + 0.5, 0.6);
 		}
@@ -97,7 +96,6 @@ public final class SmithyRepairGoal extends Goal {
 		if (golem.level() instanceof ServerLevel level) {
 			long now = level.getGameTime();
 			if (offer != null && arrived >= 0 && now - arrived > Balance.GOLEM_WAIT_TIMEOUT) SmithyRepairs.cooldown(golem.getUUID(), now + Balance.GOLEM_REPAIR_COOLDOWN);
-			if (offer != null && arrived < 0 && now - started > Balance.GOLEM_WALK_TIMEOUT) SmithyRepairs.cooldown(golem.getUUID(), now + Balance.GOLEM_REPAIR_COOLDOWN);
 		}
 		if (golem.getUUID() != null) SmithyRepairs.release(golem.getUUID());
 		golem.getNavigation().stop();

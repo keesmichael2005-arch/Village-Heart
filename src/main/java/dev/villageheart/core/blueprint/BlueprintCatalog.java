@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Which plans the Blueprint Book shows, in menu order, split into {@link BlueprintGroup}. Placing a plan is not limited by how many
- * are already down, or by whether Storage has the blocks: the builder finishes them as the materials arrive.
+ * Which plans the Blueprint Book and the Builder's Table show. Stock fixtures stay in {@link Blueprints} for tests and
+ * in-progress jobs on old saves; players only see the village's own plans.
  */
 public final class BlueprintCatalog {
 	private BlueprintCatalog() {}
@@ -18,10 +18,20 @@ public final class BlueprintCatalog {
 		};
 	}
 
-	/** Plans in {@code group}, in the same order as {@link Blueprints#all()}. */
+	/** Empty: a new village has no plans until someone saves one. */
 	public static List<Blueprint> in(BlueprintGroup group) {
+		return in(group, List.of());
+	}
+
+	public static List<Blueprint> in(BlueprintGroup group, List<Blueprint> villagePlans) {
 		List<Blueprint> out = new ArrayList<>();
-		for (Blueprint bp : Blueprints.all()) if (groupOf(bp) == group) out.add(bp);
+		for (Blueprint bp : villagePlans) if (groupOf(bp) == group) out.add(bp);
+		return List.copyOf(out);
+	}
+
+	public static List<Blueprint> visible(List<PlayerPlan> saved) {
+		List<Blueprint> out = new ArrayList<>();
+		for (PlayerPlan p : saved) out.add(PlayerBlueprintCapture.toBlueprint(p));
 		return List.copyOf(out);
 	}
 }

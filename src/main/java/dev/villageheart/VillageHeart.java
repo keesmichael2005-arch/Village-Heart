@@ -32,6 +32,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.rank.Members.register();
 		dev.villageheart.rank.RankCommands.register();
 		dev.villageheart.build.BuildCommands.register();
+		dev.villageheart.build.Sandbox.register();
 		dev.villageheart.world.VillageTicker.register();
 		dev.villageheart.world.VillageSystems.register("villageheart:buildings", dev.villageheart.building.BuildingSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:job_reservations", dev.villageheart.worker.JobSiteReservations.INSTANCE);
@@ -64,6 +65,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.world.VillageSystems.register("villageheart:threats", dev.villageheart.raid.ThreatScheduler.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:unhired_shelter", dev.villageheart.worker.shelter.UnhiredShelter.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:stuck_raiders", dev.villageheart.raid.StuckRaiderSystem.INSTANCE);
+		dev.villageheart.world.VillageSystems.register("villageheart:paths", dev.villageheart.worker.path.VillagePathSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:guide", dev.villageheart.guide.GuideSystem.INSTANCE);
 		dev.villageheart.raid.VillageThreats.install();
 		dev.villageheart.raid.RaiderKills.register();

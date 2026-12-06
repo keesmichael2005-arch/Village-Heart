@@ -32,6 +32,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Markers and room validation (flood fill) | `room/`, `building/` | `room/`, `building/` | Room, Building, Marker |
 | Stockpile (Storage chests) | `stock/` | `stock/` | Stockpile, StockpileFacade |
 | Hiring, worker status, the work day | `worker/`, `job/` | `worker/`, `worker/job/` | Worker |
+| Village paths and destinations | `path/` | `worker/path/`, `worker/job/WalkTo`, `mixin/WalkNodeEvaluatorMixin` | — |
 | Levels and XP | `job/`, `tier/` | `worker/` | Level |
 | Food, dinner, needs (fed, housed, paid) | `food/`, `needs/` | `food/`, `needs/` | Needs, NeedsHousing, NeedsWork |
 | Wages, treasury, strikes | `economy/` (`StrikeRules`) | `economy/`, `needs/PaidSource.java` | Wage |

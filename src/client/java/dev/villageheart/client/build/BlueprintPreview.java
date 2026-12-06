@@ -7,6 +7,7 @@ import dev.villageheart.core.blueprint.BlueprintParams;
 import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.PlacementMode;
 import dev.villageheart.core.blueprint.Placement;
+import dev.villageheart.core.blueprint.PlayerPlan;
 import dev.villageheart.core.room.Pos;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -52,12 +53,18 @@ public final class BlueprintPreview {
 			return;
 		}
 		Blueprint unit = Blueprints.byId(id).orElse(null);
+		if (unit == null) {
+			PlayerPlan plan = ClientPlayerPlans.plan(id);
+			if (plan != null) unit = plan.blueprint();
+		}
 		if (unit == null) return;
 		if (unit.mode() == PlacementMode.LINE && site.length() == 0) {
 			startColumn(mc, site);
 			return;
 		}
-		Blueprint bp = Blueprints.resolve(id, new BlueprintParams(site.length())).orElse(null);
+		Blueprint bp = unit.mode() == PlacementMode.LINE
+				? Blueprints.resolve(id, new BlueprintParams(site.length())).orElse(null)
+				: unit;
 		if (bp == null) return;
 		Placement pl = new Placement(new Pos(site.ground().getX(), site.ground().getY(), site.ground().getZ()), site.rotationEnum());
 		Pos min = pl.min(bp), max = pl.max(bp);

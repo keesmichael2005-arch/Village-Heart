@@ -23,10 +23,13 @@ public class VillageHeartClient implements ClientModInitializer {
 		MenuScreens.register(ModMenus.POCKET, dev.villageheart.client.pocket.PocketScreen::new);
 		GuideHud.register();
 		dev.villageheart.client.build.BlueprintPreview.register();
+		dev.villageheart.client.build.BlueprintHologram.register();
 		dev.villageheart.client.build.SchematicOverlay.register();
+		dev.villageheart.client.heart.HeartKey.register();
 		dev.villageheart.build.BlueprintBookHooks.openScreen = hand ->
 				net.minecraft.client.Minecraft.getInstance().setScreen(new dev.villageheart.client.build.BlueprintBookScreen(hand));
 		MenuScreens.register(ModMenus.BUILDERS_TABLE, dev.villageheart.client.build.BuildersTableScreen::new);
+		dev.villageheart.client.build.ClientPlayerPlans.register();
 		ClientPlayNetworking.registerGlobalReceiver(dev.villageheart.build.net.BuildersTableSnapshotPayload.TYPE, (payload, ctx) -> {
 			if (ctx.player().containerMenu instanceof dev.villageheart.build.BuildersTableMenu m && m.containerId == payload.containerId()) {
 				m.accept(payload.snapshot());

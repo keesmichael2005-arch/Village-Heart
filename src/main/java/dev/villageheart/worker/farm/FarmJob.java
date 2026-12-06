@@ -77,7 +77,6 @@ import net.minecraft.world.phys.AABB;
 public final class FarmJob {
 	private static final String JOB = "farmer";
 	private static final int PLAN_INTERVAL = 20;
-	private static final int ITEM_TIMEOUT = 400;
 	private static final double COLLECT_TAKE = 2.2;
 	private static final double CHEST_REACH = 2.0;
 	private static final double COMPOSTER_REACH = 2.0;
@@ -110,7 +109,7 @@ public final class FarmJob {
 		rt.pump(level, now);
 		if (Workers.tripRunning(v)) {
 			// a deposit trip owns the walk. Whichever of the two ways it started (this planner's YIELD, or the trip behaviour's own
-			// start check running first), the collect target is dropped: the time away must not count against ITEM_TIMEOUT
+			// start check running first), the collect target is dropped
 			ws.item = null;
 			ws.needsPlan = true;
 			return;
@@ -221,14 +220,19 @@ public final class FarmJob {
 
 	private static int carried(Villager v, Item item) { return v.getInventory().countItem(item); }
 
-	private static int freeSlots(Villager v) {
-		int free = 0;
-		for (int i = 0; i < v.getInventory().getContainerSize(); i++) if (v.getInventory().getItem(i).isEmpty()) free++;
-		return free;
-	}
-
 	private static int surplusSeeds(Villager v) {
 		return FarmKeep.surplus(carried(v, Items.WHEAT_SEEDS)) + FarmKeep.surplus(carried(v, Items.BEETROOT_SEEDS));
+	}
+
+	private static Map<String, Integer> carriedHave(Villager v) {
+		Map<String, Integer> have = new HashMap<>();
+		var inv = v.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack s = inv.getItem(i);
+			if (s.isEmpty()) continue;
+			have.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+		}
+		return have;
 	}
 
 	private static double dist2(Villager v, Pos p) {
@@ -237,7 +241,8 @@ public final class FarmJob {
 	}
 
 	private static boolean isTargeted(Action a) {
-		return a == Action.HARVEST || a == Action.PLANT || a == Action.BONEMEAL || a == Action.COLLECT || a == Action.FETCH || a == Action.COMPOST;
+		return a == Action.HARVEST || a == Action.PLANT || a == Action.BONEMEAL || a == Action.COLLECT || a == Action.FETCH
+				|| a == Action.STASH || a == Action.COMPOST;
 	}
 
 	private static double cost(Action a) {
@@ -396,8 +401,10 @@ public final class FarmJob {
 		boolean noFarmland = idx.sweepComplete() && idx.size() == 0 && !idx.sawUnloaded();
 
 		boolean inProgress = isTargeted(ws.action) && targetValid(level, v, rt, ws, surplus, ready, now);
-		Snapshot snap = new Snapshot(valid, deposit, blocked, inProgress, freeSlots(v), surplus, mature != null, collect != null,
-				plantAt != null, plantChest != null, ready, boneAt != null, idx.sweepComplete(), noFarmland, data.needs().speed() <= 0);
+		boolean stash = valid && FarmKeep.hasSeedStash(carriedHave(v))
+				&& CampContainers.of(server, data.building()).filter(list -> !list.isEmpty()).isPresent();
+		Snapshot snap = new Snapshot(valid, deposit, blocked, inProgress, surplus, mature != null, collect != null,
+				plantAt != null, plantChest != null, ready, boneAt != null, idx.sweepComplete(), noFarmland, stash, data.needs().speed() <= 0);
 		return new Probe(snap, mature, plantAt, plantKind, plantChest, boneAt, collect, wantedCount, cells.size(), surplus);
 	}
 
@@ -421,11 +428,16 @@ public final class FarmJob {
 				ws.chest = plantChest;
 				ws.walk.clear();
 			}
+			case STASH -> {
+				rt.release(v.getUUID(), ws);
+				WorkerData d0 = v.getAttached(WorkerAttachments.WORKER);
+				ws.chest = d0 == null ? null : CampContainers.of(level.getServer(), d0.building()).filter(list -> !list.isEmpty())
+						.map(list -> list.get(0).pos()).orElse(null);
+				ws.walk.clear();
+			}
 			case BONEMEAL -> target(rt, v, ws, boneAt, now);
 			case COLLECT -> {
 				rt.release(v.getUUID(), ws);
-				// the timeout runs from when this walk began: coming back from another action (a deposit trip can take far
-				// longer than ITEM_TIMEOUT) must not count the time spent away, or the item is blacklisted on the spot
 				if (before != Action.COLLECT || !collect.getUUID().equals(ws.item)) {
 					ws.item = collect.getUUID();
 					ws.itemSince = now;
@@ -481,6 +493,7 @@ public final class FarmJob {
 			case HARVEST, PLANT, BONEMEAL -> ws.cell != null && rt.claims.get(ws.cell) != null && v.getUUID().equals(rt.claims.get(ws.cell));
 			case COLLECT -> ws.item != null && level.getEntity(ws.item) instanceof ItemEntity e && !e.isRemoved();
 			case FETCH -> ws.chest != null && ws.fetchItem != null;
+			case STASH -> ws.chest != null;
 			case COMPOST -> surplus > 0 || ready;
 			default -> false;
 		};
@@ -500,6 +513,7 @@ public final class FarmJob {
 		switch (ws.action) {
 			case HARVEST, PLANT, BONEMEAL -> cellWork(level, v, data, rt, ws, now);
 			case FETCH -> fetch(level, v, data, rt, ws, now);
+			case STASH -> stash(level, v, data, rt, ws, now);
 			case COLLECT -> collect(level, v, data, rt, ws, now);
 			case COMPOST -> compost(level, v, data, rt, ws, now);
 			case IDLE_AT_FARMHOUSE -> idle(level, v, data, ws, now);
@@ -739,6 +753,60 @@ public final class FarmJob {
 		ws.needsPlan = true;
 	}
 
+	private static void stash(ServerLevel level, Villager v, WorkerData data, FarmRuntime rt, WorkerState ws, long now) {
+		BlockPos chest = ws.chest;
+		if (chest == null) {
+			ws.needsPlan = true;
+			return;
+		}
+		if (!walkTo(v, ws, chest, CHEST_REACH, now)) return;
+		Optional<List<CampContainers.Chest>> chests = CampContainers.of(level.getServer(), data.building());
+		if (chests.isEmpty()) {
+			ws.needsPlan = true;
+			return;
+		}
+		Map<String, Integer> have = carriedHave(v);
+		var inv = v.getInventory();
+		for (var e : have.entrySet()) {
+			int want = FarmKeep.stashAmount(e.getKey(), e.getValue());
+			if (want <= 0) continue;
+			Item seed = item(e.getKey());
+			for (int i = 0; i < inv.getContainerSize() && want > 0; i++) {
+				ItemStack s = inv.getItem(i);
+				if (!s.is(seed)) continue;
+				int n = Math.min(want, s.getCount());
+				ItemStack moving = s.copyWithCount(n);
+				int stored = 0;
+				for (CampContainers.Chest ch : chests.get()) stored += putInto(ch.container(), moving);
+				s.shrink(stored);
+				want -= stored;
+			}
+		}
+		rt.log(now, v, "STASH", chest);
+		ws.walk.clear();
+		ws.chest = null;
+		ws.needsPlan = true;
+	}
+
+	/** Puts as much of {@code moving} as fits. Returns how many items went in. {@code moving} is shrunk. */
+	private static int putInto(Container c, ItemStack moving) {
+		int start = moving.getCount();
+		for (int i = 0; i < c.getContainerSize() && !moving.isEmpty(); i++) {
+			ItemStack s = c.getItem(i);
+			if (s.isEmpty()) {
+				int n = Math.min(moving.getCount(), moving.getMaxStackSize());
+				c.setItem(i, moving.copyWithCount(n));
+				moving.shrink(n);
+			} else if (ItemStack.isSameItemSameComponents(s, moving) && s.getCount() < s.getMaxStackSize()) {
+				int n = Math.min(moving.getCount(), s.getMaxStackSize() - s.getCount());
+				s.grow(n);
+				moving.shrink(n);
+			}
+		}
+		c.setChanged();
+		return start - moving.getCount();
+	}
+
 	// ---- the composter -----------------------------------------------------------------------------
 
 	private static void compost(ServerLevel level, Villager v, WorkerData data, FarmRuntime rt, WorkerState ws, long now) {
@@ -845,12 +913,6 @@ public final class FarmJob {
 
 	private static void collect(ServerLevel level, Villager v, WorkerData data, FarmRuntime rt, WorkerState ws, long now) {
 		if (ws.item == null || !(level.getEntity(ws.item) instanceof ItemEntity e) || e.isRemoved()) {
-			ws.item = null;
-			ws.needsPlan = true;
-			return;
-		}
-		if (now - ws.itemSince > ITEM_TIMEOUT) {
-			rt.itemBlacklist.put(e.getUUID(), now + 6000);
 			ws.item = null;
 			ws.needsPlan = true;
 			return;

@@ -229,7 +229,6 @@ public class HeartActionGameTests {
 			h.assertTrue(VillageClaims.current(server(h)).isPresent(), "claimed again at the same spot");
 			h.assertTrue(s.containerMenu == menu, "the old menu is still open: no tick has passed");
 			h.assertTrue(h.getLevel().getBlockState(old).is(dev.villageheart.block.ModBlocks.VILLAGE_HEART), "new Heart at the old spot, at " + old + " new heart " + heartPos(h));
-			h.assertTrue(menu.nearHeart(s), "the player is in reach of the new Heart, so only the epoch differs");
 			h.assertTrue(!menu.epochCurrent(), "the old menu belongs to the old epoch");
 			send(s, dev.villageheart.heart.net.AssignJobPayload.CODEC,
 					new dev.villageheart.heart.net.AssignJobPayload(id, v[0].getUUID(), "farmer", Optional.empty()));
@@ -239,9 +238,12 @@ public class HeartActionGameTests {
 		});
 	}
 
-	/** M8-r1: the {@code nearHeart} check. A valid, open menu whose player moved out of reach in the same tick is rejected. */
+	/**
+	 * heart-key: distance no longer matters. A valid, open menu whose player walked out of reach still acts (it used to be rejected
+	 * as NOT_OPEN); the server checks rank, epoch and rate as before.
+	 */
 	@GameTest(environment = "villageheart-gametest:heart_far", structure = YARD, skyAccess = true, maxTicks = 700)
-	public void actionFromOutOfReachRejectedInTheSameTick(GameTestHelper h) {
+	public void actionFromOutOfReachAccepted(GameTestHelper h) {
 		Villager[] v = new Villager[1];
 		GameTestSequence seq = seed(h);
 		seq.thenExecute(() -> {
@@ -251,16 +253,12 @@ public class HeartActionGameTests {
 			var menu = open(h, s);
 			BlockPos hp = heartPos(h);
 			s.setPos(hp.getX() + 0.5, hp.getY(), hp.getZ() + 30.5);
-			h.assertTrue(s.containerMenu == menu, "the menu is still open: no tick has passed");
+			h.assertTrue(s.containerMenu == menu, "the menu is still open");
 			h.assertTrue(menu.epochCurrent(), "same village");
-			h.assertTrue(!menu.nearHeart(s), "out of reach");
 			send(s, dev.villageheart.heart.net.AssignJobPayload.CODEC,
 					new dev.villageheart.heart.net.AssignJobPayload(menu.containerId, v[0].getUUID(), "farmer", Optional.empty()));
-			assertRejected(h, sent, s, Rejection.NOT_OPEN, "player out of reach");
-			assertUnchanged(h, v[0], "after the far send");
-			// back in reach: the same menu works again, so the rejection was the distance and nothing else
-			standNearHeart(h, s);
-			h.assertTrue(menu.nearHeart(s), "back in reach");
+			assertOk(h, sent, s, "message.villageheart.hire.hired", "hire from 30 blocks away");
+			h.assertTrue(isWorker(h, v[0]), "V is a worker");
 			done(h);
 		});
 	}

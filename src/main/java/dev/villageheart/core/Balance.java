@@ -51,6 +51,8 @@ public final class Balance {
 	public static final int MEET_START = WORK_END;
 	public static final int HOME_START = 11000;
 	public static final int SLEEP_START = 12000;
+	/** Players who must be in bed to skip the night (or a thunderstorm). One, whatever the server's sleep percentage says (Kees, 2026-12-05). */
+	public static final int SLEEPERS_TO_SKIP_NIGHT = 1;
 	/** A worker carrying this many full stacks' worth walks to Storage. */
 	public static final int WORKER_CARRY_STACKS = 1;
 	/** Standing at a Storage chest, one carried item goes in every this many ticks (a quarter of a second). */
@@ -109,14 +111,25 @@ public final class Balance {
 	public static final int TREE_INDEX_TTL = 1200;
 	/** A tree the worker could not reach is skipped for this many ticks. */
 	public static final int TREE_BLACKLIST_TICKS = 6000;
-	/** Unreachable: the best distance did not improve by 1 block in this many ticks, or this many ticks in total. */
+	/** Unreachable: the best distance did not improve by 1 block in this many ticks. There is no total walk time cap. */
 	public static final int WALK_STALL_TICKS = 200;
-	public static final int WALK_TOTAL_TICKS = 800;
+	/** Extra pathfinder cost of a grass (non-path) cell when a hired villager prefers village paths. */
+	public static final int PATH_GRASS_COST = 4;
+	/** Estimated path ribbon: at least this long, at most this wide. */
+	public static final int PATH_MIN_LENGTH = 10;
+	public static final int PATH_MAX_WIDTH = 3;
+	/** Hired pathfinding will not step down more than this many blocks (2 or more is banned). */
+	public static final int PATH_MAX_DROP = 1;
+	/** WalkTo plans at most this far; a farther goal uses a waypoint. */
+	public static final int WALK_RANGE = 48;
 	/** An open Heart screen sends a fresh snapshot at most this often (and only when it changed). */
 	public static final int HEART_REFRESH_TICKS = 20;
 	/** Heart screen actions per player: token bucket capacity and ticks per refilled token. */
 	public static final int HEART_RATE_CAPACITY = 8;
 	public static final int HEART_RATE_REFILL_TICKS = 5;
+	/** The Heart key (J), opening the screen from anywhere: presses per player, token bucket capacity and ticks per refilled token. */
+	public static final int HEART_OPEN_RATE_CAPACITY = 3;
+	public static final int HEART_OPEN_RATE_REFILL_TICKS = 10;
 	/** Death-log rows kept on the village (M25). Older rows drop; {@code nextSeq} and {@code inClaimLogged} do not. */
 	public static final int DEATH_LOG_MAX = 32;
 	/** How often a tracked raid re-reads waves, raiders and guards. The raid's status is read every tick. */
@@ -313,8 +326,15 @@ public final class Balance {
 	public static final double FARM_TICKS_PLANT = 10;
 	public static final double FARM_TICKS_BONEMEAL = 20;
 	public static final double FARM_TICKS_COMPOST = 10;
-	/** Seeds (and carrots, potatoes) of each kind the farmer keeps for replanting; seeds above this are composted. */
+	/**
+	 * Seeds, carrots and potatoes of each kind the farmer keeps for replanting (Kees, 2026-12-05: 16 of each, not a stack). The rest goes to
+	 * Storage with the harvest; surplus seeds are composted only when there is nothing to harvest, collect or plant.
+	 */
 	public static final int SEED_RESERVE = 16;
+	/** During work the farmer walks to Storage only when every dumpable crop they carry is at least this many, or one is a full stack. */
+	public static final int FARM_STORAGE_MIN = 32;
+	/** A full stack: one dumpable crop this large sends the farmer to Storage with everything; a seed stack this large is stashed in the Farmhouse chest. */
+	public static final int FARM_STACK = 64;
 	/** The farmer walks to the composter once this many seeds are surplus. */
 	public static final int COMPOST_BATCH = 8;
 	/** Work speed with a hoe in the Farmhouse chest (any tier); without one it is 1.0. */
@@ -328,10 +348,6 @@ public final class Balance {
 	public static final int FIELD_INDEX_TTL = 1200;
 	/** Farm cells beyond this many per Farmhouse are ignored (nearest to a composter first). */
 	public static final int MAX_FIELD_CELLS = 4096;
-	/** At most one stack of each seed is kept, so seeds can never fill the inventory. */
-	public static final int SEED_KEEP_MAX = 64;
-	/** With this many free inventory slots or fewer the farmer composts its surplus before it harvests more. */
-	public static final int SLOT_PRESSURE_FREE_SLOTS = 2;
 
 	// ---- food, dinner and needs (M11) ----
 	/** The whole village eats at this day time (DESIGN section 6). */
@@ -399,7 +415,7 @@ public final class Balance {
 	public static final int SELF_CRAFT_LAST_FETCH = WORK_END - 300;
 	/** With a smith serving, a MISSING required slot with no order for this many work ticks may be self-crafted. */
 	public static final int SELF_CRAFT_FALLBACK_TICKS = 3000;
-	/** The walk to Storage for a fetch is given up after this many ticks. */
+	/** Reservations of a self-craft fetch are released if the worker has not ticked for this long (unloaded, not a walk cap). */
 	public static final int SELF_FETCH_TIMEOUT = 600;
 	/** A building that stays registered but invalid this many work days refunds its self-crafts. */
 	public static final int SELF_CRAFT_INVALID_REFUND_DAYS = 3;
@@ -458,13 +474,8 @@ public final class Balance {
 	public static final int COOK_WALK_SLACK = 100;
 	/** Estimated ticks per block of straight distance walked (batch planning only). */
 	public static final int COOK_WALK_TICKS_PER_BLOCK = 10;
-	/** A fetch times out after this plus {@link #COOK_FETCH_TICKS_PER_BLOCK} per block of its legs. */
-	public static final int COOK_FETCH_TIMEOUT = 400;
-	public static final int COOK_FETCH_TICKS_PER_BLOCK = 20;
 	/** Most (key, Storage) stops of one fetch. */
 	public static final int COOK_MAX_STOPS = 6;
-	/** A crafting table the cook cannot reach within this many ticks is skipped. */
-	public static final int COOK_PREP_TIMEOUT = 200;
 	/** Fuel kinds in the order they are burnt: charcoal and coal before logs (building wood is protected). */
 	public static final java.util.List<String> COOK_FUEL_ORDER = java.util.List.of("minecraft:charcoal", "minecraft:coal");
 
@@ -526,7 +537,6 @@ public final class Balance {
 	public static final int GOLEM_REPAIR_TICKS = 40;
 	public static final double GOLEM_REPAIR_REACH = 3.0;
 	public static final double GOLEM_WAIT_RADIUS = 1.5;
-	public static final int GOLEM_WALK_TIMEOUT = 1200;
 	public static final int GOLEM_WAIT_TIMEOUT = 1800;
 	public static final int GOLEM_REPAIR_COOLDOWN = 1200;
 

@@ -3,6 +3,7 @@ package dev.villageheart.build;
 import dev.villageheart.build.net.SchematicSyncPayload;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.blueprint.BuildJob;
+import dev.villageheart.core.room.Pos;
 import dev.villageheart.world.VillageClaims;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,9 +21,9 @@ public final class Schematics {
 		if (village.isPresent() && player.level().dimension().identifier().toString().equals(village.get().heart().dimension())) {
 			for (BuildJob job : village.get().builds()) {
 				if (sites.size() == SchematicSyncPayload.MAX) break;
-				var ground = job.ground();
-				sites.add(new SchematicSyncPayload.Site(job.blueprintId(), ground.x(), ground.y(), ground.z(), job.rotation().ordinal(),
-						job.params().length()));
+				var bp = BuildJobs.blueprint(job);
+				Pos min = job.placement().min(bp), max = job.placement().max(bp);
+				sites.add(new SchematicSyncPayload.Site(min.x(), min.y(), min.z(), max.x(), max.y(), max.z()));
 			}
 		}
 		ServerPlayNetworking.send(player, new SchematicSyncPayload(sites));

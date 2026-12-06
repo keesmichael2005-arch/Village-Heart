@@ -34,7 +34,7 @@ class CannotWorkPlannerTest {
 	}
 
 	private static FarmerPlanner.Snapshot farm(boolean deposit, boolean progress, boolean mature, boolean cannotWork) {
-		return new FarmerPlanner.Snapshot(true, deposit, false, progress, 8, 0, mature, true, true, false, false, false, true, false, cannotWork);
+		return new FarmerPlanner.Snapshot(true, deposit, false, progress, 0, mature, true, true, false, false, false, true, false, cannotWork);
 	}
 
 	@Test void farmerIdlesWhateverItWasDoing() {

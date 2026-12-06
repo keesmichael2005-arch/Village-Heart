@@ -1,5 +1,6 @@
 package dev.villageheart.market;
 
+import dev.villageheart.VillageHeart;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.HeartLocation;
 import dev.villageheart.core.job.WorkClock;
@@ -12,6 +13,7 @@ import dev.villageheart.world.VillageClaims;
 import dev.villageheart.worker.WorkerAttachments;
 import dev.villageheart.worker.Workers;
 import dev.villageheart.worker.job.WorkerStatuses;
+import dev.villageheart.worker.job.WorkstationStand;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -69,8 +71,13 @@ public final class MerchantJob {
 		if (stall.isEmpty()) return;
 		State s = state(v.getUUID());
 		double dist = v.position().distanceTo(Vec3.atBottomCenterOf(stall.get()));
-		if (dist > Balance.JOB_BLOCK_REACH) {
-			if (++s.awayTicks >= Balance.MERCHANT_STALL_PATIENCE) WorkerStatuses.set(v.getUUID(), WorkerStatus.SITE_UNREACHABLE);
+		// Standing in a cell beside the stall is at the stall, as the walk to it counts: the far corner of that cell is just over
+		// JOB_BLOCK_REACH from the stall, and a merchant that stopped there never moved again and never sold.
+		if (dist > Balance.JOB_BLOCK_REACH && !WorkstationStand.at(v, stall.get())) {
+			if (++s.awayTicks == Balance.MERCHANT_STALL_PATIENCE) {
+				VillageHeart.LOG.info("Merchant {} cannot reach its stall at {}: it is at {}", v.getUUID(), stall.get().toShortString(), v.position());
+			}
+			if (s.awayTicks >= Balance.MERCHANT_STALL_PATIENCE) WorkerStatuses.set(v.getUUID(), WorkerStatus.SITE_UNREACHABLE);
 			return;
 		}
 		s.awayTicks = 0;

@@ -1,7 +1,6 @@
 package dev.villageheart.build.net;
 
 import dev.villageheart.VillageHeart;
-import dev.villageheart.core.heart.HeartLimits;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -13,17 +12,18 @@ import net.minecraft.resources.Identifier;
 public record SchematicSyncPayload(List<SchematicSyncPayload.Site> sites) implements CustomPacketPayload {
 	public static final int MAX = 256;
 
-	public record Site(String blueprintId, int x, int y, int z, int rotation, int length) {}
+	/** The box of one site, both corners inclusive. The server works it out, so the client needs no copy of the plan. */
+	public record Site(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
 
 	public static final CustomPacketPayload.Type<SchematicSyncPayload> TYPE = new CustomPacketPayload.Type<>(
 			Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "schematic_sync"));
 	private static final StreamCodec<ByteBuf, Site> SITE = StreamCodec.composite(
-			ByteBufCodecs.stringUtf8(HeartLimits.MAX_ID), Site::blueprintId,
-			ByteBufCodecs.VAR_INT, Site::x,
-			ByteBufCodecs.VAR_INT, Site::y,
-			ByteBufCodecs.VAR_INT, Site::z,
-			ByteBufCodecs.VAR_INT, Site::rotation,
-			ByteBufCodecs.VAR_INT, Site::length,
+			ByteBufCodecs.VAR_INT, Site::minX,
+			ByteBufCodecs.VAR_INT, Site::minY,
+			ByteBufCodecs.VAR_INT, Site::minZ,
+			ByteBufCodecs.VAR_INT, Site::maxX,
+			ByteBufCodecs.VAR_INT, Site::maxY,
+			ByteBufCodecs.VAR_INT, Site::maxZ,
 			Site::new);
 	public static final StreamCodec<ByteBuf, SchematicSyncPayload> CODEC = StreamCodec.composite(
 			SITE.apply(ByteBufCodecs.list(MAX)), SchematicSyncPayload::sites,

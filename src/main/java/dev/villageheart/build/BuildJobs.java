@@ -7,10 +7,11 @@ import dev.villageheart.core.defence.DefenceSite;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.BlueprintParams;
-import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BuildJob;
 import dev.villageheart.core.blueprint.BuildPlan;
 import dev.villageheart.core.blueprint.BuildPlan.Step;
+import dev.villageheart.core.blueprint.PlayerBlueprintCapture;
+import dev.villageheart.core.blueprint.PlayerPlan;
 import dev.villageheart.core.blueprint.BuilderPlanner.CellState;
 import dev.villageheart.core.blueprint.Material;
 import dev.villageheart.core.blueprint.Placement;
@@ -44,7 +45,7 @@ public final class BuildJobs {
 	private BuildJobs() {}
 
 	public static Blueprint blueprint(BuildJob job) {
-		return Blueprints.resolve(job.blueprintId(), job.params()).orElseThrow(() -> new IllegalStateException("unknown blueprint " + job.blueprintId()));
+		return job.resolve().orElseThrow(() -> new IllegalStateException("unknown blueprint " + job.blueprintId()));
 	}
 
 	/** The steps of a build (cached while the claim lasts). */
@@ -80,7 +81,10 @@ public final class BuildJobs {
 	/** {@code bp} is the resolved blueprint of {@code params} (a wall of its length), as {@link #blueprint} would give. */
 	public static BuildJob start(ServerLevel level, Blueprint bp, BlockPos ground, Rotation4 rotation, BlueprintParams params, UUID startedBy) {
 		HeartLocation loc = VillageClaims.locate(level, ground);
-		BuildJob job = BuildJob.start(UUID.randomUUID(), bp.id(), params, loc, rotation, level.getGameTime(), startedBy);
+		// the job keeps its own copy of a village plan, so editing or deleting the plan later does not touch this build
+		PlayerPlan plan = VillageClaims.current(level.getServer())
+				.flatMap(v -> PlayerBlueprintCapture.byId(v.playerPlans(), bp.id())).orElse(null);
+		BuildJob job = BuildJob.start(UUID.randomUUID(), bp.id(), params, loc, rotation, level.getGameTime(), startedBy).withPlan(plan);
 		VillageClaims.data(level.getServer()).update(v -> v.withBuild(job));
 		VillageHeart.LOG.info("Build {} started: {} at {} ({})", job.id(), bp.id(), ground.toShortString(), rotation);
 		BuildSystem.refresh(level.getServer()); // its materials are reserved at once
@@ -154,8 +158,18 @@ public final class BuildJobs {
 			// like the builder: the material is taken first, so a missing one stops before the natural block is cleared (no hole)
 			ItemStack item = ItemStack.EMPTY;
 			if (m != null) {
-				item = withdraw(level, m, id);
-				if (item.isEmpty()) { stop = "needs " + m.name(); break; }
+				List<ItemStack> taken = new ArrayList<>();
+				for (int u = 0; u < s.entry().units(); u++) {
+					ItemStack one = withdraw(level, m, id);
+					if (one.isEmpty()) break;
+					taken.add(one);
+				}
+				if (taken.size() < s.entry().units()) {
+					for (ItemStack back : taken) store(level, s.pos(), back);
+					stop = "needs " + m.name();
+					break;
+				}
+				item = taken.get(0);
 			}
 			if (cs == CellState.CLEARABLE) {
 				for (ItemStack drop : BuildExecutor.clear(level, s.pos(), null)) store(level, s.pos(), drop);

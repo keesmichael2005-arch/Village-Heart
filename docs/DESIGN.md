@@ -43,12 +43,17 @@ Still one village per world, but several players can run it together.
 | Rank | Can |
 |---|---|
 | **Owner** (one) | Everything: set ranks, transfer ownership, break the Heart, withdraw from the treasury |
-| **Steward** | Hire and fire, start blueprints, change guard shifts, deposit to the treasury |
+| **Steward** | Everything a Resident can, plus hire and fire, start blueprints and use the sandbox, change guard shifts and reserves, withdraw from the treasury, and set Residents and Visitors to Resident or Visitor |
 | **Resident** | Open Storage and building chests in the claim, deposit to the treasury, view every tab |
 | **Visitor** (default) | View the Overview tab only. Cannot open chests inside claimed buildings |
 
-As built in M24 (`docs/plans/M24.md`): each permission has one minimum rank (`Permission.minimum()`, cumulative as the table). The Owner gives a rank in the
-Ranks tab (online or offline players the village has seen; at most 63 ranked players, the name book keeps 64) and can **transfer ownership** to a
+**Decision (owner, 2026-12-06):** Stewards act as co-owners, with these limits. Only the Owner breaks the Heart or hands the village over. A
+Steward may use the Ranks tab only on players below Steward, and may only give them Resident or Visitor: never the Owner, themselves or another
+Steward, and never make a Steward. The server checks this against the ranks as they are when the request arrives, for online and offline
+players alike. Resident and Visitor are unchanged, as are the ranks, the single recorded Owner, saved data and the operator commands.
+
+As built in M24 (`docs/plans/M24.md`): each permission has one minimum rank (`Permission.minimum()`, cumulative as the table). The Owner (or a Steward, within
+the limits above) gives a rank in the Ranks tab (online or offline players the village has seen; at most 63 ranked players, the name book keeps 64) and the Owner can **transfer ownership** to a
 Steward or Resident after a second click; the old Owner becomes a Steward and the village, treasury, buildings and workers stay as they are.
 An operator can take over an abandoned village with `/villageheart owner <player>` (and `rank`, `members`); ops get no other bypass.
 **Chest rule:** a Visitor cannot open or break a block that holds items (chests, barrels, furnaces, hoppers, shulker boxes, brewing stands,
@@ -125,7 +130,7 @@ Each **job block** inside a building is one worker slot.
 - **Chopping Flag** (marker: logs in the corners, saplings on the edges, Hamlet). Links to the nearest Lumber Camp that has none, the same way. The camp cuts nothing until it has one. The circle is 32 blocks horizontally and 16 vertically of the flag.
 - **Training Yard** (marker: hay bale / wooden sword). Valid if there are **≥2 armor stands or target
   blocks** within 6 blocks. It links to the nearest Barracks. It is optional, but guards only gain XP
-  by sparring here. The Barracks blueprint places this yard on the barracks wall, with two targets inside a fence.
+  by sparring here. The player builds the yard: stock plans are gone, and a plan never places markers.
 
 ### 3.4 Job blocks: vanilla first
 Vanilla workstations are reused where the job fits. Those inside a valid building are **reserved**: vanilla
@@ -140,7 +145,7 @@ villagers cannot claim them, and a villager assigned there takes the mod's profe
 | Guard | Grindstone | vanilla |
 | Blacksmith | Blast Furnace | vanilla |
 | Lumberjack | **Chopping Block** | new (log stump with an axe in it) |
-| Builder | **Builder's Table** | new (opens the blueprint list) |
+| Builder | **Builder's Table** | new (lists builds and village plans, enters the sandbox) |
 | Merchant | **Market Stall** | new |
 
 These vanilla workstations have no mod job and keep only their normal trading use: lectern, cartography
@@ -169,6 +174,7 @@ building behaves exactly as in vanilla.
   on duty, so a trainee waits in the Barracks instead of sparring. A raid or a siege still sends everyone to
   shelter; if it is still raining when the threat ends during work time, workers wait at the workplace. The
   Villagers tab says "Out of the rain". No new sound and no chat line.
+- **Walking**: hired villagers walk to a destination (kind + position) until they arrive. Pathfinding will not drop more than one block (`PATH_MAX_DROP`), so a two-block cliff is not a legal step. They prefer estimated village paths and stairs (a cheaper path cost, never a hard rail): a cell is on an estimated path if it is `villageheart:preferred_path`, or stairs, or it sits in a ribbon 1–3 blocks wide and at least 10 long whose top block is not `villageheart:natural_ground`. Grass is still allowed. There is no 40-second walk cap, and job fetches, item collects, cook prep walks, and a golem walk to the Smithy have no duration cap either. Stall with no 1-block move for 200 ticks is stuck: chat to owner, stewards, and residents with that villager’s block coordinates (a few names, then “and N more”; once for each spot it is stuck at). A walk home, to Storage, to the bell or to the tool chest then keeps trying (a Storage walk also breaks out of a cage of natural leaves; the walk home stops when it is no longer time to go home or sleep, and the bell walk when the meeting ends). A walk to a job target hands the target back to the job, which tries another or tries again later. The Villagers tab still uses Can’t reach storage / site. Guards on patrol or alarm take the fastest route with no path bias; off duty they walk like the others. Melee chase stays on `GuardCombat`. A golem that has arrived still waits at most `GOLEM_WAIT_TIMEOUT` for the smith. Unhired vanilla walk is unchanged.
 - **Delivery**: a worker carries goods in its eight inventory slots. A lumberjack, miner, hunter, or farmer keeps slot 0 for the tool, so goods use the other seven. When every cargo slot is taken, or when work ends at the meeting, the worker walks to a spot beside the chest in the nearest Storage with room and puts one item in every 5 ticks (a quarter of a second). The tool is not deposited. Fill order is unchanged: partial stacks of that item, then the first empty slot. Inputs (tools, seeds, raw food, ore) are fetched the same way.
 - **Pocket**: right-click a hired villager for a read-only view of those eight slots, their name, job, level (the same XP bar as the Heart), what they are doing, and whether they are fed, housed, and paid. A guard's card also shows the sword and armour they are wearing. An unhired villager still opens the trade window. A miner underground or a hunter out on a trip still cannot be clicked.
 - **Own chest**: hiring pairs the job block with the nearest chest in that room that no other worker owns. The tool lives in the pocket during the work day. At the end of work the worker puts it back, then dumps cargo at Storage. In the morning they take it out again. A full chest leaves the tool in slot 0 overnight. On death, or if a zombie converts them, the tool goes back into that chest and the cargo drops. A room with two job blocks and one chest hires one worker. A double chest is one chest. A missing chest keeps the link and the worker shows "Needs a chest". Another villager never takes from that chest. The smith delivers a new tool into it.
@@ -288,8 +294,8 @@ young crops. It **does not make new fields** in v1: the player or a Builder's Fa
   composter to level 1, every further seed adds 3 tenths of a level, so 21 seeds make one bone meal (the mean of vanilla's random composter); the
   farmer takes the bone meal at READY. Seeds above 16 per kind (wheat and beetroot seeds only) are surplus; a farmer composts a batch of 8, or
   anything left when there is nothing else to do. Bone meal goes to young crops, non-beetroot first, lowest age first, nearest the composter.
-  The farmer keeps one stack of each seed, 16 carrots and 16 potatoes for replanting, and all its bone meal; the rest of the harvest goes to
-  Storage. A farmer with a full Storage stops harvesting (planting, bone meal and composting go on). A **hoe** in the Farmhouse chest gives a flat
+  The farmer keeps 16 of each seed, 16 carrots and 16 potatoes for replanting, and all its bone meal; the rest of the harvest goes to
+  Storage. During work they walk to Storage only when every dumpable crop they carry is at least 32, or one of those crops is a full stack of 64. A full cargo pocket does not send them. A full stack of seeds is stashed in the Farmhouse chest (16 kept). With nothing to harvest they idle at the Farmhouse and deposit at the meeting. A farmer with a full Storage stops harvesting (planting, bone meal and composting go on). A **hoe** in the Farmhouse chest gives a flat
   ×1.25 (any tier, 1 durability per harvest, wears out in the chest); without one the farmer works at ×1.0 and nothing is reported. Every
   worker keeps up to 12 food points of bread, potatoes, carrots and beetroots (vanilla's breeding threshold, bread first) and hands in the rest.
 
@@ -457,45 +463,57 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
 - **Night.** Smelting, a committed craft and a golem build pause outside work hours `[1000, 9000)` and continue the next morning. The walk back from Storage stays uncommitted, so a tool put in the camp chest cancels an order that has not started. If that walk cannot reach the furnace, the craft is saved from where the smith stands, and it still pauses at dusk. Two furnaces an equal distance from two anvils each take the anvil on their own column, so both smiths can craft at once. Progress is saved every 200 ticks and when the smith stops. Stepping the day clock backward leaves the smith out of work; stepping it forward to the next morning does not.
 
 ### 5.8 Builder (Builder's Hut, Builder's Table)
-- A Steward crafts one **Blueprint Book** (a book and two paper). Using it opens every plan, in three groups:
-  Buildings, Production (Farm Plot and Hunting Grove), and Defence. Choosing a plan closes the book and arms it.
-  Using it on the ground shows the footprint as particles. A second click (sneak to rotate) confirms the **build site**.
-  The book is not used up, and Storage does not have to hold the blocks. Any number of sites may be placed. The builder
-  finishes them as the blocks arrive. Wall Segments take two clicks (start and end, axis-aligned).
-  **V** draws a blue outline of placed plans that are not finished (up to 256 on screen). The Buildings tab still lists eight.
-- The Builder's Table still lists builds and can cancel one. Take still hands out a single-use Blueprint item.
+- A Steward crafts one **Blueprint Book** (a book and two paper). A new village's book is empty. Owner and Steward
+  enter the shared sandbox from the Builder's Table, save named plans (up to 100), and pick one from the book.
+  A plan is placed as a see-through hologram of its real blocks. The book is not used up, and Storage does not have
+  to hold the blocks yet. Any number of sites may be placed. The builder finishes them as the blocks arrive. **V**
+  draws a blue outline of placed plans that are not finished (up to 256 on screen). The Buildings tab still lists eight.
+- The Builder's Table lists village plans and builds, and can cancel a build. Take still hands out a single-use
+  Blueprint item. Take, Cancel, Enter sandbox, Save, Edit, Reset and Delete are Steward or Owner. Leaving the sandbox
+  needs no rank (the table button or `/leavesandbox`).
 - The builder **reserves materials** in the stockpile, fetches them, clears natural blocks (dirt, stone,
   plants and leaves, with drops returned to the stockpile) and places blocks layer by layer. It will
   **never break player-placed blocks**: a site that overlaps a valid room or claimed building is refused.
 - Pace: one block per 3.5 seconds at level 1 (70 ticks; faster with level). If materials run out, it pauses and the reason appears on the Buildings tab.
-- **Blueprints in v1** are stored as data (palette + layers) in `core/`, so they can be unit-tested:
+- **Stock plans** (houses, job cottages, farm plot, wall, gate, lamp post, watchtower) are removed from the book and
+  the table. Their data stays as hidden fixtures so a stock build already running on an old save finishes, and so
+  tests have a house. Players cannot start one.
 
-| Blueprint | Tier | Notes |
-|---|---|---|
-| Small House | Village | 5×5 room, 1 bed, door, torch, House marker included |
-| Storage Shed | Village | 5×5 room, 2 chests, Storage marker included |
-| Farm Plot | Village | 9×9 farmland around a water block, fenced, with a gate |
-| Farmhouse, Lumber Camp, Kitchen, Builder's Hut, Mine, Hunting Lodge, Market | Village | a plains cottage (log corners, cobblestone, glass, stair roof) with that job's block and a chest |
-| Hunting Grove | Village | oak trunks and a leaf canopy, with the Hunting Ground marker |
-| Barracks | Village | a wider plains cottage, plus a fenced yard with two targets and the Training Yard marker on the east wall |
-| Smithy | Town | a slightly wider plains cottage, with a blast furnace, an anvil, and a chest |
-| Wall Segment | Village | cobblestone, 3 high, any length up to 32 |
-| Gate | Village | wall section with a 3-wide fence-gate opening |
-| Lamp Post | Village | fence post + lantern. Stops mob spawns nearby |
-| Watchtower | Town | 3×3 base, 7 high, ladder, railed platform. A guard patrol point |
+**Player blueprints** (`docs/plans/player-blueprints.md`):
+- **Sandbox.** One per world, shared by the village's Owner and Stewards, entered only from the Builder's Table:
+  creative with flight, a 32x32 grass floor, 50 blocks tall, barriers around and above. No entities other than
+  players (and tamed pets and falling blocks), no random ticks, portals do not work, and the Heart screen is refused.
+- **Nothing crosses over.** On entry the player's position, game mode, inventory, ender chest, experience, health,
+  food and effects are saved on the player and the player is emptied. Any way out (the table button, the command,
+  death, a teleport, losing the rank, a released village) gives that record back and discards what they held in the
+  sandbox. A disconnect or server restart inside keeps both; they come back in the sandbox.
+- **Capture** keeps placed blocks only: never air or entities, not the untouched grass floor (replaced grass is kept).
+  Containers are saved empty. Growth, honey, charges, signals and waterlogging are reset; potted plants become empty
+  pots; flowing liquid is skipped (a source costs its bucket). Markers, the Village Heart and blocks a survival
+  village cannot obtain are left out, and the save says how many.
+- **Book.** Up to 100 plans with names up to 32 characters, in `VillageState` (`player_plans` on RAW_B). Saving under
+  an existing name replaces that plan. Save, Reset, and Delete (when used inside) clear the grass; Edit loads a plan
+  back onto it. A build keeps its own copy of the plan, so editing or deleting it does not change a running build.
+- **Placement.** The hologram follows the look until a click locks it. Arrow keys nudge one block (up = away from the
+  player, down = toward, left/right = sideways). Sneak-use rotates. A second click confirms. An invalid site stays
+  visible in red and cannot be confirmed. Plans may stand right against each other (walls are stamps; nothing
+  stretches).
+- **Building.** Only the touched cells are cleared and built; air inside a plan is not cleared. The builder still works
+  from outside the site and may reach farther for the far cells of a large plan.
+- A plan is only blocks: no building type, no marker, no furniture the player did not build. The player places markers
+  afterwards. Player walls, gates and lamps are not recorded as defences (no siege lure, patrol point or repair).
 
-  Built rooms include their marker and furniture in the material list, so they become valid on completion.
-
-**Rules as built (M20)** (`docs/plans/M20.md`):
+**Rules as built (M20)** (`docs/plans/M20.md`; the stock plans below are now hidden fixtures):
 - "5x5" means a 5x5 floor inside the walls (a 7x7 shell): a 5x5 outside gives 9 floor cells, under the House minimum of 12. Small House: 49 cobblestone, 119 planks, a door, a bed, a torch and the House marker (172 placements, the door and the bed one step each); Storage Shed: the same shell with two chests; Farm Plot: 11x11, 80 farmland (placed moist, moisture 7) around one water source (from a bucket, placed last, the bucket comes back), 39 fences and a gate.
 - A blueprint is data in `core.blueprint` (palette, layers, `base`, anchor, front), parsed once; rotation about the anchor in 90 degree steps (vanilla's position rule, `BlockState.rotate` for the states). An L1 test runs the real `RoomScanner` and `BuildingRules` over both houses in all four rotations.
-- At the Builder's Table (anyone in the claim may read it; Take and Cancel need Steward, `Permission.START_BLUEPRINT`) a Steward takes a Blueprint item. The first click shows the footprint (green dust when the server's site check passes, red when not; the door turns towards the player), a sneak-click turns it, a click inside the outline confirms. The check (`SiteRules`, twelve ordered refusals): rank, tier, dimension and height, inside the claim sphere, loaded, no overlap with any registered building's room (interior or shell, valid or not) or marker, no overlap with another build's stand ring, no water or lava in or next to it, no natural tree (fell it first), no block that is not natural, a place to stand within 7 blocks of every cell.
+- Anyone in the claim may read the Builder's Table; its actions need `Permission.START_BLUEPRINT` (Steward). The site check (`SiteRules`) uses touched cells only (a hollow plan does not load or clear its interior).
 - "Natural" = in `#villageheart:builder_clearable` (dirt, stone, sand, snow, replaceable plants, flowers, saplings, leaves, coal/iron/copper ore, a few crops of the wild) and, for leaves, not persistent (a player placed it), with no fluid and no block entity. The builder never breaks anything else; it stops on such a block that appears later ("glass in the way at ...", retried every 5 s). Known gap: dirt, stone or sand a player placed outside any marked room cannot be told from terrain and may be cleared (its drops go to Storage). The same holds for a player's pumpkin or melon patch (both are in the tag as crops of the wild).
 - A natural cell is only cleared when nothing of a player rests on it: the site check (rule 11b, `SiteSupport`) refuses a site where a block outside the touched cells would lose its support (a torch, ladder, door, sign, rail or lantern on or against a cell the build clears, found by asking `canSurvive` with the cell as air) or a hanging entity (item frame, painting) is attached to one, naming the thing and its cell ("torch at (x, y, z) would fall: it rests on the site"). The builder asks the same before every clear step; a thing attached after the confirm stops the build with "torch in the way at (x, y, z)" and nothing is broken. Natural neighbours that pop or fall with the cell (flowers, sand) are not protected.
-- The builder reserves the whole build's materials (keyed by the build id, oldest build first, one wood type when possible, transient like all reservations), fetches about a stack at a time, clears (top layer first, drops to Storage), places layer by layer from the bottom in perimeter order, then torches, then water, then a check pass that puts back anything a player removed, and the marker last, so the room is complete when it is first checked. It works only from the ring of columns around the site, never from inside it. 1 action per second at level 1.
+- The builder reserves the whole build's materials (keyed by the build id, oldest build first, one wood type when possible, transient like all reservations), fetches about a stack at a time, clears (top layer first, drops to Storage), places layer by layer from the bottom in perimeter order, then torches, then water, then a check pass that puts back anything a player removed, and the marker last, so the room is complete when it is first checked. It works only from the ring of columns around the site, never from inside it; one that gets stuck inside (up on a low wall) walks out to the nearest ring column before it goes anywhere else, and so does one whose own body is in the cell it has to fill. 1 action per second at level 1.
 - A pause names the first material in step order that is short ("Needs 12 more planks"); it resumes by itself within a refresh (100 ticks) plus the walk after the planks arrive. Cancelling keeps the placed blocks and loses the blueprint; firing a builder hands the materials it carries back to Storage; a dead builder's carried materials are lost (vanilla villagers drop nothing), the shortfall is reserved again.
 
-**Rules as built (M21)** (`docs/plans/M21.md`):
+**Rules as built (M21)** (`docs/plans/M21.md`). Wall, Gate, Lamp Post and Watchtower can no longer be started; what is
+already built (and a build already running) keeps these rules:
 - **Two-click lines.** Wall Segment and Gate are LINE blueprints (`mode LINE`). With one in hand: click 1 sets the start (a short grass or snow click means the block below), click 2 sets the end, straight along x or z and at most 32 blocks including both ends (a gate at least 5): a diagonal is "A wall must run straight along x or z (n off the line)", a long one "Too long: 33 blocks (max 32)", a short gate "Too short: 4 blocks (min 5)", and the start is kept so the next click is another end. A good line is checked with the same twelve rules as any site and shown green or red as dust along its outline. A click on the shown line confirms, any other click is a new end (to shorten a line, sneak-click to clear the start and begin again). `/villageheart build line <wall_segment|gate> <from> <to>` is the same for operators.
 - **Level, no terrain following.** The whole line is level at the start's ground height (the ok text says "level at y 65"). Higher ground inside the box is natural and is cleared; a block of a player there refuses as usual. Lower ground is the new rule 11c FOOTING ("No ground under (x, y, z): defences need level ground"): every ground cell under a defence must be solid (a dirt path or farmland counts, short grass and snow layer do not). A sloped wall is several segments.
 - **Defences may touch** each other (wall end to end, a corner, a lamp beside a wall) but never overlap; a House still keeps a block of room from a pending defence. A builder never stands in a column that belongs to another pending build.
@@ -566,6 +584,9 @@ Rules as built (M22, `docs/plans/M22.md`):
     unloaded ones keep their state (no catch-up). Food in a villager's own inventory is never eaten. Reserved items (M20) are never eaten.
     A day jump over the whole window (`/time add`) skips that dinner; `/time set` back re-serves it (`last_dinner_day` is compared with `!=`).
     Sleeping through a thunderstorm before 11000 also skips it. `last_dinner_day` is saved with the claim.
+  - **One player sleeps for the server** (Kees, 2026-12-05). With the mod installed, one player in bed skips the night (or a
+    thunderstorm) for everyone, village member or not. Vanilla's `players_sleeping_percentage` rule is ignored
+    (`SleepStatusMixin`, `Balance.SLEEPERS_TO_SKIP_NIGHT`). A skipped night is the same jump as in singleplayer.
   - **Need and order.** Adult 10, child (baby) 5. Best food first: prepared before raw (raw = beef, porkchop, chicken, mutton, rabbit, cod,
     salmon, potato), then nutrition, saturation, item id. Never eaten (= item tag `villageheart:not_village_food`): rotten flesh, spider eye,
     poisonous potato, pufferfish, suspicious stew, chorus fruit, golden apple, enchanted golden apple, golden carrot. Eaters: the hungriest
@@ -577,13 +598,13 @@ Rules as built (M22, `docs/plans/M22.md`):
   - **Housing.** A worker is housed when its bed (HOME) is in a valid House (or its own building, M18); unhoused = x0.75. Every 100 ticks an
     awake unhoused worker moves into the nearest free House bed, else the nearest awake non-worker's; workers never take each other's beds.
   - *Food days left* uses the real daily need (adults x10 + children x5).
-- **Treasury**: emeralds deposited at the Heart (Resident+). Only the Owner can withdraw.
+- **Treasury**: emeralds deposited at the Heart (Resident+). The Owner and Stewards can withdraw.
 - **Wages**: paid at **dawn**: **1 / 1 / 2 emeralds** per day for levels 1 / 2 / 3 *(tunable)*. If the treasury is short,
   workers are paid in hiring order, and the rest strike for the day.
   Rules as built (M12):
   - **Deposit** = right-click the Heart with emeralds in the main hand: the whole stack goes in (as much as fits under 100 000), for Owner, Steward
     and Resident; a Visitor gets a message and the Overview opens instead. Sneaking with an item skips the block (vanilla). "Deposit all" on the
-    Overview takes every emerald in the inventory. **Withdraw 1 / 64** (Overview, Owner only) puts emeralds in the inventory (what does not fit drops at
+    Overview takes every emerald in the inventory. **Withdraw 1 / 64** (Overview, Owner and Stewards) puts emeralds in the inventory (what does not fit drops at
     the player). Any emerald counts (a renamed one loses its name). Every deposit and withdraw is one INFO log line with the player's name.
   - **Dawn** = the first tick of a new day index (`floorDiv(dayTime, 24000)`, also where sleeping lands). It runs once per index change and only while
     the Heart chunk is loaded: no catch-up for skipped days or unloaded time, `/time set` back pays once. A new claim or an old save starts at today
@@ -666,7 +687,7 @@ Rules as built (M23):
   has someone near is never removed, and nothing ever moves, pulls or kills a raider to finish a raid.
   The online owner, stewards and residents are the ones who hear a raid.
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
-- Deaths are tracked (cause and day) for the Overview tab and the simulation metrics.
+- Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.
   As built (M25 steps 1 and 4): the village keeps the last 32 (cause, day, whether it was in the claim, and whether
   a raid was on). A hired worker is logged wherever they die. Any other villager is logged only inside the claim.
   A conversion within one tick is the same loss as the death, whichever event arrives first. A witch conversion is
@@ -682,8 +703,8 @@ Rules as built (M23):
 | Tier | Reached when | Unlocks |
 |---|---|---|
 | **Hamlet** | Heart placed | House, Storage, Farmhouse, Lumber Camp, Kitchen. Job level cap 1 |
-| **Village** | population ≥6, ≥3 workers, valid Storage + Farmhouse + Kitchen, fed 3 days in a row | Builder's Hut, Mine + Mineshaft, Hunting Lodge + Hunting Flag, Barracks + Training Yard, Market. Blueprints except Watchtower. Level cap 2 |
-| **Town** | population ≥12, ≥8 workers, ≥2 guards, fed 7 days in a row, treasury ≥32 at some dawn | Smithy (golems, gear), Watchtower. Level cap 3 |
+| **Village** | population ≥6, ≥3 workers, valid Storage + Farmhouse + Kitchen, fed 3 days in a row | Builder's Hut, Mine + Mineshaft, Hunting Lodge + Hunting Flag, Barracks + Training Yard, Market. Blueprint Book and player plans. Level cap 2 |
+| **Town** | population ≥12, ≥8 workers, ≥2 guards, fed 7 days in a row, treasury ≥32 at some dawn | Smithy (golems, gear). Level cap 3 |
 
 The tier never goes down in v1. The Overview tab shows each goal's progress.
 
@@ -692,7 +713,7 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 
 ## 10. UI
 
-### Heart screen (right-click the Heart): tabbed
+### Heart screen (right-click the Heart, or press J anywhere): tabbed
 - **Overview**: name and tier, next-tier goal checklist, population/beds, workers/slots, food days left,
   treasury and tomorrow's wage bill, and alerts (raid, starving, storage full, strikes, invalid buildings).
 - **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid) and current activity.
@@ -700,22 +721,23 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 - **Buildings**: every marker, with type, position, valid or invalid and the reasons, worker slots used,
   and an active blueprint with its missing materials.
   As built in M20: a "Builds" section under the buildings lists each build in progress (blueprint, where, "Building: 50%", what it is short of, the builder's name); Residents and above see it (at most 8 rows).
-  The Builder's Table has its own screen (blueprints with their material list and what Storage could still give, Take, the builds with Cancel).
+  The Builder's Table has its own screen (village plans with their material list and what Storage could still give, Take, the builds with Cancel, and the sandbox buttons).
 - **Stockpile**: item totals across Storage, food nutrition total, and surplus reserve settings.
   As built in M22: a third header line shows "Market: sold N emeralds today" (or "No merchant: nothing is sold" while the storage alert is not showing); an item
   count is green when the market may sell some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
   sum); the bar at the bottom reads `Keep: food [-] 3 days [+]   other items [-16] 64 each [+16]` (buttons for a Steward or Owner, the values for
   Residents). The buttons send the absolute new pair, so a double click cannot drift.
-- **Ranks** (Owner only): players and their ranks.
+- **Ranks** (Owner and Stewards): players and their ranks.
 - **Guide**: the path from a new claim to a Town, one small step at a time. A building is craft the marker, then make the
-  building count. The field comes after the Farmhouse. Craft steps check off when that item is in an inventory. While playing, the next
+  building count. The field comes after the Farmhouse. The wall, gate, lamp post and watchtower steps are hidden unless
+  already done, because player plans are not recorded defences. Craft steps check off when that item is in an inventory. While playing, the next
   three tasks sit on the left under an underlined Tasks, numbered. H, beside that word, folds the list. Checking a step off plays the advancement sound. In the Heart, click a task for its steps
   and, when it is a craft, the recipe. Three lines can sit above the list when the village is waiting on the player: emeralds before
   dawn, a planted field for a hired farmer, and a Training Yard for a hired guard. A Visitor can read this tab.
 
-As built in M24: the fifth tab lists the Owner and every player the village has seen (online ones with a green dot), with their rank; the Owner picks a row, then
+As built in M24: the fifth tab lists the Owner and every player the village has seen (online ones with a green dot), with their rank; the Owner or a Steward picks a row, then
 `[Steward] [Resident] [Visitor]` or `[Transfer ownership]` (a second click on `[Confirm: give the village to X]` sends it; only a Steward or Resident can receive it).
-Only the Owner's snapshot carries the list, so other players never receive other players' UUIDs. After a transfer the old Owner's screen drops to the Overview.
+Only the Owner's and Stewards' snapshots carry the list, so other players never receive other players' UUIDs. For a Steward the buttons they may not use are greyed out with the reason (their own row, another Steward, Make Steward, Transfer ownership).
 
 As built in M8 (`docs/plans/M8.md`): the screen is a slotless menu (`ExtendedScreenHandlerType`) opened by right-clicking the claimed Heart with any item
 (not while sneaking with an item: vanilla keeps that for placing). The server sends each viewer a full snapshot at most once a second and only when it
@@ -725,6 +747,13 @@ in the Heart's dimension only). The screen is drawn for a 427 x 240 GUI (854 x 4
 Population counts loaded villagers plus recorded workers that are not loaded. Food days use 10 nutrition per adult and 5 per baby a day;
 foods in `#villageheart:not_village_food` do not count.
 
+As built (heart-key, `docs/plans/heart-key.md`): J (rebindable, Controls under "Village Heart") opens the same screen from anywhere, in any
+dimension, when no other screen is open. The client sends `OpenHeartPayload` (rate-limited per player); the server opens the menu of the world's
+village with the Heart's own level and position, or says "You have no village yet." on the action bar. Distance no longer closes the menu or
+rejects an action: it closes only when the village is released (breaking the Heart releases it) or claimed again, and every action keeps the
+other checks (rate limit, current village, rank re-read, villager and building looked up in the Heart's dimension). A Visitor still sees the
+Overview only. Far from home the snapshot only knows villagers in loaded chunks, so the hire list may be empty while recorded workers show.
+
 As built (M25): the Overview lists a raid first (danger: coming, the wave, or between waves), then a zombie siege
 ("Zombie siege! N zombies left"), then damaged walls ("Walls damaged: N broken, N cracked", warning, or danger during
 a raid or a siege, and "(no builder)" when nobody is hired to repair). The Villagers tab shows "Repairing" while the
@@ -733,7 +762,7 @@ builder's line is that. Recent deaths are at most three rows.
 ### In the world
 - Marker colours (grey, red, green). Right-clicking a marker prints its validation report.
 - Particles for work-site status (chopping, hauling).
-- Blueprint footprint particles while placing.
+- A see-through hologram of the plan's blocks while placing (red when the site is refused).
 
 ## 11. Explicitly OUT of v1
 - Fire, lightning strikes, crop blight, seasons
@@ -741,7 +770,7 @@ builder's line is that. Recent deaths are at most three rows.
 - Multiple villages per world, founding a village without a bell
 - Villager relationships, marriage, families, personalities
 - Custom villager models and animations (vanilla models + held items + particles only)
-- Copying or recording player builds as blueprints
+- Copying a build from the overworld; stretch-to-length walls; auto markers; more than one sandbox per village
 - Bow-wielding guards, ranged combat AI
 - Catch-up simulation while chunks are unloaded
 - Config UI (the balance values are in code; a config file is allowed if it is cheap)

@@ -9,7 +9,9 @@ import dev.villageheart.core.WorkerRecord;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BuildJob;
+import dev.villageheart.build.Sandbox;
 import dev.villageheart.core.blueprint.MaterialList;
+import dev.villageheart.core.blueprint.PlayerPlan;
 import dev.villageheart.core.building.BuildingStatus;
 import dev.villageheart.core.defence.DefenceSite;
 import dev.villageheart.core.economy.Payroll;
@@ -27,8 +29,10 @@ import dev.villageheart.worker.Workers;
 import dev.villageheart.world.VillageClaims;
 import dev.villageheart.world.VillageSystem;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -125,7 +129,7 @@ public final class GuideSystem implements VillageSystem {
 		boolean cursorDone = false;
 		for (BuildJob job : village.builds()) {
 			now.add(job.id());
-			Optional<Blueprint> plan = Blueprints.resolve(job.blueprintId(), job.params());
+			Optional<Blueprint> plan = job.resolve();
 			if (plan.isPresent() && job.cursor() >= plan.get().placeCount()) cursorDone = true;
 		}
 		boolean buildGone = false;
@@ -140,10 +144,8 @@ public final class GuideSystem implements VillageSystem {
 		boolean wagesPaid = payroll.isPresent() && !jobs.isEmpty() && payroll.get().unpaid().isEmpty() && !payroll.get().paidToday().isEmpty();
 		int bill = WageRules.bill(levels);
 		int shortfall = Math.max(0, bill - village.treasury());
-		boolean smallHouse = false;
-		for (BuildJob job : village.builds()) if ("small_house".equals(job.blueprintId())) smallHouse = true;
-		boolean stocked = progress.has(GuideTask.HOUSE_MATERIALS.id()) || smallHouse
-				|| (village.tier().ordinal() >= Tier.VILLAGE.ordinal() && stockCovers(server));
+		boolean stocked = progress.has(GuideTask.HOUSE_MATERIALS.id()) || !village.builds().isEmpty()
+				|| (village.tier().ordinal() >= Tier.VILLAGE.ordinal() && stockCovers(server, village));
 		boolean field = progress.has(GuideTask.FIELD.id()) || fieldPlanted(server, village);
 		boolean golem = progress.has(GuideTask.GOLEM.id()) || !village.golemBuilds().isEmpty() || golemNearby(server, village);
 		Set<String> carrying = new HashSet<>();
@@ -154,11 +156,12 @@ public final class GuideSystem implements VillageSystem {
 				!village.builds().isEmpty() || !defences.isEmpty() || buildGone || cursorDone,
 				!defences.isEmpty() || buildGone || cursorDone, golem, defences, village.tier(), shortfall,
 				progress.has(GuideTask.BLUEPRINT_BOOK.id()) || carrying.contains("villageheart:blueprint_book"),
-				placed, carrying);
+				placed, carrying, progress.has(GuideTask.LAY_PATH.id()) || dev.villageheart.worker.path.VillagePaths.buildingsShareAPath(village));
 	}
 
 	private static void collectItems(MinecraftServer server, Set<String> into) {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (Sandbox.isSandbox(player.level())) continue; // what is made in the creative sandbox does not count
 			addItem(into, player.containerMenu.getCarried());
 			var inventory = player.getInventory();
 			for (int i = 0; i < inventory.getContainerSize(); i++) addItem(into, inventory.getItem(i));
@@ -176,11 +179,21 @@ public final class GuideSystem implements VillageSystem {
 		return Stockpiles.count(server, BuiltInRegistries.ITEM.getValue(Identifier.parse(bare)));
 	}
 
-	private static boolean stockCovers(MinecraftServer server) {
-		for (MaterialList.Line line : Blueprints.SMALL_HOUSE.materials().lines()) {
-			if (counted(server, line.material().isTag(), line.material().bareId()) < line.count()) return false;
+	/** Storage holds everything some saved plan needs. */
+	private static boolean stockCovers(MinecraftServer server, VillageState village) {
+		Map<String, Long> have = new HashMap<>(); // each material counted once for all the plans
+		for (PlayerPlan plan : village.playerPlans()) {
+			if (covers(server, plan.materials(), have)) return true;
 		}
-		return true;
+		return Blueprints.fixturesPlaceable && covers(server, Blueprints.SMALL_HOUSE.materials(), have);
+	}
+
+	private static boolean covers(MinecraftServer server, MaterialList list, Map<String, Long> have) {
+		for (MaterialList.Line line : list.lines()) {
+			long n = have.computeIfAbsent(line.material().id(), id -> counted(server, line.material().isTag(), line.material().bareId()));
+			if (n < line.count()) return false;
+		}
+		return !list.lines().isEmpty();
 	}
 
 	private static boolean fieldPlanted(MinecraftServer server, VillageState village) {

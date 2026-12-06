@@ -1538,7 +1538,7 @@ public class SmithGameTests {
 	/**
 	 * The golem has to stand on the wait spot, not just near it. A wide mob's path ends on a node corner and counts as done about 0.7
 	 * short of it, so approaching from some sides it stopped 1.4 to 1.7 blocks away, outside the 1.5 radius, and sat there until the
-	 * walk timed out (golemWithoutIronWaits flaked about one run in three). This golem starts on the corner a stalled one was seen
+	 * walk stalled (golemWithoutIronWaits flaked about one run in three). This golem starts on the corner a stalled one was seen
 	 * on (spot + (2.0, 1.0), 1.58 from the centre): it has to come inside the radius within 150 ticks.
 	 */
 	@GameTest(environment = "villageheart-gametest:smith_golem_spot", structure = YARD, skyAccess = true, maxTicks = 600)
@@ -1563,7 +1563,7 @@ public class SmithGameTests {
 		}).thenExecuteFor(150, () -> closest[0] = Math.min(closest[0],
 				golem[0].position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(spot[0])))
 		).thenExecute(() -> {
-			// About 1.6 blocks to walk. A stalled golem waits for the walk timeout (1200 ticks) and then a cooldown.
+			// About 1.6 blocks to walk. A stalled golem used to sit until a walk timeout; now it keeps walking.
 			h.assertTrue(closest[0] <= Balance.GOLEM_WAIT_RADIUS, "no arrival within 150 ticks, closest " + closest[0]);
 			VillageTestSupport.done(h);
 		});

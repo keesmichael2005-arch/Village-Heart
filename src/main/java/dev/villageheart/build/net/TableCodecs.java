@@ -52,10 +52,11 @@ public final class TableCodecs {
 	private static final StreamCodec<ByteBuf, List<TableMaterial>> MATERIALS = MATERIAL.apply(ByteBufCodecs.list(TableSnapshot.MAX_MATERIALS));
 
 	public static final StreamCodec<ByteBuf, TableBlueprint> BLUEPRINT = codec(
-			buf -> new TableBlueprint(HeartCodecs.ID.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+			buf -> new TableBlueprint(HeartCodecs.ID.decode(buf), HeartCodecs.NAME.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
 					ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), MATERIALS.decode(buf)),
 			(buf, b) -> {
 				HeartCodecs.ID.encode(buf, b.id());
+				HeartCodecs.NAME.encode(buf, b.name());
 				ByteBufCodecs.BOOL.encode(buf, b.locked());
 				ByteBufCodecs.VAR_INT.encode(buf, b.width());
 				ByteBufCodecs.VAR_INT.encode(buf, b.height());
@@ -74,11 +75,12 @@ public final class TableCodecs {
 	private static final StreamCodec<ByteBuf, List<TableBuild>> BUILDS = BUILD.apply(ByteBufCodecs.list(HeartLimits.MAX_BUILDS));
 
 	public static final StreamCodec<ByteBuf, TableSnapshot> SNAPSHOT = codec(
-			buf -> new TableSnapshot(RANK.decode(buf), TIER.decode(buf), BLUEPRINTS.decode(buf), BUILDS.decode(buf)),
+			buf -> new TableSnapshot(RANK.decode(buf), TIER.decode(buf), BLUEPRINTS.decode(buf), BUILDS.decode(buf), ByteBufCodecs.BOOL.decode(buf)),
 			(buf, s) -> {
 				RANK.encode(buf, s.viewerRank());
 				TIER.encode(buf, s.tier());
 				BLUEPRINTS.encode(buf, s.blueprints());
 				BUILDS.encode(buf, s.builds());
+				ByteBufCodecs.BOOL.encode(buf, s.inSandbox());
 			});
 }

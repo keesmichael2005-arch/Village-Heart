@@ -129,6 +129,19 @@ public final class Blueprints {
 	}
 
 	/**
+	 * Whether the stock plans can be taken and placed. Always false in the game: the stock plans are hidden fixtures, kept so that a
+	 * stock build already running on an old save still finishes. The GameTests switch this on for their house, wall and gate fixtures.
+	 */
+	public static volatile boolean fixturesPlaceable;
+
+	/** The plan someone may take or place now: one of the village's own, else (tests only) a stock fixture. */
+	public static Optional<Blueprint> placeable(String id, List<PlayerPlan> villagePlans) {
+		Optional<Blueprint> own = PlayerBlueprintCapture.resolve(id, villagePlans);
+		if (own.isPresent() || !fixturesPlaceable) return own;
+		return byId(id);
+	}
+
+	/**
 	 * The blueprint for an id and its parameters. FOOTPRINT blueprints are fixed (the params are ignored); a LINE blueprint is generated
 	 * for {@code params.length()} and is empty when the length is out of range (a saved build with such a length is dropped by the codec).
 	 */

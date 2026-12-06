@@ -1,7 +1,5 @@
 package dev.villageheart.build;
 
-import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.BuildTexts;
 import dev.villageheart.item.ModItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -13,24 +11,23 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 /**
- * One book of every village plan. Use it in the air to choose a plan. Use it on the ground to place that plan. The book is not used up.
+ * One book of every village plan. Use it in the air to choose a plan. Use it on the ground to lock that plan, and again to build it.
+ * The book is not used up.
  */
 public final class BlueprintBookItem extends Item {
 	public BlueprintBookItem(Properties properties) { super(properties); }
 
 	@Override
 	public Component getName(ItemStack stack) {
-		return BlueprintItem.blueprintOf(stack).map(bp -> {
-			var line = BuildTexts.blueprintName(bp);
-			return (Component) Component.translatable("item.villageheart.blueprint_book.named",
-					Component.translatableWithFallback(line.key(), line.fallback()));
-		}).orElseGet(() -> Component.translatable("item.villageheart.blueprint_book"));
+		String id = BlueprintItem.idOf(stack);
+		return id == null ? Component.translatable("item.villageheart.blueprint_book")
+				: Component.translatable("item.villageheart.blueprint_book.named", BlueprintItem.shownName(stack, id));
 	}
 
 	@Override
 	public InteractionResult useOn(UseOnContext ctx) {
 		ItemStack stack = ctx.getItemInHand();
-		if (BlueprintItem.blueprintOf(stack).isEmpty()) {
+		if (BlueprintItem.idOf(stack) == null) {
 			if (ctx.getLevel().isClientSide() && ctx.getHand() != null) BlueprintBookHooks.openScreen.accept(ctx.getHand());
 			return InteractionResult.SUCCESS;
 		}
@@ -42,7 +39,10 @@ public final class BlueprintBookItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
-		boolean turn = player.isSecondaryUseActive() && stack.get(ModComponents.BLUEPRINT_SITE) != null;
+		String id = BlueprintItem.idOf(stack);
+		// sneaking in the air turns what is held; otherwise the book opens
+		boolean turn = player.isSecondaryUseActive() && id != null
+				&& (stack.get(ModComponents.BLUEPRINT_SITE) != null || dev.villageheart.core.blueprint.PlayerBlueprintCapture.isPlayerPlanId(id));
 		if (turn) {
 			if (level instanceof net.minecraft.server.level.ServerLevel server
 					&& player instanceof net.minecraft.server.level.ServerPlayer sp) {

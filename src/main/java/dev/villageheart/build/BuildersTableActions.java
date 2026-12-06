@@ -3,8 +3,11 @@ package dev.villageheart.build;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.VillageState;
+import dev.villageheart.build.net.BuildNetwork;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.Blueprints;
+import dev.villageheart.core.blueprint.PlayerBlueprintCapture;
+import dev.villageheart.core.blueprint.PlayerPlan;
 import dev.villageheart.core.blueprint.TableTexts;
 import dev.villageheart.core.heart.Permission;
 import dev.villageheart.core.heart.Permissions;
@@ -17,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -58,7 +63,11 @@ public final class BuildersTableActions {
 			reply(player, containerId, false, "no_permission", List.of());
 			return;
 		}
-		Optional<Blueprint> bp = Blueprints.byId(blueprintId);
+		if (Sandbox.isSandbox(player.level())) {
+			reply(player, containerId, false, "in_sandbox", List.of());
+			return;
+		}
+		Optional<Blueprint> bp = Blueprints.placeable(blueprintId, village.get().playerPlans());
 		if (bp.isEmpty()) {
 			reply(player, containerId, false, "unknown", List.of());
 			return;
@@ -103,5 +112,108 @@ public final class BuildersTableActions {
 		}
 		reply(player, containerId, true, "cancelled", List.of());
 		menu.markDirty();
+	}
+
+	/** The sandbox and catalog buttons. Leaving needs no rank; everything else is for the Owner and Stewards. */
+	public static void sandbox(ServerPlayer player, int containerId, String action, String arg) {
+		MinecraftServer server = player.level().getServer();
+		long now = server.getTickCount();
+		if (!HeartActions.RATE.tryAcquire(player.getUUID(), now)) {
+			reply(player, containerId, false, "too_fast", List.of());
+			return;
+		}
+		boolean inside = Sandbox.isSandbox(player.level());
+		if (action.equals("exit")) {
+			if (inside) {
+				player.closeContainer();
+				Sandbox.leave(player);
+				say(player, "left", List.of());
+			}
+			return;
+		}
+		BuildersTableMenu menu = menu(player, containerId);
+		Optional<VillageState> village = VillageClaims.current(server);
+		if (menu == null || village.isEmpty()) {
+			reply(player, containerId, false, "stale", List.of());
+			return;
+		}
+		if (!Sandbox.mayUse(server, player)) {
+			reply(player, containerId, false, "no_sandbox", List.of());
+			return;
+		}
+		switch (action) {
+			case "enter" -> {
+				if (inside) return;
+				player.closeContainer();
+				if (!Sandbox.enter(player)) say(player, "cannot_enter", List.of());
+			}
+			case "reset" -> {
+				if (!inside) {
+					reply(player, containerId, false, "need_sandbox", List.of());
+					return;
+				}
+				Sandbox.clearPlot(Sandbox.level(server));
+				reply(player, containerId, true, "reset_done", List.of());
+			}
+			case "save" -> {
+				if (!inside) {
+					reply(player, containerId, false, "need_sandbox", List.of());
+					return;
+				}
+				Sandbox.Capture capture = Sandbox.capture(Sandbox.level(server));
+				var result = PlayerBlueprintCapture.save(village.get().playerPlans(), arg, capture.blocks(), capture.kinds());
+				if (!result.ok()) {
+					reply(player, containerId, false, saveFail(result.message()), List.of());
+					return;
+				}
+				VillageClaims.data(server).update(v -> v.withPlayerPlans(result.plans()));
+				Sandbox.clearPlot(Sandbox.level(server));
+				reply(player, containerId, true, "saved", List.of(result.saved().name()));
+				if (capture.leftOut() > 0) say(player, "left_out", List.of(Integer.toString(capture.leftOut())));
+				BuildNetwork.broadcastPlans(server);
+				menu.markDirty();
+			}
+			case "edit" -> {
+				Optional<PlayerPlan> plan = PlayerBlueprintCapture.byId(village.get().playerPlans(), arg);
+				if (plan.isEmpty()) {
+					reply(player, containerId, false, "unknown", List.of());
+					return;
+				}
+				if (!inside) {
+					player.closeContainer();
+					if (!Sandbox.enter(player)) {
+						say(player, "cannot_enter", List.of());
+						return;
+					}
+				}
+				Sandbox.stamp(Sandbox.level(server), plan.get());
+				if (inside) reply(player, containerId, true, "edited", List.of(plan.get().name()));
+				else say(player, "edited", List.of(plan.get().name()));
+			}
+			case "delete" -> {
+				Optional<PlayerPlan> plan = PlayerBlueprintCapture.byId(village.get().playerPlans(), arg);
+				if (plan.isEmpty()) {
+					reply(player, containerId, false, "unknown", List.of());
+					return;
+				}
+				VillageClaims.data(server).update(v -> v.withPlayerPlans(PlayerBlueprintCapture.delete(v.playerPlans(), arg)));
+				if (inside) Sandbox.clearPlot(Sandbox.level(server));
+				reply(player, containerId, true, "deleted", List.of(plan.get().name()));
+				BuildNetwork.broadcastPlans(server);
+				menu.markDirty();
+			}
+			default -> reply(player, containerId, false, "stale", List.of());
+		}
+	}
+
+	/** Said on the action bar: for replies that come after the table screen has closed, or next to its footer. */
+	private static void say(ServerPlayer player, String suffix, List<String> args) {
+		player.displayClientMessage(Component.translatableWithFallback(TableTexts.key(suffix), TableTexts.english(suffix), args.toArray()), true);
+	}
+
+	private static String saveFail(String message) {
+		if (message.contains("full")) return "full";
+		if (message.contains("Nothing")) return "empty_plan";
+		return "need_name";
 	}
 }

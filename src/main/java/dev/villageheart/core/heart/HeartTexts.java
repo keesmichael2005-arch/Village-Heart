@@ -18,7 +18,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "tab.stockpile", "Stockpile");
 		EN.put(PREFIX + "tab.ranks", "Ranks");
 		EN.put(PREFIX + "tab.locked", "Residents and above can see this");
-		EN.put(PREFIX + "tab.ranks_locked", "Only the Owner can manage ranks");
+		EN.put(PREFIX + "tab.ranks_locked", "Only the Owner and Stewards can manage ranks");
 		EN.put(PREFIX + "locked.body", "Residents and above can see this tab.");
 		EN.put(PREFIX + "overview.title", "%s's village");
 		EN.put(PREFIX + "overview.tier", "Tier: %s");
@@ -45,7 +45,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "deposit_all.tip", "Deposit every emerald you carry");
 		EN.put(PREFIX + "withdraw_one", "Withdraw 1");
 		EN.put(PREFIX + "withdraw_stack", "Withdraw 64");
-		EN.put(PREFIX + "withdraw.tip", "Only the Owner can take emeralds out");
+		EN.put(PREFIX + "withdraw.tip", "Only the Owner and Stewards can take emeralds out");
 		EN.put(PREFIX + "overview.no_alerts", "No alerts");
 		EN.put(PREFIX + "overview.more_alerts", "(+%s more)");
 		EN.put(PREFIX + "overview.recent_deaths", "Recent deaths");
@@ -198,6 +198,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "ranks.transfer", "Transfer ownership");
 		EN.put(PREFIX + "ranks.transfer_confirm", "Confirm: give the village to %s");
 		EN.put(PREFIX + "ranks.transfer_needs_member", "Make them a Resident or Steward first");
+		EN.put(PREFIX + "ranks.transfer_owner_only", "Only the Owner can hand over the village");
 		EN.put(PREFIX + "ranks.online", "online");
 		EN.put(PREFIX + "ranks.offline", "offline");
 		EN.put(PREFIX + "ranks.more", "+%s more players");

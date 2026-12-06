@@ -1,6 +1,8 @@
 package dev.villageheart.worker.job;
 
 import dev.villageheart.core.Balance;
+import dev.villageheart.core.worker.WorkerStatus;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -13,14 +15,16 @@ import net.minecraft.world.phys.Vec3;
  * 16 blocks (FOLLOW_RANGE) and gives up on the first dead end: a worker inside a room whose tree stands on the far side of a wall walks to
  * the nearest wall and stops. So this plans its own path with a longer range and more search nodes ({@link #RANGE}, {@link #NODES}) and
  * hands it to the navigation, and publishes the path in the PATH memory so {@code InteractWithDoor} still opens the doors on the way.
- * It gives up when the villager has not moved a block in {@link Balance#WALK_STALL_TICKS}, or after {@link Balance#WALK_TOTAL_TICKS}.
+ * There is no total walk time cap. A walk whose villager has not moved a block in {@link Balance#WALK_STALL_TICKS} is stalled and said so in
+ * chat. A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk with
+ * no other place to go ({@link #keepTrying}: home, Storage, the bell, the tool chest) keeps walking.
  * Not saved. WALK_TARGET is never set, so it does not collide with {@code DepositTrip}.
  */
 public final class WalkTo {
 	public enum State { WALKING, ARRIVED, UNREACHABLE }
 
 	private static final boolean TRACE = Boolean.getBoolean("villageheart.lumber.trace");
-	private static final int RANGE = 48;
+	private static final int RANGE = Balance.WALK_RANGE;
 	private static final float NODES = 4.0F;
 	private static final float SPEED = 0.5F;
 	private static final int REPATH_TICKS = 10;
@@ -43,20 +47,28 @@ public final class WalkTo {
 	/** Jam breaker: where the villager was {@link #JAM_TICKS} ago. */
 	private Vec3 jamAnchor;
 	private long jamAt;
+	/** False for a guard on patrol / alarm: fastest route, no ribbon bias. */
+	private boolean preferPath = true;
+	/** A walk with no other place to go: a stall does not end it. */
+	private boolean keepTrying;
+	/** True from a stall of a walk that keeps trying until it moves a block or arrives. */
+	private boolean stalled;
+	/** Whether {@link #showStall} put the status on the Villagers tab (kept across {@link #begin}: it still has to be taken down). */
+	private boolean stallShown;
 
 	public boolean active() { return target != null; }
 
 	public BlockPos target() { return target; }
 
 	/** Same, with no relaxed arrival: only {@code reach} counts. */
-	public void begin(BlockPos target, double reach, long now) { begin(target, reach, reach, now); }
+	public WalkTo begin(BlockPos target, double reach, long now) { return begin(target, reach, reach, now); }
 
 	/**
 	 * @param reach   arrived when the villager is this close (3D, to the bottom centre of {@code target})
 	 * @param closest also arrived when the pathfinder can get no nearer (a partial path of one node: the target is behind leaves, a
 	 *                fence or water) and the villager is within this distance
 	 */
-	public void begin(BlockPos target, double reach, double closest, long now) {
+	public WalkTo begin(BlockPos target, double reach, double closest, long now) {
 		this.target = target;
 		this.reach = reach;
 		this.closest = closest;
@@ -69,6 +81,36 @@ public final class WalkTo {
 		this.jamAnchor = null;
 		this.lastPath = null;
 		this.reason = "";
+		this.preferPath = true;
+		this.keepTrying = false;
+		this.stalled = false;
+		return this;
+	}
+
+	/** Patrol / on-duty: ignore estimated paths and take the cheapest vanilla route. */
+	public WalkTo fastest() {
+		this.preferPath = false;
+		return this;
+	}
+
+	/** Home, Storage, the bell, the tool chest: after a stall go on walking instead of giving the target up. */
+	public WalkTo keepTrying() {
+		keepTrying = true;
+		return this;
+	}
+
+	/** True while a walk that keeps trying is stalled. */
+	public boolean stalled() { return stalled; }
+
+	/** For a walk that keeps trying: the Villagers tab says the place cannot be reached while it is stalled. */
+	public void showStall(Villager v) {
+		if (stalled) {
+			WorkerStatuses.set(v.getUUID(), WorkerStatus.SITE_UNREACHABLE);
+			stallShown = true;
+		} else if (stallShown) {
+			if (WorkerStatuses.get(v.getUUID()) == WorkerStatus.SITE_UNREACHABLE) WorkerStatuses.set(v.getUUID(), null);
+			stallShown = false;
+		}
 	}
 
 	/** Keeps the stall statistics but points at a new spot (an item that rolled). */
@@ -141,6 +183,8 @@ public final class WalkTo {
 	 * from ever walking to its bed again.
 	 */
 	public void release(Villager v) {
+		stalled = false;
+		showStall(v); // nobody is walking there any more, so the tab stops saying they cannot get there
 		target = null;
 		if (mine != null || v.getBrain().hasMemoryValue(MemoryModuleType.PATH)) {
 			v.getNavigation().stop();
@@ -178,6 +222,7 @@ public final class WalkTo {
 		if (settled != null && v.position().distanceTo(settled) <= 1.5) {
 			start = now;
 			anchorAt = now;
+			stalled = false;
 			return State.ARRIVED;
 		}
 		settled = null;
@@ -189,6 +234,7 @@ public final class WalkTo {
 			start = now;
 			anchorAt = now;
 			anchor = null;
+			stalled = false;
 			nav.stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
 			return State.ARRIVED;
@@ -196,12 +242,18 @@ public final class WalkTo {
 		if (anchor == null || v.position().distanceTo(anchor) >= 1.0) {
 			anchor = v.position();
 			anchorAt = now;
+			stalled = false;
 		}
-		if (now - anchorAt > Balance.WALK_STALL_TICKS || now - start > Balance.WALK_TOTAL_TICKS) {
-			reason = (now - anchorAt > Balance.WALK_STALL_TICKS ? "no movement for " + (now - anchorAt) : "walking for " + (now - start))
-					+ " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target + ", at " + v.blockPosition();
+		if (now - anchorAt > Balance.WALK_STALL_TICKS) {
+			reason = "no movement for " + (now - anchorAt) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
+					+ ", at " + v.blockPosition();
+			dev.villageheart.worker.StuckWalkFeedback.tell(v);
 			nav.stop();
-			return State.UNREACHABLE;
+			if (!keepTrying) return State.UNREACHABLE;
+			stalled = true;
+			anchorAt = now;
+			nextPathAt = now;
+			return State.WALKING;
 		}
 		if (TRACE && (now - start) % 40 == 0) {
 			Path cur = nav.getPath();
@@ -259,7 +311,20 @@ public final class WalkTo {
 			// A reach under one block means the villager has to stand in the target cell (beside a workstation or a chest).
 			// Accuracy 1 ends the path a block early, and the walk then never arrives.
 			int accuracy = reach < 1.0 ? 0 : 1;
-			Path path = nav.createPath(target, accuracy, RANGE);
+			BlockPos goal = waypoint(v, target);
+			Path path = null;
+			// no path in the village: walk as vanilla plans it
+			Set<Long> paths = dev.villageheart.worker.path.VillagePaths.cells();
+			if (preferPath && !paths.isEmpty() && dev.villageheart.worker.WorkerAttachments.isWorker(v)) {
+				dev.villageheart.worker.path.PathPreference.push(paths);
+				try {
+					path = nav.createPath(goal, accuracy, RANGE);
+				} finally {
+					dev.villageheart.worker.path.PathPreference.pop();
+				}
+			}
+			// the preference never costs a worker the way: when the biased search falls short, the plain one decides
+			if (path == null || !path.canReach()) path = nav.createPath(goal, accuracy, RANGE);
 			nav.setMaxVisitedNodesMultiplier(1.0F);
 			if (path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
 				nav.stop();
@@ -282,5 +347,15 @@ public final class WalkTo {
 			v.getBrain().setMemory(MemoryModuleType.PATH, nav.getPath());
 		}
 		return State.WALKING;
+	}
+
+	private static BlockPos waypoint(Villager v, BlockPos target) {
+		double dx = target.getX() + 0.5 - v.getX();
+		double dy = target.getY() - v.getY();
+		double dz = target.getZ() + 0.5 - v.getZ();
+		double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (dist <= RANGE - 2) return target;
+		double f = (RANGE - 8) / dist;
+		return BlockPos.containing(v.getX() + dx * f, v.getY() + dy * f, v.getZ() + dz * f);
 	}
 }

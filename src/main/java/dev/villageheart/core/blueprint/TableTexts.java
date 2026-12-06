@@ -36,6 +36,29 @@ public final class TableTexts {
 		EN.put("materials_gate", "At 5 blocks; +3 cobblestone per extra block");
 		EN.put("gate_note", "Villagers cannot open fence gates");
 		EN.put("line_tag", "line");
+		EN.put("enter", "Enter sandbox");
+		EN.put("save", "Save");
+		EN.put("edit", "Edit");
+		EN.put("reset", "Reset");
+		EN.put("exit", "Leave sandbox");
+		EN.put("delete", "Delete");
+		EN.put("name", "Name");
+		EN.put("saved", "Saved %s");
+		EN.put("deleted", "Deleted %s");
+		EN.put("full", "The book is full (100 plans)");
+		EN.put("empty_plan", "Nothing to save: place some blocks");
+		EN.put("need_name", "Name the plan");
+		EN.put("entered", "Creative sandbox. Fly, build, then Save.");
+		EN.put("left", "Back in the village");
+		EN.put("reset_done", "Sandbox cleared");
+		EN.put("edited", "Loaded %s into the sandbox");
+		EN.put("no_sandbox", "Only a Steward or the Owner can use the sandbox");
+		EN.put("need_sandbox", "Enter the sandbox first");
+		EN.put("cannot_enter", "The sandbox could not be entered");
+		EN.put("in_sandbox", "Not available in the sandbox");
+		EN.put("left_out", "%s blocks were left out: villagers cannot get them");
+		EN.put("sure", "Click again");
+		EN.put("plans_none", "No plans yet: build one in the sandbox");
 	}
 
 	public static String key(String suffix) {

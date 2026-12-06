@@ -17,6 +17,9 @@ public enum GuideTask {
 			"Blank Marker in the middle", "Chests on the edges", "Planks in the corners", "Take it into your inventory"),
 	STORAGE("storage", Chapter.HAMLET, "Make a Storage", "Two chests inside. Green marker.", null, null,
 			"Place the marker above the door", "Put two chests or barrels inside", "The plaque turns green"),
+	LAY_PATH("lay_path", Chapter.HAMLET, "Lay a path between buildings.", "Hired villagers prefer a path, and still walk on grass.",
+			null, null,
+			"Place cobble, dirt path, or stairs between two buildings", "At least ten blocks, one to three wide", "The Guide checks it off"),
 	EMERALDS("emeralds", Chapter.HAMLET, "Put emeralds in the Heart", "Hired villagers do not trade.", null, null,
 			"Right-click the Heart", "Put emeralds in the treasury"),
 	FARMHOUSE_MARKER("farmhouse_marker", Chapter.HAMLET, "Craft a Farmhouse Marker", "Blank Marker, dirt, and wheat.",
@@ -64,10 +67,10 @@ public enum GuideTask {
 	BLUEPRINT_BOOK("blueprint_book", Chapter.VILLAGE, "Craft a Blueprint Book", "A book and two paper. It holds every plan.",
 			"villageheart:blueprint_book", null,
 			"One book and two paper", "Any shape in the grid", "Take the book into your inventory"),
-	HOUSE_MATERIALS("house_materials", Chapter.VILLAGE, "Stock a Small House", "The builder only takes from Storage.", null, null,
-			"Open the Blueprint Book", "Read the Small House materials", "Put them in Storage"),
-	START_BUILD("start_build", Chapter.VILLAGE, "Start a build", "Green dust is a good spot.", null, null,
-			"Open the Blueprint Book", "Pick a plan", "Click green dust on the ground", "Click again to confirm"),
+	HOUSE_MATERIALS("house_materials", Chapter.VILLAGE, "Stock a plan", "The builder only takes from Storage.", null, null,
+			"Save a plan in the sandbox", "Read its materials in the book", "Put them in Storage"),
+	START_BUILD("start_build", Chapter.VILLAGE, "Start a build", "The hologram is a good spot when it can lock.", null, null,
+			"Open the Blueprint Book", "Pick a plan", "Click to lock the hologram", "Click again to confirm"),
 	FINISH_BUILD("finish_build", Chapter.VILLAGE, "Finish a build", "The Buildings tab says what is missing.", null, null,
 			"Leave the builder working", "Open Buildings if it pauses", "Restock whatever it names"),
 	MINE_MARKER("mine_marker", Chapter.VILLAGE, "Craft a Mine Marker", "Blank Marker, cobblestone, a pickaxe, and rails.",
@@ -102,7 +105,7 @@ public enum GuideTask {
 	YARD_MARKER("yard_marker", Chapter.VILLAGE, "Craft a Training Yard Marker", "Blank Marker, hay, and a wooden sword.",
 			"villageheart:training_yard_marker", "training_yard",
 			"Blank Marker in the middle", "Wooden sword on the edges", "Hay bales in the corners", "Take it into your inventory"),
-	TRAINING_YARD("training_yard", Chapter.VILLAGE, "Make a Training Yard", "Two targets. The Barracks plan includes them.", null, null,
+	TRAINING_YARD("training_yard", Chapter.VILLAGE, "Make a Training Yard", "Two targets. Place them after the Barracks is built.", null, null,
 			"Place the marker beside the Barracks", "Put two targets within 6 blocks", "The marker turns green"),
 	GUARD("guard", Chapter.VILLAGE, "Hire a guard", "Hire in daylight. The first guards work nights.", null, null,
 			"Open the Villagers tab in daylight", "Choose a villager", "Send them to the Barracks"),
@@ -116,12 +119,12 @@ public enum GuideTask {
 			"Place the marker above the door", "Put the Market Stall inside", "Add a chest", "The plaque turns green"),
 	MERCHANT("merchant", Chapter.VILLAGE, "Hire a merchant", "Surplus in Storage is sold for emeralds.", null, null,
 			"Open the Villagers tab", "Choose a villager", "Send them to the Market"),
-	WALL("wall", Chapter.VILLAGE, "Build a wall", "Wall Segment, under Defence in the book.", null, null,
-			"Open the Blueprint Book", "Choose Defence, then Wall Segment", "Place the line", "Wait for the builder"),
+	WALL("wall", Chapter.VILLAGE, "Build a wall", "Save a wall stamp in the sandbox. They do not stretch.", null, null,
+			"Enter the sandbox from the Builder's Table", "Build a wall stamp and save it", "Place copies from the book", "Wait for the builder"),
 	GATE("gate", Chapter.VILLAGE, "Build a gate", "Workers can open it. Mobs cannot.", null, null,
-			"Open the Blueprint Book", "Choose Defence, then Gate", "Set it in the wall", "Wait for the builder"),
+			"Enter the sandbox from the Builder's Table", "Build a gate stamp and save it", "Place it from the book", "Wait for the builder"),
 	LAMP("lamp", Chapter.VILLAGE, "Build a lamp post", "It stops monster spawns nearby.", null, null,
-			"Open the Blueprint Book", "Choose Defence, then Lamp Post", "Place it inside the wall", "Wait for the builder"),
+			"Enter the sandbox from the Builder's Table", "Build a lamp and save it", "Place it from the book", "Wait for the builder"),
 	TOWN_TIER("town_tier", Chapter.TOWN, "Reach Town tier", "The goals are on the Overview.", null, null,
 			"Open the Overview", "Read the Town goals", "Meet each goal"),
 	SMITHY_MARKER("smithy_marker", Chapter.TOWN, "Craft a Smithy Marker", "Blank Marker, iron, and smooth stone.",
@@ -134,7 +137,7 @@ public enum GuideTask {
 	GOLEM("golem", Chapter.TOWN, "Have a golem built", "36 iron ingots and a carved pumpkin, in Storage.", null, null,
 			"Put 36 iron ingots in Storage", "Add a carved pumpkin", "The blacksmith builds it"),
 	WATCHTOWER("watchtower", Chapter.TOWN, "Build a Watchtower", "Guards patrol it.", null, null,
-			"Open the Blueprint Book", "Choose Defence, then Watchtower", "Place it on the wall", "Wait for the builder");
+			"Enter the sandbox from the Builder's Table", "Build a tower and save it", "Place it from the book", "Wait for the builder");
 
 	public enum Chapter { HAMLET, VILLAGE, TOWN }
 
@@ -165,6 +168,14 @@ public enum GuideTask {
 	public String itemId() { return itemId; }
 	public String countsAs() { return countsAs; }
 	public String[] steps() { return steps.clone(); }
+
+	/**
+	 * Whether the book still asks for this step. A wall, gate, lamp post or watchtower is only recorded as a defence when it comes from a
+	 * stock blueprint, and players have none: these stay in the book only for a village that already did them.
+	 */
+	public boolean listed() {
+		return this != WALL && this != GATE && this != LAMP && this != WATCHTOWER;
+	}
 
 	/** Numbered steps for the Heart's detail box. */
 	public String detail() {
