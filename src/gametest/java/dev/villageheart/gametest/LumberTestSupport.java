@@ -144,7 +144,8 @@ public final class LumberTestSupport {
 	}
 
 	public static dev.villageheart.core.worker.WorkerStatus status(GameTestHelper h, Villager v) {
-		var rec = dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).flatMap(s -> s.worker(v.getUUID())).orElseThrow();
+		var rec = dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).flatMap(s -> s.worker(v.getUUID()))
+				.orElseThrow(() -> h.assertionException("no worker record (fired or dead): " + v));
 		return Workers.status(h.getLevel().getServer(), rec);
 	}
 
