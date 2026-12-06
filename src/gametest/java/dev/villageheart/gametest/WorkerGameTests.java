@@ -1572,4 +1572,47 @@ public class WorkerGameTests {
 		return h.getLevel().getPoiManager().getInSquare(t -> true, abs, 0, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.HAS_SPACE)
 				.anyMatch(r -> r.getPos().equals(abs));
 	}
+
+	/**
+	 * A hired walk crosses a lake by the bridge, not by swimming. The lake is 8 wide and 21 long (z 8 to 28), a plank bridge crosses it at
+	 * z 10, 8 blocks off the straight line from the west bank to the east bank. The planner takes the bridge (a bridge is a road, water costs
+	 * 60 a block); the villager never has a foot in the water and arrives. A plain villager is walked as a hired one by the test seam, since
+	 * a hired villager's own brain would walk by itself.
+	 */
+	@GameTest(environment = "villageheart-gametest:workers_route_lake", structure = YARD, skyAccess = true, maxTicks = 1800)
+	public void hiredWalkCrossesTheBridgeNotTheLake(GameTestHelper h) {
+		begin(h);
+		dev.villageheart.worker.path.VillageRoutes.clearForTests();
+		dev.villageheart.worker.job.WalkTo.setRouteAllForTest(true);
+		dev.villageheart.worker.job.WalkTo walk = new dev.villageheart.worker.job.WalkTo();
+		BlockPos target = h.absolutePos(new BlockPos(27, 1, 18));
+		Villager[] v = new Villager[1];
+		int[] wet = {0};
+		GameTestSequence seq = h.startSequence().thenExecute(() -> {
+			for (int x = 0; x <= 31; x++) for (int z = 0; z <= 31; z++) {
+				h.setBlock(new BlockPos(x, -1, z), Blocks.STONE);
+				h.setBlock(new BlockPos(x, 0, z), Blocks.GRASS_BLOCK);
+			}
+			for (int x = 12; x <= 19; x++) for (int z = 8; z <= 28; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.WATER);
+			for (int x = 12; x <= 19; x++) h.setBlock(new BlockPos(x, 1, 10), Blocks.OAK_PLANKS);
+			v[0] = spawnVillager(h, new BlockPos(4, 1, 18));
+			v[0].setNoAi(false);
+			walk.begin(target, 1.5, h.getLevel().getGameTime());
+		});
+		seq = seq.thenIdle(2);
+		seq = seq.thenWaitUntil(() -> {
+			var st = walk.tick(v[0], h.getLevel().getGameTime());
+			if (v[0].isInWater()) wet[0]++;
+			h.assertTrue(st == dev.villageheart.worker.job.WalkTo.State.ARRIVED, "walking: " + st + " at " + v[0].blockPosition());
+		});
+		seq.thenExecute(() -> {
+			h.assertTrue(wet[0] == 0, "ticks in the water on the way: " + wet[0]);
+			h.assertTrue(dev.villageheart.worker.job.WalkTo.distance(v[0], target) <= 1.5, "arrived");
+			dev.villageheart.worker.job.WalkTo.setRouteAllForTest(false);
+			dev.villageheart.worker.path.VillageRoutes.clearForTests();
+			v[0].discard();
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
 }
