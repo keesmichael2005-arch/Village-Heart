@@ -56,6 +56,9 @@ public final class BuilderState {
 	/** A crafting session in progress. */
 	@Nullable
 	BuildCrafting.Session session;
+
+	/** True while the builder is still on its way to take the order's raw items out of Storage (they must stay reserved until then). */
+	public boolean craftFetching() { return session != null && session.phase == BuildCrafting.Phase.FETCH; }
 	/** The furnace this builder lit; put out when the session ends. */
 	@Nullable
 	BlockPos litAt;

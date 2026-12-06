@@ -150,6 +150,13 @@ public final class BuildSystem implements VillageSystem {
 		if (active != null && active.started) {
 			BuilderState bs = active.owner == null ? null : rt.builders.get(active.owner);
 			if (bs != null && bs.craftOrder == active) {
+				// the builder has not taken the raw items out yet: they stay reserved (this refresh released them with the rest)
+				if (bs.craftFetching()) {
+					for (Map.Entry<StackKey, Integer> e : active.raw.entrySet()) {
+						res.set(b.id(), e.getKey(), res.reservedBy(b.id(), e.getKey()) + e.getValue());
+						left.merge(e.getKey(), -e.getValue(), Integer::sum);
+					}
+				}
 				cover(short_, active.material.id(), active.covers);
 				return;
 			}

@@ -335,7 +335,7 @@ public final class BuildCrafting {
 		int units = s.clock.tick(WorkSpeed.untooled(data.level(), data.needs()));
 		while (units-- > 0) {
 			if (!runOnce(level, v, step.recipe(), s.station, smelt)) {
-				abort(level, rt, ws, now, RETRY, "the builder lacks what " + step.recipe().id() + " needs");
+				abort(level, rt, ws, now, RETRY, "the builder lacks what " + step.recipe().id() + " needs (carrying " + describe(v.getInventory()) + ")");
 				return;
 			}
 			v.swing(InteractionHand.MAIN_HAND);
@@ -408,6 +408,15 @@ public final class BuildCrafting {
 			if (!rest.isEmpty()) BuildJobs.store(level, new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ()), rest);
 		}
 		return true;
+	}
+
+	private static String describe(SimpleContainer inv) {
+		Map<String, Integer> have = new java.util.TreeMap<>();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack st = inv.getItem(i);
+			if (!st.isEmpty()) have.merge(BuiltInRegistries.ITEM.getKey(st.getItem()) + (st.getComponentsPatch().isEmpty() ? "" : "*"), st.getCount(), Integer::sum);
+		}
+		return have.toString();
 	}
 
 	/** The fuel items in the inventory, coal and charcoal before logs (the Cook's order). */
