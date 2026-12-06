@@ -7,8 +7,10 @@ import dev.villageheart.build.BlueprintItem;
 import dev.villageheart.build.BlueprintSite;
 import dev.villageheart.build.ModComponents;
 import dev.villageheart.build.net.NudgeBlueprintPayload;
+import dev.villageheart.item.ModItems;
 import dev.villageheart.core.blueprint.Blueprint;
 import dev.villageheart.core.blueprint.PaletteEntry;
+import dev.villageheart.core.blueprint.PendingBuilds;
 import dev.villageheart.core.blueprint.Placement;
 import dev.villageheart.core.blueprint.PlayerBlueprintCapture;
 import dev.villageheart.core.blueprint.PlayerPlan;
@@ -66,6 +68,11 @@ public final class BlueprintHologram {
 	private static final int MAX_DRAWN = 12_000;
 	private static final float ALPHA = 0.55F;
 	private static final int FULL_BRIGHT = 0xF000F0;
+	/** Pending plans are fainter than the placing picture and blue, so the two never look alike. */
+	private static final float PENDING_ALPHA = 0.30F;
+	private static final float PENDING_RED = 0.55F;
+	private static final float PENDING_GREEN = 0.8F;
+	private static final double PENDING_RANGE = 96;
 
 	/** One block to draw, as an offset from the ground block; {@code sx}/{@code sy} shrink stand-in shapes. */
 	private record Cell(int x, int y, int z, BlockState state, float sx, float sy) {}
@@ -114,6 +121,69 @@ public final class BlueprintHologram {
 	private static void render(WorldRenderContext ctx) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
+		renderPending(ctx, mc);
+		renderPlacing(ctx, mc);
+	}
+
+	private static boolean holdsBook(Minecraft mc) {
+		return mc.player != null && (mc.player.getMainHandItem().is(ModItems.BLUEPRINT_BOOK) || mc.player.getOffhandItem().is(ModItems.BLUEPRINT_BOOK));
+	}
+
+	/**
+	 * While the Blueprint Book is held: every placed-but-unfinished village plan as a faint blue picture of what is still to build (blocks
+	 * already standing are left out). The server lists them ({@link ClientPendingBuilds}); this only draws, nearest ones first when the
+	 * budget runs out.
+	 */
+	private static void renderPending(WorldRenderContext ctx, Minecraft mc) {
+		if (!holdsBook(mc) || ClientPendingBuilds.all().isEmpty()) return;
+		Vec3 camera = ctx.worldState().cameraRenderState.pos;
+		PoseStack pose = ctx.matrices();
+		MultiBufferSource source = ctx.consumers();
+		RenderType type = RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS);
+		MultiBufferSource ghost = ignored -> new Tinted(source.getBuffer(type), PENDING_RED, PENDING_GREEN, 1F, PENDING_ALPHA);
+		var dispatcher = mc.getBlockRenderer();
+		List<PendingBuilds.Entry> near = new ArrayList<>(ClientPendingBuilds.all());
+		near.sort(java.util.Comparator.comparingDouble(e -> camera.distanceToSqr(e.x() + 0.5, e.y() + 0.5, e.z() + 0.5)));
+		int budget = MAX_DRAWN;
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		for (PendingBuilds.Entry entry : near) {
+			if (budget <= 0) break;
+			if (camera.distanceToSqr(entry.x() + 0.5, entry.y() + 0.5, entry.z() + 0.5) > PENDING_RANGE * PENDING_RANGE) continue;
+			PlayerPlan plan = ClientPlayerPlans.plan(entry.planId());
+			if (plan == null) continue;
+			for (Cell c : pendingCells(plan, entry.rotationEnum())) {
+				if (budget <= 0) break;
+				at.set(entry.x() + c.x(), entry.y() + c.y(), entry.z() + c.z());
+				if (mc.level.getBlockState(at).equals(c.state())) continue; // already built
+				budget--;
+				pose.pushPose();
+				pose.translate(at.getX() - camera.x, at.getY() - camera.y, at.getZ() - camera.z);
+				if (c.sx() < 1F || c.sy() < 1F) {
+					pose.translate((1F - c.sx()) / 2F, 0F, (1F - c.sx()) / 2F);
+					pose.scale(c.sx(), c.sy(), c.sx());
+				}
+				dispatcher.renderSingleBlock(c.state(), pose, ghost, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+				pose.popPose();
+			}
+		}
+		if (source instanceof MultiBufferSource.BufferSource buffers) buffers.endBatch(type);
+	}
+
+	private record PendingCells(PlayerPlan plan, List<Cell> cells) {}
+
+	private static final Map<String, PendingCells> PENDING_CACHE = new HashMap<>();
+
+	private static List<Cell> pendingCells(PlayerPlan plan, Rotation4 rotation) {
+		String key = plan.id() + "@" + rotation.ordinal();
+		PendingCells have = PENDING_CACHE.get(key);
+		if (have != null && have.plan() == plan) return have.cells();
+		if (PENDING_CACHE.size() > 128) PENDING_CACHE.clear();
+		List<Cell> built = compute(plan, rotation);
+		PENDING_CACHE.put(key, new PendingCells(plan, built));
+		return built;
+	}
+
+	private static void renderPlacing(WorldRenderContext ctx, Minecraft mc) {
 		InteractionHand hand = planHand(mc);
 		if (hand == null) return;
 		ItemStack stack = mc.player.getItemInHand(hand);
@@ -142,7 +212,7 @@ public final class BlueprintHologram {
 		MultiBufferSource source = ctx.consumers();
 		RenderType type = RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS);
 		float green = ok ? 1F : 0.35F, blue = ok ? 1F : 0.35F;
-		MultiBufferSource ghost = ignored -> new Tinted(source.getBuffer(type), green, blue);
+		MultiBufferSource ghost = ignored -> new Tinted(source.getBuffer(type), 1F, green, blue, ALPHA);
 		var dispatcher = mc.getBlockRenderer();
 		for (Cell c : cells(plan, rotation)) {
 			pose.pushPose();
@@ -160,6 +230,14 @@ public final class BlueprintHologram {
 	/** The blocks of a plan turned the way it will be built, without the ones nothing could see. */
 	private static List<Cell> cells(PlayerPlan plan, Rotation4 rotation) {
 		if (plan == cachedPlan && rotation == cachedRotation) return cached;
+		List<Cell> out = compute(plan, rotation);
+		cachedPlan = plan;
+		cachedRotation = rotation;
+		cached = out;
+		return out;
+	}
+
+	private static List<Cell> compute(PlayerPlan plan, Rotation4 rotation) {
 		Blueprint bp = plan.blueprint();
 		Placement placement = new Placement(new Pos(0, 0, 0), rotation);
 		Rotation turn = Rotation.valueOf(rotation.name());
@@ -180,9 +258,6 @@ public final class BlueprintHologram {
 			out.add(cell(p, entry.getValue()));
 			if (out.size() >= MAX_DRAWN) break;
 		}
-		cachedPlan = plan;
-		cachedRotation = rotation;
-		cached = out;
 		return out;
 	}
 
@@ -229,13 +304,17 @@ public final class BlueprintHologram {
 	/** Writes into a translucent buffer, thinner, and reddened for a bad site. */
 	private static final class Tinted implements VertexConsumer {
 		private final VertexConsumer to;
+		private final float red;
 		private final float green;
 		private final float blue;
+		private final float alpha;
 
-		Tinted(VertexConsumer to, float green, float blue) {
+		Tinted(VertexConsumer to, float red, float green, float blue, float alpha) {
 			this.to = to;
+			this.red = red;
 			this.green = green;
 			this.blue = blue;
+			this.alpha = alpha;
 		}
 
 		@Override
@@ -246,7 +325,7 @@ public final class BlueprintHologram {
 
 		@Override
 		public VertexConsumer setColor(int r, int g, int b, int a) {
-			to.setColor(r, (int) (g * green), (int) (b * blue), (int) (a * ALPHA));
+			to.setColor((int) (r * red), (int) (g * green), (int) (b * blue), (int) (a * alpha));
 			return this;
 		}
 

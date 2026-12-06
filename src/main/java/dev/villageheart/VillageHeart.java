@@ -34,6 +34,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.build.BuildCommands.register();
 		dev.villageheart.build.Sandbox.register();
 		dev.villageheart.build.LegacyBlueprints.register();
+		dev.villageheart.build.PendingBuildsSync.register();
 		dev.villageheart.world.VillageTicker.register();
 		dev.villageheart.world.VillageSystems.register("villageheart:buildings", dev.villageheart.building.BuildingSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:job_reservations", dev.villageheart.worker.JobSiteReservations.INSTANCE);

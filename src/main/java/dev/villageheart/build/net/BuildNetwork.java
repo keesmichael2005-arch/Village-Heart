@@ -46,6 +46,7 @@ public final class BuildNetwork {
 		PayloadTypeRegistry.playC2S().register(RequestPlanPayload.TYPE, RequestPlanPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(PlanListPayload.TYPE, PlanListPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(PlanDataPayload.TYPE, PlanDataPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(PendingBuildsPayload.TYPE, PendingBuildsPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(GetBookPayload.TYPE,
 				(p, ctx) -> BuildersTableActions.getBook(ctx.player(), p.containerId()));
 		ServerPlayNetworking.registerGlobalReceiver(CancelBuildPayload.TYPE,
@@ -67,6 +68,7 @@ public final class BuildNetwork {
 			LIST_ASKED.clear();
 			PLAN_ASKED.clear();
 			BlueprintUse.reset();
+			dev.villageheart.build.PendingBuildsSync.reset();
 		});
 	}
 

@@ -461,6 +461,63 @@ public class BuildGameTests {
 		});
 	}
 
+	/** An old single-use Blueprint in a pack turns into a Blueprint Book: armed when its plan still exists, plain when it does not. */
+	@GameTest(environment = "villageheart-gametest:build_legacy_converts", structure = YARD, skyAccess = true, maxTicks = 200)
+	public void legacyBlueprintBecomesABook(GameTestHelper h) {
+		BuildTestSupport.layout(h, With.STORAGE_NO_HUT).thenExecute(() -> {
+			var steward = BuildTestSupport.playerWithRank(h, "steward", Rank.STEWARD);
+			ItemStack live = new ItemStack(ModItems.BLUEPRINT);
+			live.set(ModComponents.BLUEPRINT, Blueprints.SMALL_HOUSE.id());
+			ItemStack gone = new ItemStack(ModItems.BLUEPRINT);
+			gone.set(ModComponents.BLUEPRINT, "player:deleted_long_ago");
+			ItemStack blank = new ItemStack(ModItems.BLUEPRINT);
+			steward.getInventory().setItem(0, live);
+			steward.getInventory().setItem(5, gone);
+			steward.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, blank);
+			h.assertTrue(steward.getInventory().countItem(ModItems.BLUEPRINT) == 3, "three old blueprints to start with");
+			int turned = dev.villageheart.build.LegacyBlueprints.convert(h.getLevel().getServer(), steward);
+			h.assertTrue(turned == 3, "three were turned: " + turned);
+			h.assertTrue(steward.getInventory().countItem(ModItems.BLUEPRINT) == 0, "no old blueprint is left");
+			h.assertTrue(steward.getInventory().countItem(ModItems.BLUEPRINT_BOOK) == 3, "three books took their place");
+			ItemStack a = steward.getInventory().getItem(0), b = steward.getInventory().getItem(5);
+			h.assertTrue(a.is(ModItems.BLUEPRINT_BOOK) && Blueprints.SMALL_HOUSE.id().equals(a.get(ModComponents.BLUEPRINT)), "the armed plan is kept: " + a.get(ModComponents.BLUEPRINT));
+			h.assertTrue(b.is(ModItems.BLUEPRINT_BOOK) && b.get(ModComponents.BLUEPRINT) == null, "a plan that is gone leaves a plain book");
+			h.assertTrue(steward.getOffhandItem().is(ModItems.BLUEPRINT_BOOK), "the off hand converts too");
+			h.assertTrue(dev.villageheart.build.LegacyBlueprints.convert(h.getLevel().getServer(), steward) == 0, "a second pass changes nothing");
+			VillageTestSupport.done(h);
+		});
+	}
+
+	/** A player holding the Blueprint Book is told of the village plans that are placed and unfinished; with no book, of none. */
+	@GameTest(environment = "villageheart-gametest:build_pending_list", structure = YARD, skyAccess = true, maxTicks = 200)
+	public void pendingBuildsListedForTheBookHolder(GameTestHelper h) {
+		BuildTestSupport.layout(h, With.STORAGE_NO_HUT).thenExecute(() -> {
+			var server = h.getLevel().getServer();
+			var steward = BuildTestSupport.playerWithRank(h, "steward", Rank.STEWARD);
+			var save = dev.villageheart.core.blueprint.PlayerBlueprintCapture.save(List.of(), "Tiny Hut",
+					List.of(new dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock(0, 0, 0, "minecraft:stone")));
+			VillageClaims.data(server).update(v -> v.withPlayerPlans(save.plans()));
+			Blueprint own = Blueprints.placeable(save.saved().id(), save.plans()).orElseThrow();
+			BlockPos spot = h.absolutePos(new BlockPos(12, -1, 12));
+			BuildJobs.start(h.getLevel(), own, spot, Rotation4.CLOCKWISE_90, steward.getUUID());
+			BuildJobs.start(h.getLevel(), Blueprints.SMALL_HOUSE, h.absolutePos(BuildTestSupport.GROUND), Rotation4.NONE, steward.getUUID());
+			h.assertTrue(BuildTestSupport.builds(h).size() == 2, "a village plan and a stock plan are both building");
+			h.assertTrue(dev.villageheart.build.PendingBuildsSync.wanted(server, steward).isEmpty(), "no book in hand: nothing to draw");
+			steward.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.BLUEPRINT_BOOK));
+			var wanted = dev.villageheart.build.PendingBuildsSync.wanted(server, steward);
+			h.assertTrue(wanted.size() == 1, "the book shows the village plan only (a client cannot draw a stock one): " + wanted);
+			var e = wanted.get(0);
+			h.assertTrue(e.planId().equals(save.saved().id()) && e.x() == spot.getX() && e.y() == spot.getY() && e.z() == spot.getZ()
+					&& e.rotationEnum() == Rotation4.CLOCKWISE_90, "with its place and turn: " + e);
+			steward.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+			steward.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(ModItems.BLUEPRINT_BOOK));
+			h.assertTrue(dev.villageheart.build.PendingBuildsSync.wanted(server, steward).size() == 1, "a book in the off hand counts");
+			steward.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(ModItems.BLUEPRINT));
+			h.assertTrue(dev.villageheart.build.PendingBuildsSync.wanted(server, steward).isEmpty(), "an old blueprint item shows nothing");
+			VillageTestSupport.done(h);
+		});
+	}
+
 	// ---- T-L2-5 ----------------------------------------------------------------------------------
 
 	@GameTest(environment = "villageheart-gametest:build_site_refusals", structure = YARD, skyAccess = true, maxTicks = 600)

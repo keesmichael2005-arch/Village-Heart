@@ -30,6 +30,7 @@ public class VillageHeartClient implements ClientModInitializer {
 				net.minecraft.client.Minecraft.getInstance().setScreen(new dev.villageheart.client.build.BlueprintBookScreen(hand));
 		MenuScreens.register(ModMenus.BUILDERS_TABLE, dev.villageheart.client.build.BuildersTableScreen::new);
 		dev.villageheart.client.build.ClientPlayerPlans.register();
+		dev.villageheart.client.build.ClientPendingBuilds.register();
 		ClientPlayNetworking.registerGlobalReceiver(dev.villageheart.build.net.BuildersTableSnapshotPayload.TYPE, (payload, ctx) -> {
 			if (ctx.player().containerMenu instanceof dev.villageheart.build.BuildersTableMenu m && m.containerId == payload.containerId()) {
 				m.accept(payload.snapshot());
