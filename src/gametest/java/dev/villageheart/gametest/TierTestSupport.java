@@ -56,7 +56,7 @@ public final class TierTestSupport {
 	public static void buildHut(GameTestHelper h) {
 		BuildingTestSupport.room(h, HUT, 3, 3);
 		h.setBlock(BuildingTestSupport.inside(HUT, 0, 0, 0), JobBlocks.BLOCKS.get(JobBlockType.BUILDERS_TABLE));
-		h.setBlock(BuildingTestSupport.inside(HUT, 1, 0, 0), Blocks.CRAFTING_TABLE);
+		h.setBlock(BuildingTestSupport.inside(HUT, 0, 0, 1), Blocks.CRAFTING_TABLE);
 		h.setBlock(BuildingTestSupport.inside(HUT, 0, 0, 2), Blocks.FURNACE);
 		h.setBlock(BuildingTestSupport.inside(HUT, 2, 0, 2), Blocks.CHEST);
 		h.setBlock(BuildingTestSupport.inside(HUT, 2, 0, 0), Blocks.TORCH);
