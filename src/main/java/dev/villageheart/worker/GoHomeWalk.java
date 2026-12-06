@@ -15,12 +15,16 @@ import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.schedule.Activity;
 
 /**
  * Walks a worker to its bed with {@link WalkTo}. The vanilla go-home walk plans at most about 16 blocks and stops,
  * and the rain stand's walk target is the workplace, so a worker left there at day time 11000 never reaches the bed.
  * The bed they already have is kept, including one that is not in a House. A barracks bed is not that bed when a House
  * bed is in reach. Lying down is {@code SleepInBed}, which runs only at sleep time.
+ *
+ * <p>The walk keeps trying while it is time to go home or to rest, and no longer: a brain does not stop a running behaviour when the
+ * activity changes, so a bed that cannot be reached would otherwise hold the worker at the nearest wall all through the next day.
  */
 public final class GoHomeWalk extends Behavior<Villager> {
 	private static final int RANGE = 48;
@@ -42,7 +46,9 @@ public final class GoHomeWalk extends Behavior<Villager> {
 
 	@Override
 	protected boolean canStillUse(ServerLevel level, Villager villager, long gameTime) {
-		return walk.active() && !Workers.tripRunning(villager) && !villager.isSleeping();
+		var brain = villager.getBrain();
+		return walk.active() && !Workers.tripRunning(villager) && !villager.isSleeping()
+				&& (brain.isActive(WorkerBrain.GO_HOME) || brain.isActive(Activity.REST));
 	}
 
 	@Override

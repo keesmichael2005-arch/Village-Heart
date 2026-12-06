@@ -48,6 +48,8 @@ public final class MeetAtBell extends Behavior<Villager> {
 
 	@Override
 	protected boolean canStillUse(ServerLevel level, Villager villager, long gameTime) {
+		// the meeting only: a bell that cannot be reached must not hold the walk home, or the next day's work
+		if (!villager.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.MEET)) return false;
 		if (Workers.tripRunning(villager) || villager.isSleeping()) return false;
 		Optional<BlockPos> bell = bell(level, villager);
 		return bell.isPresent() && !WorkstationStand.at(villager, bell.get());

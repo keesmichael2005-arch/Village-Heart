@@ -183,6 +183,8 @@ public final class WalkTo {
 	 * from ever walking to its bed again.
 	 */
 	public void release(Villager v) {
+		stalled = false;
+		showStall(v); // nobody is walking there any more, so the tab stops saying they cannot get there
 		target = null;
 		if (mine != null || v.getBrain().hasMemoryValue(MemoryModuleType.PATH)) {
 			v.getNavigation().stop();
