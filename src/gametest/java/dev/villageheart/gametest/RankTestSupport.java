@@ -65,7 +65,7 @@ public final class RankTestSupport {
 
 	/**
 	 * A fresh {@link ServerPlayer} with a chosen UUID and name, joined through the real {@code placeNewPlayer} path (so Fabric's JOIN
-	 * event fires). Not tracked by {@code VillageTestSupport}: the test removes it with {@link #leave}.
+	 * event fires). The test removes it with {@link #leave}; if the test fails before that, {@code VillageTestSupport.reset} does.
 	 */
 	public static ServerPlayer joinAs(GameTestHelper h, java.util.UUID id, String name) {
 		var server = h.getLevel().getServer();
@@ -75,10 +75,14 @@ public final class RankTestSupport {
 		new io.netty.channel.embedded.EmbeddedChannel(conn);
 		server.getPlayerList().placeNewPlayer(conn, p, net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
 		p.setGameMode(GameType.SURVIVAL);
+		VillageTestSupport.track(p);
 		return p;
 	}
 
-	public static void leave(GameTestHelper h, ServerPlayer p) { h.getLevel().getServer().getPlayerList().remove(p); }
+	public static void leave(GameTestHelper h, ServerPlayer p) {
+		VillageTestSupport.untrack(p);
+		h.getLevel().getServer().getPlayerList().remove(p);
+	}
 
 	/** Runs a command line as the server console (permission level 4) and collects what the command says. */
 	public static final class Console implements net.minecraft.commands.CommandSource {
