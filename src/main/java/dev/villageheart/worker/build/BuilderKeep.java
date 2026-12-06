@@ -19,6 +19,7 @@ public final class BuilderKeep {
 		String id = BuiltInRegistries.ITEM.getKey(item).toString();
 		int n = 0;
 		for (BuildJob b : BuildJobs.list(level.getServer())) if (v.getUUID().equals(b.carrier())) n += b.carriedOf(id);
-		return n;
+		// the raw items, fuel and half-made products of a crafting session are not spoil
+		return n + BuildCrafting.keep(v, id);
 	}
 }

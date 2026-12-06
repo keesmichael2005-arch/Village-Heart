@@ -33,7 +33,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 		List<dev.villageheart.core.gear.SelfCraft> selfCrafts, dev.villageheart.core.tier.TierProgress tierProgress,
 		Map<HeartLocation, Integer> furnaceHeat, Map<UUID, GuardShift> guardShifts,
 		Map<HeartLocation, Integer> golemBuilds, Map<HeartLocation, dev.villageheart.core.smith.SmithCraft> smithCrafts,
-		DeathLog deaths, ThreatState threats) {
+		DeathLog deaths, ThreatState threats, List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans) {
 
 	/** Without a death log and threat record (the shape before M25). */
 	public VillageState(HeartLocation heart, UUID owner, String ownerName, long claimedAtGameTime, Map<UUID, Rank> ranks,
@@ -42,7 +42,18 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 			dev.villageheart.core.tier.TierProgress tierProgress, Map<HeartLocation, Integer> furnaceHeat, Map<UUID, GuardShift> guardShifts,
 			Map<HeartLocation, Integer> golemBuilds, Map<HeartLocation, dev.villageheart.core.smith.SmithCraft> smithCrafts) {
 		this(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts,
-				tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, DeathLog.EMPTY, ThreatState.EMPTY);
+				tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, DeathLog.EMPTY, ThreatState.EMPTY, List.of());
+	}
+
+	/** Without player plans (the shape before player blueprints). */
+	public VillageState(HeartLocation heart, UUID owner, String ownerName, long claimedAtGameTime, Map<UUID, Rank> ranks,
+			List<KnownPlayer> known, int treasury, Tier tier, List<BuildingRecord> buildings, List<WorkerRecord> workers,
+			List<TreeTask> treeTasks, List<BuildJob> builds, List<DefenceSite> defences, List<dev.villageheart.core.gear.SelfCraft> selfCrafts,
+			dev.villageheart.core.tier.TierProgress tierProgress, Map<HeartLocation, Integer> furnaceHeat, Map<UUID, GuardShift> guardShifts,
+			Map<HeartLocation, Integer> golemBuilds, Map<HeartLocation, dev.villageheart.core.smith.SmithCraft> smithCrafts,
+			DeathLog deaths, ThreatState threats) {
+		this(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts,
+				tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, List.of());
 	}
 
 	/** Without golem builds and smith crafts (the shape before M19). */
@@ -155,6 +166,15 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 		guardShifts = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(guardShifts));
 		Objects.requireNonNull(deaths, "deaths");
 		Objects.requireNonNull(threats, "threats");
+		Objects.requireNonNull(playerPlans, "playerPlans");
+		if (playerPlans.size() > dev.villageheart.core.blueprint.PlayerBlueprintCapture.MAX_PLANS) {
+			throw new IllegalArgumentException("too many player plans: " + playerPlans.size());
+		}
+		java.util.Set<String> planIds = new HashSet<>();
+		for (dev.villageheart.core.blueprint.PlayerPlan p : playerPlans) {
+			if (!planIds.add(p.id())) throw new IllegalArgumentException("two player plans share the id " + p.id());
+		}
+		playerPlans = List.copyOf(playerPlans);
 		selfCrafts = List.copyOf(selfCrafts);
 		Set<UUID> seenCrafters = new HashSet<>();
 		for (dev.villageheart.core.gear.SelfCraft c : selfCrafts) {
@@ -231,7 +251,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	private VillageState copy(UUID newOwner, String newOwnerName, Map<UUID, Rank> newRanks, List<KnownPlayer> newKnown,
 			int newTreasury, Tier newTier, List<BuildingRecord> newBuildings, List<WorkerRecord> newWorkers) {
 		return new VillageState(heart, newOwner, newOwnerName, claimedAtGameTime, newRanks, newKnown, newTreasury, newTier,
-				newBuildings, newWorkers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+				newBuildings, newWorkers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	private VillageState withRanksAndKnown(Map<UUID, Rank> newRanks, List<KnownPlayer> newKnown) {
@@ -387,7 +407,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 
 	public VillageState withTierProgress(dev.villageheart.core.tier.TierProgress p) {
 		Objects.requireNonNull(p, "tierProgress");
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, p, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, p, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	public Optional<BuildingRecord> building(HeartLocation marker) {
@@ -467,7 +487,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 
 	private VillageState withWorkersRebalanced(List<WorkerRecord> next) {
 		Map<UUID, GuardShift> shifts = ShiftBalancer.assign(guardRank(next, java.util.Map.of()), guardShifts);
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, next, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, shifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, next, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, shifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	/** Pins a guard to a shift, or (empty) back to automatic keeping the side it is on; a no-op for a villager that is no guard. */
@@ -487,7 +507,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 
 	/** Replaces the shift map as given (the codec rebalances on load). */
 	public VillageState withGuardShifts(Map<UUID, GuardShift> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, next, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, next, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	public List<WorkerRecord> workersAt(HeartLocation building) {
@@ -501,7 +521,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 		Objects.requireNonNull(t, "task");
 		List<TreeTask> next = new ArrayList<>(treeTasks);
 		next.add(t);
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, next, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, next, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	/** Remove the task whose first base cell is {@code key}; a no-op when there is none. */
@@ -509,7 +529,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 		if (treeTask(key).isEmpty()) return this;
 		List<TreeTask> next = new ArrayList<>(treeTasks);
 		next.removeIf(t -> t.key().equals(key));
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, next, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, next, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	public Optional<TreeTask> treeTask(HeartLocation key) {
@@ -552,7 +572,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	}
 
 	private VillageState withBuilds(List<BuildJob> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, next, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, next, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	// ---- defence sites (M21) ----
@@ -580,7 +600,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	}
 
 	private VillageState withDefences(List<DefenceSite> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, next, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, next, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	// ---- self-made tools (M19a) --------------------------------------------------------------------------------------------
@@ -605,7 +625,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	}
 
 	private VillageState withSelfCrafts(List<dev.villageheart.core.gear.SelfCraft> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, next, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, next, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	// ---- furnace heat (M13 smokers, M19 blast furnaces). The save key stays smoker_heat. ----
@@ -634,7 +654,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	}
 
 	private VillageState withFurnaceHeat(Map<HeartLocation, Integer> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, next, guardShifts, golemBuilds, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, next, guardShifts, golemBuilds, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	// ---- golems and smith crafts (M19) ----
@@ -658,7 +678,7 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	}
 
 	private VillageState withGolemBuilds(Map<HeartLocation, Integer> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, next, smithCrafts, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, next, smithCrafts, deaths, threats, playerPlans);
 	}
 
 	public java.util.Optional<dev.villageheart.core.smith.SmithCraft> smithCraft(HeartLocation furnace) {
@@ -691,21 +711,27 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 	}
 
 	private VillageState withSmithCrafts(Map<HeartLocation, dev.villageheart.core.smith.SmithCraft> next) {
-		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, next, deaths, threats);
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, next, deaths, threats, playerPlans);
 	}
 
 	/** Replaces the death log. */
 	public VillageState withDeaths(DeathLog next) {
 		Objects.requireNonNull(next, "deaths");
 		return next.equals(deaths) ? this : new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier,
-				buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, next, threats);
+				buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, next, threats, playerPlans);
 	}
 
 	/** Replaces the threat record (the tracked raid, the last raid, and later the siege). */
 	public VillageState withThreats(ThreatState next) {
 		Objects.requireNonNull(next, "threats");
 		return next.equals(threats) ? this : new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier,
-				buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, next);
+				buildings, workers, treeTasks, builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, next, playerPlans);
+	}
+
+	public VillageState withPlayerPlans(List<dev.villageheart.core.blueprint.PlayerPlan> next) {
+		Objects.requireNonNull(next, "playerPlans");
+		return new VillageState(heart, owner, ownerName, claimedAtGameTime, ranks, known, treasury, tier, buildings, workers, treeTasks,
+				builds, defences, selfCrafts, tierProgress, furnaceHeat, guardShifts, golemBuilds, smithCrafts, deaths, threats, next);
 	}
 
 	public VillageState withRaid(Optional<RaidRecord> raid) {

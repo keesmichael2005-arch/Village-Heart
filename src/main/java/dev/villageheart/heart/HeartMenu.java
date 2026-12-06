@@ -1,6 +1,5 @@
 package dev.villageheart.heart;
 
-import dev.villageheart.block.ModBlocks;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.VillageState;
@@ -19,7 +18,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -128,15 +126,14 @@ public class HeartMenu extends AbstractContainerMenu {
 		return level != null && epoch == VillageClaims.data(level.getServer()).epoch();
 	}
 
-	/** Server: the Heart block is still there and the player is within reach of it. */
-	public boolean nearHeart(Player player) {
-		return level != null && stillValid(ContainerLevelAccess.create(level, heart), player, ModBlocks.VILLAGE_HEART);
-	}
-
+	/**
+	 * The screen works from anywhere (heart-key: the J key opens it in any dimension), so distance does not close it. It closes
+	 * when the village it was opened in is gone: released (breaking the Heart releases it) or claimed again.
+	 */
 	@Override
 	public boolean stillValid(Player player) {
 		if (level == null) return true;
-		return epochCurrent() && nearHeart(player);
+		return epochCurrent();
 	}
 
 	@Override

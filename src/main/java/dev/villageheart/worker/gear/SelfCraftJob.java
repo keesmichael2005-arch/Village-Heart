@@ -322,12 +322,6 @@ public final class SelfCraftJob {
 			return false;
 		}
 		st.fetchTick = now;
-		if (now - pf.startedAt() > Balance.SELF_FETCH_TIMEOUT) {
-			abortFetch(server, v.getUUID(), st);
-			st.retryAt = now + 200;
-			st.decision = SelfCraftDecision.NONE;
-			return false;
-		}
 		if (!pf.storedTool()) setMaking(v.getUUID(), pf.plan().recipe().tier());
 		WalkTo.State ws = st.walk.tick(v, now);
 		if (ws == WalkTo.State.WALKING) return true;

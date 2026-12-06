@@ -60,6 +60,17 @@ public final class BuildTestSupport {
 
 	public static BlockPos table() { return BuildingTestSupport.inside(HUT, 0, 0, 0); }
 
+	/** The hut's crafting table and furnace, where the builder makes the blocks a plan needs. */
+	public static BlockPos craftingTable() { return BuildingTestSupport.inside(HUT, 1, 0, 0); }
+
+	public static BlockPos furnace() { return BuildingTestSupport.inside(HUT, 3, 0, 0); }
+
+	/** Puts the crafting table and the furnace into a hut built at {@link #HUT} (a valid Builder's Hut needs both). */
+	public static void hutStations(GameTestHelper h) {
+		h.setBlock(craftingTable(), Blocks.CRAFTING_TABLE);
+		h.setBlock(furnace(), Blocks.FURNACE);
+	}
+
 	/** The clicked ground block of the standard site (a 12 x 12 grass area lies around it; the House box and its ring fit in any rotation). */
 	public static final BlockPos GROUND = new BlockPos(15, -1, 20);
 
@@ -118,7 +129,7 @@ public final class BuildTestSupport {
 
 	/**
 	 * Cleans the yard, claims, sets the tier to VILLAGE and builds a valid Storage (two chests) and, for STANDARD, a valid Builder's Hut
-	 * (Builder's Table, a chest, a torch). The sequence ends when they are valid.
+	 * (Builder's Table, crafting table, furnace, a chest, a torch). The sequence ends when they are valid.
 	 */
 	public static GameTestSequence layout(GameTestHelper h, With with) {
 		dev.villageheart.worker.build.BuilderJob.listener = null;
@@ -138,6 +149,7 @@ public final class BuildTestSupport {
 			if (with == With.STANDARD) {
 				BuildingTestSupport.room(h, HUT, 5, 4);
 				h.setBlock(table(), JobBlocks.BLOCKS.get(JobBlockType.BUILDERS_TABLE));
+				hutStations(h);
 				h.setBlock(hutChest(), Blocks.CHEST);
 				h.setBlock(BuildingTestSupport.inside(HUT, 2, 0, 3), Blocks.TORCH);
 				BuildingTestSupport.placeMarker(h, BuildingType.BUILDERS_HUT, hutMarker(), Direction.NORTH);

@@ -507,6 +507,8 @@ public class SiegeLureGameTests {
 		for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
 			if (x >= 27) continue;
 			h.setBlock(rel(x, -1, z), Blocks.STONE.defaultBlockState());
+			// the structure stands a block above the world's ground: without this a spider walks under the floor, beside the ring
+			h.setBlock(rel(x, -2, z), Blocks.STONE.defaultBlockState());
 			for (int y = 0; y <= 3; y++) {
 				if ((x == 1 || x == 3) && z == 1) continue;
 				h.setBlock(rel(x, y, z), Blocks.AIR.defaultBlockState());

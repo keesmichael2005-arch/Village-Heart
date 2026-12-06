@@ -226,14 +226,17 @@ public class GateGameTests {
 		// The tick on which the hired worker finds its way, the unemployed villager asks from the very same spot: only the hired rule can differ. The
 		// answer is recorded on every tick of the wait and asserted once. (A retried check on a villager that wanders let a lucky tick pass, so a mutation of
 		// GatePaths.isHired to "any adult villager" stayed green: the M18 r2 review.)
-		boolean[] plainReached = new boolean[1];
+		// Only while every gate is shut: the hired worker walks about during the wait and opens a gate on its way through, and anybody may
+		// plan through an open one.
+		String[] plainReached = new String[1];
 		seq = seq.thenWaitUntil(() -> {
 			Path hired = v[0].getNavigation().createPath(h.absolutePos(inside), 0);
 			// recorded only while the hired worker is still OUTSIDE the ring: from inside, anybody reaches the cell inside
-			if (!insideRing(h, v[0])) {
+			if (!insideRing(h, v[0]) && !anyOpen(h)) {
 				v[1].teleportTo(v[0].getX(), v[0].getY(), v[0].getZ());
 				Path plain = v[1].getNavigation().createPath(h.absolutePos(inside), 0);
-				if (plain != null && plain.canReach()) plainReached[0] = true; // on ANY such tick: planning from a moving start is not stable tick to tick
+				// on ANY such tick: planning from a moving start is not stable tick to tick
+				if (plain != null && plain.canReach()) plainReached[0] = "from " + v[1].blockPosition() + " by " + plain.getEndNode() + " on tick " + h.getTick();
 			}
 			h.assertTrue(hired != null && hired.canReach(), "without the zombie the hired worker plans through the gate");
 		});
@@ -246,7 +249,8 @@ public class GateGameTests {
 				h.assertTrue(!dev.villageheart.defence.GatePaths.mayPass(v[1], abs, state), "gate " + i + ": an unemployed villager may not pass");
 			}
 		});
-		seq = seq.thenExecute(() -> h.assertTrue(!plainReached[0], "the unemployed villager, asking from the same spot as the hired worker, is refused (the zombie is not what keeps it out)"));
+		seq = seq.thenExecute(() -> h.assertTrue(plainReached[0] == null, "the unemployed villager, asking from the same spot as the hired worker, is refused (the zombie is not what keeps it out): planned "
+				+ plainReached[0]));
 		seq.thenExecute(() -> {
 			h.assertTrue(!anyOpen(h), "planning does not open a gate");
 			VillageTestSupport.done(h);

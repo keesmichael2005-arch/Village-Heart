@@ -29,6 +29,11 @@ public final class BuilderState {
 	final Map<Pos, Long> failed = new HashMap<>();
 	@Nullable
 	Pos standTarget;
+	/** True after a walk stalled inside the site box: the builder gets out by the nearest way before it walks on. */
+	boolean leaving;
+	/** The ring column it is leaving by. */
+	@Nullable
+	Pos exit;
 	/** Walks that ended near the stand point but not in reach of the cell since the last action: after a few the stand point is given up. */
 	int arrivals;
 	@Nullable
@@ -45,8 +50,23 @@ public final class BuilderState {
 	/** How long the cell of the current step has held an entity (IN_THE_WAY is reported after Balance.BUILD_IN_THE_WAY_TICKS). */
 	long entitySince = -1;
 	long blockedUntil;
+	/** The crafting order this builder is working on (set with {@link #session}); the build system reads it to know the order is under way. */
+	@Nullable
+	public dev.villageheart.build.CraftOrders.Order craftOrder;
+	/** A crafting session in progress. */
+	@Nullable
+	BuildCrafting.Session session;
+
+	/** True while the builder is still on its way to take the order's raw items out of Storage (they must stay reserved until then). */
+	public boolean craftFetching() { return session != null && session.phase == BuildCrafting.Phase.FETCH; }
+	/** The furnace this builder lit; put out when the session ends. */
+	@Nullable
+	BlockPos litAt;
+	long craftRetryAt;
 
 	public void reset() {
+		craftOrder = null;
+		session = null;
 		build = null;
 		walk.clear();
 		clock.reset();
@@ -54,6 +74,8 @@ public final class BuilderState {
 		needsPlan = true;
 		failed.clear();
 		standTarget = null;
+		leaving = false;
+		exit = null;
 		arrivals = 0;
 		unreachableUntil = 0;
 		ring = List.of();

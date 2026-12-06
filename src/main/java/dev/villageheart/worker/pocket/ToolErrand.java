@@ -43,7 +43,7 @@ public final class ToolErrand extends Behavior<Villager> {
 			return;
 		}
 		v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-		walk.begin(chest, ARRIVE, gameTime);
+		walk.begin(chest, ARRIVE, gameTime).keepTrying();
 	}
 
 	@Override
@@ -52,7 +52,9 @@ public final class ToolErrand extends Behavior<Villager> {
 	@Override
 	protected void tick(ServerLevel level, Villager v, long gameTime) {
 		try (var t = VillageTicker.section()) {
-			if (walk.tick(v, gameTime) == WalkTo.State.WALKING) return;
+			WalkTo.State state = walk.tick(v, gameTime);
+			walk.showStall(v);
+			if (state == WalkTo.State.WALKING) return;
 			DayPhase phase = DaySchedule.phaseAt(level.getDayTime());
 			if (phase == DayPhase.WAKE) Pockets.takeTool(level.getServer(), v);
 			else Pockets.returnTool(level.getServer(), v);

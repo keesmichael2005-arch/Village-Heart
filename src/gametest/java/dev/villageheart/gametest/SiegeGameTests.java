@@ -240,6 +240,7 @@ public class SiegeGameTests {
 			for (int x = 16; x <= 30; x++) for (int z = 2; z <= 20; z++) h.setBlock(rel(x, -1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
 			BuildingTestSupport.room(h, BuildTestSupport.HUT, 5, 4);
 			h.setBlock(BuildTestSupport.table(), dev.villageheart.block.JobBlocks.BLOCKS.get(dev.villageheart.core.building.JobBlockType.BUILDERS_TABLE));
+			BuildTestSupport.hutStations(h);
 			h.setBlock(BuildTestSupport.hutChest(), net.minecraft.world.level.block.Blocks.CHEST);
 			h.setBlock(BuildingTestSupport.inside(BuildTestSupport.HUT, 2, 0, 3), net.minecraft.world.level.block.Blocks.TORCH);
 			BuildingTestSupport.placeMarker(h, dev.villageheart.core.building.BuildingType.BUILDERS_HUT, BuildTestSupport.hutMarker(), net.minecraft.core.Direction.NORTH);

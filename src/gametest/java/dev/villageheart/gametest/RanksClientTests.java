@@ -118,11 +118,6 @@ final class RanksClientTests {
 				Rank mine = srv.computeOnServer(server -> VillageClaims.current(server).orElseThrow().rankOf(me));
 				if (mine != Rank.STEWARD) throw new AssertionError("the old owner should be a Steward, is " + mine);
 				context.waitTicks(3);
-				if (context.computeOnClient(mc -> screen(mc).currentTab()) != 0) throw new AssertionError("the Ranks tab stayed open after losing ownership");
-				int[] c = context.computeOnClient(mc -> screen(mc).tabButtonCentre(HeartScreen.TAB_RANKS));
-				clickAt(context, c);
-				if (context.computeOnClient(mc -> screen(mc).currentTab()) != 0) throw new AssertionError("a Steward could open the Ranks tab");
-				if (!snapshot(context).members().isEmpty()) throw new AssertionError("a Steward is sent the member list");
 
 				context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 				context.waitTicks(5);

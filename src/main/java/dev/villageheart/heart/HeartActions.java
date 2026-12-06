@@ -1,9 +1,11 @@
 package dev.villageheart.heart;
 
 import dev.villageheart.VillageHeart;
+import dev.villageheart.build.Sandbox;
 import dev.villageheart.building.Buildings;
 import dev.villageheart.core.HeartLocation;
 import dev.villageheart.core.Plural;
+import dev.villageheart.core.rank.RankRules;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.heart.ActionGate;
 import dev.villageheart.core.heart.HeartAction;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,7 +35,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 /**
  * Server side of the Heart screen actions. Every C2S receiver calls {@link #handle}: rate limit first (a flood of bad packets
  * costs one map lookup each), then {@link ActionGate} (open screen, current village, rank re-read from the current state), then the
- * action itself, then a reply. Everything a client names (villager, building) is looked up in the Heart's own dimension.
+ * action itself, then a reply. Everything a client names (villager, building) is looked up in the Heart's own dimension. The menu
+ * may have been opened far away (the J key): distance is not checked.
  */
 public final class HeartActions {
 	private HeartActions() {}
@@ -51,6 +55,7 @@ public final class HeartActions {
 	/** Forget one player (disconnect). */
 	public static void forget(UUID player) {
 		RATE.forget(player);
+		HeartScreens.OPEN_RATE.forget(player);
 		RATE_REPLIED.remove(player);
 		WARNED.remove(player);
 	}
@@ -58,6 +63,7 @@ public final class HeartActions {
 	/** Forget everything (server stopping, and between GameTests). */
 	public static void reset() {
 		RATE.clear();
+		HeartScreens.OPEN_RATE.clear();
 		RATE_REPLIED.clear();
 		WARNED.clear();
 		warnCount = 0;
@@ -67,9 +73,14 @@ public final class HeartActions {
 		MinecraftServer server = player.level().getServer();
 		long now = server.getTickCount();
 		UUID id = player.getUUID();
+		// nothing from the creative sandbox may reach the village (its emeralds would be free)
+		if (Sandbox.isSandbox(player.level())) {
+			player.displayClientMessage(Component.translatable("message.villageheart.sandbox.not_here"), true);
+			return;
+		}
 
 		boolean allowed = RATE.tryAcquire(id, now);
-		HeartMenu menu = player.containerMenu instanceof HeartMenu m && m.containerId == containerId && m.nearHeart(player) ? m : null;
+		HeartMenu menu = player.containerMenu instanceof HeartMenu m && m.containerId == containerId ? m : null; // any distance (heart-key)
 		boolean sameEpoch = menu != null && menu.epochCurrent();
 		Optional<VillageState> village = VillageClaims.current(server);
 		Optional<Rejection> rejected = ActionGate.check(allowed, menu != null, sameEpoch, village, id, action);
@@ -87,7 +98,7 @@ public final class HeartActions {
 			case HeartAction.Assign a -> assign(player, containerId, server, state, heartLevel, a);
 			case HeartAction.Fire f -> fire(player, containerId, server, f);
 			case HeartAction.Recheck r -> recheck(player, containerId, server, state, r);
-			case HeartAction.SetRank s -> setRank(player, containerId, server, s);
+			case HeartAction.SetRank s -> setRank(player, containerId, server, state, s);
 			case HeartAction.Transfer t -> transfer(player, containerId, server, t);
 			case HeartAction.Deposit d -> deposit(player, containerId);
 			case HeartAction.Withdraw w -> withdraw(player, containerId, w);
@@ -141,7 +152,10 @@ public final class HeartActions {
 	}
 
 	/** Rules and the change itself live in {@link Members}, shared with the op commands. The target is re-read from the state. */
-	private static boolean setRank(ServerPlayer player, int containerId, MinecraftServer server, HeartAction.SetRank s) {
+	private static boolean setRank(ServerPlayer player, int containerId, MinecraftServer server, VillageState state, HeartAction.SetRank s) {
+		// what this player's own rank allows, on the ranks as they are now (a Steward only changes players below Steward)
+		Optional<Rejection> refused = RankRules.setRankBy(state, player.getUUID(), s.player(), s.rank(), Members.online(server, s.player()) != null);
+		if (refused.isPresent()) return reject(player, containerId, refused.get(), server.getTickCount());
 		Members.Outcome o = Members.setRank(server, player.getGameProfile().name(), s.player(), s.rank());
 		if (o.rejected().isPresent()) return reject(player, containerId, o.rejected().get(), server.getTickCount());
 		if (o.changed()) {

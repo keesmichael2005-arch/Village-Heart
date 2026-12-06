@@ -25,4 +25,25 @@ public final class BlueprintArt {
 				"................",
 				"................");
 	}
+
+	/** The Blueprint Book: a blue book with the same white plan on its cover, a brass clasp and cream pages. */
+	public static BufferedImage book() {
+		return ArtKit.icon16(
+				"................",
+				"...oooooooooo...",
+				"..onBBBBBBBBBo..",
+				"..onBBBBBBBBBo..",
+				"..onBllllllBBo..",
+				"..onBlbbbblBBo..",
+				"..onBlbllblBBo..",
+				"..onBlbllblgGo..",
+				"..onBllllllgGo..",
+				"..onBBBBBBBBBo..",
+				"..onBBBBBBBBBo..",
+				"..onnnnnnnnnno..",
+				"..onwwwwwwwwwo..",
+				"..onWWWWWWWWWo..",
+				"...oooooooooo...",
+				"................");
+	}
 }

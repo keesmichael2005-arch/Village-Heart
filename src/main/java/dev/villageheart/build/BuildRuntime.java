@@ -32,6 +32,8 @@ public final class BuildRuntime {
 	public final Map<UUID, List<Missing>> missing = new HashMap<>();
 	/** Build id to the stock keys reserved for it at the last refresh (the amounts are read live from the reservations). */
 	public final Map<UUID, Map<StackKey, Integer>> reservedKeys = new HashMap<>();
+	/** Build id to its crafting order: the next material it is short of, made by its builder out of raw materials reserved for it. */
+	public final Map<UUID, CraftOrders.Order> crafts = new HashMap<>();
 	/** Build id to why its builder waits, set by the builder. */
 	public final Map<UUID, Pause> pause = new HashMap<>();
 	/** Test hook (L4): builds whose claim {@link BuildSystem} never releases, so a staged picture keeps its "Building" status. */
@@ -70,6 +72,7 @@ public final class BuildRuntime {
 		rt.claims.remove(id);
 		rt.missing.remove(id);
 		rt.reservedKeys.remove(id);
+		rt.crafts.remove(id);
 		rt.pause.remove(id);
 		rt.pinned.remove(id);
 		for (BuilderState b : rt.builders.values()) if (id.equals(b.build)) b.reset();

@@ -78,8 +78,6 @@ public final class BuilderJob {
 	private static final int SKIP_LIMIT = 400;
 	/** The pathfinder accepts a node within 1 block of the target as "reached" (accuracy 1) and the villager may stop at 1.2 from its centre. */
 	private static final double ARRIVE = 1.4;
-	/** The builder acts on a cell this far (feet to centre) at most: {@link Balance#BUILD_REACH} plus the 1 block a walk may end short. */
-	private static final double ACT_REACH = Balance.BUILD_REACH + ARRIVE;
 	private static final double CHEST_REACH = 2.0;
 	private static final int RING_TTL = 100;
 
@@ -106,6 +104,7 @@ public final class BuilderJob {
 		MinecraftServer server = level.getServer();
 		BuildRuntime rt = BuildRuntime.get(server);
 		BuilderState ws = rt.builder(v.getUUID());
+		BuildCrafting.settle(level, ws);
 		if (Workers.tripRunning(v)) return; // a deposit trip owns the walking
 		Optional<VillageState> village = VillageClaims.current(server);
 		if (village.isEmpty() || !campValid(server, village.get(), v)) return;
@@ -117,7 +116,8 @@ public final class BuilderJob {
 		Blueprint bp = BuildJobs.blueprint(job);
 		List<Step> steps = BuildJobs.steps(server, job);
 		boolean fetching = ws.action.type() == Type.FETCH && ws.fetchTarget != null; // a fetch is carried out, not re-planned on the way
-		if (ws.needsPlan || (now >= ws.nextPlanAt && !fetching)) {
+		boolean crafting = ws.session != null; // so is a crafting session
+		if (!crafting && (ws.needsPlan || (now >= ws.nextPlanAt && !fetching))) {
 			job = plan(level, v, data, rt, ws, job, bp, steps, now);
 			if (job == null) return; // finished or in a state that needs the next tick
 		}
@@ -129,7 +129,12 @@ public final class BuilderJob {
 		BuildRuntime rt = BuildRuntime.get(level.getServer());
 		BuilderState ws = rt.builders.get(v.getUUID());
 		if (ws == null) return;
+		BuildCrafting.stop(level, rt, ws);
 		if (ws.build != null) {
+			BuildRuntime.Pause waiting = rt.pause.get(ws.build);
+			VillageHeart.LOG.info("Builder {} leaves build {} at {} after {} steps (waiting: {})", v.getUUID(), ws.build, v.blockPosition().toShortString(),
+					VillageClaims.current(level.getServer()).flatMap(s -> s.build(ws.build)).map(BuildJob::cursor).orElse(-1),
+					waiting == null ? "no" : waiting.status() + " " + waiting.args());
 			rt.claims.remove(ws.build, v.getUUID());
 			rt.pause.remove(ws.build);
 		}
@@ -215,13 +220,17 @@ public final class BuilderJob {
 		}
 		Material m = step.kind() == BuildPlan.Kind.CLEAR ? null : step.entry().material();
 		boolean clearing = step.kind() == BuildPlan.Kind.CLEAR || cs == CellState.CLEARABLE;
-		boolean inHand = m == null || carriedAvailable(v, job, m) > 0;
+		boolean inHand = m == null || carriedAvailable(v, job, m) >= step.entry().units();
 		boolean reserved = !inHand && BuildSystem.reservedByMaterial(server, job).getOrDefault(m.id(), 0) > 0;
 		boolean deposit = DepositTrip.wanted(level, v);
-		boolean inside = insideBox(v, bp, job);
-		boolean reach = distanceTo(v, step.pos()) <= ACT_REACH;
+		// up on the edge of the floor the feet are outside the box while the body still fills the cell: it is itself what is in the way
+		boolean ownBody = cs == CellState.ENTITY && standsIn(v, step);
+		if (ownBody) ws.leaving = true;
+		boolean inside = ownBody || insideBox(v, bp, job);
+		boolean reach = distanceTo(v, step.pos()) <= reach(level, ws, job, bp, step.pos(), now) + ARRIVE;
 		boolean unreachable = now < ws.unreachableUntil;
-		Action a = BuilderPlanner.next(new Facts(true, false, step.kind(), cs, inHand, reserved, deposit, inside, reach, unreachable));
+		boolean craftable = !inHand && !reserved && m != null && BuildCrafting.orderFor(level, data, rt, job, m) != null;
+		Action a = BuilderPlanner.next(new Facts(true, false, step.kind(), cs, inHand, reserved, deposit, inside, reach, unreachable, craftable));
 		trace("{} plans {} at cursor {} ({} {}): {}", v.getId(), a.type(), cursor, step.kind(), step.pos(), cs);
 		ws.action = a;
 		if (a.type() != Type.WAIT) {
@@ -232,6 +241,7 @@ public final class BuilderJob {
 			case WAIT -> wait(level, v, rt, ws, job, step, a.reason(), now);
 			case YIELD -> ws.nextPlanAt = now + 10;
 			case FETCH -> beginFetch(level, v, rt, ws, job, bp, now);
+			case CRAFT -> BuildCrafting.begin(level, v, data, rt, ws, job, now);
 			case WALK -> { }
 			case CLEAR, PLACE -> { }
 			default -> { }
@@ -255,7 +265,7 @@ public final class BuilderJob {
 		return changed ? save(server, job, job.cursor(), fixed, job.carrier()) : job;
 	}
 
-	private static BuildJob save(MinecraftServer server, BuildJob job, int cursor, Map<String, Integer> carried, @Nullable UUID carrier) {
+	static BuildJob save(MinecraftServer server, BuildJob job, int cursor, Map<String, Integer> carried, @Nullable UUID carrier) {
 		BuildJob next = job.withCursor(cursor).withCarried(carried).withCarrier(carrier);
 		VillageClaims.data(server).update(v -> v.build(job.id()).isPresent() ? v.withBuild(next) : v);
 		return next;
@@ -323,6 +333,7 @@ public final class BuilderJob {
 		Step step = steps.get(job.cursor());
 		switch (ws.action.type()) {
 			case FETCH -> fetch(level, v, rt, ws, job, bp, now);
+			case CRAFT -> BuildCrafting.run(level, v, data, rt, ws, job, now);
 			case WALK -> walk(level, v, ws, job, bp, step, now);
 			case CLEAR, PLACE -> act(level, v, data, rt, ws, job, bp, steps, step, now);
 			default -> { }
@@ -338,15 +349,15 @@ public final class BuilderJob {
 			return;
 		}
 		List<String> mats = BuildSystem.stepMaterials(server, level, bp, job);
-		List<FetchBatch.Take> batch = FetchBatch.plan(mats, BuildSystem.carriedByMaterial(bp, job), BuildSystem.reservedByMaterial(server, job),
-				id -> stackSize(BuildSystem.material(id)));
+		List<FetchBatch.Take> batch = FetchBatch.plan(mats, BuildSystem.carriedByMaterial(job), BuildSystem.reservedByMaterial(server, job),
+				id -> stackSize(BuildSystem.material(job, id)));
 		if (batch.isEmpty()) {
 			ws.action = new Action(Type.WAIT, BuilderPlanner.WaitReason.NEEDS_MATERIALS);
 			rt.pause.put(job.id(), new BuildRuntime.Pause(BuildStatus.NEEDS_MATERIALS, List.of(), now));
 			WorkerStatuses.set(v.getUUID(), WorkerStatus.NEEDS_MATERIALS);
 			return;
 		}
-		Material first = BuildSystem.material(batch.get(0).material());
+		Material first = BuildSystem.material(job, batch.get(0).material());
 		Optional<BlockPos> target = Stockpiles.nearestHolding(level, v.blockPosition(), k -> BuildJobs.matches(k, first));
 		if (target.isEmpty()) {
 			ws.fetchRetryAt = now + 100;
@@ -385,9 +396,13 @@ public final class BuilderJob {
 		Map<String, Integer> took = new HashMap<>(job.carried());
 		boolean any = false;
 		SimpleContainer inv = v.getInventory();
+		// A plan can use more kinds of block than a villager has slots: with none free, hand the leftovers back to Storage first
+		if (!ws.batch.isEmpty() && !hasFreeSlot(inv)) returnCarried(level, v, took);
+		boolean returned = !took.equals(job.carried());
 		outer:
 		for (FetchBatch.Take take : ws.batch) {
-			Material m = BuildSystem.material(take.material());
+			Material m = BuildSystem.material(job, take.material());
+			if (m == null) continue;
 			int left = take.n();
 			for (StackKey key : new ArrayList<>(rt.reservedKeys(job.id()))) {
 				if (left <= 0) break;
@@ -420,9 +435,43 @@ public final class BuilderJob {
 			save(server, job, job.cursor(), took, v.getUUID());
 			WorkStats.add(JOB, "fetches", 1);
 		} else {
+			if (returned) save(server, job, job.cursor(), took, v.getUUID());
 			ws.fetchRetryAt = now + 40;
 		}
 		ws.needsPlan = true;
+	}
+
+	/** The stand points around the site, worked out again every {@link #RING_TTL} ticks. */
+	private static void ring(ServerLevel level, BuilderState ws, BuildJob job, Blueprint bp, long now) {
+		if (ws.ringAt != Long.MIN_VALUE && now - ws.ringAt < RING_TTL) return;
+		Placement pl = job.placement();
+		ws.standable = SiteValidation.standableFor(level, job);
+		ws.ring = StandPoints.ring(pl.min(bp), pl.max(bp), ws.standable);
+		ws.ringAt = now;
+	}
+
+	/** How far from a cell the builder may stand. Stock builds: {@link Balance#BUILD_REACH}. A village plan can be bigger than that. */
+	private static double reach(ServerLevel level, BuilderState ws, BuildJob job, Blueprint bp, Pos cell, long now) {
+		if (job.plan() == null) return Balance.BUILD_REACH;
+		ring(level, ws, job, bp, now);
+		return StandPoints.reachFor(cell, ws.ring, Balance.BUILD_REACH);
+	}
+
+	private static boolean hasFreeSlot(SimpleContainer inv) {
+		for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).isEmpty()) return true;
+		return false;
+	}
+
+	/** Puts everything the builder carries for the build back into Storage and forgets it in {@code carried}. */
+	static void returnCarried(ServerLevel level, Villager v, Map<String, Integer> carried) {
+		for (Map.Entry<String, Integer> e : new ArrayList<>(carried.entrySet())) {
+			Item item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(e.getKey())).orElse(null);
+			if (item != null) {
+				ItemStack back = v.getInventory().removeItemType(item, e.getValue());
+				BuildJobs.store(level, new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ()), back);
+			}
+			carried.remove(e.getKey());
+		}
 	}
 
 	// ---- walking --------------------------------------------------------------------------------------
@@ -440,17 +489,15 @@ public final class BuilderJob {
 	private static void walk(ServerLevel level, Villager v, BuilderState ws, BuildJob job, Blueprint bp, Step step, long now) {
 		Placement pl = job.placement();
 		Pos min = pl.min(bp), max = pl.max(bp);
-		if (ws.ringAt == Long.MIN_VALUE || now - ws.ringAt >= RING_TTL) {
-			ws.standable = SiteValidation.standableFor(level, job);
-			ws.ring = StandPoints.ring(min, max, ws.standable);
-			ws.ringAt = now;
-		}
+		double reach = reach(level, ws, job, bp, step.pos(), now);
+		ring(level, ws, job, bp, now);
 		ws.failed.values().removeIf(t -> t <= now);
 		Pos vp = new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ());
 		Pos cell = step.pos();
+		if (ws.leaving && leave(v, ws, bp, job, step, vp, now)) return;
 		Pos stand = ws.standTarget;
-		if (stand == null || ws.failed.containsKey(stand) || !ws.ring.contains(stand) || StandPoints.distance(stand, cell) > Balance.BUILD_REACH) {
-			List<Pos> c = new ArrayList<>(StandPoints.within(cell, ws.ring, Balance.BUILD_REACH, vp));
+		if (stand == null || ws.failed.containsKey(stand) || !ws.ring.contains(stand) || StandPoints.distance(stand, cell) > reach) {
+			List<Pos> c = new ArrayList<>(StandPoints.within(cell, ws.ring, reach, vp));
 			c.removeIf(ws.failed::containsKey);
 			if (c.isEmpty()) {
 				ws.unreachableUntil = now + Balance.BUILD_UNREACHABLE_RETRY_TICKS;
@@ -467,7 +514,7 @@ public final class BuilderJob {
 		}
 		Pos goal = stand;
 		Pos out = outward(ws, min, max, stand);
-		if (out != null && StandPoints.distance(out, cell) <= Balance.BUILD_REACH) goal = out;
+		if (out != null && StandPoints.distance(out, cell) <= reach) goal = out;
 		Pos aim = goal;
 		Pos way = StandPoints.waypoint(min, max, ws.ring, vp, stand).orElse(null);
 		if (way != null) {
@@ -478,9 +525,11 @@ public final class BuilderJob {
 		if (!ws.walk.active() || !ws.walk.target().equals(target)) ws.walk.begin(target, ARRIVE, now);
 		WalkTo.State st = ws.walk.tick(v, now);
 		if (st == WalkTo.State.UNREACHABLE) {
-			trace("{} cannot reach {}: {}", v.getId(), target, ws.walk.reason());
+			VillageHeart.LOG.info("Builder {} cannot reach {} ({}): that spot is skipped for {} ticks", v.getUUID(), target.toShortString(),
+					ws.walk.reason(), Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.failed.put(stand, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
 			ws.standTarget = null;
+			ws.leaving = onSite(v, bp, job, step);
 			ws.walk.clear();
 			ws.needsPlan = true;
 		} else if (st == WalkTo.State.ARRIVED) {
@@ -495,13 +544,57 @@ public final class BuilderJob {
 		}
 	}
 
+	/**
+	 * Out of the site by the nearest ring column, for a builder whose walk stalled inside it (up on a low wall, say) or whose body is in the
+	 * cell it has to fill: the next stand point may lie across the site, behind whatever stopped it. False when it is off already, or no
+	 * column is left to try.
+	 */
+	private static boolean leave(Villager v, BuilderState ws, Blueprint bp, BuildJob job, Step step, Pos vp, long now) {
+		Placement pl = job.placement();
+		boolean on = onSite(v, bp, job, step);
+		if (on && (ws.exit == null || ws.failed.containsKey(ws.exit) || !ws.ring.contains(ws.exit))) {
+			ws.exit = StandPoints.nearest(ws.ring, vp, ws.failed.keySet()).orElse(null);
+			ws.walk.clear();
+		}
+		if (!on || ws.exit == null) {
+			ws.leaving = false;
+			ws.exit = null;
+			ws.walk.clear();
+			return false;
+		}
+		Pos out = outward(ws, pl.min(bp), pl.max(bp), ws.exit);
+		BlockPos target = BuildExecutor.at(out != null ? out : ws.exit);
+		if (!ws.walk.active() || !ws.walk.target().equals(target)) ws.walk.begin(target, ARRIVE, now);
+		WalkTo.State st = ws.walk.tick(v, now);
+		// a column that cannot be walked to, or that ends the walk with the builder still on the site, is not a way out
+		if (st == WalkTo.State.UNREACHABLE || st == WalkTo.State.ARRIVED && onSite(v, bp, job, step)) {
+			ws.failed.put(ws.exit, now + Balance.BUILD_UNREACHABLE_RETRY_TICKS);
+			ws.walk.clear();
+		}
+		return true;
+	}
+
+	private static boolean onSite(Villager v, Blueprint bp, BuildJob job, Step step) {
+		return insideBox(v, bp, job) || standsIn(v, step);
+	}
+
+	/** True when the builder's own body is in a cell the step fills. */
+	private static boolean standsIn(Villager v, Step step) {
+		if (step.kind() == BuildPlan.Kind.CLEAR) return false;
+		if (v.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(BuildExecutor.at(step.pos())))) return true;
+		for (BuildPlan.Part part : step.parts()) {
+			if (v.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(BuildExecutor.at(part.pos())))) return true;
+		}
+		return false;
+	}
+
 	// ---- clearing and placing -------------------------------------------------------------------------
 
 	private static void act(ServerLevel level, Villager v, WorkerData data, BuildRuntime rt, BuilderState ws, BuildJob job, Blueprint bp,
 			List<Step> steps, Step step, long now) {
 		MinecraftServer server = level.getServer();
 		boolean outside = !insideBox(v, bp, job);
-		if (!outside || distanceTo(v, step.pos()) > ACT_REACH) {
+		if (!outside || distanceTo(v, step.pos()) > reach(level, ws, job, bp, step.pos(), now) + ARRIVE) {
 			ws.needsPlan = true;
 			return;
 		}
@@ -521,10 +614,15 @@ public final class BuilderJob {
 		Material m = step.kind() == BuildPlan.Kind.CLEAR ? null : step.entry().material();
 		Map<String, Integer> carried = new HashMap<>(job.carried());
 		Item item = null;
+		int cost = m == null ? 0 : step.entry().units();
+		if (m != null && carriedAvailable(v, job, m) < cost) {
+			ws.needsPlan = true;
+			return;
+		}
 		if (cs == CellState.CLEARABLE && m != null) {
 			// a natural block under a PLACE or CHECK step goes and the new block comes in ONE action: in the gap between two actions water
 			// could flow into the cell (a farmland dried to dirt next to the water)
-			item = takeOne(v, carried, m);
+			item = takeUnits(v, carried, m, cost);
 			if (item == null) {
 				ws.needsPlan = true;
 				return;
@@ -542,8 +640,8 @@ public final class BuilderJob {
 				ws.needsPlan = true;
 				return;
 			}
-		} else {
-			item = takeOne(v, carried, m);
+		} else if (m != null) {
+			item = takeUnits(v, carried, m, cost);
 		}
 		if (item == null) {
 			ws.needsPlan = true;
@@ -563,6 +661,14 @@ public final class BuilderJob {
 		BuildJobs.afterPlace(server, level, bp, step);
 		trace("{} placed {} at {} (cursor {})", v.getId(), step.entry().blockId(), step.pos(), next.cursor());
 		ws.needsPlan = true;
+	}
+
+	/** Takes {@code n} items serving {@code m} (a double slab costs two); the first one's item, or null when there is none. */
+	@Nullable
+	private static Item takeUnits(Villager v, Map<String, Integer> carried, Material m, int n) {
+		Item first = takeOne(v, carried, m);
+		for (int i = 1; first != null && i < n; i++) takeOne(v, carried, m);
+		return first;
 	}
 
 	/** Takes one item that serves {@code m} out of the builder's inventory, from the carried amounts; null when there is none. */

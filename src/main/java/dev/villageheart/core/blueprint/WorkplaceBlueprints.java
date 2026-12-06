@@ -171,7 +171,9 @@ public final class WorkplaceBlueprints {
 
 	public static final Blueprint BUILDERS_HUT = village("builders_hut", "Builder's Hut", Tier.VILLAGE, "builders_hut", """
 			J villageheart:builders_table[facing=north] <- villageheart:builders_table "builder's table" cell=solid
-			""" + CHEST, "J_K", false, false, false);
+			R minecraft:crafting_table <- minecraft:crafting_table "crafting table" cell=solid
+			F minecraft:furnace[facing=north,lit=false] <- minecraft:furnace "furnace" cell=solid
+			""" + CHEST, "JRFK", true, false, false);
 
 	public static final Blueprint MINE = village("mine", "Mine", Tier.VILLAGE, "mine", """
 			J minecraft:stonecutter <- minecraft:stonecutter "stonecutter" cell=solid

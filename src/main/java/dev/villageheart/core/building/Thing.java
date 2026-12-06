@@ -22,7 +22,8 @@ public enum Thing {
 	ANVIL,
 	RAIL,
 	NATURAL("grass, leaf or log block", "grass, leaf or log blocks"),
-	DUMMY("armor stand or target", "armor stands or targets");
+	DUMMY("armor stand or target", "armor stands or targets"),
+	FURNACE;
 
 	private final String one;
 	private final String many;

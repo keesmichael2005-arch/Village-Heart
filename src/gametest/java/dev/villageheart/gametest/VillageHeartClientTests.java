@@ -19,6 +19,14 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			BuildClientTests.builderFlow(context);
 			return;
 		}
+		if ("getBook".equals(System.getProperty("villageheart.l4.only"))) {
+			BuildClientTests.builderFlow(context); // the flow opens the table, gets a book through the button, then builds with it
+			return;
+		}
+		if ("pendingHolograms".equals(System.getProperty("villageheart.l4.only"))) {
+			PendingHologramClientTests.pendingHolograms(context);
+			return;
+		}
 		if ("mp".equals(System.getProperty("villageheart.l4.only"))) {
 			MultiplayerClientTests.ownerAndResident(context);
 			return;
@@ -85,6 +93,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			GuideClientTests.tasksAndRecipe(context);
 			return;
 		}
+		if ("heart_remote".equals(System.getProperty("villageheart.l4.only"))) {
+			HeartRemoteClientTests.heartFromAfar(context);
+			return;
+		}
 		if ("art".equals(System.getProperty("villageheart.l4.only"))) {
 			placedHeart(context);
 			MarkerClientTests.markerWall(context);
@@ -110,9 +122,11 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		CookClientTests.cookAtSmoker(context);
 		CookClientTests.villagersTabNeedsFuel(context);
 		HeartScreenClientTests.heartTabs(context);
+		HeartRemoteClientTests.heartFromAfar(context);
 		GuideClientTests.tasksAndRecipe(context);
 		TreasuryClientTests.overviewStrike(context);
 		BuildClientTests.builderFlow(context);
+		PendingHologramClientTests.pendingHolograms(context);
 		BlueprintBookClientTests.book(context);
 		DefenceClientTests.walledSection(context);
 		LumberClientTests.villagersNeedsAxe(context);

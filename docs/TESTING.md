@@ -517,3 +517,6 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
 
 ## Guide
 `GuideBookTest` checks the step order (Farmhouse before the field, a marker before its building), that an item in the inventory checks a craft step, and that a recipe grid is the shaped recipe. Layer 4 `GuideClientTests.tasksAndRecipe` (`guide_tasks.png`, `guide_detail.png`; `-Dvillageheart.l4.only=guide`) shows the next three tasks on the left and the Blank Marker recipe after a click, then checks the step off when the item is given.
+
+## Heart key (heart-key)
+Layer 2 `HeartScreenGameTests.openHeartFromAfar` sends the J payload from a Steward 200 blocks away and one in the Nether: each gets the menu of the Heart's own position, it stays open, and a deposit (and a withdraw from the Nether) works. `openHeartWithNoVillage` checks the action-bar line. `menuStaysOpenWhenFarClosesWhenHeartGone` and `HeartActionGameTests.actionFromOutOfReachAccepted` replace the old close-on-distance and reject-on-distance tests. Layer 4 `HeartRemoteClientTests.heartFromAfar` (`heart_opened_from_afar.png`; `-Dvillageheart.l4.only=heart_remote`) presses a real J 200 blocks from the Heart and photographs the Overview.

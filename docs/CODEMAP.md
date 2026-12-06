@@ -32,6 +32,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Markers and room validation (flood fill) | `room/`, `building/` | `room/`, `building/` | Room, Building, Marker |
 | Stockpile (Storage chests) | `stock/` | `stock/` | Stockpile, StockpileFacade |
 | Hiring, worker status, the work day | `worker/`, `job/` | `worker/`, `worker/job/` | Worker |
+| Village paths and destinations | `path/` | `worker/path/`, `worker/job/WalkTo`, `mixin/WalkNodeEvaluatorMixin` | — |
 | Levels and XP | `job/`, `tier/` | `worker/` | Level |
 | Food, dinner, needs (fed, housed, paid) | `food/`, `needs/` | `food/`, `needs/` | Needs, NeedsHousing, NeedsWork |
 | Wages, treasury, strikes | `economy/` (`StrikeRules`) | `economy/`, `needs/PaidSource.java` | Wage |
@@ -43,7 +44,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Hunter (Hunting Lodge and Ground) | `hunt/` | `worker/hunt/` | Hunter |
 | Self-made wood and stone tools, tool wear | `gear/` | `worker/gear/` | SelfCraft* |
 | Merchant (Market) | `market/` (`PriceTable`) | `market/` | Market |
-| Builder and blueprints, the Blueprint Book, walls, gates | `blueprint/` (`BlueprintCatalog`), `defence/` | `build/` (`BlueprintBookItem`), `build/net/`, `worker/build/`, `defence/` | Build, Defence, Gate |
+| Builder and blueprints, the Blueprint Book, walls, gates | `blueprint/` (`BlueprintCatalog`, `CraftChain`, `PendingBuilds`), `defence/` | `build/` (`BlueprintBookItem`, `CraftBook`, `CraftOrders`, `LegacyBlueprints`, `PendingBuildsSync`), `build/net/`, `worker/build/` (`BuildCrafting`), `defence/` | Build, Defence, Gate |
 | Guards (shifts, alarm, rations, training) | `guard/` | `worker/guard/` | Guard |
 | Blacksmith, guard gear, iron golems | `smith/`, `gear/` | `worker/smith/`, `golem/` | Smith |
 | Raids: warnings, shelter, stuck raiders | `raid/` | `raid/`, `worker/shelter/` | Raid, RandomRaid, RaidLayout, ThreatShelter, ThreatWarning, ThreatStartMessage, StuckRaider |

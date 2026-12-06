@@ -3,8 +3,8 @@ package dev.villageheart.build;
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.blueprint.Blueprint;
-import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BookTexts;
+import dev.villageheart.core.blueprint.Blueprints;
 import dev.villageheart.core.blueprint.BuildTexts;
 import dev.villageheart.core.heart.Permission;
 import dev.villageheart.core.heart.Permissions;
@@ -31,7 +31,7 @@ public final class BlueprintBookActions {
 			player.displayClientMessage(Component.translatable("build.villageheart.msg.no_village"), true);
 			return;
 		}
-		Optional<Blueprint> found = Blueprints.byId(blueprintId);
+		Optional<Blueprint> found = Blueprints.placeable(blueprintId, village.get().playerPlans());
 		if (found.isEmpty()) {
 			say(player, BookTexts.key("unknown"), BookTexts.english("unknown"));
 			return;
@@ -46,8 +46,7 @@ public final class BlueprintBookActions {
 			player.displayClientMessage(Component.translatable(BookTexts.key("locked"), bp.tier().displayName()), true);
 			return;
 		}
-		stack.set(ModComponents.BLUEPRINT, bp.id());
-		stack.remove(ModComponents.BLUEPRINT_SITE);
+		BlueprintItem.arm(stack, bp);
 		var line = BuildTexts.blueprintName(bp);
 		player.displayClientMessage(Component.translatable(BookTexts.key("armed"),
 				Component.translatableWithFallback(line.key(), line.fallback())), true);

@@ -31,7 +31,8 @@ class BuildingRequirementsTest {
 		EXPECTED.put(BuildingType.LUMBER_CAMP, new Row(9, needs("villageheart:chopping_block", Thing.CHOPPING_BLOCK, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.KITCHEN, new Row(9, needs("minecraft:smoker", Thing.SMOKER, "#chest", Thing.CHEST,
 				"minecraft:crafting_table", Thing.CRAFTING_TABLE), 1));
-		EXPECTED.put(BuildingType.BUILDERS_HUT, new Row(9, needs("villageheart:builders_table", Thing.BUILDERS_TABLE, "#chest", Thing.CHEST), 1));
+		EXPECTED.put(BuildingType.BUILDERS_HUT, new Row(9, needs("villageheart:builders_table", Thing.BUILDERS_TABLE, "#chest", Thing.CHEST,
+				"minecraft:crafting_table", Thing.CRAFTING_TABLE, "minecraft:furnace", Thing.FURNACE), 1));
 		EXPECTED.put(BuildingType.MINE, new Row(9, needs("minecraft:stonecutter", Thing.STONECUTTER, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.HUNTING_LODGE, new Row(9, needs("minecraft:fletching_table", Thing.FLETCHING_TABLE, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.BARRACKS, new Row(16, needs("minecraft:grindstone", Thing.GRINDSTONE, "#bed", Thing.BED, "#chest", Thing.CHEST), 1));
@@ -121,6 +122,20 @@ class BuildingRequirementsTest {
 		Verdict v = BuildingRules.checkRoom(BuildingType.SMITHY,
 				facts(12, Map.of("minecraft:blast_furnace", 1, "#anvil", 1, "#chest", 1)), TOWN);
 		assertEquals(BuildingStatus.VALID, v.status());
+	}
+
+	@Test void buildersHutNeedsACraftingTableAndAFurnaceToo() {
+		Map<String, Integer> table = Map.of("villageheart:builders_table", 1, "#chest", 1);
+		Verdict none = BuildingRules.checkRoom(BuildingType.BUILDERS_HUT, facts(9, table), TOWN);
+		assertEquals(BuildingStatus.INVALID, none.status());
+		assertEquals(List.of("Needs 1 more crafting table", "Needs 1 more furnace"), none.reasons().stream().map(Reason::message).toList());
+		Verdict noFurnace = BuildingRules.checkRoom(BuildingType.BUILDERS_HUT,
+				facts(9, Map.of("villageheart:builders_table", 1, "#chest", 1, "minecraft:crafting_table", 1)), TOWN);
+		assertEquals(List.of("Needs 1 more furnace"), noFurnace.reasons().stream().map(Reason::message).toList());
+		Verdict ok = BuildingRules.checkRoom(BuildingType.BUILDERS_HUT,
+				facts(9, Map.of("villageheart:builders_table", 1, "#chest", 1, "minecraft:crafting_table", 1, "minecraft:furnace", 1)), TOWN);
+		assertEquals(BuildingStatus.VALID, ok.status());
+		assertEquals(1, ok.slots());
 	}
 
 	@Test void jobKeysFollowTheJobBlockIds() {

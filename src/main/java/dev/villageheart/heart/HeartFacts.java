@@ -256,7 +256,7 @@ public final class HeartFacts {
 	private static List<dev.villageheart.core.heart.BuildRow> builds(MinecraftServer server) {
 		List<dev.villageheart.core.heart.BuildRow> out = new ArrayList<>();
 		for (dev.villageheart.build.BuildSystem.BuildView b : dev.villageheart.build.BuildSystem.views(server)) {
-			out.add(new dev.villageheart.core.heart.BuildRow(b.blueprint().id(), b.job().ground().x(), b.job().ground().y(), b.job().ground().z(),
+			out.add(new dev.villageheart.core.heart.BuildRow(b.job().shownId(), b.job().ground().x(), b.job().ground().y(), b.job().ground().z(),
 					b.status(), b.placed(), b.total(), b.line(), b.missing(), b.builderName()));
 		}
 		return out;

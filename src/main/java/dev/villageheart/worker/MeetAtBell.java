@@ -41,13 +41,15 @@ public final class MeetAtBell extends Behavior<Villager> {
 		try (var t = VillageTicker.section()) {
 			bell(level, villager).ifPresent(b -> {
 				BlockPos spot = WorkstationStand.spot(level, b, villager.position());
-				walk.begin(spot, spot.equals(b) ? 1.5 : dev.villageheart.worker.job.WorkstationStand.REACH, gameTime);
+				walk.begin(spot, spot.equals(b) ? 1.5 : dev.villageheart.worker.job.WorkstationStand.REACH, gameTime).keepTrying();
 			});
 		}
 	}
 
 	@Override
 	protected boolean canStillUse(ServerLevel level, Villager villager, long gameTime) {
+		// the meeting only: a bell that cannot be reached must not hold the walk home, or the next day's work
+		if (!villager.getBrain().isActive(net.minecraft.world.entity.schedule.Activity.MEET)) return false;
 		if (Workers.tripRunning(villager) || villager.isSleeping()) return false;
 		Optional<BlockPos> bell = bell(level, villager);
 		return bell.isPresent() && !WorkstationStand.at(villager, bell.get());
@@ -63,8 +65,9 @@ public final class MeetAtBell extends Behavior<Villager> {
 			Optional<BlockPos> bell = bell(level, villager);
 			if (bell.isEmpty()) return;
 			BlockPos spot = WorkstationStand.spot(level, bell.get(), villager.position());
-			if (!walk.active() || !walk.target().equals(spot)) walk.begin(spot, spot.equals(bell.get()) ? 1.5 : dev.villageheart.worker.job.WorkstationStand.REACH, gameTime);
+			if (!walk.active() || !walk.target().equals(spot)) walk.begin(spot, spot.equals(bell.get()) ? 1.5 : dev.villageheart.worker.job.WorkstationStand.REACH, gameTime).keepTrying();
 			walk.tick(villager, gameTime);
+			walk.showStall(villager);
 		}
 	}
 

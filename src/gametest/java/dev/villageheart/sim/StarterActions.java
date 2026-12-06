@@ -306,6 +306,7 @@ public final class StarterActions {
 				case "composter" -> Blocks.COMPOSTER.defaultBlockState();
 				case "smoker" -> Blocks.SMOKER.defaultBlockState();
 				case "crafting_table" -> Blocks.CRAFTING_TABLE.defaultBlockState();
+				case "furnace" -> Blocks.FURNACE.defaultBlockState();
 				case "grindstone" -> Blocks.GRINDSTONE.defaultBlockState();
 				case "target" -> Blocks.TARGET.defaultBlockState();
 				case "blast_furnace" -> Blocks.BLAST_FURNACE.defaultBlockState();

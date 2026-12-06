@@ -116,6 +116,23 @@ class BuilderPlannerTest {
 	}
 
 	@Test
+	void aMaterialThatCanBeMadeIsCraftedInsteadOfWaitedFor() {
+		// not in hand, not in Storage, but the builder has what it needs to make it: it crafts (a full inventory is handed in first)
+		Facts short_ = new Facts(true, false, Kind.PLACE, CellState.FREE, false, false, false, false, true, false, true);
+		assertEquals(Type.CRAFT, next(short_).type());
+		assertEquals(Type.YIELD, next(new Facts(true, false, Kind.PLACE, CellState.FREE, false, false, true, false, true, false, true)).type());
+		// the same shortfall that cannot be made keeps the old message
+		assertEquals(new Action(Type.WAIT, WaitReason.NEEDS_MATERIALS),
+				next(new Facts(true, false, Kind.PLACE, CellState.FREE, false, false, false, false, true, false, false)));
+		// Storage first: a material that is reserved is fetched, never crafted
+		assertEquals(Type.FETCH, next(new Facts(true, false, Kind.PLACE, CellState.FREE, false, true, false, false, true, false, true)).type());
+		// and with the material in hand nothing is crafted
+		assertEquals(Type.PLACE, next(new Facts(true, false, Kind.PLACE, CellState.FREE, true, false, false, false, true, false, true)).type());
+		// a CLEAR step needs no material, so there is nothing to craft
+		assertEquals(Type.CLEAR, next(new Facts(true, false, Kind.CLEAR, CellState.CLEARABLE, false, false, false, false, true, false, true)).type());
+	}
+
+	@Test
 	void paceIsOneBlockPerBuildTicksAtLevelOne() { // M26: 70 ticks (3.5 s) a block, was 20 (one a second)
 		double speed = WorkSpeed.untooled(1, Needs.DEFAULT);
 		assertEquals(1.0, speed);

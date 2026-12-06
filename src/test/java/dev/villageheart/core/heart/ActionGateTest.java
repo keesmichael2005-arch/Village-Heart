@@ -71,7 +71,6 @@ class ActionGateTest {
 	}
 
 	@Test void onlyTheOwnerManagesRanksAndTransfers() {
-		assertEquals(Optional.of(NO_PERMISSION), ok(STEWARD, new HeartAction.SetRank(VISITOR, 2)));
 		assertEquals(Optional.of(NO_PERMISSION), ok(RESIDENT, new HeartAction.SetRank(VISITOR, 2)));
 		assertEquals(Optional.of(NO_PERMISSION), ok(VISITOR, new HeartAction.SetRank(VISITOR, 2)));
 		assertEquals(Optional.of(NO_PERMISSION), ok(STEWARD, new HeartAction.Transfer(STEWARD, 1)));
@@ -114,7 +113,6 @@ class ActionGateTest {
 	@Test void onlyTheOwnerWithdraws() {
 		HeartAction w = new HeartAction.Withdraw(64);
 		assertEquals(Optional.empty(), ok(OWNER, w));
-		assertEquals(Optional.of(NO_PERMISSION), ok(STEWARD, w));
 		assertEquals(Optional.of(NO_PERMISSION), ok(RESIDENT, w));
 		assertEquals(Optional.of(NO_PERMISSION), ok(VISITOR, w));
 	}

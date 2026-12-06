@@ -15,9 +15,10 @@ import org.jetbrains.annotations.Nullable;
  * {@code partOf} marks the second half of a two-block unit: no material, placed with the primary one step in that direction.
  * {@code cell} and {@code contents} say how the room scanner sees the block, so core can prove a blueprint is a valid room; a GameTest pins
  * them against the real block states. {@code converts}: the material is not the block's own item (farmland from dirt, water from a bucket).
+ * {@code units}: how many of the material one cell costs (a double slab is two slabs; four candles are four candles).
  */
 public record PaletteEntry(char symbol, Kind kind, String state, @Nullable Material material, Pass pass, @Nullable Dir partOf,
-		CellKind cell, List<String> contents, boolean converts) {
+		CellKind cell, List<String> contents, boolean converts, int units) {
 	public enum Kind { ANY, AIR, BLOCK }
 
 	public enum Pass { MAIN, ATTACHED, LAST }
@@ -28,6 +29,13 @@ public record PaletteEntry(char symbol, Kind kind, String state, @Nullable Mater
 		Objects.requireNonNull(pass, "pass");
 		Objects.requireNonNull(cell, "cell");
 		contents = List.copyOf(contents);
+		if (units < 1) throw new IllegalArgumentException("units must be >= 1: " + units);
+	}
+
+	/** An entry that costs one of its material. */
+	public PaletteEntry(char symbol, Kind kind, String state, @Nullable Material material, Pass pass, @Nullable Dir partOf, CellKind cell,
+			List<String> contents, boolean converts) {
+		this(symbol, kind, state, material, pass, partOf, cell, contents, converts, 1);
 	}
 
 	public static PaletteEntry any(char symbol) {

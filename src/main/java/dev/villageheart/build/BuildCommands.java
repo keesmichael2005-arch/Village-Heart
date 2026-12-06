@@ -31,24 +31,43 @@ import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * {@code /villageheart build start <blueprint> <x y z> <rotation>}, {@code advance <id> <n|all>}, {@code cancel <id>} and {@code list}
  * (operators, level 2). {@code start} runs the same site rules as the Blueprint item, as the Owner. {@code advance} is the instant builder of
  * tests and simulations: it runs up to n steps of the plan through the same placement code a builder villager uses.
+ * {@code /leavesandbox} (everyone) is the way out of the blueprint sandbox without the table.
  */
 public final class BuildCommands {
 	private BuildCommands() {}
 
 	public static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(build()));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+			dispatcher.register(build());
+			dispatcher.register(leaveSandbox());
+		});
+	}
+
+	/** {@code /leavesandbox}, for everyone: back where you were with your own things, even if the table is out of reach. */
+	static LiteralArgumentBuilder<CommandSourceStack> leaveSandbox() {
+		return Commands.literal("leavesandbox").executes(ctx -> {
+			ServerPlayer player = ctx.getSource().getPlayerOrException();
+			if (!Sandbox.isSandbox(player.level())) {
+				ctx.getSource().sendFailure(Component.translatable("message.villageheart.sandbox.not_in"));
+				return 0;
+			}
+			Sandbox.leave(player);
+			return 1;
+		});
 	}
 
 	static LiteralArgumentBuilder<CommandSourceStack> build() {
 		return Commands.literal("villageheart").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("build")
 						.then(Commands.literal("start").then(Commands.argument("blueprint", StringArgumentType.word())
-								.suggests((ctx, b) -> SharedSuggestionProvider.suggest(Blueprints.all().stream().map(Blueprint::id), b))
+								.suggests((ctx, b) -> SharedSuggestionProvider.suggest(VillageClaims.current(ctx.getSource().getServer())
+										.map(v -> v.playerPlans().stream().map(p -> p.id()).toList()).orElse(java.util.List.of()), b))
 								.then(Commands.argument("pos", BlockPosArgument.blockPos())
 										.executes(ctx -> start(ctx, Rotation4.NONE))
 										.then(Commands.argument("rotation", StringArgumentType.word())
@@ -56,8 +75,6 @@ public final class BuildCommands {
 														Arrays.stream(Rotation4.values()).map(r -> r.name().toLowerCase(Locale.ROOT)), b))
 												.executes(ctx -> start(ctx, rotation(StringArgumentType.getString(ctx, "rotation"))))))))
 						.then(Commands.literal("line").then(Commands.argument("blueprint", StringArgumentType.word())
-								.suggests((ctx, b) -> SharedSuggestionProvider.suggest(
-										Blueprints.all().stream().filter(bp -> bp.mode() == PlacementMode.LINE).map(Blueprint::id), b))
 								.then(Commands.argument("from", BlockPosArgument.blockPos())
 										.then(Commands.argument("to", BlockPosArgument.blockPos()).executes(BuildCommands::line)))))
 						.then(Commands.literal("advance").then(Commands.argument("id", UuidArgument.uuid())
@@ -74,14 +91,14 @@ public final class BuildCommands {
 
 	private static int start(CommandContext<CommandSourceStack> ctx, Rotation4 rotation) {
 		CommandSourceStack source = ctx.getSource();
-		Optional<Blueprint> bp = Blueprints.byId(StringArgumentType.getString(ctx, "blueprint"));
-		if (bp.isEmpty()) {
-			source.sendFailure(Component.literal("Unknown blueprint"));
-			return 0;
-		}
 		Optional<VillageState> village = VillageClaims.current(source.getServer());
 		if (village.isEmpty()) {
 			source.sendFailure(Component.literal("No village"));
+			return 0;
+		}
+		Optional<Blueprint> bp = Blueprints.placeable(StringArgumentType.getString(ctx, "blueprint"), village.get().playerPlans());
+		if (bp.isEmpty()) {
+			source.sendFailure(Component.literal("Unknown blueprint"));
 			return 0;
 		}
 		if (bp.get().mode() == PlacementMode.LINE) {
@@ -104,7 +121,8 @@ public final class BuildCommands {
 	/** {@code build line <blueprint> <from> <to>}: the two clicks of a wall or gate, as the Owner. */
 	private static int line(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		Optional<Blueprint> unit = Blueprints.byId(StringArgumentType.getString(ctx, "blueprint"));
+		// lines are stock walls and gates, which only the tests can place
+		Optional<Blueprint> unit = Blueprints.fixturesPlaceable ? Blueprints.byId(StringArgumentType.getString(ctx, "blueprint")) : Optional.empty();
 		if (unit.isEmpty() || unit.get().mode() != PlacementMode.LINE) {
 			source.sendFailure(Component.literal("Not a line blueprint"));
 			return 0;

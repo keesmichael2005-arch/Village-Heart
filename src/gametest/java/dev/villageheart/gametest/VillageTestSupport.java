@@ -77,6 +77,8 @@ public final class VillageTestSupport {
 		dev.villageheart.food.FoodStats.reset();
 		dev.villageheart.needs.Housing.reset();
 		dev.villageheart.worker.LevelUpFeedback.resetForTests();
+		dev.villageheart.worker.StuckWalkFeedback.resetForTests();
+		dev.villageheart.worker.path.VillagePaths.resetForTests();
 		dev.villageheart.worker.job.WalkTo.setNudgeListenerForTest(null);
 		dev.villageheart.worker.WorkXp.clear();
 		dev.villageheart.worker.job.AwayTrips.clearForTests();
@@ -133,6 +135,11 @@ public final class VillageTestSupport {
 			}
 		}
 	}
+
+	/** Hands a player joined elsewhere to {@code reset}, so a test that fails part way does not leave them online for the next one. */
+	static void track(ServerPlayer p) { PLAYERS.add(p); }
+
+	static void untrack(ServerPlayer p) { PLAYERS.remove(p); }
 
 	private static void removePlayers(MinecraftServer server) {
 		for (ServerPlayer p : PLAYERS) server.getPlayerList().remove(p);
