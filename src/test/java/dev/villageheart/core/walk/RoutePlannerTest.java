@@ -69,6 +69,25 @@ class RoutePlannerTest {
 		assertEquals(94, r.get(0).y(), "starts on the hill top");
 	}
 
+	/**
+	 * A one-wide bridge across a lake (the GameTest lake scene). A diagonal step onto, along or off the bridge would cut across the corner of
+	 * a water column, and a walker following it clips the water and falls in: every diagonal step on a dry route has dry columns on both
+	 * sides.
+	 */
+	@Test
+	void aDiagonalStepNeverCutsPastWater() {
+		FakeGrid g = new FakeGrid(0, 0, 32, 32, Y).fill(12, 8, 19, 28, Ground.WATER).height(12, 8, 19, 28, Y - 1)
+				.fill(12, 14, 19, 14, Ground.BRIDGE).height(12, 14, 19, 14, Y + 1);
+		List<RoutePlanner.Step> r = route(g, 4, 18, 27, 18, WalkCosts.hired());
+		assertEquals(0, count(g, r, Ground.WATER), "over the bridge: " + r);
+		for (int i = 1; i < r.size(); i++) {
+			RoutePlanner.Step a = r.get(i - 1), b = r.get(i);
+			if (a.x() == b.x() || a.z() == b.z()) continue;
+			assertTrue(g.kind(b.x(), a.z()) != Ground.WATER && g.kind(a.x(), b.z()) != Ground.WATER, "diagonal past water: " + a + " -> " + b);
+		}
+		assertWalkable(r);
+	}
+
 	/** The same river with no bridge anywhere: there is no dry way, so the route swims straight across (water only when nothing dry exists). */
 	@Test
 	void waterOnlyWhenNothingDryExists() {

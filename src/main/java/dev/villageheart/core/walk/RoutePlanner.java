@@ -185,6 +185,9 @@ public final class RoutePlanner {
 					// no corner cutting: both sides of a diagonal step must be open at a reachable height
 					if (stepTo(grid, x + DX[dir], z, cy, fromUnknown, blocked) == Integer.MIN_VALUE) continue;
 					if (stepTo(grid, x, z + DZ[dir], cy, fromUnknown, blocked) == Integer.MIN_VALUE) continue;
+					// a dry diagonal step never cuts past water: the walker's body clips the corner and falls in (a one-wide bridge)
+					if (grid.kind(nx, nz) != Ground.WATER
+							&& (grid.kind(x + DX[dir], z) == Ground.WATER || grid.kind(x, z + DZ[dir]) == Ground.WATER)) continue;
 				}
 				int climb = fromUnknown ? 0 : Math.max(0, ny - cy);
 				int price = costs.price(grid.kind(nx, nz)) * (dir >= 4 ? 14 : 10) + climb * costs.climb() * 10;
