@@ -1575,14 +1575,14 @@ public class WorkerGameTests {
 
 	/**
 	 * A hired walk crosses a lake by the bridge, not by swimming. The lake is 8 wide and 21 long (z 8 to 28), a plank bridge crosses it at
-	 * z 14, four blocks off the straight line from the west bank to the east bank. The bridge is a road within reach of both ends, so the
-	 * walk goes to it, follows it and leaves it; the villager never has a foot in the water and arrives. A plain villager is walked as a
-	 * hired one by the test seam, since a hired villager's own brain would walk by itself.
+	 * z 14, four blocks off the straight line from the west bank to the east bank. The walk map reads the planks over the water as a
+	 * bridge (road), the route planner takes it, and the villager never has a foot in the water and arrives. A plain villager is walked as
+	 * a hired one by the test seam, since a hired villager's own brain would walk by itself.
 	 */
 	@GameTest(environment = "villageheart-gametest:workers_route_lake", structure = YARD, skyAccess = true, maxTicks = 1800)
 	public void hiredWalkCrossesTheBridgeNotTheLake(GameTestHelper h) {
 		begin(h);
-		dev.villageheart.worker.path.VillageRoutes.clearForTests();
+		dev.villageheart.worker.walk.WalkMaps.resetForTests();
 		dev.villageheart.worker.job.WalkTo.setRouteAllForTest(true);
 		dev.villageheart.worker.job.WalkTo walk = new dev.villageheart.worker.job.WalkTo();
 		BlockPos target = h.absolutePos(new BlockPos(27, 1, 18));
@@ -1594,13 +1594,7 @@ public class WorkerGameTests {
 				h.setBlock(new BlockPos(x, 0, z), Blocks.GRASS_BLOCK);
 			}
 			for (int x = 12; x <= 19; x++) for (int z = 8; z <= 28; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.WATER);
-			java.util.Set<Long> roads = new java.util.HashSet<>();
-			for (int x = 12; x <= 19; x++) {
-				h.setBlock(new BlockPos(x, 1, 14), Blocks.OAK_PLANKS);
-				BlockPos bridge = h.absolutePos(new BlockPos(x, 1, 14));
-				roads.add(dev.villageheart.core.path.PathRibbon.pack(bridge.getX(), bridge.getZ()));
-			}
-			dev.villageheart.worker.path.VillagePaths.setCellsForTest(roads);
+			for (int x = 12; x <= 19; x++) h.setBlock(new BlockPos(x, 1, 14), Blocks.OAK_PLANKS);
 			v[0] = spawnVillager(h, new BlockPos(4, 1, 18));
 			v[0].setNoAi(false);
 			walk.begin(target, 1.5, h.getLevel().getGameTime());
@@ -1615,7 +1609,7 @@ public class WorkerGameTests {
 			h.assertTrue(wet[0] == 0, "ticks in the water on the way: " + wet[0]);
 			h.assertTrue(dev.villageheart.worker.job.WalkTo.distance(v[0], target) <= 1.5, "arrived");
 			dev.villageheart.worker.job.WalkTo.setRouteAllForTest(false);
-			dev.villageheart.worker.path.VillageRoutes.clearForTests();
+			dev.villageheart.worker.walk.WalkMaps.resetForTests();
 			v[0].discard();
 			VillageTestSupport.done(h);
 			end(h);

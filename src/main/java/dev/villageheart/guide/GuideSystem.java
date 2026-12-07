@@ -156,7 +156,7 @@ public final class GuideSystem implements VillageSystem {
 				!village.builds().isEmpty() || !defences.isEmpty() || buildGone || cursorDone,
 				!defences.isEmpty() || buildGone || cursorDone, golem, defences, village.tier(), shortfall,
 				progress.has(GuideTask.BLUEPRINT_BOOK.id()) || carrying.contains("villageheart:blueprint_book"),
-				placed, carrying, progress.has(GuideTask.LAY_PATH.id()) || dev.villageheart.worker.path.VillagePaths.buildingsShareAPath(village));
+				placed, carrying, progress.has(GuideTask.LAY_PATH.id()) || dev.villageheart.worker.walk.WalkMapSystem.buildingsShareAPath(server, village));
 	}
 
 	private static void collectItems(MinecraftServer server, Set<String> into) {

@@ -21,6 +21,7 @@
 		"MobCreeperTargetMixin",
 		"WalkNodeEvaluatorMixin",
 		"MobMaxFallMixin",
+		"ServerLevelWalkMapMixin",
 		"VillagerMakeLoveMixin",
 		"VillagerBreedingGateMixin",
 		"VillagerFoodAccess",

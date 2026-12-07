@@ -1,8 +1,18 @@
 package dev.villageheart.worker.job;
 
 import dev.villageheart.core.Balance;
+import dev.villageheart.core.walk.BlockedSpots;
+import dev.villageheart.core.walk.RoutePlanner;
+import dev.villageheart.core.walk.Trail;
+import dev.villageheart.core.walk.WalkClock;
+import dev.villageheart.core.walk.WalkCosts;
+import dev.villageheart.core.walk.WalkGrid;
+import dev.villageheart.core.walk.WalkMap;
 import dev.villageheart.core.worker.WorkerStatus;
+import dev.villageheart.worker.walk.WalkMaps;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -13,56 +23,72 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Walking to a spot that may be far and behind walls. The vanilla route (a WALK_TARGET and {@code MoveToTargetSink}) plans at most about
- * 16 blocks (FOLLOW_RANGE) and gives up on the first dead end: a worker inside a room whose tree stands on the far side of a wall walks to
- * the nearest wall and stops. So this plans its own path with a longer range and more search nodes ({@link #RANGE}, {@link #NODES}) and
- * hands it to the navigation, and publishes the path in the PATH memory so {@code InteractWithDoor} still opens the doors on the way.
- * There is no total walk time cap. A walk whose villager has not moved a block in {@link Balance#WALK_STALL_TICKS} is stalled and said so in
- * chat. A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk with
- * no other place to go ({@link #keepTrying}: home, Storage, the bell, the tool chest) keeps walking.
- * Not saved. WALK_TARGET is never set, so it does not collide with {@code DepositTrip}.
+ * Walking to a spot that may be far and behind walls. A hired walk plans one route across the whole village over the live walk map
+ * ({@link WalkMaps}, {@link RoutePlanner}): it stays on roads and bridges whenever a road connects, keeps out of water and caves, and is
+ * walked in hops of about {@link Balance#WALK_HOP_BLOCKS} blocks, each a short path of Minecraft's own walker with the hired rules (water
+ * dear, no 2-block drops, fence gates opened like doors). The path is published in the PATH memory so {@code InteractWithDoor} still opens
+ * the doors on the way. A short walk ({@link Balance#WALK_DIRECT_BLOCKS}) and the last few blocks into a building or down into the mine
+ * are Minecraft's own walker.
+ *
+ * <p>A hop that cannot be walked (a wall the map could not see) marks that stretch blocked for {@link Balance#WALK_BLOCKED_TICKS} and the
+ * route is planned again from where the walker stands. With no route forward, or below the surface, the walker backs up along the trail it
+ * came by (its last {@link Balance#WALK_TRAIL_BLOCKS} blocks) to the last spot on the map and plans again.
+ *
+ * <p>There is no total walk time cap. A walk whose villager has not moved a block in {@link Balance#WALK_STALL_TICKS} is stalled and said so
+ * in chat. A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk
+ * with no other place to go ({@link #keepTrying}: home, Storage, the bell, the tool chest) keeps walking. Not saved. WALK_TARGET is never
+ * set, so it does not collide with {@code DepositTrip}.
  */
 public final class WalkTo {
 	public enum State { WALKING, ARRIVED, UNREACHABLE }
 
-	private static final boolean TRACE = Boolean.getBoolean("villageheart.lumber.trace");
+	/** How the walk is going: not decided yet, Minecraft's own walker to the target, along a planned route, or back along the trail. */
+	private enum Mode { NONE, DIRECT, ROUTE, BACK }
+
 	private static final int RANGE = Balance.WALK_RANGE;
 	private static final float NODES = 4.0F;
 	private static final float SPEED = 0.5F;
 	private static final int REPATH_TICKS = 10;
-	/** A leg of a planned route is done when the villager is this close (flat) to its waypoint. */
-	private static final double LEG_REACH = 3.0;
+	/** A hop is done when the villager is this close (flat) to its point. */
+	private static final double HOP_REACH = 3.0;
 	/** Vanilla's path cost of a water cell. */
 	private static final float VANILLA_WATER_MALUS = 8.0F;
 	/** Two villagers squeezing through one door push each other off the doorway and both stop: after this long without a step, one waits. */
 	private static final int JAM_TICKS = 30;
+	/** The trail each villager came by (kept across walks; lost when the entity unloads). */
+	private static final Map<Villager, Trail> TRAILS = new WeakHashMap<>();
 
 	private BlockPos target;
 	private double reach;
 	private double closest;
 	private long start;
-	private long anchorAt;
-	private Vec3 anchor;
+	/** The stall clock: when the walker last moved a block. */
+	private final WalkClock clock = new WalkClock();
 	private long nextPathAt;
 	/** Where the pathfinder could get no nearer: while the villager stays there it counts as arrived. */
 	private Vec3 settled;
 	/** The path this class handed to the navigation: when the navigation holds another one, vanilla replaced it. */
 	private Path mine;
-	/** The last long path planned here (kept when the navigation drops it: the jam rule reads where the walker was heading). */
+	/** The last path planned here (kept when the navigation drops it: the jam rule reads where the walker was heading). */
 	private Path lastPath;
 	/** Jam breaker: where the villager was {@link #JAM_TICKS} ago. */
 	private Vec3 jamAnchor;
 	private long jamAt;
-	/** False for a guard on patrol / alarm: fastest route, vanilla's own, no planned route. */
+	/** False for a guard on patrol / alarm: the shortest dry way (ground costs the same as road), water still dear. */
 	private boolean preferPath = true;
-	/**
-	 * The legs of a planned long walk: the waypoints before the final leg to the target, in order (null when this walk has none). Each
-	 * leg is a short vanilla path, so vanilla's search range never decides where a long walk goes.
-	 */
-	private List<BlockPos> legs;
-	private int legIdx;
-	/** The route was planned for this walk (or could not be): it is not planned again until the walk begins or retargets. */
-	private boolean routeTried;
+	private Mode mode = Mode.NONE;
+	/** The planned route (ROUTE mode) and the indices of its hop points; {@link #hopIdx} is the hop being walked. */
+	private List<RoutePlanner.Step> route;
+	private int[] hops;
+	private int hopIdx;
+	/** When the current hop (or trail hop) started, or the walker last moved a block on it. */
+	private long hopAt;
+	/** Hops failed in a row since the last one reached. */
+	private int failsInRow;
+	/** The walker already backed up along its trail since it last reached a hop: it does not do so again. */
+	private boolean backedUp;
+	/** BACK mode: how many trail records back the last spot on the map is. */
+	private int backLeft;
 	/** A walk with no other place to go: a stall does not end it. */
 	private boolean keepTrying;
 	/** True from a stall of a walk that keeps trying until it moves a block or arrives. */
@@ -87,8 +113,7 @@ public final class WalkTo {
 		this.reach = reach;
 		this.closest = closest;
 		this.start = now;
-		this.anchorAt = now;
-		this.anchor = null;
+		this.clock.start(now);
 		this.nextPathAt = now;
 		this.lastTickAt = Long.MIN_VALUE;
 		this.settled = null;
@@ -96,15 +121,15 @@ public final class WalkTo {
 		this.lastPath = null;
 		this.reason = "";
 		this.preferPath = true;
-		this.legs = null;
-		this.legIdx = 0;
-		this.routeTried = false;
 		this.keepTrying = false;
 		this.stalled = false;
+		forgetRoute();
+		this.failsInRow = 0;
+		this.backedUp = false;
 		return this;
 	}
 
-	/** Patrol / on-duty: ignore estimated paths and take the cheapest vanilla route. */
+	/** Patrol / on-duty: the shortest dry way over the map, not the roads. */
 	public WalkTo fastest() {
 		this.preferPath = false;
 		return this;
@@ -136,9 +161,17 @@ public final class WalkTo {
 		target = newTarget;
 		settled = null;
 		nextPathAt = 0;
-		legs = null;
-		legIdx = 0;
-		routeTried = false;
+		forgetRoute();
+		failsInRow = 0;
+		backedUp = false;
+	}
+
+	private void forgetRoute() {
+		mode = Mode.NONE;
+		route = null;
+		hops = null;
+		hopIdx = 0;
+		backLeft = 0;
 	}
 
 	/** Called with each villager a walker asks to step aside (tests observe it; null in play). */
@@ -146,10 +179,15 @@ public final class WalkTo {
 
 	public static void setNudgeListenerForTest(java.util.function.Consumer<Villager> listener) { nudgeSeam = listener; }
 
-	/** Tests walk a plain villager as a hired one (route planning, dear water): a hired villager's brain would walk by itself. */
+	/** Tests walk a plain villager as a hired one (map route, dear water): a hired villager's brain would walk by itself. */
 	private static boolean routeAllForTest;
 
 	public static void setRouteAllForTest(boolean on) { routeAllForTest = on; }
+
+	/** The trail the villager came by (for tests). */
+	public static Trail trail(Villager v) {
+		return TRAILS.computeIfAbsent(v, k -> new Trail(Balance.WALK_TRAIL_BLOCKS));
+	}
 
 	/**
 	 * A plain villager that stands in this walker's way: on one of the next cells of its path (the node it is heading for, the one before
@@ -211,6 +249,7 @@ public final class WalkTo {
 		stalled = false;
 		showStall(v); // nobody is walking there any more, so the tab stops saying they cannot get there
 		target = null;
+		forgetRoute();
 		if (mine != null || v.getBrain().hasMemoryValue(MemoryModuleType.PATH)) {
 			v.getNavigation().stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
@@ -234,19 +273,20 @@ public final class WalkTo {
 		if (lastTickAt != Long.MIN_VALUE && now - lastTickAt > 5) {
 			long gap = now - lastTickAt;
 			start += gap;
-			anchorAt = now;
-			anchor = null;
+			clock.start(now);
 			jamAnchor = null;
 			nextPathAt = now;
+			hopAt = now;
 		}
 		lastTickAt = now;
 		PathNavigation nav = v.getNavigation();
 		double d = distance(v, target);
+		if (mode != Mode.BACK) trail(v).record(v.getBlockX(), v.getBlockY(), v.getBlockZ());
 		// While the worker stands at its spot (chopping a 40-log tree takes 1600 ticks) the give-up clocks must not run: they measure
 		// the walk that comes after the worker was pushed away or came back from a trip, not the work done here.
 		if (settled != null && v.position().distanceTo(settled) <= 1.5) {
 			start = now;
-			anchorAt = now;
+			clock.restart(now);
 			stalled = false;
 			return State.ARRIVED;
 		}
@@ -257,48 +297,32 @@ public final class WalkTo {
 		boolean inTargetCell = reach < 1.0 && v.blockPosition().equals(target);
 		if (d <= reach || inTargetCell) { // never beyond: callers test "d <= reach" themselves before they work, a tolerance outside it left workers frozen
 			start = now;
-			anchorAt = now;
-			anchor = null;
+			clock.start(now);
 			stalled = false;
 			nav.stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
 			return State.ARRIVED;
 		}
-		if (anchor == null || v.position().distanceTo(anchor) >= 1.0) {
-			anchor = v.position();
-			anchorAt = now;
-			stalled = false;
-		}
-		if (legs != null && now - anchorAt > Balance.WALK_STALL_TICKS / 2) {
-			// the planned route does not work on the ground (a wall the planner could not see): walk as vanilla plans it
-			legs = null;
-			nav.stop();
-			mine = null;
-			anchorAt = now;
-			nextPathAt = now;
+		if (clock.observe(v.getX(), v.getY(), v.getZ(), now)) stalled = false;
+		if ((mode == Mode.ROUTE || mode == Mode.BACK) && now - Math.max(clock.movedAt(), hopAt) > Balance.WALK_STALL_TICKS / 2) {
+			// the hop does not get on (a wall the map could not see): go round that stretch, or stop backing up
+			hopFailed(v, now);
 			return State.WALKING;
 		}
-		if (now - anchorAt > Balance.WALK_STALL_TICKS) {
-			reason = "no movement for " + (now - anchorAt) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
+		if (clock.stalled(now)) {
+			reason = "no movement for " + clock.sinceMoved(now) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
 					+ ", at " + v.blockPosition();
 			dev.villageheart.worker.StuckWalkFeedback.tell(v);
 			nav.stop();
 			if (!keepTrying) return State.UNREACHABLE;
 			stalled = true;
-			anchorAt = now;
+			clock.restart(now);
 			nextPathAt = now;
+			// start over: a fresh plan, and the trail may be walked back again
+			forgetRoute();
+			failsInRow = 0;
+			backedUp = false;
 			return State.WALKING;
-		}
-		if (TRACE && (now - start) % 40 == 0) {
-			Path cur = nav.getPath();
-			String ahead = "";
-			if (cur != null && cur.getNodeCount() > cur.getNextNodeIndex()) {
-				var np = cur.getNode(cur.getNextNodeIndex()).asBlockPos();
-				ahead = " exact=" + v.position() + " next=" + np + " " + v.level().getBlockState(np) + " above " + v.level().getBlockState(np.above());
-			}
-			dev.villageheart.VillageHeart.LOG.info("[lumber] {} @{} walking" + ahead + " pos={} d={} done={} stuck={} path={}", v.getId(), now, v.blockPosition(),
-					Math.round(d * 10) / 10.0, nav.isDone(), nav.isStuck(), cur == null ? "null" : cur.getNextNodeIndex() + "/" + cur.getNodeCount()
-					+ " end=" + (cur.getNodeCount() == 0 ? "-" : cur.getNode(cur.getNodeCount() - 1).asBlockPos()));
 		}
 		if (jamAnchor == null || v.position().distanceTo(jamAnchor) >= 0.6) {
 			jamAnchor = v.position();
@@ -314,8 +338,7 @@ public final class WalkTo {
 			if (idle != null && stepAside(idle, v)) {
 				jamAnchor = null;
 				jamAt = now;
-				if (TRACE) dev.villageheart.VillageHeart.LOG.info("[lumber] {} @{} jam at {}: asks the idle villager {} at {} to step aside", v.getId(), now,
-						v.blockPosition(), idle.getId(), idle.blockPosition());
+				hopAt = now; // waiting for somebody to step aside is not a failed hop
 			} else if (nav.isDone()) {
 				// nobody to ask and no live path: the jam clock keeps running, so the two-walker rule below acts as soon as a path is
 				// planned again (as before backlog-2: two miners or lumberjacks at one spot must not lose up to a jam period per attempt)
@@ -325,7 +348,7 @@ public final class WalkTo {
 				nav.moveTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5, SPEED);
 				mine = nav.getPath();
 				nextPathAt = now + 30 + v.getRandom().nextInt(30);
-				if (TRACE) dev.villageheart.VillageHeart.LOG.info("[lumber] {} @{} jam at {}: steps back to {}", v.getId(), now, v.blockPosition(), back);
+				hopAt = now;
 			} else {
 				jamAnchor = null;
 				jamAt = now;
@@ -333,86 +356,241 @@ public final class WalkTo {
 		}
 		if (!nav.isDone() && mine != null && nav.getPath() != mine) {
 			// The navigation recomputes its path when a block on it changes (a door opens) and does so with the villager's 16-block range, which
-			// can lead away from the tree and cost a walk to the far corner of the yard. Plan the long path again at once.
-			if (TRACE) dev.villageheart.VillageHeart.LOG.info("[lumber] {} @{} the navigation replaced my path: planning again", v.getId(), now);
+			// can lead away from the hop. Plan the hop again at once.
 			nav.stop();
 			mine = null;
 			nextPathAt = now;
 		}
-		// a leg ends a few blocks short of its waypoint: the next one is planned at once, not after the repath timer
-		if (legs != null && legIdx < legs.size() && nearWaypoint(v, legs.get(legIdx))) {
-			legIdx++;
-			if (!nav.isDone()) {
-				nav.stop();
-				mine = null;
-			}
-			nextPathAt = now;
+		// a hop ends a few blocks short of its point: the next one is planned at once, not after the repath timer
+		if (advance(v, now) && !nav.isDone()) {
+			nav.stop();
+			mine = null;
 		}
 		if (nav.isDone() && now >= nextPathAt) {
 			nextPathAt = now + REPATH_TICKS;
-			boolean hired = preferPath && (routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v));
-			if (hired && !routeTried) {
-				// a long walk is planned once over the village's roads, bridges and slopes and then walked in short legs
-				if (!dev.villageheart.worker.path.VillageRoutes.takePlan(now)) {
-					nextPathAt = now + 1;
-					return State.WALKING;
-				}
-				routeTried = true;
-				if (v.level() instanceof ServerLevel sl) {
-					List<BlockPos> planned = dev.villageheart.worker.path.VillageRoutes.waypoints(sl, v.blockPosition(), target);
-					legs = planned.isEmpty() ? null : planned;
-					legIdx = 0;
-				}
-			}
-			// water is dear for a hired walk even on a leg of vanilla's own, so it does not swim a short way to save a few blocks
+			boolean hired = routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v);
+			// water is dear for a hired walk on every hop too, so it does not swim a short way to save a few blocks
 			v.setPathfindingMalus(PathType.WATER, hired ? Balance.WORKER_WATER_MALUS : VANILLA_WATER_MALUS);
-			nav.setMaxVisitedNodesMultiplier(NODES);
-			// A reach under one block means the villager has to stand in the target cell (beside a workstation or a chest).
-			// Accuracy 1 ends the path a block early, and the walk then never arrives.
-			int accuracy = reach < 1.0 ? 0 : 1;
-			BlockPos goal = waypoint(v, target);
-			while (legs != null && legIdx < legs.size() && nearWaypoint(v, legs.get(legIdx))) legIdx++;
-			boolean leg = legs != null && legIdx < legs.size();
-			if (leg) {
-				goal = legs.get(legIdx);
-				accuracy = 2;
+			if (mode == Mode.NONE && !choose(v, now, hired)) {
+				// waiting for the map or for this tick's plan budget: that is not standing still
+				nextPathAt = now + 1;
+				clock.restart(now);
+				return State.WALKING;
 			}
-			Path path = nav.createPath(goal, accuracy, RANGE);
-			if (leg && (path == null || !path.canReach())) {
-				// vanilla cannot walk the planner's leg (a wall it could not see): the whole walk goes the vanilla way
-				legs = null;
-				leg = false;
-				goal = waypoint(v, target);
-				accuracy = reach < 1.0 ? 0 : 1;
-				path = nav.createPath(goal, accuracy, RANGE);
-			}
-			nav.setMaxVisitedNodesMultiplier(1.0F);
-			if (!leg && path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
-				nav.stop();
-				v.getBrain().eraseMemory(MemoryModuleType.PATH);
-				settled = v.position();
-				return State.ARRIVED;
-			}
-			boolean moving = path != null && nav.moveTo(path, SPEED);
-			if (moving) {
-				v.getBrain().setMemory(MemoryModuleType.PATH, path);
-				mine = nav.getPath();
-				lastPath = mine;
-			}
-			if (TRACE) {
-				dev.villageheart.VillageHeart.LOG.info("[lumber] {} @{} path to {} from {}: {} nodes={} reached={} moving={} end={}", v.getId(), now, target,
-						v.blockPosition(), path == null ? "null" : "ok", path == null ? 0 : path.getNodeCount(), path != null && path.canReach(), moving,
-						path == null || path.getNodeCount() == 0 ? "-" : path.getNode(path.getNodeCount() - 1).asBlockPos());
-			}
+			return walkHop(v, now, d);
 		} else if (!nav.isDone() && nav.getPath() != null) {
 			v.getBrain().setMemory(MemoryModuleType.PATH, nav.getPath());
 		}
 		return State.WALKING;
 	}
 
-	private static boolean nearWaypoint(Villager v, BlockPos wp) {
-		double dx = v.getX() - (wp.getX() + 0.5), dz = v.getZ() - (wp.getZ() + 0.5);
-		return dx * dx + dz * dz <= LEG_REACH * LEG_REACH && Math.abs(v.getY() - wp.getY()) <= 3.0;
+	/** ROUTE: past the next hop points (they may be skipped). BACK: the trail point reached. True when the walker moved on to a new hop. */
+	private boolean advance(Villager v, long now) {
+		if (mode == Mode.ROUTE && hops != null) {
+			int reached = -1;
+			for (int k = hopIdx; k < Math.min(hops.length, hopIdx + 3); k++) {
+				RoutePlanner.Step s = route.get(hops[k]);
+				if (near(v, s.x(), s.y(), s.z())) reached = k;
+			}
+			if (reached < 0) return false;
+			hopIdx = reached + 1;
+			hopAt = now;
+			failsInRow = 0;
+			backedUp = false;
+			nextPathAt = now;
+			return true;
+		}
+		if (mode == Mode.BACK) {
+			Trail t = trail(v);
+			int j = Math.min(backLeft, Math.min(Balance.WALK_HOP_BLOCKS, t.size() - 1));
+			if (j <= 0) {
+				forgetRoute();
+				nextPathAt = now;
+				return true;
+			}
+			long p = t.back(j);
+			if (!near(v, Trail.unpackX(p), Trail.unpackY(p), Trail.unpackZ(p))) return false;
+			t.dropNewest(j);
+			backLeft -= j;
+			hopAt = now;
+			nextPathAt = now;
+			if (backLeft <= 0) forgetRoute(); // on the map again: plan from here
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Decides how this walk goes ({@link Mode#NONE} to another mode). False while the walker has to wait (the map pieces of the walk are
+	 * being built, or this tick's plans are used up).
+	 */
+	private boolean choose(Villager v, long now, boolean hired) {
+		if (!hired || !(v.level() instanceof ServerLevel level)) {
+			mode = Mode.DIRECT;
+			return true;
+		}
+		BlockPos at = v.blockPosition();
+		long fdx = target.getX() - at.getX(), fdz = target.getZ() - at.getZ();
+		int dy = target.getY() - at.getY();
+		long flat2 = fdx * fdx + fdz * fdz;
+		if (flat2 <= (long) Balance.WALK_DIRECT_BLOCKS * Balance.WALK_DIRECT_BLOCKS && Math.abs(dy) <= 3) {
+			mode = Mode.DIRECT;
+			return true;
+		}
+		int span = (int) Math.max(Math.abs(fdx), Math.abs(fdz));
+		int margin = Math.max(8, Math.min(Balance.WALK_PLAN_MARGIN, (Balance.WALK_PLAN_MAX_SIDE - span) / 2)) + Balance.WALK_END_RADIUS;
+		if (!WalkMaps.ensure(level, Math.min(at.getX(), target.getX()) - margin, Math.min(at.getZ(), target.getZ()) - margin,
+				Math.max(at.getX(), target.getX()) + margin, Math.max(at.getZ(), target.getZ()) + margin)) return false;
+		WalkMap map = WalkMaps.map(level);
+		// both ends below the surface and near each other (a miner in its tunnels): Minecraft's own walker
+		if (underground(map, at) && underground(map, target) && flat2 <= (long) (RANGE - 8) * (RANGE - 8)) {
+			mode = Mode.DIRECT;
+			return true;
+		}
+		if (!WalkMaps.takePlan(now)) return false;
+		BlockedSpots blocked = WalkMaps.blocked(level);
+		RoutePlanner.Plan plan = RoutePlanner.shared().plan(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(),
+				preferPath ? WalkCosts.hired() : WalkCosts.guard(), c -> blocked.blocked(c, now));
+		if (plan.found()) {
+			route = plan.steps();
+			hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
+			hopIdx = 0;
+			hopAt = now;
+			mode = Mode.ROUTE;
+			return true;
+		}
+		// no route forward, or underground: back up along the trail to the last spot on the map, once; else Minecraft's own walker
+		if (!backedUp && startBackUp(v, map, blocked, now)) return true;
+		mode = Mode.DIRECT;
+		return true;
+	}
+
+	/**
+	 * True when {@code p} is below the map's surface with no open surface column at about its height within
+	 * {@link Balance#WALK_END_RADIUS} (a cave or the mine; inside a building the ground outside the walls is at about the floor's height).
+	 */
+	private static boolean underground(WalkMap map, BlockPos p) {
+		int y = map.y(p.getX(), p.getZ());
+		if (y == WalkGrid.UNKNOWN_Y || y - p.getY() < 2) return false;
+		int r = Balance.WALK_END_RADIUS;
+		for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) {
+			int x = p.getX() + dx, z = p.getZ() + dz;
+			int cy = map.y(x, z);
+			if (cy != WalkGrid.UNKNOWN_Y && Math.abs(cy - p.getY()) <= 2 && map.kind(x, z).passable()) return false;
+		}
+		return true;
+	}
+
+	private boolean startBackUp(Villager v, WalkMap map, BlockedSpots blocked, long now) {
+		Trail t = trail(v);
+		if (t.size() < 2) return false;
+		int found = t.size() - 1; // no spot on the map in the trail: back up as far as it goes
+		for (int i = 1; i < t.size(); i++) {
+			long p = t.back(i);
+			int x = Trail.unpackX(p), y = Trail.unpackY(p), z = Trail.unpackZ(p);
+			int my = map.y(x, z);
+			if (map.kind(x, z).passable() && my != WalkGrid.UNKNOWN_Y && Math.abs(my - y) <= 1 && !blocked.blocked(x, z, now)) {
+				found = i;
+				break;
+			}
+		}
+		backLeft = found;
+		backedUp = true;
+		hopAt = now;
+		mode = Mode.BACK;
+		return true;
+	}
+
+	/** A hop that cannot be walked: the stretch of route it covers is gone round for a while and the route planned again. */
+	private void hopFailed(Villager v, long now) {
+		v.getNavigation().stop();
+		mine = null;
+		nextPathAt = now;
+		hopAt = now;
+		if (mode == Mode.BACK) {
+			mode = Mode.DIRECT; // the way back is shut too: Minecraft's own walker, and the stall rule decides
+			return;
+		}
+		if (mode == Mode.ROUTE && route != null && hops != null && v.level() instanceof ServerLevel level) {
+			int to = hopIdx < hops.length ? hops[hopIdx] : route.size() - 1;
+			int from = hopIdx == 0 ? 0 : hops[hopIdx - 1];
+			BlockedSpots blocked = WalkMaps.blocked(level);
+			BlockPos at = v.blockPosition();
+			for (int i = Math.min(from + 2, to); i <= to; i++) {
+				RoutePlanner.Step s = route.get(i);
+				if (s.x() == at.getX() && s.z() == at.getZ()) continue; // never the spot it stands on
+				blocked.block(s.x(), s.z(), now, Balance.WALK_BLOCKED_TICKS);
+			}
+		}
+		failsInRow++;
+		route = null;
+		hops = null;
+		hopIdx = 0;
+		mode = Mode.NONE;
+		if (failsInRow >= Balance.WALK_REPLANS) {
+			// planning round it keeps failing: back up along the trail once, else Minecraft's own walker
+			failsInRow = 0;
+			if (!backedUp && v.level() instanceof ServerLevel level) {
+				if (startBackUp(v, WalkMaps.map(level), WalkMaps.blocked(level), now)) return;
+			}
+			mode = Mode.DIRECT;
+		}
+	}
+
+	/** Plans and starts the path of the current hop (or of the walk itself in DIRECT mode). */
+	private State walkHop(Villager v, long now, double d) {
+		PathNavigation nav = v.getNavigation();
+		// A reach under one block means the villager has to stand in the target cell (beside a workstation or a chest).
+		// Accuracy 1 ends the path a block early, and the walk then never arrives.
+		int accuracy = reach < 1.0 ? 0 : 1;
+		BlockPos goal;
+		boolean last = true;
+		if (mode == Mode.ROUTE && hops != null && hopIdx < hops.length) {
+			RoutePlanner.Step s = route.get(hops[hopIdx]);
+			goal = new BlockPos(s.x(), s.y(), s.z());
+			accuracy = 2;
+			last = false;
+		} else if (mode == Mode.BACK) {
+			Trail t = trail(v);
+			int j = Math.min(backLeft, Math.min(Balance.WALK_HOP_BLOCKS, t.size() - 1));
+			if (j <= 0) {
+				forgetRoute();
+				return State.WALKING;
+			}
+			long p = t.back(j);
+			goal = new BlockPos(Trail.unpackX(p), Trail.unpackY(p), Trail.unpackZ(p));
+			accuracy = 1;
+			last = false;
+		} else if (mode == Mode.ROUTE) {
+			goal = target; // the route is walked: the last few blocks to the target itself
+		} else {
+			goal = waypoint(v, target);
+		}
+		nav.setMaxVisitedNodesMultiplier(NODES);
+		Path path = nav.createPath(goal, accuracy, RANGE);
+		nav.setMaxVisitedNodesMultiplier(1.0F);
+		if (!last && (path == null || !path.canReach())) {
+			hopFailed(v, now);
+			return State.WALKING;
+		}
+		if (last && path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
+			nav.stop();
+			v.getBrain().eraseMemory(MemoryModuleType.PATH);
+			settled = v.position();
+			return State.ARRIVED;
+		}
+		boolean moving = path != null && nav.moveTo(path, SPEED);
+		if (moving) {
+			v.getBrain().setMemory(MemoryModuleType.PATH, path);
+			mine = nav.getPath();
+			lastPath = mine;
+		}
+		return State.WALKING;
+	}
+
+	private static boolean near(Villager v, int x, int y, int z) {
+		double dx = v.getX() - (x + 0.5), dz = v.getZ() - (z + 0.5);
+		return dx * dx + dz * dz <= HOP_REACH * HOP_REACH && Math.abs(v.getY() - y) <= 3.0;
 	}
 
 	private static BlockPos waypoint(Villager v, BlockPos target) {
