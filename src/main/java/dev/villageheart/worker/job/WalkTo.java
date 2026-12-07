@@ -528,12 +528,11 @@ public final class WalkTo {
 		}
 		if (mode == Mode.ROUTE && route != null && hops != null && v.level() instanceof ServerLevel level) {
 			int to = hopIdx < hops.length ? hops[hopIdx] : route.size() - 1;
-			int from = hopIdx == 0 ? 0 : hops[hopIdx - 1];
 			BlockedSpots blocked = WalkMaps.blocked(level);
 			BlockPos at = v.blockPosition();
-			// from the last hop point on: it was reached from up to HOP_REACH away, so what stops the walker may be on it (a door the map
-			// reads as open, right on the hop point)
-			for (int i = from; i <= to; i++) {
+			// the stretch ahead of the walker: from the route column just past the one it is nearest (what stops it may be right in front
+			// of it, on the last hop point: a door the map reads as open)
+			for (int i = Math.min(nearestRouteIndex(v, to) + 1, to); i <= to; i++) {
 				RoutePlanner.Step s = route.get(i);
 				if (s.x() == at.getX() && s.z() == at.getZ()) continue; // never the spot it stands on
 				blocked.block(s.x(), s.z(), now, Balance.WALK_BLOCKED_TICKS);
@@ -614,19 +613,11 @@ public final class WalkTo {
 	 */
 	private Path routePath(Villager v, Path checked) {
 		int to = hops[hopIdx];
-		int from = hopIdx == 0 ? 0 : hops[hopIdx - 1];
-		int first = from;
-		double best = Double.MAX_VALUE;
-		for (int i = from; i <= to; i++) {
-			RoutePlanner.Step s = route.get(i);
-			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5), dy = v.getY() - s.y();
-			double d = dx * dx + dz * dz + dy * dy;
-			if (d < best) {
-				best = d;
-				first = i;
-			}
-		}
-		if (first >= to || best > ROUTE_BESIDE * ROUTE_BESIDE || !(v.level() instanceof ServerLevel level)) return checked;
+		int first = nearestRouteIndex(v, to);
+		RoutePlanner.Step near = route.get(first);
+		double dx = v.getX() - (near.x() + 0.5), dz = v.getZ() - (near.z() + 0.5), dy = v.getY() - near.y();
+		boolean beside = dx * dx + dz * dz + dy * dy <= ROUTE_BESIDE * ROUTE_BESIDE;
+		if (first >= to || !beside || !(v.level() instanceof ServerLevel level)) return checked;
 		WalkMap map = WalkMaps.map(level);
 		List<net.minecraft.world.level.pathfinder.Node> nodes = new java.util.ArrayList<>(to - first + 1);
 		for (int i = first; i <= to; i++) {
@@ -638,6 +629,26 @@ public final class WalkTo {
 		}
 		RoutePlanner.Step end = route.get(to);
 		return new Path(nodes, new BlockPos(end.x(), end.y(), end.z()), true);
+	}
+
+	/**
+	 * The index of the route column nearest the walker, at most {@code to}, looked for from a hop's length before the last hop point (a hop
+	 * point counts as reached from up to {@link #HOP_REACH} before it).
+	 */
+	private int nearestRouteIndex(Villager v, int to) {
+		int from = hopIdx == 0 ? 0 : Math.max(0, hops[hopIdx - 1] - Balance.WALK_HOP_BLOCKS);
+		int bestI = from;
+		double best = Double.MAX_VALUE;
+		for (int i = from; i <= to; i++) {
+			RoutePlanner.Step s = route.get(i);
+			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5), dy = v.getY() - s.y();
+			double d = dx * dx + dz * dz + dy * dy;
+			if (d < best) {
+				best = d;
+				bestI = i;
+			}
+		}
+		return bestI;
 	}
 
 	private static boolean near(Villager v, int x, int y, int z) {

@@ -85,6 +85,7 @@ public class VillageWalkGameTests {
 			walk.begin(h.absolutePos(tree), 1.5, h.getLevel().getGameTime());
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
 			out.observe(h, v[0], st, walk);
 			h.assertTrue(out.gaveUp.isEmpty(), "gave up " + out.gaveUp);
@@ -97,6 +98,7 @@ public class VillageWalkGameTests {
 			walk.begin(h.absolutePos(start), 1.5, h.getLevel().getGameTime());
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
 			back.observe(h, v[0], st, walk);
 			h.assertTrue(back.gaveUp.isEmpty(), "gave up " + back.gaveUp);
@@ -148,6 +150,7 @@ public class VillageWalkGameTests {
 			walk.begin(h.absolutePos(target), 1.5, h.getLevel().getGameTime());
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
 			leg.observe(h, v[0], st, walk);
 			h.assertTrue(leg.gaveUp.isEmpty(), "gave up " + leg.gaveUp);
@@ -164,9 +167,10 @@ public class VillageWalkGameTests {
 
 	/**
 	 * A stone wall 3 high (x 20) crosses the ringed yard. On the straight line it has an iron door with nothing above it: the map reads a
-	 * door as a way through, but villagers cannot open iron doors. The other opening is far off the line, at z 72 and 73. The hop through the door cannot be
-	 * walked, so that stretch is marked blocked and the route is planned again, round by the open gap. The walker arrives and never gives
-	 * up or stands at the wall.
+	 * door as a way through, but villagers cannot open iron doors. The other opening is far off the line, at z 72 and 73, beyond the usual
+	 * search box. The door is the first hop point (10 blocks from the start). The hop through the door cannot be walked, so the stretch
+	 * ahead of the walker, the door included, is marked blocked at the first failure, and the route is planned again, in the widest box,
+	 * round by the open gap. The walker arrives and never gives up or stands at the wall.
 	 */
 	@GameTest(environment = "villageheart-gametest:walk_blocked_hop", structure = WALK_YARD, skyAccess = true, maxTicks = 4000)
 	public void blockedHopPlansAgain(GameTestHelper h) {
@@ -177,6 +181,8 @@ public class VillageWalkGameTests {
 		WalkTo walk = new WalkTo();
 		Villager[] v = new Villager[1];
 		boolean[] doorBlocked = {false};
+		/** Whether the first spots marked blocked (the first failed hop) include the door. */
+		Boolean[] firstBlockedHasDoor = {null};
 		GameTestSequence seq = startScene(h, () -> {
 			floor(h, 1, 1, 58, 78);
 			ring(h, 0, 0, 59, 79, 1);
@@ -193,15 +199,18 @@ public class VillageWalkGameTests {
 		});
 		seq = seq.thenWaitUntil(() -> {
 			long now = h.getLevel().getGameTime();
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], now);
 			leg.observe(h, v[0], st, walk);
 			BlockPos d = h.absolutePos(door);
-			if (WalkMaps.blocked(h.getLevel()).blocked(BlockedSpots.column(d.getX(), d.getZ()), now)) doorBlocked[0] = true;
+			BlockedSpots spots = WalkMaps.blocked(h.getLevel());
+			if (spots.blocked(BlockedSpots.column(d.getX(), d.getZ()), now)) doorBlocked[0] = true;
+			if (firstBlockedHasDoor[0] == null && spots.size() > 0) firstBlockedHasDoor[0] = doorBlocked[0];
 			h.assertTrue(leg.gaveUp.isEmpty(), "gave up " + leg.gaveUp);
 			h.assertTrue(st == WalkTo.State.ARRIVED, "walking, at " + rel(h, v[0]));
 		});
 		seq.thenExecute(() -> {
-			h.assertTrue(doorBlocked[0], "the door was marked blocked");
+			h.assertTrue(Boolean.TRUE.equals(firstBlockedHasDoor[0]), "the first failed hop marked the door blocked: " + firstBlockedHasDoor[0]);
 			h.assertTrue(leg.any(p -> p.getX() == 20 && p.getZ() >= 72 && p.getZ() <= 73), "went through the open gap: " + leg.range());
 			finish(h);
 		});
@@ -231,6 +240,7 @@ public class VillageWalkGameTests {
 			walk.begin(h.absolutePos(target), 1.5, h.getLevel().getGameTime());
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
 			leg.observe(h, v[0], st, walk);
 			h.assertTrue(leg.gaveUp.isEmpty(), "gave up " + leg.gaveUp);
@@ -261,6 +271,7 @@ public class VillageWalkGameTests {
 			walk.begin(h.absolutePos(b), 1.5, h.getLevel().getGameTime());
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
 			first.observe(h, v[0], st, walk);
 			h.assertTrue(first.gaveUp.isEmpty(), "gave up " + first.gaveUp);
@@ -275,6 +286,7 @@ public class VillageWalkGameTests {
 		});
 		seq = seq.thenIdle(1).thenExecute(() -> walk.begin(h.absolutePos(a), 1.5, h.getLevel().getGameTime()));
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
 			second.observe(h, v[0], st, walk);
 			h.assertTrue(second.gaveUp.isEmpty(), "gave up " + second.gaveUp);
@@ -318,6 +330,7 @@ public class VillageWalkGameTests {
 			patrol.begin(h.absolutePos(target), 1.5, 6.0, h.getLevel().getGameTime()).fastest();
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = patrol.tick(v[0], h.getLevel().getGameTime());
 			guardLeg.observe(h, v[0], st, patrol);
 			h.assertTrue(guardLeg.gaveUp.isEmpty(), "the guard gave up " + guardLeg.gaveUp);
@@ -332,6 +345,7 @@ public class VillageWalkGameTests {
 			hired.begin(h.absolutePos(target), 1.5, h.getLevel().getGameTime());
 		});
 		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(v[1] != null, "no walker: an earlier step failed");
 			WalkTo.State st = hired.tick(v[1], h.getLevel().getGameTime());
 			hiredLeg.observe(h, v[1], st, hired);
 			h.assertTrue(hiredLeg.gaveUp.isEmpty(), "the hired walker gave up " + hiredLeg.gaveUp);
