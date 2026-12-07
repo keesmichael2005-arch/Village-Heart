@@ -2,7 +2,6 @@
 	"replace": false,
 	"values": [
 		"minecraft:dirt_path",
-		"minecraft:gravel",
 		"minecraft:cobblestone",
 		"minecraft:mossy_cobblestone",
 		"minecraft:stone_bricks",

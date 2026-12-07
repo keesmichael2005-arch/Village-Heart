@@ -4,7 +4,12 @@
 		"#minecraft:dirt",
 		"#minecraft:sand",
 		"#minecraft:snow",
+		"#minecraft:ice",
 		"#minecraft:base_stone_overworld",
+		"minecraft:gravel",
+		"minecraft:sandstone",
+		"minecraft:red_sandstone",
+		"minecraft:calcite",
 		"minecraft:farmland",
 		"minecraft:clay",
 		"minecraft:grass_block"
