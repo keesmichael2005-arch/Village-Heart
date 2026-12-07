@@ -133,18 +133,23 @@ class GroundClassTest {
 	@Test
 	void aStepOfOneIsWalkedAndADropOfTwoIsNot() {
 		assertEquals(1, Balance.PATH_MAX_DROP, "the 1.0.7 drop rule");
-		// a terrace one block up is walked straight over; a ledge two blocks down is gone round
+		// a terrace one block up is walked straight over; a ledge two blocks down is not stepped off
 		WalkMap m = field(GRASS, Top.NATURAL_PLAIN);
 		for (int x = 5; x <= 9; x++) for (int z = -16; z < 32; z++) m.setColumn(x, z, Y + 1, Top.NATURAL_PLAIN, false, GRASS);
 		RoutePlanner.Plan up = new RoutePlanner().plan(m, 0, Y, 7, 14, Y, 7, WalkCosts.hired(), c -> false);
 		assertTrue(up.found());
 		assertEquals(15, up.steps().size(), "straight over the terrace");
 
-		WalkMap pit = field(GRASS, Top.NATURAL_PLAIN);
-		for (int x = 5; x <= 9; x++) for (int z = 0; z <= 14; z++) pit.setColumn(x, z, Y - 2, Top.NATURAL_PLAIN, false, GRASS);
-		RoutePlanner.Plan round = new RoutePlanner().plan(pit, 0, Y, 7, 14, Y, 7, WalkCosts.hired(), c -> false);
-		assertTrue(round.found());
-		for (RoutePlanner.Step s : round.steps()) assertEquals(Y, s.y(), "never down into the pit at " + s);
+		// a ledge two blocks high runs across the whole map at x 8, the goal is below it; the one way down a step at a time is at z 20
+		WalkMap ledge = field(GRASS, Top.NATURAL_PLAIN);
+		for (int x = 8; x < 32; x++) for (int z = -16; z < 32; z++) ledge.setColumn(x, z, Y - 2, Top.NATURAL_PLAIN, false, GRASS);
+		for (int z = 20; z <= 21; z++) ledge.setColumn(8, z, Y - 1, Top.NATURAL_PLAIN, false, GRASS);
+		RoutePlanner.Plan down = new RoutePlanner().plan(ledge, 0, Y, 7, 14, Y - 2, 7, WalkCosts.hired(), c -> false);
+		assertTrue(down.found());
+		for (int i = 1; i < down.steps().size(); i++) {
+			assertTrue(down.steps().get(i).y() >= down.steps().get(i - 1).y() - 1, "never a drop of two: " + down.steps().get(i - 1) + " -> " + down.steps().get(i));
+		}
+		assertTrue(down.steps().stream().anyMatch(s -> s.x() == 8 && s.y() == Y - 1), "down by the step at z 20: " + down.steps());
 	}
 
 	/** Three by three chunk pieces (x and z from -16 to 31) of one natural top at walk height {@link #Y}. */
