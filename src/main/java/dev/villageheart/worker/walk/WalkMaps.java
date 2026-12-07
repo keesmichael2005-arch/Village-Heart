@@ -124,7 +124,7 @@ public final class WalkMaps {
 
 	private static void build(ServerLevel level, LevelMap m, int cx, int cz) {
 		MapColumns.Piece p = MapColumns.readPiece(level, cx, cz);
-		m.map.putPiece(cx, cz, p.y(), p.top(), p.id());
+		if (p != null) m.map.putPiece(cx, cz, p.y(), p.top(), p.id());
 		m.queue.remove(WalkMap.key(cx, cz));
 	}
 

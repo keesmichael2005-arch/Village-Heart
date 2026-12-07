@@ -41,8 +41,10 @@ final class MapColumns {
 
 	private MapColumns() {}
 
+	/** The raw columns of a loaded chunk, or null when it is not loaded (the map never loads a chunk, nor keeps one loaded). */
 	static Piece readPiece(ServerLevel level, int cx, int cz) {
-		LevelChunk chunk = level.getChunk(cx, cz);
+		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+		if (chunk == null) return null;
 		short[] y = new short[256];
 		byte[] top = new byte[256];
 		int[] id = new int[256];
@@ -59,9 +61,11 @@ final class MapColumns {
 
 	/** Reads one column again into the map (a block changed there, or the sweep came by). */
 	static void update(ServerLevel level, WalkMap map, int x, int z, BlockPos.MutableBlockPos pos) {
-		if (!map.known(x, z) || !level.hasChunk(x >> 4, z >> 4)) return;
+		if (!map.known(x, z)) return;
+		LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+		if (chunk == null) return;
 		Col col = new Col();
-		read(level.getChunk(x >> 4, z >> 4), level.getMinY(), x, z, pos, col);
+		read(chunk, level.getMinY(), x, z, pos, col);
 		map.setColumn(x, z, col.y, col.top, col.hollow, col.id);
 	}
 
