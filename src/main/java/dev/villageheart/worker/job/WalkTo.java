@@ -25,9 +25,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Walking to a spot that may be far and behind walls. A hired walk plans one route across the whole village over the live walk map
  * ({@link WalkMaps}, {@link RoutePlanner}): it stays on roads and bridges whenever a road connects, keeps out of water and caves, and is
- * walked in hops of about {@link Balance#WALK_HOP_BLOCKS} blocks, each a short path of Minecraft's own walker with the hired rules (water
- * dear, no 2-block drops, fence gates opened like doors). The path is published in the PATH memory so {@code InteractWithDoor} still opens
- * the doors on the way. A short walk ({@link Balance#WALK_DIRECT_BLOCKS}) and the last few blocks into a building or down into the mine
+ * walked in hops of about {@link Balance#WALK_HOP_BLOCKS} blocks. Minecraft's own walker checks each hop can be walked (a short path with
+ * the hired rules: water dear, no 2-block drops, fence gates opened like doors) and then walks the route's own columns of that hop, so the
+ * walker keeps to the road the route is on instead of a path of its own beside it. The path is published in the PATH memory so
+ * {@code InteractWithDoor} still opens the doors on the way. A short walk ({@link Balance#WALK_DIRECT_BLOCKS}) and the last few blocks into a building or down into the mine
  * are Minecraft's own walker.
  *
  * <p>A hop that cannot be walked (a wall the map could not see) marks that stretch blocked for {@link Balance#WALK_BLOCKED_TICKS} and the
@@ -51,6 +52,8 @@ public final class WalkTo {
 	private static final int REPATH_TICKS = 10;
 	/** A hop is done when the villager is this close (flat) to its point. */
 	private static final double HOP_REACH = 3.0;
+	/** A hop walks the route's own columns when the villager is within this distance of one of them. */
+	private static final double ROUTE_BESIDE = 2.0;
 	/** Vanilla's path cost of a water cell. */
 	private static final float VANILLA_WATER_MALUS = 8.0F;
 	/** Two villagers squeezing through one door push each other off the doorway and both stop: after this long without a step, one waits. */
@@ -91,6 +94,8 @@ public final class WalkTo {
 	private int backLeft;
 	/** A walk with no other place to go: a stall does not end it. */
 	private boolean keepTrying;
+	/** The usual search box round the two ends found no route: this walk plans in the widest box ({@link RoutePlanner#planWide}). */
+	private boolean wide;
 	/** True from a stall of a walk that keeps trying until it moves a block or arrives. */
 	private boolean stalled;
 	/** Whether {@link #showStall} put the status on the Villagers tab (kept across {@link #begin}: it still has to be taken down). */
@@ -126,6 +131,7 @@ public final class WalkTo {
 		forgetRoute();
 		this.failsInRow = 0;
 		this.backedUp = false;
+		this.wide = false;
 		return this;
 	}
 
@@ -164,6 +170,7 @@ public final class WalkTo {
 		forgetRoute();
 		failsInRow = 0;
 		backedUp = false;
+		wide = false;
 	}
 
 	private void forgetRoute() {
@@ -437,10 +444,11 @@ public final class WalkTo {
 			mode = Mode.DIRECT;
 			return true;
 		}
-		int span = (int) Math.max(Math.abs(fdx), Math.abs(fdz));
-		int margin = Math.max(8, Math.min(Balance.WALK_PLAN_MARGIN, (Balance.WALK_PLAN_MAX_SIDE - span) / 2)) + Balance.WALK_END_RADIUS;
-		if (!WalkMaps.ensure(level, Math.min(at.getX(), target.getX()) - margin, Math.min(at.getZ(), target.getZ()) - margin,
-				Math.max(at.getX(), target.getX()) + margin, Math.max(at.getZ(), target.getZ()) + margin)) return false;
+		// the map pieces of the box the route is searched in (each end may move up to WALK_END_RADIUS to the surface)
+		int r = Balance.WALK_END_RADIUS;
+		int mx = RoutePlanner.margin((int) Math.abs(fdx) + 2 * r, wide) + r, mz = RoutePlanner.margin((int) Math.abs(fdz) + 2 * r, wide) + r;
+		if (!WalkMaps.ensure(level, Math.min(at.getX(), target.getX()) - mx, Math.min(at.getZ(), target.getZ()) - mz,
+				Math.max(at.getX(), target.getX()) + mx, Math.max(at.getZ(), target.getZ()) + mz)) return false;
 		WalkMap map = WalkMaps.map(level);
 		// both ends below the surface and near each other (a miner in its tunnels): Minecraft's own walker
 		if (underground(map, at) && underground(map, target) && flat2 <= (long) (RANGE - 8) * (RANGE - 8)) {
@@ -449,8 +457,15 @@ public final class WalkTo {
 		}
 		if (!WalkMaps.takePlan(now)) return false;
 		BlockedSpots blocked = WalkMaps.blocked(level);
-		RoutePlanner.Plan plan = RoutePlanner.shared().plan(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(),
-				preferPath ? WalkCosts.hired() : WalkCosts.guard(), c -> blocked.blocked(c, now));
+		WalkCosts costs = preferPath ? WalkCosts.hired() : WalkCosts.guard();
+		RoutePlanner.Plan plan = wide
+				? RoutePlanner.shared().planWide(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blocked(c, now))
+				: RoutePlanner.shared().plan(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blocked(c, now));
+		if (!plan.found() && plan.status() == RoutePlanner.Status.NO_ROUTE && !wide) {
+			// no way in the usual box round the two ends: the next plan searches the widest box (its map pieces are built first)
+			wide = true;
+			return false;
+		}
 		if (plan.found()) {
 			route = plan.steps();
 			hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
@@ -516,7 +531,9 @@ public final class WalkTo {
 			int from = hopIdx == 0 ? 0 : hops[hopIdx - 1];
 			BlockedSpots blocked = WalkMaps.blocked(level);
 			BlockPos at = v.blockPosition();
-			for (int i = Math.min(from + 2, to); i <= to; i++) {
+			// from the last hop point on: it was reached from up to HOP_REACH away, so what stops the walker may be on it (a door the map
+			// reads as open, right on the hop point)
+			for (int i = from; i <= to; i++) {
 				RoutePlanner.Step s = route.get(i);
 				if (s.x() == at.getX() && s.z() == at.getZ()) continue; // never the spot it stands on
 				blocked.block(s.x(), s.z(), now, Balance.WALK_BLOCKED_TICKS);
@@ -573,6 +590,8 @@ public final class WalkTo {
 			hopFailed(v, now);
 			return State.WALKING;
 		}
+		// the hop can be walked: walk the route's own columns of it, not the walker's own path, which may run beside the road
+		if (mode == Mode.ROUTE && !last) path = routePath(v, path);
 		if (last && path != null && !path.canReach() && path.getNodeCount() <= 1 && d <= closest) {
 			nav.stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
@@ -586,6 +605,39 @@ public final class WalkTo {
 			lastPath = mine;
 		}
 		return State.WALKING;
+	}
+
+	/**
+	 * The current hop as a path along the route's own columns: from the route column nearest the walker (from the last hop point on) to the
+	 * hop point. {@code checked} (Minecraft's own path to the hop point) is kept when the walker is not beside the route (it starts inside a
+	 * building, and the route outside the door) or the stretch crosses a column the map does not know (its height is a guess there).
+	 */
+	private Path routePath(Villager v, Path checked) {
+		int to = hops[hopIdx];
+		int from = hopIdx == 0 ? 0 : hops[hopIdx - 1];
+		int first = from;
+		double best = Double.MAX_VALUE;
+		for (int i = from; i <= to; i++) {
+			RoutePlanner.Step s = route.get(i);
+			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5), dy = v.getY() - s.y();
+			double d = dx * dx + dz * dz + dy * dy;
+			if (d < best) {
+				best = d;
+				first = i;
+			}
+		}
+		if (first >= to || best > ROUTE_BESIDE * ROUTE_BESIDE || !(v.level() instanceof ServerLevel level)) return checked;
+		WalkMap map = WalkMaps.map(level);
+		List<net.minecraft.world.level.pathfinder.Node> nodes = new java.util.ArrayList<>(to - first + 1);
+		for (int i = first; i <= to; i++) {
+			RoutePlanner.Step s = route.get(i);
+			if (!map.known(s.x(), s.z())) return checked;
+			net.minecraft.world.level.pathfinder.Node n = new net.minecraft.world.level.pathfinder.Node(s.x(), s.y(), s.z());
+			n.type = PathType.WALKABLE;
+			nodes.add(n);
+		}
+		RoutePlanner.Step end = route.get(to);
+		return new Path(nodes, new BlockPos(end.x(), end.y(), end.z()), true);
 	}
 
 	private static boolean near(Villager v, int x, int y, int z) {
