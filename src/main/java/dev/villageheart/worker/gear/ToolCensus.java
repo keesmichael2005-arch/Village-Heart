@@ -10,7 +10,6 @@ import dev.villageheart.core.gear.ToolDemand;
 import dev.villageheart.core.job.ToolKind;
 import dev.villageheart.core.worker.JobType;
 import dev.villageheart.building.Buildings;
-import dev.villageheart.worker.hunt.HuntGear;
 import dev.villageheart.worker.job.CampContainers;
 import dev.villageheart.worker.job.CampTools;
 import java.util.ArrayList;
@@ -45,7 +44,7 @@ public final class ToolCensus {
 			for (int si = 0; si < c.getContainerSize(); si++) {
 				ItemStack s = c.getItem(si);
 				if (!CampTools.isTool(kind, s)) continue;
-				int rank = job == JobType.HUNTER ? HuntGear.rank(s) : CampTools.tierOf(s).ordinal();
+				int rank = CampTools.tierOf(s).ordinal();
 				tools.add(new CampTool(ci * 1000 + si, CampTools.tierOf(s), rank, ToolStacks.remaining(s), ToolStacks.max(s)));
 			}
 		}

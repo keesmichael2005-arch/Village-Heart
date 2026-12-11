@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class PocketRulesTest {
 	@Test
 	void toolJobsReserveSlotZeroAndTheOthersUseAllEight() {
-		for (JobType job : new JobType[] {JobType.LUMBERJACK, JobType.MINER, JobType.HUNTER, JobType.FARMER}) {
+		for (JobType job : new JobType[] {JobType.LUMBERJACK, JobType.MINER, JobType.RANCHER, JobType.FARMER}) {
 			assertTrue(PocketRules.reservesToolSlot(job), job.name());
 			assertEquals(7, PocketRules.cargoSlots(job));
 			assertFalse(PocketRules.acceptsGoods(job, 0));

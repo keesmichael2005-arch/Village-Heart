@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Helpers of the self-craft GameTests (M19a). Rules (docs/TESTING.md, "Self-craft GameTests (M19a)"): one environment per test
- * ({@code selfcraft_<name>}), a scene of the existing supports (Mine, Lumber Camp, Hunting Lodge, Farmhouse) with a Storage a few blocks
+ * ({@code selfcraft_<name>}), a scene of the existing supports (Mine, Lumber Camp, Barn, Farmhouse) with a Storage a few blocks
  * from it, {@code VillageTestSupport.done} + {@code WorkerTestSupport.end} last, every test logs {@code [m19a]} tick counts.
  */
 public final class SelfCraftTestSupport {

@@ -11,7 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Hands what an away worker brought back (the miner's haul, the hunter's yield) to the villager. The villager inventory is the
+ * Hands what an away worker brought back (the miner's haul) to the villager. The villager inventory is the
  * delivery: what does not fit (kept food in several slots) is not dropped, it stays in the saved {@link AwayState#pending()} and goes
  * into the inventory as soon as there is room (M16 plan 3.2 #9). Job-neutral since M17.
  */

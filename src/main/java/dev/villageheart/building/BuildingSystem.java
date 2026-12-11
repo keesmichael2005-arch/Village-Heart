@@ -52,7 +52,6 @@ public final class BuildingSystem implements VillageSystem {
 	/** Tests: forget every cache, as after a restart. */
 	public static void resetRuntimeForTests() {
 		runtime = null;
-		dev.villageheart.worker.hunt.HunterRuntime.resetForTests();
 	}
 
 	/** Tests: markers noted by onPlace since the runtime was created. */
@@ -171,12 +170,10 @@ public final class BuildingSystem implements VillageSystem {
 		List<BuildingType> children = new ArrayList<>();
 		switch (changed) {
 			case MINE -> children.add(BuildingType.MINESHAFT);
-			case HUNTING_LODGE -> children.add(BuildingType.HUNTING_GROUND);
 			case LUMBER_CAMP -> children.add(BuildingType.CHOPPING_FLAG);
 			case BARRACKS -> children.add(BuildingType.TRAINING_YARD);
-			case HUNTING_GROUND -> children.add(BuildingType.HUNTING_GROUND); // a freed lodge is offered to a waiting flag
 			case CHOPPING_FLAG -> children.add(BuildingType.CHOPPING_FLAG);
-			case HOUSE, FARMHOUSE -> children.add(BuildingType.HUNTING_GROUND); // the home-room exclusion
+			case BARN -> children.add(BuildingType.PEN);
 			default -> {}
 		}
 		if (children.isEmpty()) return;

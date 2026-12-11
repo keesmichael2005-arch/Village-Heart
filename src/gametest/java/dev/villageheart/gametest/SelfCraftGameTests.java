@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * Layer 2: workers make their own wooden and stone tools (M19a). Rules in {@link SelfCraftTestSupport}; the plan's test ids are in the
- * comments. The scene is the miner's (a Mine with a Mineshaft and a Storage), the Lumber Camp, the Hunting Lodge or the Farmhouse.
+ * comments. The scene is the miner's (a Mine with a Mineshaft and a Storage), the Lumber Camp, the Barn or the Farmhouse.
  */
 public class SelfCraftGameTests {
 	private static final String YARD = BuildingTestSupport.YARD;

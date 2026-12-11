@@ -14,8 +14,6 @@ import dev.villageheart.worker.farm.FarmJob;
 import dev.villageheart.worker.farm.FarmerWork;
 import dev.villageheart.worker.lumber.LumberKeep;
 import dev.villageheart.worker.lumber.LumberjackWork;
-import dev.villageheart.worker.hunt.HuntGear;
-import dev.villageheart.worker.hunt.HunterWork;
 import dev.villageheart.worker.mine.MinerKeep;
 import dev.villageheart.worker.mine.MinerWork;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
@@ -73,11 +71,11 @@ final class JobBehaviours {
 					Pair.of(3, new CookWork()),
 					Pair.of(4, new StandAtJobBlock()));
 		}
-		if (jobOf(villager) == JobType.HUNTER) {
-			// the hunter walks to its Hunting Ground: no GoToJobBlock either
+		if (jobOf(villager) == JobType.RANCHER) {
+			// the rancher walks to its pens and to Storage: no GoToJobBlock either (#61)
 			return ImmutableList.of(
 					Pair.of(1, new DepositTrip()),
-					Pair.of(3, new HunterWork()),
+					Pair.of(3, new dev.villageheart.worker.ranch.RancherWork()),
 					Pair.of(4, new StandAtJobBlock()));
 		}
 		if (jobOf(villager) == JobType.MERCHANT) {
@@ -95,7 +93,11 @@ final class JobBehaviours {
 	}
 
 	/** The shared food top-up (FoodKeep) does not apply to a cook: its food is its product (M13). */
-	static boolean foodKeepApplies(Villager villager) { return jobOf(villager) != JobType.COOK; }
+	static boolean foodKeepApplies(Villager villager) {
+		// the rancher's raw meat and eggs are its product, handed in like the cook's (#61)
+		JobType job = jobOf(villager);
+		return job != JobType.COOK && job != JobType.RANCHER;
+	}
 
 	private static JobType jobOf(Villager villager) {
 		return WorkerAttachments.get(villager).map(WorkerData::job).orElse(null);
@@ -111,6 +113,7 @@ final class JobBehaviours {
 		if (jobOf(villager) == JobType.FARMER) return FarmJob.keep(villager, item);
 		if (jobOf(villager) == JobType.COOK) return CookJob.keep(villager, item);
 		if (jobOf(villager) == JobType.BLACKSMITH) return SmithJob.keep(villager, item);
+		if (jobOf(villager) == JobType.RANCHER) return dev.villageheart.worker.ranch.RancherJob.keep(villager, item);
 		return 0;
 	}
 
@@ -123,8 +126,8 @@ final class JobBehaviours {
 		if (job == JobType.COOK) return CookJob.depositNow(villager);
 		if (job == JobType.BLACKSMITH) return SmithJob.depositNow(villager);
 		if (job == JobType.MINER) return MinerKeep.carriesNonFood(villager);
-		// the hunter's rule is by item id, not by the food component: raw meat has one, and it is handed in (M17)
-		return job == JobType.HUNTER && HuntGear.carriesYield(villager);
+		// the rancher hands in drops, wool and eggs once it has nothing to do at its pens (#61)
+		return job == JobType.RANCHER && dev.villageheart.worker.ranch.RancherJob.depositNow(villager);
 	}
 
 	/** The behaviours of the go_home activity that come before walking to the bed (M9+: deposit trips). */

@@ -5,8 +5,8 @@ import dev.villageheart.core.Tier;
 /**
  * One starter plan for every workplace, drawn from the plains village cottage (log corners, cobblestone, glass, a stair roof)
  * so a player can set the shape down and already have the right blocks inside. The Barracks cottage is wider and carries the
- * Training Yard on its east side. The Hunting Grove is the outdoor ground that goes with the lodge. The Mineshaft stays
- * player-dug: a 12-block hole is beyond the builder's reach from the stand ring.
+ * Training Yard on its east side. The Mineshaft stays player-dug: a 12-block hole is beyond the builder's reach from the stand ring.
+ * The Barn and its pens have no stock plan: the player builds them (#61).
  */
 public final class WorkplaceBlueprints {
 	private WorkplaceBlueprints() {}
@@ -179,10 +179,6 @@ public final class WorkplaceBlueprints {
 			J minecraft:stonecutter <- minecraft:stonecutter "stonecutter" cell=solid
 			""" + CHEST, "J_K", false, false, false);
 
-	public static final Blueprint HUNTING_LODGE = village("hunting_lodge", "Hunting Lodge", Tier.VILLAGE, "hunting_lodge", """
-			J minecraft:fletching_table <- minecraft:fletching_table "fletching table" cell=solid
-			""" + CHEST, "J_K", false, false, false);
-
 	public static final Blueprint MARKET = village("market", "Market", Tier.VILLAGE, "market", """
 			J villageheart:market_stall[facing=north] <- villageheart:market_stall "market stall" cell=solid
 			""" + CHEST, "J_K", false, false, false);
@@ -201,50 +197,4 @@ public final class WorkplaceBlueprints {
 			t minecraft:target <- minecraft:target "target" "targets" cell=solid
 			Y villageheart:training_yard_marker[facing=east,status=unchecked] <- villageheart:training_yard_marker "Training Yard marker" pass=attached cell=open
 			""", "bBgK", true, true, true);
-
-	/** Logs and a leaf canopy. The marker hangs on the log row just inside the north edge, outside any room. */
-	private static final String GROVE_TEXT = """
-			id hunting_grove
-			name Hunting Grove
-			tier VILLAGE
-			kind BUILDING
-			builds hunting_ground
-			base 1
-			anchor 3 3
-			front NORTH
-			size 7 3 7
-			palette
-			. any
-			_ air
-			L minecraft:oak_log[axis=y] <- minecraft:oak_log "oak log" "oak logs" cell=solid +#natural
-			V minecraft:oak_leaves[persistent=true] <- minecraft:oak_leaves "oak leaves" "oak leaves" cell=solid +#natural
-			M villageheart:hunting_ground_marker[facing=north,status=unchecked] <- villageheart:hunting_ground_marker "Hunting Ground marker" pass=attached cell=open
-			layer 0
-			_L_L_L_
-			L_L_L_L
-			_L_L_L_
-			L_L_L_L
-			_L_L_L_
-			L_L_L_L
-			_L_L_L_
-			layer 1
-			...M...
-			LLLLLLL
-			_______
-			_______
-			_______
-			_______
-			_______
-			layer 2
-			VVVVVVV
-			VVVVVVV
-			VVVVVVV
-			VVV_VVV
-			VVVVVVV
-			VVVVVVV
-			VVVVVVV
-			end
-			""";
-
-	public static final Blueprint HUNTING_GROVE = BlueprintParser.parse(GROVE_TEXT);
 }

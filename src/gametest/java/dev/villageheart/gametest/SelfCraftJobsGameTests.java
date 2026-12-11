@@ -19,7 +19,6 @@ import dev.villageheart.core.worker.WorkerStatus;
 import dev.villageheart.gametest.SelfCraftTestSupport.Sampler;
 import dev.villageheart.worker.gear.SelfCraftRuntime;
 import dev.villageheart.worker.gear.SmithService;
-import dev.villageheart.worker.job.AwayTrips;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -34,7 +33,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 
-/** Layer 2: the hunter's and the farmer's own tools, the smith seam, and the tables against the game's recipes (M19a). */
+/** Layer 2: the rancher's and the farmer's own tools, the smith seam, and the tables against the game's recipes (M19a). */
 public class SelfCraftJobsGameTests {
 	private static final String YARD = BuildingTestSupport.YARD;
 
@@ -97,9 +96,12 @@ public class SelfCraftJobsGameTests {
 
 	// ---- T-L2-14 ---------------------------------------------------------------------------------
 
-	/** A hunter with no weapon and two cobblestone plus a stick in Storage makes a stone sword, then goes hunting. */
-	@GameTest(environment = "villageheart-gametest:selfcraft_hunter", structure = YARD, skyAccess = true, maxTicks = 9000)
-	public void hunterMakesSword(GameTestHelper h) {
+	/**
+	 * A rancher with no weapon and two cobblestone plus a stick in Storage makes a stone sword first (stone before iron, owner 2026-11-11),
+	 * then culls with it: eight cows in a pen with a limit of 9 are fed, and the next morning's cull takes the pen back to its limit.
+	 */
+	@GameTest(environment = "villageheart-gametest:selfcraft_rancher", structure = YARD, skyAccess = true, maxTicks = 12000)
+	public void rancherMakesSword(GameTestHelper h) {
 		begin(h);
 		Villager[] v = new Villager[1];
 		Sampler s = new Sampler();
@@ -108,28 +110,28 @@ public class SelfCraftJobsGameTests {
 		h.onEachTick(() -> {
 			if (v[0] != null && h.getTick() % 20 == 0 && safeStatus(h, v[0]) == WorkerStatus.MAKING_STONE_TOOL && "Making a stone sword".equals(words(h, v[0]))) words[0] = true;
 		});
-		BlockPos storeChest = BuildingTestSupport.inside(HuntTestSupport.STORE, 0, 0, 3);
-		GameTestSequence seq = HuntTestSupport.scene(h, false).thenExecute(() -> {
-			HuntTestSupport.lightYard(h);
-			add(h, storeChest, new ItemStack(Items.COBBLESTONE, 2), new ItemStack(Items.STICK, 1));
-			h.getLevel().setDayTime(1000);
-			v[0] = HuntTestSupport.hire(h);
+		GameTestSequence seq = RancherTestSupport.scene(h, net.minecraft.world.entity.EntityType.COW, 8).thenExecute(() -> {
+			add(h, RancherTestSupport.storeChest(), new ItemStack(Items.COBBLESTONE, 2), new ItemStack(Items.STICK, 1));
+			h.getLevel().setDayTime(Math.floorDiv(h.getLevel().getDayTime(), 24000L) * 24000L + 24000L + 1000L);
+			v[0] = RancherTestSupport.hire(h);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(4800, 20), "a stone sword in the Lodge chest",
-				() -> h.assertTrue(countIn(h, HuntTestSupport.chest(), Items.STONE_SWORD) == 1, "no sword yet: " + s.log));
+		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(4800, 20), "a stone sword in the Barn chest",
+				() -> h.assertTrue(countIn(h, RancherTestSupport.barnChest(), Items.STONE_SWORD) == 1, "no sword yet: " + s.log));
 		seq = seq.thenExecute(() -> {
-			System.out.println("[m19a] hunterMakesSword: " + s.log);
+			System.out.println("[m19a] rancherMakesSword: " + s.log);
 			int clock = s.clock(v[0].getUUID());
 			h.assertTrue(clock >= 4800 - 20 && clock <= 4800 + 100, "the stone time: " + clock);
 			h.assertTrue(words[0], "the row said Making a stone sword");
 			h.assertValueEqual(0L, stored(h, Items.COBBLESTONE) + stored(h, Items.STICK), "everything used");
-			// A full trip has to finish before WORK_END. The sword lands after that cutoff, so the hunt is the next morning.
-			long now = h.getLevel().getDayTime();
-			long day = Math.floorMod(now, 24000L);
-			h.getLevel().setDayTime(now - day + 24000L + 1000L);
+			RancherTestSupport.putInStorage(h, new ItemStack(Items.WHEAT, 16));
+			RancherTestSupport.morning(h);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 1500, "the hunter goes hunting the next morning", () -> h.assertTrue(AwayTrips.isAway(v[0]), "not out yet"));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 4000, "the next morning's cull with the new sword", () -> {
+			h.assertValueEqual(9L, RancherTestSupport.adults(h) + RancherTestSupport.babies(h), RancherTestSupport.census(h));
+			h.assertValueEqual(4L, RancherTestSupport.babies(h), RancherTestSupport.census(h));
+		});
 		seq.thenExecute(() -> {
+			RancherTestSupport.clearPen(h);
 			VillageTestSupport.done(h);
 			end(h);
 		});

@@ -12,7 +12,7 @@ public final class BlueprintCatalog {
 
 	public static BlueprintGroup groupOf(Blueprint bp) {
 		return switch (bp.id()) {
-			case "farm_plot", "hunting_grove" -> BlueprintGroup.PRODUCTION;
+			case "farm_plot" -> BlueprintGroup.PRODUCTION;
 			case "wall_segment", "gate", "lamp_post", "watchtower" -> BlueprintGroup.DEFENCE;
 			default -> BlueprintGroup.BUILDINGS;
 		};

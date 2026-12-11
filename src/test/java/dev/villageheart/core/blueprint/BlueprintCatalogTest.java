@@ -26,8 +26,8 @@ class BlueprintCatalogTest {
 		assertEquals(BlueprintGroup.PRODUCTION, BlueprintCatalog.groupOf(Blueprints.FARM_PLOT));
 		assertEquals(BlueprintGroup.DEFENCE, BlueprintCatalog.groupOf(Blueprints.WALL_SEGMENT));
 		assertEquals(List.of("small_house", "storage_shed", "farmhouse", "lumber_camp", "kitchen", "builders_hut", "mine",
-				"hunting_lodge", "barracks", "market", "smithy"), fixtureIds(BlueprintGroup.BUILDINGS));
-		assertEquals(List.of("farm_plot", "hunting_grove"), fixtureIds(BlueprintGroup.PRODUCTION));
+				"barracks", "market", "smithy"), fixtureIds(BlueprintGroup.BUILDINGS));
+		assertEquals(List.of("farm_plot"), fixtureIds(BlueprintGroup.PRODUCTION));
 		assertEquals(List.of("wall_segment", "gate", "lamp_post", "watchtower"), fixtureIds(BlueprintGroup.DEFENCE));
 	}
 

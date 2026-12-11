@@ -27,7 +27,7 @@ public final class ToolAllocation {
 		return assign(tools, workersInHiringOrder, t -> t.tier().ordinal());
 	}
 
-	/** The same, with the job's own ranking: a higher rank is given out first (the hunter ranks bows above every sword, M17). */
+	/** The same, with the job's own ranking: a higher rank is given out first. */
 	public static <S> Map<UUID, S> assign(List<Tool<S>> tools, List<UUID> workersInHiringOrder, ToIntFunction<Tool<S>> rank) {
 		List<Tool<S>> sorted = new ArrayList<>(tools);
 		sorted.sort(Comparator.<Tool<S>>comparingInt(t -> -rank.applyAsInt(t)).thenComparingInt(Tool::remaining).thenComparingInt(Tool::order));

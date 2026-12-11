@@ -14,7 +14,7 @@ public final class ActionSpecs {
 	private ActionSpecs() {}
 
 	public static final Set<String> DOORS = Set.of("north", "south", "east", "west");
-	public static final Set<String> CONTENTS = Set.of("bed", "light", "chest", "composter", "chopping_block", "smoker", "crafting_table", "furnace", "grindstone", "target", "blast_furnace", "anvil", "builders_table", "stonecutter", "fletching_table", "market_stall");
+	public static final Set<String> CONTENTS = Set.of("bed", "light", "chest", "composter", "chopping_block", "smoker", "crafting_table", "furnace", "grindstone", "target", "blast_furnace", "anvil", "builders_table", "stonecutter", "market_stall", "feed_trough");
 	/** The standing-order conditions: the village has reached at least this tier. */
 	public static final Set<String> WHEN = Set.of("tier>=village", "tier>=town");
 	public static final Set<String> CROPS = Set.of("carrots", "potatoes", "wheat", "beetroots");
@@ -80,7 +80,16 @@ public final class ActionSpecs {
 				String t = str(f, "tier");
 				if (!java.util.List.of("hamlet", "village", "town").contains(t)) throw new IllegalArgumentException("tier must be hamlet, village or town: " + t);
 			}
-			case "training_yard", "hunting_ground" -> ints(f, "at", 2, 0, 200);
+			case "training_yard" -> ints(f, "at", 2, 0, 200);
+			case "pen" -> {
+				ints(f, "at", 2, 0, 200);
+				ints(f, "size", 2, 3, 16);
+				String animal = str(f, "animal");
+				if (dev.villageheart.core.ranch.AnimalKind.byEntity("minecraft:" + animal).isEmpty()) {
+					throw new IllegalArgumentException("animal must be cow, sheep, pig or chicken: " + animal);
+				}
+				integer(f, "count", -1, 2, dev.villageheart.core.Balance.PEN_MAX_ANIMALS);
+			}
 			case "mineshaft" -> {
 				ints(f, "at", 2, 0, 200);
 				integer(f, "depth", 14, 12, 40);

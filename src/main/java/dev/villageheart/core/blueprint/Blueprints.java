@@ -117,7 +117,7 @@ public final class Blueprints {
 	/** For a LINE blueprint the entry is the shortest instance: used for names, tier and the table, never for a site. */
 	private static final List<Blueprint> ALL = List.of(SMALL_HOUSE, STORAGE_SHED, FARM_PLOT,
 			WorkplaceBlueprints.FARMHOUSE, WorkplaceBlueprints.LUMBER_CAMP, WorkplaceBlueprints.KITCHEN, WorkplaceBlueprints.BUILDERS_HUT,
-			WorkplaceBlueprints.MINE, WorkplaceBlueprints.HUNTING_LODGE, WorkplaceBlueprints.HUNTING_GROVE, WorkplaceBlueprints.BARRACKS,
+			WorkplaceBlueprints.MINE, WorkplaceBlueprints.BARRACKS,
 			WorkplaceBlueprints.MARKET, WorkplaceBlueprints.SMITHY, WALL_SEGMENT, GATE, LAMP_POST, WATCHTOWER);
 
 	/** In menu order. */

@@ -225,7 +225,7 @@ public final class GuiArt {
 		put8(m, "heart/job_cook", pot());
 		put8(m, "heart/job_builder", hammer());
 		put8(m, "heart/job_miner", pick());
-		put8(m, "heart/job_hunter", bow());
+		put8(m, "heart/job_rancher", barn());
 		put8(m, "heart/job_guard", shield());
 		put8(m, "heart/job_merchant", gem());
 		put8(m, "heart/job_blacksmith", anvil());
@@ -239,14 +239,14 @@ public final class GuiArt {
 		put8(m, "heart/building_kitchen", pot());
 		put8(m, "heart/building_builders_hut", hammer());
 		put8(m, "heart/building_mine", pick());
-		put8(m, "heart/building_hunting_lodge", bow());
+		put8(m, "heart/building_barn", barn());
 		put8(m, "heart/building_barracks", shield());
 		put8(m, "heart/building_market", gem());
 		put8(m, "heart/building_smithy", anvil());
 		put8(m, "heart/building_mineshaft", new String[] {
 				"t.t.t.t.", "tttttttt", ".cCcCcCc", "tttttttt", "t.t.t.t.", "tttttttt", ".cCcCcCc", "........"});
-		put8(m, "heart/building_hunting_ground", new String[] {
-				"P.P.P...", "oPoPoPo.", ".oPoPo..", "..oPo...", "...o....", "........", "........", "........"});
+		put8(m, "heart/building_pen", new String[] {
+				"a..a..a.", "CCCCCCCC", "a..a..a.", "a..a..a.", "CCCCCCCC", "a..a..a.", "pPp.pPp.", "........"});
 		put8(m, "heart/building_chopping_flag", new String[] {
 				"..GGGG..", "...GG...", "..BGG...", ".BBGG...", "..BGG...", "...GG...", "..GGGG..", "........"});
 		put8(m, "heart/building_training_yard", new String[] {
@@ -335,8 +335,9 @@ public final class GuiArt {
 		return new String[] {"iii.....", "iIsi....", ".oI.....", "..oC....", "...oC...", "....oC..", ".....a..", "........"};
 	}
 
-	private static String[] bow() {
-		return new String[] {".o....Y.", "o..o..Y.", "o...YYYY", "o..o..Y.", ".o....Y.", "........", "........", "........"};
+	/** A red barn with a white X door and hay in the loft (#61). */
+	private static String[] barn() {
+		return new String[] {"..RRRR..", ".RYYYYR.", "RRRRRRRR", "RwwwwwwR", "RwRwwRwR", "RwwRRwwR", "RwRwwRwR", "........"};
 	}
 
 	private static String[] shield() {

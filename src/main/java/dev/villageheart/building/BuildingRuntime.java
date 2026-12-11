@@ -37,6 +37,8 @@ final class BuildingRuntime {
 	final Map<HeartLocation, Verdict> verdicts = new HashMap<>();
 	/** The deepest point of each Mineshaft at its last complete survey (M16: the miner's haul band and hold spot). Runtime only. */
 	final Map<HeartLocation, dev.villageheart.core.building.ShaftScanner.ShaftDepth> shaftDeepest = new HashMap<>();
+	/** The last complete survey of each Pen (#61): the rancher finds its animals on this floor. Runtime only. */
+	final Map<HeartLocation, dev.villageheart.core.ranch.PenScanner.PenScan> penScans = new HashMap<>();
 	/** The markers each building shared its room with at its last check (edge-triggered re-checks). */
 	final Map<HeartLocation, Set<HeartLocation>> sharedWith = new HashMap<>();
 	boolean primed;
@@ -75,6 +77,6 @@ final class BuildingRuntime {
 		shaftDeepest.remove(loc);
 		sharedWith.remove(loc);
 		registeredOrder.remove(loc);
-		dev.villageheart.worker.hunt.HunterRuntime.dropWeights(loc);
+		penScans.remove(loc);
 	}
 }

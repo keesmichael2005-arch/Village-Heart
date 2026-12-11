@@ -10,7 +10,11 @@ import static dev.villageheart.core.Tier.VILLAGE;
 import static dev.villageheart.core.building.BuildingKind.OUTDOOR_SITE;
 import static dev.villageheart.core.building.BuildingKind.ROOM;
 
-/** Every building and outdoor site. The single source for registration, assets, recipes and (later) validation. */
+/**
+ * Every building and outdoor site. The single source for registration, assets, recipes and (later) validation. Saves name a building by
+ * {@link #id()}, never by ordinal. The Hunting Lodge and the Hunting Flag were retired with the Hunter (#61): their records are dropped on
+ * load ({@link dev.villageheart.core.LegacySave}).
+ */
 public enum BuildingType {
 	HOUSE("house", "House", HAMLET, ROOM, Ring.uniform("#minecraft:planks", "minecraft:white_wool"), null),
 	STORAGE("storage", "Storage", HAMLET, ROOM, Ring.uniform("#minecraft:planks", "minecraft:chest"), null),
@@ -19,14 +23,16 @@ public enum BuildingType {
 	KITCHEN("kitchen", "Kitchen", HAMLET, ROOM, Ring.uniform("minecraft:cobblestone", "minecraft:coal"), null),
 	BUILDERS_HUT("builders_hut", "Builder's Hut", VILLAGE, ROOM, Ring.uniform("minecraft:brick", "minecraft:ladder"), null),
 	MINE("mine", "Mine", VILLAGE, ROOM, Ring.withTool("minecraft:cobblestone", "minecraft:stone_pickaxe", "minecraft:rail"), null),
-	HUNTING_LODGE("hunting_lodge", "Hunting Lodge", VILLAGE, ROOM, Ring.uniform("minecraft:leather", "minecraft:arrow"), null),
 	BARRACKS("barracks", "Barracks", VILLAGE, ROOM, Ring.uniform("minecraft:cobblestone", "minecraft:iron_ingot"), null),
 	MARKET("market", "Market", VILLAGE, ROOM, Ring.uniform("minecraft:white_wool", "minecraft:emerald"), null),
 	SMITHY("smithy", "Smithy", TOWN, ROOM, Ring.uniform("minecraft:iron_ingot", "minecraft:smooth_stone"), null),
 	MINESHAFT("mineshaft", "Mineshaft", VILLAGE, OUTDOOR_SITE, Ring.uniform("minecraft:rail", "minecraft:torch"), "mine"),
-	HUNTING_GROUND("hunting_ground", "Hunting Flag", VILLAGE, OUTDOOR_SITE, Ring.uniform("minecraft:stick", "minecraft:feather"), "hunting_lodge"),
 	TRAINING_YARD("training_yard", "Training Yard", VILLAGE, OUTDOOR_SITE, Ring.uniform("minecraft:hay_block", "minecraft:wooden_sword"), "barracks"),
-	CHOPPING_FLAG("chopping_flag", "Chopping Flag", HAMLET, OUTDOOR_SITE, Ring.uniform("#minecraft:logs", "#minecraft:saplings"), "lumber_camp");
+	CHOPPING_FLAG("chopping_flag", "Chopping Flag", HAMLET, OUTDOOR_SITE, Ring.uniform("#minecraft:logs", "#minecraft:saplings"), "lumber_camp"),
+	/** The Rancher's workplace (#61): a Blank Marker with hay bales in the corners and leads on the edges. */
+	BARN("barn", "Barn", VILLAGE, ROOM, Ring.uniform("minecraft:hay_block", "minecraft:lead"), null),
+	/** A fenced pen of one kind of animal, linked to the nearest Barn (#61). */
+	PEN("pen", "Pen", VILLAGE, OUTDOOR_SITE, Ring.uniform("#minecraft:wooden_fences", "minecraft:wheat"), "barn");
 
 	private final String id;
 	private final String displayName;
@@ -54,6 +60,13 @@ public enum BuildingType {
 	public String parentId() { return parentId; }
 	/** Block id, item id, recipe id and texture base name, e.g. {@code lumber_camp_marker}. */
 	public String markerId() { return id + "_marker"; }
+
+	/**
+	 * A job building or Storage that may be open (#61): a barn with big open doors or a fenced camp registers. The site is the roofed part
+	 * around the marker plus whatever walls and fences close in ({@link dev.villageheart.core.room.OpenSiteScanner}). House and Barracks
+	 * stay fully enclosed rooms behind a door (DESIGN 3.2).
+	 */
+	public boolean mayBeOpen() { return kind == ROOM && this != HOUSE && this != BARRACKS; }
 
 	public static Optional<BuildingType> byId(String id) {
 		for (BuildingType t : values()) if (t.id.equals(id)) return Optional.of(t);

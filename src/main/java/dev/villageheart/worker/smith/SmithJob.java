@@ -1691,7 +1691,7 @@ public final class SmithJob {
 			case LUMBER_CAMP -> "Lumber Camp";
 			case MINE -> "Mine";
 			case FARMHOUSE -> "Farmhouse";
-			case HUNTING_LODGE -> "Hunting Lodge";
+			case BARN -> "Barn";
 			case BARRACKS -> "Barracks";
 			default -> "Camp";
 		};

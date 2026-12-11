@@ -110,7 +110,7 @@ class BlueprintRoomTest {
 	@Test
 	void everyWorkplaceRoomIsValid() {
 		for (Blueprint bp : List.of(WorkplaceBlueprints.FARMHOUSE, WorkplaceBlueprints.LUMBER_CAMP, WorkplaceBlueprints.KITCHEN,
-				WorkplaceBlueprints.BUILDERS_HUT, WorkplaceBlueprints.MINE, WorkplaceBlueprints.HUNTING_LODGE, WorkplaceBlueprints.BARRACKS,
+				WorkplaceBlueprints.BUILDERS_HUT, WorkplaceBlueprints.MINE, WorkplaceBlueprints.BARRACKS,
 				WorkplaceBlueprints.MARKET, WorkplaceBlueprints.SMITHY)) {
 			BuildingType type = BuildingType.byId(bp.buildsTypeId()).orElseThrow();
 			for (Rotation4 r : Rotation4.values()) {
@@ -136,17 +136,6 @@ class BlueprintRoomTest {
 			assertFalse(scan.occupies(yard), r + " yard is inside the barracks");
 			assertTrue(AreaCounter.count(view, yard, Balance.TRAINING_YARD_RADIUS, BuildingRequirements.TARGET).n()
 					>= Balance.TRAINING_YARD_MIN_DUMMIES, r.toString());
-		}
-	}
-
-	@Test
-	void huntingGroveHasEnoughLogsAndLeaves() {
-		Blueprint bp = WorkplaceBlueprints.HUNTING_GROVE;
-		for (Rotation4 r : Rotation4.values()) {
-			Placement p = new Placement(new Pos(0, 70, 0), r);
-			BlockView view = new BlueprintView(bp, p);
-			int n = AreaCounter.count(view, find(bp, p, 'M'), Balance.HUNTING_GROUND_RADIUS, BuildingRequirements.NATURAL).n();
-			assertTrue(n >= Balance.HUNTING_GROUND_MIN_NATURAL, r + " " + n);
 		}
 	}
 }

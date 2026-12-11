@@ -77,6 +77,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			WorkerPocketClientTests.pocket(context);
 			return;
 		}
+		if ("rancher".equals(System.getProperty("villageheart.l4.only"))) {
+			RancherClientTests.barnAndPens(context);
+			return;
+		}
 		if ("flags".equals(System.getProperty("villageheart.l4.only"))) {
 			FlagClientTests.workFlags(context);
 			return;
@@ -134,7 +138,7 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		LevelClientTests.villagersTabLevels(context);
 		MinerClientTests.villagersTabAwayMining(context);
 		SelfCraftClientTests.villagersTabMakingTool(context);
-		HunterClientTests.villagersTabAwayHunting(context);
+		RancherClientTests.barnAndPens(context);
 		GuardClientTests.guardOnDuty(context);
 		GuardClientTests.villagersTabGuards(context);
 		SmithClientTests.smithyGolem(context);

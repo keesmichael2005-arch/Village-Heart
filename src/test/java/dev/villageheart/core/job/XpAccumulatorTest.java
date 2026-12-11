@@ -33,7 +33,7 @@ class XpAccumulatorTest {
 		assertEquals(1_000_000, total);
 		assertEquals(1_000_000, new XpAccumulator().add(A, WorkUnit.BLOCK_PLACED, 5_000_000));
 		assertEquals(200_000_000, new XpAccumulator().add(A, WorkUnit.LOG_FELLED, 200_000_000));
-		assertEquals(Integer.MAX_VALUE, new XpAccumulator().add(A, WorkUnit.GAME_HUNTED, Integer.MAX_VALUE));
+		assertEquals(Integer.MAX_VALUE, new XpAccumulator().add(A, WorkUnit.RANCH_WORK, Integer.MAX_VALUE));
 	}
 
 	@Test

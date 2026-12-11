@@ -12,4 +12,6 @@ public final class RoomContents {
 	public static final String CHEST = "#chest";
 	/** Light emission above zero at scan time. */
 	public static final String LIGHT = "#light";
+	/** A fence, fence gate or wall: too high to step onto, so it closes a pen or a camp whatever its own height (#61). */
+	public static final String TALL = "#tall";
 }

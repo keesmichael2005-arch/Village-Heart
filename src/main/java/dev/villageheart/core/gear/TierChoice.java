@@ -120,7 +120,7 @@ public final class TierChoice {
 		return left > 0 ? Optional.empty() : Optional.of(out);
 	}
 
-	/** Best tier first. Pace-independent tools (hoe, hunter sword) prefer stone, then wood, and never diamond. */
+	/** Best tier first. Pace-independent tools (hoe, rancher sword) prefer stone, then wood, and never diamond. */
 	private static List<CraftTier> order(GearDemand d) {
 		if (d.key().need().isArmour()) return List.of(CraftTier.DIAMOND, CraftTier.IRON, CraftTier.COPPER, CraftTier.LEATHER);
 		if (bestTier(d)) return List.of(CraftTier.DIAMOND, CraftTier.IRON, CraftTier.COPPER, CraftTier.STONE, CraftTier.WOODEN);

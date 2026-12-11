@@ -11,12 +11,12 @@ class HeartTextsActivityTest {
 	@Test
 	void makingYourOwnToolNamesTheToolOfTheJob() {
 		assertEquals("Making a stone pickaxe", text(ActivityKind.MAKING_STONE_TOOL, "miner"));
-		assertEquals("Making a stone sword", text(ActivityKind.MAKING_STONE_TOOL, "hunter"));
+		assertEquals("Making a stone sword", text(ActivityKind.MAKING_STONE_TOOL, "rancher"));
 		assertEquals("Making a wooden axe", text(ActivityKind.MAKING_WOODEN_TOOL, "lumberjack"));
 		assertEquals("Making a wooden hoe", text(ActivityKind.MAKING_WOODEN_TOOL, "farmer"));
 		assertEquals("Making a wooden tool", text(ActivityKind.MAKING_WOODEN_TOOL, "unlisted_job"));
 		assertEquals("Needs axe (no wood)", text(ActivityKind.TOOL_NO_MATERIALS, "lumberjack"));
-		assertEquals("Needs sword (no wood)", text(ActivityKind.TOOL_NO_MATERIALS, "hunter"));
+		assertEquals("Needs sword (no wood)", text(ActivityKind.TOOL_NO_MATERIALS, "rancher"));
 		assertEquals("Needs axe (no room)", text(ActivityKind.TOOL_NO_SPACE, "lumberjack"));
 		assertEquals("Needs a tool (no room)", text(ActivityKind.TOOL_NO_SPACE, "unlisted_job"));
 	}
@@ -35,11 +35,11 @@ class HeartTextsActivityTest {
 	}
 
 	@Test
-	void theHunterHasItsOwnWords() {
-		assertEquals("Away (hunting)", text(ActivityKind.AWAY_WORKING, "hunter"));
-		assertEquals("Can't reach the Hunting Ground", text(ActivityKind.SITE_UNREACHABLE, "hunter"));
-		assertEquals("No valid Hunting Ground", text(ActivityKind.NO_WORK, "hunter"));
-		assertEquals("Needs bow or sword", text(ActivityKind.NEEDS_TOOL, "hunter"));
+	void theRancherHasItsOwnWords() {
+		assertEquals("Can't reach a Pen", text(ActivityKind.SITE_UNREACHABLE, "rancher"));
+		assertEquals("No valid Pen", text(ActivityKind.NO_WORK, "rancher"));
+		assertEquals("Needs axe or sword", text(ActivityKind.NEEDS_TOOL, "rancher"));
+		assertEquals("Needs feed", text(ActivityKind.NEEDS_FEED, "rancher"));
 	}
 
 	@Test

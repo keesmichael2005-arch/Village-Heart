@@ -23,7 +23,6 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * Tools stay in the camp chest (M9 decision 4): a worker uses its allotted tool in place and wears it out there. It is never moved to the
@@ -56,7 +55,7 @@ public final class CampTools {
 			case AXE -> s.is(ItemTags.AXES);
 			case PICKAXE -> s.is(ItemTags.PICKAXES);
 			case HOE -> s.is(ItemTags.HOES);
-			case BOW_OR_SWORD -> s.is(ItemTags.SWORDS) || s.is(Items.BOW) || s.is(Items.CROSSBOW);
+			case AXE_OR_SWORD -> s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES);
 		};
 	}
 
@@ -69,14 +68,14 @@ public final class CampTools {
 	public static Result lease(MinecraftServer server, Villager villager, ToolKind kind) { return lease(server, villager, kind, null); }
 
 	/**
-	 * The same with the job's own ranking of the tools in the chest (higher is given out first, ties by container and slot order): the
-	 * hunter ranks any bow or crossbow before any sword (M17). {@code null} = by tier.
+	 * The same with the job's own ranking of the tools in the chest (higher is given out first, ties by container and slot order).
+	 * {@code null} = by tier.
 	 */
 	public static Result lease(MinecraftServer server, Villager villager, ToolKind kind, @Nullable ToIntFunction<ItemStack> rank) {
 		Optional<WorkerData> data = WorkerAttachments.get(villager);
 		Optional<VillageState> village = VillageClaims.current(server);
 		if (data.isEmpty() || village.isEmpty()) return Missing.UNKNOWN;
-		if (dev.villageheart.worker.pocket.Pockets.holdingTool(villager)) {
+		if (kind == dev.villageheart.worker.pocket.Pockets.toolKind(villager) && dev.villageheart.worker.pocket.Pockets.holdingTool(villager)) {
 			ItemStack stack = villager.getInventory().getItem(dev.villageheart.core.job.PocketRules.TOOL_SLOT);
 			return new Held(new Lease(villager.getInventory(), dev.villageheart.core.job.PocketRules.TOOL_SLOT, stack, tierOf(stack)));
 		}

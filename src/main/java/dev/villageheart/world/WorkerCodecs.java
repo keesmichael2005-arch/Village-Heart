@@ -52,6 +52,8 @@ public final class WorkerCodecs {
 	).apply(i, Raw::new));
 
 	public static final Codec<WorkerData> WORKER_DATA = RAW.flatXmap(r -> {
+		// #61: a retired job (the Hunter) fails to read, so Fabric drops the attachment and the villager loads as an ordinary, jobless one
+		if (dev.villageheart.core.LegacySave.retiredJob(r.job())) return DataResult.error(() -> "Retired job " + r.job() + ": the villager is jobless now");
 		try {
 			// M15: a level or XP above the table (a tuned threshold, a hand edit) is clamped instead of dropping the worker attachment.
 			// Below the table (level 0, negative XP) stays an error: nothing in the game writes it (M7's test pins that).

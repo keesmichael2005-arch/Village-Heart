@@ -313,8 +313,8 @@ public final class StarterActions {
 				case "anvil" -> Blocks.ANVIL.defaultBlockState();
 				case "builders_table" -> JobBlocks.BLOCKS.get(JobBlockType.BUILDERS_TABLE).defaultBlockState();
 				case "stonecutter" -> Blocks.STONECUTTER.defaultBlockState();
-				case "fletching_table" -> Blocks.FLETCHING_TABLE.defaultBlockState();
 				case "market_stall" -> JobBlocks.BLOCKS.get(JobBlockType.MARKET_STALL).defaultBlockState();
+				case "feed_trough" -> JobBlocks.BLOCKS.get(JobBlockType.FEED_TROUGH).defaultBlockState();
 				default -> JobBlocks.BLOCKS.get(JobBlockType.CHOPPING_BLOCK).defaultBlockState();
 			};
 			set(level, p, state);

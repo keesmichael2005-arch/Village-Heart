@@ -6,7 +6,7 @@ import dev.villageheart.core.room.CellKind;
 import dev.villageheart.core.room.Pos;
 import org.jetbrains.annotations.Nullable;
 
-/** Counts cells carrying a content key inside a sphere (Hunting Ground, Training Yard). Pure, over a {@link BlockView}. */
+/** Counts cells carrying a content key inside a sphere (the Training Yard). Pure, over a {@link BlockView}. */
 public final class AreaCounter {
 	private AreaCounter() {}
 

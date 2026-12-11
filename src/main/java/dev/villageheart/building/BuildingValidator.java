@@ -66,7 +66,7 @@ final class BuildingValidator {
 
 		Verdict verdict;
 		if (type.kind() == BuildingKind.ROOM) {
-			RoomScan raw = RoomScans.scan(level, pos, state.getValue(MarkerBlock.FACING));
+			RoomScan raw = RoomScans.scan(level, pos, state.getValue(MarkerBlock.FACING), type);
 			rt.rawScans.put(loc, raw);
 			if (raw.enclosed()) rt.lastEnclosed.put(loc, raw);
 			RoomScan shared = applyShared(rt, loc);
@@ -78,7 +78,7 @@ final class BuildingValidator {
 				verdict = BuildingRules.checkRoom(type, RoomFacts.of(shared), new CheckContext(village.tier(), claimArea, null, linked));
 			}
 		} else {
-			verdict = siteVerdict(level, village, rt, record, type, here, claimArea);
+			verdict = siteVerdict(level, village, rt, record, type, here, claimArea, state.getValue(MarkerBlock.FACING));
 		}
 		rt.verdicts.put(loc, verdict);
 		if (verdict.deferred()) return verdict;
@@ -87,20 +87,23 @@ final class BuildingValidator {
 	}
 
 	private static Verdict siteVerdict(ServerLevel level, VillageState village, BuildingRuntime rt, BuildingRecord record,
-			BuildingType type, Pos here, @Nullable Reason claimArea) {
-		if (type == BuildingType.HUNTING_GROUND) dev.villageheart.worker.hunt.HunterRuntime.dropWeights(record.marker()); // biomes may have changed (M17)
-		SiteSurveys.Survey survey = SiteSurveys.survey(level, type, here, homeRooms(village, rt));
+			BuildingType type, Pos here, @Nullable Reason claimArea, net.minecraft.core.Direction facing) {
+		SiteSurveys.Survey survey = SiteSurveys.survey(level, type, here, facing);
 		if (survey.notLoaded() != null) {
 			return Verdict.deferred(Reason.notLoaded(new RoomProblem(RoomProblem.Kind.NOT_LOADED, survey.notLoaded()).message()));
 		}
 		if (survey.depth() != null) rt.shaftDeepest.put(record.marker(), survey.depth());
-		Pos link = type == BuildingType.HUNTING_GROUND || type == BuildingType.CHOPPING_FLAG
+		if (type == BuildingType.PEN) {
+			if (survey.pen() != null && survey.pen().fencedIn()) rt.penScans.put(record.marker(), survey.pen());
+			else rt.penScans.remove(record.marker());
+		}
+		Pos link = type == BuildingType.CHOPPING_FLAG
 				? flagLink(village, rt, type, record)
 				: nearestParent(village, type, here, record);
 		return BuildingRules.checkSite(type, survey.facts(), new CheckContext(village.tier(), claimArea, link, 0));
 	}
 
-	/** A chopping flag or a hunting flag: nearest free camp, and a living link stays. */
+	/** A chopping flag: nearest free camp, and a living link stays. */
 	private static Pos flagLink(VillageState village, BuildingRuntime rt, BuildingType type, BuildingRecord record) {
 		BuildingType parent = type.parent().orElseThrow();
 		java.util.List<dev.villageheart.core.site.FlagLinks.Camp> camps = new ArrayList<>();
@@ -118,24 +121,12 @@ final class BuildingValidator {
 
 	private static Pos nearestParent(VillageState village, BuildingType type, Pos here, BuildingRecord record) {
 		BuildingType parent = type.parent().orElseThrow();
-		int range = type == BuildingType.MINESHAFT ? Balance.MINESHAFT_LINK_RANGE : Integer.MAX_VALUE;
+		int range = type == BuildingType.MINESHAFT ? Balance.MINESHAFT_LINK_RANGE : type == BuildingType.PEN ? Balance.PEN_LINK_RANGE : Integer.MAX_VALUE;
 		List<Links.Candidate> candidates = new ArrayList<>();
 		for (BuildingRecord b : village.buildings()) {
 			if (b.typeId().equals(parent.id())) candidates.add(new Links.Candidate(new Pos(b.marker().x(), b.marker().y(), b.marker().z()), b.marker().dimension()));
 		}
 		return Links.nearest(here, record.marker().dimension(), candidates, range);
-	}
-
-	/** The cached raw scans of registered Houses and Farmhouses (the Hunting Ground may not sit inside them). */
-	private static List<RoomScan> homeRooms(VillageState village, BuildingRuntime rt) {
-		List<RoomScan> out = new ArrayList<>();
-		for (BuildingRecord b : village.buildings()) {
-			if (b.typeId().equals(BuildingType.HOUSE.id()) || b.typeId().equals(BuildingType.FARMHOUSE.id())) {
-				RoomScan s = rt.rawScans.get(b.marker());
-				if (s != null) out.add(s);
-			}
-		}
-		return out;
 	}
 
 	private static int validLinkedSites(VillageState village, BuildingRecord parent, BuildingType parentType) {

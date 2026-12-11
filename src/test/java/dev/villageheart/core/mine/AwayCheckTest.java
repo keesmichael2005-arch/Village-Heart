@@ -95,14 +95,14 @@ class AwayCheckTest {
 	}
 
 	@Test
-	void theHunterNumbersMakeATripDueAt3000AndTheMinersAt4000() {
-		double u = Balance.HUNTER_TRIP_UNITS;
-		int step = Balance.HUNTER_STEP_TICKS, lim = Balance.HUNTER_UNKNOWN_LIMIT;
+	void anotherJobsNumbersMakeATripDueAt3000AndTheMinersAt4000() {
+		double u = 3000;
+		int step = 20, lim = 60;
 		Inputs at3980 = new Inputs(true, true, true, true, Lease.HELD, 1.0, true, new AwayProgress(3980), 0);
 		assertSurface(SurfaceReason.HAUL, AwayCheck.check(at3980)); // the miner's number (4000): due
 		Inputs at2980 = new Inputs(true, true, true, true, Lease.HELD, 1.0, true, new AwayProgress(2980), 0);
 		assertTrue(AwayCheck.check(at2980).stays()); // the miner's: not yet
-		assertSurface(SurfaceReason.HAUL, AwayCheck.check(at2980, u, step, lim)); // the hunter's 3000: due
+		assertSurface(SurfaceReason.HAUL, AwayCheck.check(at2980, u, step, lim)); // a 3000-unit trip: due
 		Inputs at3000 = new Inputs(true, true, true, true, Lease.HELD, 1.0, true, new AwayProgress(2980), 0);
 		assertSurface(SurfaceReason.HAUL, AwayCheck.check(at3000, u, step, lim));
 		assertEquals(0.0, AwayCheck.check(at3000, u, step, lim).progress().units(), 1e-9);
