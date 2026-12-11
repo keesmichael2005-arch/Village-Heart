@@ -27,7 +27,7 @@ public final class SelfCraftRuntime {
 		@Nullable public net.minecraft.world.item.ItemStack storedWanted;
 		public long fetchTick;
 		public long retryAt;
-		public long lastPlan = Long.MIN_VALUE;
+		public long lastPlan = dev.villageheart.core.gear.ReplanClock.NOW;
 		@Nullable public SelfCraftDecision decision;
 		/** True while this worker owns the tick (the job's own tick is skipped). */
 		public boolean owning;
