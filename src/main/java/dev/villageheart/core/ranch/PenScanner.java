@@ -25,10 +25,18 @@ public final class PenScanner {
 	public record PenScan(boolean fencedIn, Map<Long, Pos> floor, @Nullable Pos notLoaded) {
 		public int area() { return floor.size(); }
 
-		/** True when the block position {@code p} stands in the pen: its column is pen floor and it is at most 2 above the feet cell. */
+		/**
+		 * True when the block position stands in the pen: on a floor column, at most 2 above its feet cell, or on the pen's own fence (a column
+		 * beside the floor: for a closed pen that is always its fence, gate or wall), where a crowded calf gets pushed up for a moment.
+		 */
 		public boolean holds(int x, int y, int z) {
 			Pos f = floor.get(GroundWalk.column(x, z));
-			return f != null && y >= f.y() - 1 && y <= f.y() + 2;
+			if (f != null) return y >= f.y() - 1 && y <= f.y() + 2;
+			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+				Pos n = floor.get(GroundWalk.column(x + dx, z + dz));
+				if (n != null && y >= n.y() && y <= n.y() + 3) return true;
+			}
+			return false;
 		}
 	}
 

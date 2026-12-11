@@ -256,6 +256,17 @@ public final class RancherJob {
 			PenDay day = penDay(pen.loc(), dayTime);
 			RancherPlanner.Rancher r = new RancherPlanner.Rancher(carried(v, kind.get()), inStorage(server, kind.get()), weapon, shears);
 			Decision d = RancherPlanner.decide(view(level, pen, kind.get(), day, now), r);
+			if (TRACE && (d.action() == Action.CULL || d.action() == Action.CULL_DONE || d.action() == Action.WAIT_BREED)) {
+				RancherPlanner.Pen pv = view(level, pen, kind.get(), day, now);
+				trace("{} @{} pen view: {} adults, {} babies, {} in love, cull {}", v.getId(), now, pv.adults(), pv.babies(),
+						pv.animals().stream().filter(RancherPlanner.Animal::inLove).count(), RancherPlanner.cullCount(pv));
+				StringBuilder all = new StringBuilder();
+				for (Animal a : level.getEntitiesOfClass(Animal.class, PenAnimals.box(pen.scan()).inflate(3), x -> true)) {
+					all.append(' ').append(a.getId()).append(":age").append(a.getAge()).append(a.isInLove() ? ":love" + a.getInLoveTime() : "")
+							.append(PenAnimals.inside(pen.scan(), a) ? "" : ":OUT@" + a.blockPosition().toShortString());
+				}
+				trace("{} @{} animals{}", v.getId(), now, all);
+			}
 			for (int i = 0; i < 3 && (d.action() == Action.FEEDING_DONE || d.action() == Action.CULL_DONE); i++) {
 				if (d.action() == Action.FEEDING_DONE) {
 					day.feedingDone = true;

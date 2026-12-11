@@ -97,7 +97,9 @@ class PenRulesTest {
 		assertTrue(s.holds(1, 1, 1));
 		assertTrue(s.holds(6, 2, 6), "an animal standing a little higher, on a slab or jumping");
 		assertFalse(s.holds(3, 1, -2), "the marker's side of the fence");
-		assertFalse(s.holds(0, 1, 3), "the fence itself");
+		assertTrue(s.holds(0, 2, 3), "a calf pushed up onto the fence is still in the pen");
+		assertFalse(s.holds(-1, 1, 3), "outside the fence");
+		assertFalse(s.holds(3, 1, -1), "the marker in front of the fence");
 		assertEquals(9, PenRules.limit(s.area()));
 	}
 

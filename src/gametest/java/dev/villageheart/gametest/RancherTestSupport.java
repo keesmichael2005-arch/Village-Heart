@@ -167,9 +167,9 @@ public final class RancherTestSupport {
 		h.getLevel().setDayTime((day + 1) * Balance.DAY_TICKS + Balance.WORK_START + 10);
 	}
 
-	/** The live animals of the four kinds standing on the pen floor. */
+	/** The live animals in the pen: on its floor, or pushed up onto its fence for a moment (PenScanner.PenScan#holds). */
 	public static List<Animal> penned(GameTestHelper h) {
-		AABB box = new AABB(h.absolutePos(inPen(0, 0))).expandTowards(PEN_SIZE, 3, PEN_SIZE).inflate(0.5, 1, 0.5);
+		AABB box = new AABB(h.absolutePos(inPen(-1, -1))).expandTowards(PEN_SIZE + 1, 3, PEN_SIZE + 1);
 		return h.getLevel().getEntitiesOfClass(Animal.class, box, Animal::isAlive);
 	}
 
