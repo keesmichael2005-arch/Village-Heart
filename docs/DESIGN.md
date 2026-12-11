@@ -13,7 +13,7 @@ becomes yours: **one village per world**. From then on:
    crafted **building marker** above its door. A building counts once it is enclosed and furnished
    correctly.
 2. **Hire**: assign villagers to jobs. A job needs a valid building with a free **job block** inside it.
-3. **Gather**: workers chop, farm, mine and hunt, and carry the results to the shared **stockpile**: the
+3. **Gather**: workers chop, farm, mine and raise animals, and carry the results to the shared **stockpile**: the
    chests inside your Storage buildings.
 4. **Sustain**: every day the village eats from the stockpile and you pay wages from the Heart's
    emerald **treasury**. Fed, housed and paid villagers work at full speed.
@@ -30,7 +30,7 @@ for organising instead.
 - It must be placed within **16 blocks of a bell** (`ClaimRules.MAX_BELL_DISTANCE`).
 - **One claimed village per world.** A second Heart placed anywhere is refused with a message.
 - **Claim area**: a sphere of radius **80** around the Heart *(tunable)*. Buildings and work areas must be
-  inside it. Three outdoor sites, the **Mineshaft**, the **Hunting Flag** and the **Chopping Flag**, may be up to **128** from the Heart.
+  inside it. Two outdoor sites, the **Mineshaft** and the **Chopping Flag**, may be up to **128** from the Heart.
 - The placer becomes the **Owner**. Only the Owner can break the Heart. Breaking it releases the village:
   every job is cleared, villagers become ordinary vanilla villagers again, and the treasury drops as items.
   The Heart can then be placed again, at the same village or another one.
@@ -93,6 +93,22 @@ Checked by a flood fill of air from the block just inside the marked door:
 - Buildings are re-checked in a round-robin (one per second) and immediately when their marker or Heart
   screen is used. Any change to the room is picked up within about `buildings × 1 s`.
 
+**Open sites (#61, owner decision 2026-12-11).** Only the **House** and the **Barracks** must be such a closed room. Every job building
+(Farmhouse, Lumber Camp, Kitchen, Builder's Hut, Mine, Barn, Market, Smithy) and **Storage** may be open: a barn with big open doors, a
+fenced camp, a roof on posts.
+- A marked room behind a door that is fully enclosed is used as it is, so every building that was valid before stays valid.
+- Otherwise the marker goes on any wall, post or fence; no door is needed. The site is the **roofed part** around the marker, plus any
+  part **without a roof that walls or fences close in**. Gaps up to **3 blocks** wide (`Balance.OPEN_SITE_GAP`, straight or diagonal) are
+  treated as closed. An outside area that runs off (the yard beyond open barn doors) simply isn't part of the site.
+- How it is read (`OpenSiteScanner`, pure): the ground a walker reaches from the four sides of the marker's post, within
+  `Balance.OPEN_SITE_RADIUS` (24) of the marker. A walker steps level, up one block or down at most 3; fences, fence gates and walls block
+  it whatever their height, and so do solid blocks two high. The unroofed ground falls into yards, split by walls, fences, roofs and closed
+  gaps; a yard that reaches the edge of the area (or an unloaded chunk), or is bigger than `OPEN_SITE_MAX_YARD` (1024) floor blocks, is
+  outside. The site's air is filled like a room's (under a roof up to the roof, in a yard up to 2 above the floor), so contents, floor
+  area, the 4096-air cap and the not-shared rule work exactly as for a room.
+- A job block with nothing around it fails with **"Needs walls, fences or a roof around it"**. A site whose own ground reaches an unloaded
+  area gets no new verdict (the old one stays), as a room does.
+
 Every failure has a clear reason, for example *"Roof missing at (12, 70, -4)"*, *"Needs 1 more chest"*
 or *"Room too big (max 4096 air)"*.
 
@@ -114,10 +130,10 @@ Each **job block** inside a building is one worker slot.
 | **Kitchen** | Hamlet | cobblestone / coal | 9 | smoker(s), chest, crafting table | Cook |
 | **Builder's Hut** | Village | brick (the item) / ladder | 9 | **Builder's Table**(s), chest, crafting table, furnace | Builder |
 | **Mine** | Village | cobblestone / stone pickaxe ×1 + rail | 9 | stonecutter(s), chest, linked Mineshaft | Miner |
-| **Hunting Lodge** | Village | leather / arrow | 9 | fletching table(s), chest | Hunter |
 | **Barracks** | Village | cobblestone / iron ingot | 16 | grindstone(s), 1 bed per guard slot, chest | Guard |
 | **Market** | Village | white wool / emerald | 9 | **Market Stall**(s), chest | Merchant |
 | **Smithy** | Town | iron ingot / smooth stone | 12 | blast furnace(s), anvil, chest | Blacksmith |
+| **Barn** | Village | hay bale / lead | 9 | **Feed Trough**(s), chest | Rancher |
 
 **Outdoor sites** do not need a room. Their marker is placed on a post or fence at the site.
 - **Mineshaft** (marker: rail / torch). The marker sits at a player-dug entrance. Connected air must
@@ -126,7 +142,12 @@ Each **job block** inside a building is one worker slot.
   The fill goes down from the marker cell through open air within 16 blocks sideways (at most 4096 cells); near the surface it only
   spreads one block around the marker, so the hole has to be right under (or next to) the post. A light source also counts when it is
   embedded in the shaft wall.
-- **Hunting Flag** (block id `hunting_ground`, marker: stick / feather). Valid when it is outside any House or Farmhouse and linked to a Hunting Lodge. There is no grass quota and no distance limit from the lodge. The first flag links to the nearest lodge that has none; the link stays until the flag is picked up.
+- **Pen** (#61, marker: wooden fences / wheat, Village). Put the marker on a pen's fence. A pen is the ground closed in by fences, fence
+  gates, walls or solid blocks at least 2 high, **with no gaps**, up to **256** floor blocks (`PenScanner`: the side behind the post is
+  tried first, then the marker's own side, then the other two). It holds **one kind only: cow, sheep, pig or chicken**, and the player puts
+  the first 2 in. It links to the nearest Barn within 48 blocks. Reasons, in order: *Not fenced in*, *Mixed animals: cows and sheep*,
+  *Needs at least 2 animals*, *No Barn nearby*. The pen's **limit** is 1 animal per 4 floor blocks, at most 12, never below 2; babies
+  count toward it. The Hunting Lodge and the Hunting Flag were retired with the Hunter (old records are dropped, the marker blocks load as air).
 - **Chopping Flag** (marker: logs in the corners, saplings on the edges, Hamlet). Links to the nearest Lumber Camp that has none, the same way. The camp cuts nothing until it has one. The circle is 32 blocks horizontally and 16 vertically of the flag.
 - **Training Yard** (marker: hay bale / wooden sword). Valid if there are **≥2 armor stands or target
   blocks** within 6 blocks. It links to the nearest Barracks. It is optional, but guards only gain XP
@@ -140,13 +161,13 @@ villagers cannot claim them, and a villager assigned there takes the mod's profe
 |---|---|---|
 | Farmer | Composter | vanilla |
 | Cook | Smoker | vanilla |
-| Hunter | Fletching Table | vanilla |
 | Miner | Stonecutter | vanilla |
 | Guard | Grindstone | vanilla |
 | Blacksmith | Blast Furnace | vanilla |
 | Lumberjack | **Chopping Block** | new (log stump with an axe in it) |
 | Builder | **Builder's Table** | new (lists builds and village plans, enters the sandbox) |
 | Merchant | **Market Stall** | new |
+| Rancher | **Feed Trough** | new (a wooden trough of hay; planks around a hay bale) |
 
 These vanilla workstations have no mod job and keep only their normal trading use: lectern, cartography
 table, brewing stand, loom, cauldron, barrel and smithing table. The same workstation **outside** a mod
@@ -166,7 +187,7 @@ building behaves exactly as in vanilla.
   day and wakes at dusk for patrol.
 - **Rain and snow**: Minecraft rain, snow, and thunderstorms are one flag. During work time a hired worker stops,
   walks to their workplace, and stands beside the workstation. They do not keep working: a farmer leaves the field,
-  a lumberjack the tree, a hunter the hunting ground, a miner the Mineshaft, and a builder the site. A drop-off
+  a lumberjack the tree, a rancher its pens, a miner the Mineshaft, and a builder the site. A drop-off
   already on its way to Storage is finished first; anything still carried waits for the usual deposit (the cargo
   slots fill again once they are working, or work ends). The moment the weather clears during work time they go
   straight back to work. The meeting, dinner, the walk home, and sleep stay on the clock. A guard on duty patrols and fights
@@ -175,8 +196,8 @@ building behaves exactly as in vanilla.
   shelter; if it is still raining when the threat ends during work time, workers wait at the workplace. The
   Villagers tab says "Out of the rain". No new sound and no chat line.
 - **Walking**: hired villagers on task walks (job targets, Storage deposit trips, the tool chest, the bell meeting, home to bed, and the morning walk to the job block, `GoToJobBlock`) plan one route over a live map of the ground (`core/walk`, glue in `worker/walk` and `WalkTo`). Wandering (`ClaimStroll`), strikers, idle and unhired villagers stay vanilla. **The map** (`WalkMap`): one entry per block column, the walk height (one above the top block that stops movement, leaves not counted; a door or fence gate counts as its floor) and the kind of ground, built in 16×16 chunk pieces around each Heart (`WALK_MAP_HEART_CHUNKS`) and along a walk about to be planned (`WALK_MAP_PIECES_PER_TICK`), dropped when the chunk unloads, never saved. A block change re-reads that column (`ServerLevelWalkMapMixin`); a slow sweep re-reads `WALK_SWEEP_COLUMNS_PER_TICK` columns a tick. Unloaded columns are ordinary ground at any height. **Kinds** (`GroundClass`): road is any built block (not `villageheart:natural_ground`, or `villageheart:preferred_path`) in any mix, or a road-like natural block (gravel, sand, plain stone, dirt) that is not the most common top block of the 9×9 around it; bridge is a built block with water or a two-block drop under it, and counts as road; ground is natural terrain; water; closed is leaves or a log in the way, fences and walls, lava, cactus, fire. **Route** (`RoutePlanner`, A*): a step costs 1 on road or bridge, `WALK_GROUND_COST` (30) on ground, `WALK_WATER_COST` (600) in water, plus `WALK_CLIMB_COST` per block climbed (diagonals 1.4×), so a connecting road always wins however long; a step goes up or down at most one block (`PATH_MAX_DROP`: no two-block drops) and a diagonal needs both sides open. The route stays on the surface, so never through a cave. A start inside a building starts from the open columns within `WALK_END_RADIUS` at about its height; a goal inside a building or below the surface ends on the surface column nearest it (the blocks off the route cost twice the ground price each, `RoutePlanner.OFF_ROUTE`, so the route goes as near as the map lets it: in front of the door, above the shaft), and Minecraft's walker does the last few blocks. The search box is the two ends plus `WALK_PLAN_MARGIN`, at most about `WALK_PLAN_MAX_SIDE` a side and `WALK_PLAN_MAX_NODES` columns; when it holds no route, the walk plans once more in the widest box (`planWide`, `WALK_PLAN_MAX_SIDE` a side, its map pieces built first). At most `WALK_PLANS_PER_TICK` (2) plans a tick over all villagers. A walk of `WALK_DIRECT_BLOCKS` or less, and one with both ends underground and near each other (the miner's tunnels), is Minecraft's walker alone. **Walking**: the route is cut into hops of `WALK_HOP_BLOCKS` (10). Each hop is checked with a short vanilla path with the hired rules (`WORKER_WATER_MALUS` for water, no two-block drops via `MobMaxFallMixin`, fence gates as doors via `WalkNodeEvaluatorMixin`), then walked along the route's own columns from the one nearest the walker, so the walker keeps to the road the route is on (vanilla's own path is kept when the walker is not beside the route or the stretch crosses an unloaded column); the last hop goes to the real target. **Stuck**: a hop vanilla cannot walk, or one with no progress for half the stall time, marks the stretch of route ahead of the walker (from the column just past it to the hop point) blocked for `WALK_BLOCKED_TICKS` (3 minutes) and the route is planned again from where the walker stands. With no route forward, underground, or after `WALK_REPLANS` failed hops in a row, the walker backs up along its trail (the last `WALK_TRAIL_BLOCKS` blocks it walked) to the last spot on the map and plans again, once; then Minecraft's walker alone. Guards on patrol or alarm use the same map with ground priced like road (the shortest dry way), water still dear. Melee chase stays on `GuardCombat`. The walker and the map write no log lines. The Guide's "lay a path" step is two valid buildings linked by road on the map (`RoadLinks`, road within `WALK_LINK_REACH` of each). There is no 40-second walk cap, and job fetches, item collects, cook prep walks, and a golem walk to the Smithy have no duration cap either. Stall with no 1-block move for 200 ticks (`WalkClock`) is stuck: chat to owner, stewards, and residents with that villager’s block coordinates (a few names, then “and N more”; once for each spot it is stuck at). A walk home, to Storage, to the bell or to the tool chest then keeps trying (a Storage walk also breaks out of a cage of natural leaves; the walk home stops when it is no longer time to go home or sleep, and the bell walk when the meeting ends). A walk to a job target hands the target back to the job, which tries another or tries again later; the morning walk to the job block backs off 100 ticks. The Villagers tab still uses Can’t reach storage / site. A golem that has arrived still waits at most `GOLEM_WAIT_TIMEOUT` for the smith. Unhired vanilla walk is unchanged.
-- **Delivery**: a worker carries goods in its eight inventory slots. A lumberjack, miner, hunter, or farmer keeps slot 0 for the tool, so goods use the other seven. When every cargo slot is taken, or when work ends at the meeting, the worker walks to a spot beside the chest in the nearest Storage with room and puts one item in every 5 ticks (a quarter of a second). The tool is not deposited. Fill order is unchanged: partial stacks of that item, then the first empty slot. Inputs (tools, seeds, raw food, ore) are fetched the same way.
-- **Pocket**: right-click a hired villager for a read-only view of those eight slots, their name, job, level (the same XP bar as the Heart), what they are doing, and whether they are fed, housed, and paid. A guard's card also shows the sword and armour they are wearing. An unhired villager still opens the trade window. A miner underground or a hunter out on a trip still cannot be clicked.
+- **Delivery**: a worker carries goods in its eight inventory slots. A lumberjack, miner, rancher, or farmer keeps slot 0 for the tool, so goods use the other seven. When every cargo slot is taken, or when work ends at the meeting, the worker walks to a spot beside the chest in the nearest Storage with room and puts one item in every 5 ticks (a quarter of a second). The tool is not deposited. Fill order is unchanged: partial stacks of that item, then the first empty slot. Inputs (tools, seeds, raw food, ore) are fetched the same way.
+- **Pocket**: right-click a hired villager for a read-only view of those eight slots, their name, job, level (the same XP bar as the Heart), what they are doing, and whether they are fed, housed, and paid. A guard's card also shows the sword and armour they are wearing. An unhired villager still opens the trade window. A miner underground still cannot be clicked.
 - **Own chest**: hiring pairs the job block with the nearest chest in that room that no other worker owns. The tool lives in the pocket during the work day. At the end of work the worker puts it back, then dumps cargo at Storage. In the morning they take it out again. A full chest leaves the tool in slot 0 overnight. On death, or if a zombie converts them, the tool goes back into that chest and the cargo drops. A room with two job blocks and one chest hires one worker. A double chest is one chest. A missing chest keeps the link and the worker shows "Needs a chest". Another villager never takes from that chest. The smith delivers a new tool into it.
 - **Tools**: a tool in the worker's own chest is the one they carry. A better tier works faster:
   vanilla mining speed / 2, anchored on stone (wood 2, stone 4, copper 5, iron 6, diamond 8, netherite 9, gold 12 in vanilla): wood ×1.0, stone ×2.0, copper ×2.5, iron ×3.0, diamond ×4.0, netherite ×4.5, gold ×6.0 *(`Balance.VANILLA_TOOL_SPEED`; the base work constants are scaled so a stone tool is as fast as before)*. Tools lose durability as they are used.
@@ -188,7 +209,7 @@ building behaves exactly as in vanilla.
   Rules as built (M15): XP is cumulative and **banked up to 300** even when the tier holds the level back; a worker with 300 XP at Hamlet
   stays level 1 and becomes level 2 within a second of the Village tier-up and level 3 at Town. Levels are **never lowered** (a level
   written above the cap, which only tests and admin tools do, is kept and used). XP per unit *(tunable)*: log felled 1, crop harvested 1,
-  cooked item 1, mined item 1, hunting trip 5, kill 5, sparring unit 1, smithed item 2, block placed 0.2, trade 2 (fractions carry per worker;
+  cooked item 1, mined item 1, ranch work 1 (an animal fed, culled or sheared, a pick-up), kill 5, sparring unit 1, smithed item 2, block placed 0.2, trade 2 (fractions carry per worker;
   walking, replanting and deposit trips earn nothing). **Firing a worker drops its level and XP**; a rehire starts at level 1 with 0 XP;
   unloaded workers earn nothing. A level-up shows happy-villager particles and the celebrate sound, tells every online Resident or above
   in chat (at most 3 lines per tick, then one "and N more" line), and moves the vanilla level badge on the villager's belt (stone, iron, gold).
@@ -217,7 +238,7 @@ building behaves exactly as in vanilla.
 **Decision (owner, 2026-11-09):** "I like that smithy unlocks at tier three but before then villagers can make wooden and stone tools
 themselves, just slowly, and then the smithy unlocks better tools." Clarified the same day: "They start with wood and as the miners bring
 in stone they can start making stone etc." Plan: `docs/plans/M19a.md`.
-- **Who**: a hired lumberjack (axe), miner (pickaxe), hunter (sword) or farmer (hoe) whose job chest holds no usable tool for it, or whose
+- **Who**: a hired lumberjack (axe), miner (pickaxe), rancher (sword) or farmer (hoe) whose job chest holds no usable tool for it, or whose
   tool is about to wear out (below 10 % or two work units left), makes its **own** replacement, at every tier from Hamlet up. Demand is
   counted per camp: the worker without a tool makes the missing one; a worker with a working tool never crafts.
 - **What**: **stone** (cobblestone, blackstone or cobbled deepslate, and sticks or planks) when the stockpile can afford it, otherwise
@@ -247,7 +268,7 @@ in stone they can start making stone etc." Plan: `docs/plans/M19a.md`.
 ## 5. Jobs in detail
 
 The work style is **hybrid**. Lumberjacks, farmers, cooks, builders, guards and blacksmiths act in the
-world. Miners and hunters *go away and come back*: you see them walk to the site, vanish into it for a
+world. Miners *go away and come back*: you see them walk to the site, vanish into it for a
 while, and come back carrying goods, which are produced from a table.
 
 ### 5.1 Lumberjack (Lumber Camp, Chopping Block, *requires axe*)
@@ -332,34 +353,44 @@ There is no real tunnelling in v1 (post-v1 idea).
   then turns invalid ("Needs a linked Mineshaft") and its miners report "No workstation" until it is fixed. Statuses: "Needs pickaxe",
   "No valid Mineshaft", "Can't reach the Mineshaft", and "Away (mining)" on the Heart screen while it is down.
 
-### 5.4 Hunter (Hunting Lodge + Hunting Flag, Fletching Table, *requires bow or sword*)
-It walks to the Hunting Flag, is gone for **3 in-game hours** per trip, and returns with
-2–4 raw meat (beef, pork, mutton or chicken, weighted by nearby biome), 1–2 leather, 1–2 feathers and 0–1 rabbit hide.
-With a bow, it uses arrows from the chest (1 per trip) and gets a +1 meat bonus. There are 2 trips per day at level 1.
+### 5.4 Rancher (Barn + Pens, Feed Trough, *an axe or a sword to cull*)
+The Rancher replaced the Hunter (#61, owner decision 2026-12-11). It works from a **Barn** (§3.3: at least one Feed Trough and a chest;
+one rancher per trough) and keeps the animals of the **Pens** linked to it (§3.3: fenced, one kind, at least 2). The rancher never
+touches an animal outside a linked pen, and does not build fences or pens: the player does. A village that never builds a Barn has no
+meat except what the player brings in; nothing else changes for it.
 
-  Rules as built (M17): the hunter "goes away" with the miner's machinery (DESIGN 5.3): it stays a loaded entity, hidden (Invisible,
-  Invulnerable, Silent, NoAI) and re-pinned, but where it *stands* when it arrives near the Hunting Flag (within 3 blocks of it;
-  there is no hole to hide in), on a free standable cell if another hunter already holds that one. **3 in-game hours** is *time away*: a
-  trip costs 3000 work units at 1.0 per tick at level 1 (2400 ticks at level 2, 2000 at level 3), counted in 20-tick steps; the walk and
-  the deposit trip are on top. The pace does not depend on the weapon's tier (a bow and a diamond sword give the same trips); the tier
-  only decides which weapon is taken. **Weapons** are `#minecraft:swords` (wood, stone, copper, gold, iron, diamond, netherite), bow and
-  crossbow (spears, mace and trident are not hunter weapons). Any bow or crossbow is taken before any sword, then by tier and chest
-  order; the weapon stays in the Lodge chest and loses 5 durability per completed trip. **Arrows** are taken at the return, not at the
-  start: a bow or crossbow takes 1 arrow (plain first, then any other item of the arrows tag) from the Lodge chest and brings 1 more meat;
-  without an arrow it still hunts, with no bonus (Infinity is not modelled). **Trips per day**: 2 at level 1, 3 at levels 2 and 3 (a
-  count saved with the hunter for the day, reset on any other day); a trip only starts if it can end 300 ticks before the work day ends
-  at 9000 (at level 1, with no walk, the last start is at day time 5700). The walk to the flag and the walk back count as well, and the fit is checked again when it arrives. A hunter already out comes back with no haul when staying would make the return late. At day end it comes back without
-  a yield and keeps its progress. The yield of a trip is drawn from a generator seeded by (world seed, villager UUID, trip counter), in a
-  pinned order: base meat 2-4, leather 1-2, feathers 1-2, rabbit hide 0-1 (50 percent), then the kind of each piece of meat; the bow's
-  extra piece is one more draw of the same stream, so with and without a bow the same trip is the same plus one meat. **Biome weighting**
-  reads the vanilla creature spawn weights of the biomes at the marker and eight points 12 blocks around it (cow and mooshroom beef, pig
-  porkchop, sheep mutton, chicken; where none of them spawns the vanilla farm-animal weights 8/10/12/10): a plains ground gives 8/10/12/10.
-  Leather, feathers and hide do not depend on the biome. **Which flag**: the Hunting Flag linked to the Lodge. There is no grass quota and no distance limit from the lodge. A hunter who is more than 40 blocks from a flag that itself sits within 40 blocks of the lodge first walks to the fletching table; a flag farther out is the walk. The
-  yield goes into the villager's inventory and the hunter hands in every hunted item at once (raw meat is not a kept food). A hunter that
-  stands in a hidden hunter's way counts as arrived when it touches it near the flag. Statuses: "Needs bow or sword", "Needs a hunting flag",
-  "Can't reach the Hunting Ground", and "Away (hunting)" on the Heart screen while it is out. If the flag's chunk is not
-  entity-ticking the hunter is not stepped (everything freezes, DESIGN 6). Known gap: a hunter hidden in the open has an invisible hitbox that can catch a player's
-  crosshair (BACKLOG, before v1).
+- **Every morning, per pen** (`RancherPlanner`, pure; `RancherJob`, glue):
+  - **Grow.** A baby within `RANCHER_GROW_WAIT_TICKS` (1200) of growing up is waited for first. Babies need one full day to grow
+    (vanilla), so yesterday's babies are adults this morning.
+  - **Breed first.** At the start of the work day the rancher feeds every adult that can breed, **in pairs, whatever the limit**. One odd
+    adult left over waits. Feed comes from **Storage with no reserve**: wheat for cows and sheep; carrots, potatoes or beetroot for pigs;
+    wheat, beetroot, melon or pumpkin seeds for chickens. It fetches exactly what the pairs need. With nothing to feed them, the pen does
+    not breed today ("Needs feed"), but the cull still runs. A feed is a real one: the item is used up and the animal falls in love
+    (vanilla breeding then does the rest).
+  - **Then cull.** Once every fed pair has bred and the babies are born (it waits at most `RANCHER_BREED_WAIT_TICKS`, 700), the rancher
+    culls **adults only** until the pen is back at its **limit** (1 per 4 floor blocks, 2 to 12, babies counted). Babies are never
+    culled, the pen never drops below 2 animals, and 2 adults always stay so the pen breeds again tomorrow. Example: a pen with a limit
+    of 8 holds 8 cows; in the morning the 8 breed and 4 calves are born (12); the rancher culls 4 adults, leaving 4 cows and 4 calves;
+    next morning the calves are grown and the 8 breed again.
+  - Feeding happens once a morning per pen; the cull happens the same morning, right after that pen's breeding. While one pen waits the
+    rancher works at the next one. What a pen did today is not saved: after a restart the routine may run again, which is harmless
+    (parents are on their breeding cooldown, and a cull only goes down to the limit).
+- **Culling needs an axe or a sword** from the Barn chest (the job's tool, `ToolKind.AXE_OR_SWORD`, kept like any camp tool). It wears
+  like the Hunter's weapon did: `RANCHER_WEAR_PER_CULL` (5) per animal culled. The Blacksmith and self-crafting make a **stone sword**
+  first, as they did for the Hunter (owner decision 2026-11-11, stone before iron). Without one the rancher still feeds, shears and
+  collects but does not cull ("Needs axe or sword"); a weapon that turns up later that day is used the same day. The cull is real hits:
+  an arm swing every `RANCHER_HIT_TICKS` (20) for the damage a player would deal with that weapon (1 + its attack damage), vanilla death,
+  and vanilla drops (raw meat, leather, wool, feathers).
+- **Any time of the day**: with shears in the Barn chest (worn 1 per sheep, they wear out) it shears every sheep with wool; without
+  shears the sheep keep their wool. It picks up what lies in its pens (the drops of a cull, wool, eggs). No milking.
+- **Hand-in**: everything it picked up goes to Storage (a deposit trip once it has nothing to do at its pens); it keeps only feed. The
+  Cook cooks the meat (§5.5). Raw meat is the rancher's product, so it is not kept as food.
+- **Statuses**: "Needs axe or sword", "Needs feed", "No valid Pen" (no linked, valid pen), "Can't reach a Pen".
+- **XP**: 1 per animal fed, culled or sheared and per pick-up (`WorkUnit.RANCH_WORK`).
+- **Old worlds**: a hired Hunter, including one away on a trip (hidden), comes back visible and normal at its spot and loses the job (its
+  worker data names a job that no longer exists and is not read; its record is dropped when the village loads). It stays in the village
+  and can be hired as a Rancher. Lodge and Flag markers disappear (unknown blocks load as air) and their records are dropped; fletching
+  tables stay as plain vanilla blocks.
 
 ### 5.5 Cook (Kitchen, Smoker)
 It takes raw food from the stockpile, processes it at the Kitchen's smoker and crafting table, and stores the result:
@@ -719,7 +750,7 @@ Rules as built (M23):
 | Tier | Reached when | Unlocks |
 |---|---|---|
 | **Hamlet** | Heart placed | House, Storage, Farmhouse, Lumber Camp, Kitchen. Job level cap 1 |
-| **Village** | population ≥6, ≥3 workers, valid Storage + Farmhouse + Kitchen, fed 3 days in a row | Builder's Hut, Mine + Mineshaft, Hunting Lodge + Hunting Flag, Barracks + Training Yard, Market. Blueprint Book and player plans. Level cap 2 |
+| **Village** | population ≥6, ≥3 workers, valid Storage + Farmhouse + Kitchen, fed 3 days in a row | Builder's Hut, Mine + Mineshaft, Barn + Pens, Barracks + Training Yard, Market. Blueprint Book and player plans. Level cap 2 |
 | **Town** | population ≥12, ≥8 workers, ≥2 guards, fed 7 days in a row, treasury ≥32 at some dawn | Smithy (golems, gear). Level cap 3 |
 
 The tier never goes down in v1. The Overview tab shows each goal's progress.
