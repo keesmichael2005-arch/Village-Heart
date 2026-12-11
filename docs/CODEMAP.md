@@ -71,5 +71,5 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | `docs/DESIGN.md` | How every system is meant to work, with the owner's decisions inline |
 | `docs/PLAYER_GUIDE.md` | What the player sees. Keep it in sync with behaviour changes |
 | `docs/TESTING.md` | Test layers, helpers, and flake rules |
-| `docs/BACKLOG.md` | Known issues and ideas not yet done |
+| GitHub issues (`gh issue list`) | Known bugs, ideas and tech debt. The old `docs/archive/BACKLOG.md` was moved into issues on 2026-12-11 |
 | `docs/plans/`, `docs/reviews/` | Why things are the way they are (milestone plans and their reviews) |
