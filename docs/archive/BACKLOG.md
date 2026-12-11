@@ -1,5 +1,7 @@
 # Backlog (non-blocking review notes)
 
+> **Archived 2026-12-11.** Every item that still applied is now a GitHub issue (#18–#56). New work goes in issues, not here.
+
 ## Priority (flaky infrastructure)
 - [ ] **M16 stray-item flake clue (M15-r1):** in `minerHaulsFortyCobblestone`, the stray item was a STONE PICKAXE at age 0 at tick 11007 (just after the WORK window ends at 11000). Likely a tool returned or dropped at day end (CampTools lease release / dropPending?) instead of going back into the Mine chest. Root-cause it
 - [x] **M9 `fellResumesAfterInterrupt` still flakes** (1 of 11 runs in M20-r3: "a log of the second oak fell on tick 4002" plus a "cannot reach the tree" line, same signature as M9-r1). Root-cause it (WalkTo / give-up path); not M20-caused

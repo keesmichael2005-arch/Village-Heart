@@ -17,7 +17,7 @@ To play:
 
 1. Install Minecraft 1.21.11.
 2. Install Fabric Loader for that version, and add Fabric API to your mods folder.
-3. Put the Village Heart jar in your mods folder (`.minecraft/mods`, or the mods folder of the instance). Use the jar whose name does not end in `-sources`.
+3. Download the jar from [Releases](https://github.com/keesmichael2005-arch/Village-Heart/releases): a `vX.Y.Z` release is stable, and a `-dev.N` pre-release is the newest playtest build. Put it in your mods folder (`.minecraft/mods`, or the mods folder of the instance). Use the jar whose name does not end in `-sources`.
 4. Launch the game with the Fabric profile. The Village Heart recipe appears in the crafting book once you have the ingredients. From there, follow the [player guide](docs/PLAYER_GUIDE.md).
 
 If you built the mod yourself, the jar is `build/libs/village-heart-<version>.jar` (the version comes from `gradle.properties`).
@@ -40,6 +40,10 @@ export JAVA_HOME=~/.jdk25
 ```
 
 In cloud or CI sessions, keep `--no-daemon` on every Gradle call.
+
+## Bugs and ideas
+
+[File an issue](https://github.com/keesmichael2005-arch/Village-Heart/issues/new/choose) (Bug, Idea or Balance). How issues become fixes and releases: [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## License
 

@@ -1,0 +1,16 @@
+name: Idea
+description: A new feature or a change to how something works. Brain-dump it; the interview happens later.
+labels: [idea, needs-kees]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you want the player to see or do. As rough as you like.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What's annoying or missing now.

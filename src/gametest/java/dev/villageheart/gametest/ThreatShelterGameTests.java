@@ -261,6 +261,7 @@ public class ThreatShelterGameTests {
 			ZombieSiegeGameTests.pad(h, ZombieSiegeGameTests.heartRel(h), 44);
 		});
 		// A chunk forced this tick is not entity-ticking yet, and a siege that finds no ticking cell on its first try does not try again.
+		List<String> exits = watchYardExits(h, plain);
 		seq = seq.thenIdle(100).thenExecute(() -> ZombieSiege.startNow(h.getLevel().getServer(), 1));
 		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the siege has its zombie", () -> {
 			h.assertTrue(VillageClaims.current(h.getLevel().getServer()).orElseThrow().threats().siege().isPresent(), "no siege record yet");
@@ -279,7 +280,7 @@ public class ThreatShelterGameTests {
 			h.assertValueEqual(1L, redLines(notes, ThreatWarnings.SIEGE_START.key()), "the siege start: one bold red chat line");
 			h.assertValueEqual(0L, anyTitle(notes), "the siege shows no title at all (owner, 2026-11-12)");
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 900, "the unhired villager is in the house", () -> inside(h, plain[0], scan[0], "unhired"));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 900, "the unhired villager is in the house", () -> inside(h, plain[0], scan[0], "unhired", exits));
 		seq.thenExecute(() -> {
 			for (Zombie z : h.getLevel().getEntitiesOfClass(Zombie.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(160),
 					z -> z.getTags().contains(LureSlots.SIEGE_TAG))) z.discard();
@@ -324,6 +325,7 @@ public class ThreatShelterGameTests {
 			ZombieSiegeGameTests.pad(h, ZombieSiegeGameTests.heartRel(h), 44);
 		});
 		// A chunk forced this tick is not entity-ticking yet, and a siege that finds no ticking cell on its first try does not try again.
+		List<String> exits = watchYardExits(h, plain);
 		seq = seq.thenIdle(100).thenExecute(() -> {
 			ZombieSiege.startNow(h.getLevel().getServer(), 1);
 			bell[0] = h.getLevel().getGameTime();
@@ -345,7 +347,7 @@ public class ThreatShelterGameTests {
 				z.setInvulnerable(true);
 			}
 			for (int i = 0; i < 2; i++) {
-				inside(h, plain[i], scan[0], "unhired " + (i + 1));
+				inside(h, plain[i], scan[0], "unhired " + (i + 1), exits);
 				h.assertTrue(plain[i].getBrain().isActive(WorkerBrain.SHELTER) && ShelterHold.holds(plain[i].getBrain()),
 						"unhired " + (i + 1) + " is in the house but not held in the shelter activity: " + plain[i].getBrain().getActiveActivities());
 			}
@@ -360,7 +362,7 @@ public class ThreatShelterGameTests {
 				z.setInvulnerable(true);
 			}
 			for (int i = 0; i < 2; i++) {
-				inside(h, plain[i], scan[0], "unhired " + (i + 1) + " late");
+				inside(h, plain[i], scan[0], "unhired " + (i + 1) + " late", exits);
 				h.assertTrue(plain[i].getBrain().isActive(WorkerBrain.SHELTER) && ShelterHold.holds(plain[i].getBrain()),
 						"unhired " + (i + 1) + " dropped out of the shelter " + (h.getLevel().getGameTime() - bell[0]) + " ticks after the bell: "
 								+ plain[i].getBrain().getActiveActivities());
@@ -423,8 +425,37 @@ public class ThreatShelterGameTests {
 	}
 
 	private static void inside(GameTestHelper h, Villager v, RoomScan scan, String who) {
+		inside(h, v, scan, who, List.of());
+	}
+
+	/**
+	 * #57: the first tick each villager leaves the 32 by 32 yard (or drops below its floor), with its activity and walk target then.
+	 * Two siege runs failed with the unhired villager stuck outside the yard, two blocks below the floor, and the message did not say how.
+	 */
+	private static List<String> watchYardExits(GameTestHelper h, Villager[] vs) {
+		List<String> exits = new ArrayList<>();
+		boolean[] out = new boolean[vs.length];
+		h.onEachTick(() -> {
+			for (int i = 0; i < vs.length; i++) {
+				Villager v = vs[i];
+				if (v == null || out[i] || v.isRemoved()) continue;
+				BlockPos r = VillageTestSupport.rel(h, v.blockPosition());
+				if (r.getX() >= 0 && r.getX() <= 31 && r.getZ() >= 0 && r.getZ() <= 31 && r.getY() >= 0) continue;
+				out[i] = true;
+				exits.add("villager " + i + " left the yard on tick " + h.getTick() + " at " + r.toShortString() + " activity "
+						+ v.getBrain().getActiveNonCoreActivity().orElse(null) + " walk "
+						+ v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(w -> VillageTestSupport.rel(h, w.getTarget().currentBlockPosition()).toShortString()).orElse("-")
+						+ " hurt " + v.getBrain().hasMemoryValue(MemoryModuleType.HURT_BY) + " hostile " + v.getBrain().hasMemoryValue(MemoryModuleType.NEAREST_HOSTILE));
+			}
+		});
+		return exits;
+	}
+
+	private static void inside(GameTestHelper h, Villager v, RoomScan scan, String who, List<String> exits) {
 		Pos feet = new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ());
-		h.assertTrue(scan.contains(feet) || scan.contains(new Pos(feet.x(), feet.y() + 1, feet.z())), who + " is not in the house, at " + VillageTestSupport.rel(h, v.blockPosition()) + " activity "
+		h.assertTrue(scan.contains(feet) || scan.contains(new Pos(feet.x(), feet.y() + 1, feet.z())), who + " is not in the house, at " + VillageTestSupport.rel(h, v.blockPosition())
+				+ " on " + h.getLevel().getBlockState(v.blockPosition().below()).getBlock() + " over " + h.getLevel().getBlockState(v.blockPosition().below(2)).getBlock()
+				+ " exits " + exits + " activity "
 				+ v.getBrain().getActiveNonCoreActivity().orElse(null) + " walk " + v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(w -> w.getTarget().currentBlockPosition().toShortString()).orElse("-")
 				+ " home " + v.getBrain().getMemory(MemoryModuleType.HOME).map(g -> g.pos().toShortString()).orElse("-") + " has shelter " + dev.villageheart.worker.shelter.ShelterRuntime.hasTarget(v));
 		h.assertTrue(!h.getLevel().canSeeSky(v.blockPosition()), who + ": the roof hides the sky at " + feet);

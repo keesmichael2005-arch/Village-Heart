@@ -93,7 +93,7 @@ public final class SelfCraftJob {
 		if (village.isEmpty() || village.get().worker(v.getUUID()).isEmpty()) return false;
 		SelfCraftRuntime rt = SelfCraftRuntime.get(server);
 		SelfCraftRuntime.State st = rt.state(v.getUUID());
-		if (st.decision == null || now - st.lastPlan >= PLAN_INTERVAL) replan(level, v, data, job, req.get(), village.get(), st, now);
+		if (dev.villageheart.core.gear.ReplanClock.due(st.decision != null, now, st.lastPlan, PLAN_INTERVAL)) replan(level, v, data, job, req.get(), village.get(), st, now);
 		SelfCraftDecision d = st.decision;
 		boolean owns = false;
 		if (d instanceof SelfCraftDecision.KeepFetching) owns = fetchTick(level, v, data, job, req.get(), st, now);
@@ -117,14 +117,14 @@ public final class SelfCraftJob {
 		saveProgress(level.getServer(), v.getUUID(), st);
 		if (st.owning) endOwning(v, st);
 		st.decision = null;
-		st.lastPlan = Long.MIN_VALUE;
+		st.lastPlan = dev.villageheart.core.gear.ReplanClock.NOW;
 	}
 
 	/** The system's cleanup of a fetch that stopped ticking. */
 	static void releaseStale(MinecraftServer server, UUID worker, SelfCraftRuntime.State st) {
 		abortFetch(server, worker, st);
 		st.decision = null;
-		st.lastPlan = Long.MIN_VALUE;
+		st.lastPlan = dev.villageheart.core.gear.ReplanClock.NOW;
 	}
 
 	/** The worker was fired or died: its reservations and orders go; a committed record is refunded by the system's cancel check. */
@@ -382,7 +382,7 @@ public final class SelfCraftJob {
 			abortFetch(server, me, st);
 			st.retryAt = now + 40;
 			st.decision = SelfCraftDecision.NONE;
-			st.lastPlan = Long.MIN_VALUE;
+			st.lastPlan = dev.villageheart.core.gear.ReplanClock.NOW;
 			return;
 		}
 		List<ItemCount> committed = new ArrayList<>();
@@ -418,7 +418,7 @@ public final class SelfCraftJob {
 		abortFetch(server, me, st);
 		st.retryAt = placed ? now : now + 200;
 		st.decision = SelfCraftDecision.NONE;
-		st.lastPlan = Long.MIN_VALUE;
+		st.lastPlan = dev.villageheart.core.gear.ReplanClock.NOW;
 	}
 
 	private static void addCount(List<ItemCount> list, String id, int n) {
@@ -528,7 +528,7 @@ public final class SelfCraftJob {
 		st.progressRecipe = null;
 		st.progressKey = null;
 		st.decision = null;
-		st.lastPlan = Long.MIN_VALUE;
+		st.lastPlan = dev.villageheart.core.gear.ReplanClock.NOW;
 		level.playSound(null, v.blockPosition(), SoundEvents.VILLAGER_WORK_TOOLSMITH, SoundSource.NEUTRAL, 0.8f, 1.0f);
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, v.getX(), v.getY() + 1.0, v.getZ(), 6, 0.3, 0.3, 0.3, 0.0);
 		retireHeldWornTool(level, v, job, at);

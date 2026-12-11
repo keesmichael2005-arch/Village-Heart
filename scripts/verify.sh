@@ -31,6 +31,7 @@ step "Layer 3 script self-test (stubbed server)" simulate-selftest.log \
 
 step "Model-log gate self-test" model-log-selftest.log scripts/test-check-model-log.sh
 step "2-player session log gate self-test" mp-log-selftest.log scripts/test-check-mp-log.sh
+step "CI version script self-test" ci-version-selftest.log scripts/test-ci-version.sh
 
 if [ "${1:-}" != "--fast" ]; then
   step "Layer 4: client GameTests + screenshots (virtual display)" clienttest.log \
