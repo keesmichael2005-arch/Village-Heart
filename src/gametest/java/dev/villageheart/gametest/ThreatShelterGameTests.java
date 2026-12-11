@@ -252,6 +252,7 @@ public class ThreatShelterGameTests {
 			ensureDay(h);
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
 			apron(h);
+			fenceYard(h);
 			BuildingTestSupport.room(h, house, 5, 4);
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
 			h.setBlock(BuildingTestSupport.inside(house, 4, 0, 3), Blocks.TORCH);
@@ -311,6 +312,7 @@ public class ThreatShelterGameTests {
 			ensureDay(h);
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
 			apron(h);
+			fenceYard(h);
 			BuildingTestSupport.room(h, house, 5, 4);
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 2, 0, 1));
@@ -443,6 +445,20 @@ public class ThreatShelterGameTests {
 			h.setBlock(new BlockPos(x, -2, z), Blocks.DIRT);
 			h.setBlock(new BlockPos(x, -1, z), Blocks.GRASS_BLOCK);
 			for (int y = 0; y <= 2; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+		}
+	}
+
+	/**
+	 * #57: a fence ring one block outside the yard, on the apron. CI showed the unhired villager's shelter walk itself leaving the yard to the
+	 * north (left on tick 254 at (25, 0, -1), walking to the house at (21, 1, 7)) and ending below the apron's edge. Only the siege tests use
+	 * it: their zombie has no AI, so a fence changes nothing but where the villager can walk.
+	 */
+	private static void fenceYard(GameTestHelper h) {
+		for (int i = -1; i <= 32; i++) {
+			h.setBlock(new BlockPos(i, 0, -1), Blocks.OAK_FENCE);
+			h.setBlock(new BlockPos(i, 0, 32), Blocks.OAK_FENCE);
+			h.setBlock(new BlockPos(-1, 0, i), Blocks.OAK_FENCE);
+			h.setBlock(new BlockPos(32, 0, i), Blocks.OAK_FENCE);
 		}
 	}
 
