@@ -1,0 +1,21 @@
+name: Balance
+description: A number feels wrong (too slow, too cheap, raids too big...).
+labels: [balance, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What feels off
+      placeholder: Lumberjacks take all day to fill one chest.
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What would feel right
+      placeholder: About two chests a day at level 1.
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The jar name or release, like 1.0.14-dev.3.

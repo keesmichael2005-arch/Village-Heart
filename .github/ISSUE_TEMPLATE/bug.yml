@@ -1,0 +1,39 @@
+name: Bug
+description: Something in the game doesn't work the way it should.
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw. Rough is fine, like "the farmer stands at the composter all day".
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      placeholder: He harvests the wheat and takes it to Storage.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: Steps, the setup around it (buildings, roads, water, time of day), and how often it happens.
+      placeholder: |
+        1. Hire a farmer with a field across a river
+        2. Wait for morning
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The jar name or release, like 1.0.14-dev.3 or pr-18.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [Singleplayer, Server (multiplayer), Not sure]
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots, coordinates or logs
+      description: Drag pictures in. Coordinates (F3) help an agent rebuild the spot. latest.log is in .minecraft/logs.
