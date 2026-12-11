@@ -861,6 +861,54 @@ public class GuardGameTests {
 		});
 	}
 
+	/**
+	 * #58 (the {@code alarmWakesSleepingGuardsAndTheyReturn} flake): two guards called out by the alarm reach the Barracks' one-wide door
+	 * side by side and push each other off the doorway. The walk's jam rule makes the one with the higher id step back along its path, but
+	 * both stood on the first node of a path planned from that cell, so "back" was the cell in front of the door it already stood in: it
+	 * stepped into the doorway, waited, and the two stayed jammed for hundreds of ticks while the zombie roamed (up to 1684 ticks to kill it, bound 900). The guards start the way the
+	 * alarm left them, pressed against the wall either side of the door, and must both be out within a few jam periods.
+	 */
+	@GameTest(environment = "villageheart-gametest:guards_door_jam", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void twoGuardsJammedInTheDoorwayBothGetOut(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[2];
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			setTime(h, 6000);
+			g[0] = hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
+			g[1] = hireGuard(h, spawnSpot().east(), Optional.of(Shift.DAY));
+			for (Villager v : g) arm(v, net.minecraft.world.item.Items.IRON_SWORD);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 100, "both guards on duty", () -> {
+			for (Villager v : g) h.assertTrue(v.getBrain().isActive(GuardActivities.DUTY), "guard " + v.getId() + " " + v.getBrain().getActiveActivities());
+		});
+		seq = seq.thenExecute(() -> {
+			// the door is at (11, 1, 4) in the north wall; the cell in front of it inside is (11, 1, 5). Measured in the flake: x .19 and .82,
+			// both 0.3 from the wall, i.e. touching it on either side of the opening.
+			double[] xs = {11.19, 11.82};
+			for (int i = 0; i < 2; i++) {
+				var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(xs[i], 1.0, 5.3));
+				g[i].teleportTo(at.x, at.y, at.z);
+				g[i].getNavigation().stop();
+			}
+			dev.villageheart.worker.guard.GuardAlarm.raise(h.getLevel(), h.absolutePos(new BlockPos(24, 0, 14)));
+			// the alarm spot follows the zombie: it moves a block every 10 ticks along the yard, as it did in the flake
+			long t0 = h.getTick();
+			h.onEachTick(() -> {
+				long dt = h.getTick() - t0;
+				if (dt > 0 && dt % 20 == 0) dev.villageheart.worker.guard.GuardAlarm.raise(h.getLevel(), h.absolutePos(new BlockPos(24, 0, 14 + (int) ((dt / 10) % 16))));
+			});
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 240, "both guards out of the Barracks door", () -> {
+			// inside, the Barracks floor is one block up; outside the door the guards stand on the yard
+			int yard = h.absolutePos(BlockPos.ZERO).getY();
+			for (Villager v : g) h.assertTrue(v.getBlockY() == yard, "guard " + v.getId() + " still inside at " + v.position() + ", door at " + h.absolutePos(new BlockPos(11, 1, 4)));
+		});
+		seq.thenExecute(() -> {
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
 	/** A guard chasing a sturdy caged zombie switches to a free zombie that hits it from behind. */
 	@GameTest(environment = "villageheart-gametest:guards_retarget", structure = YARD, skyAccess = true, maxTicks = 1500)
 	public void guardSwitchesToTheMobThatHurtsIt(GameTestHelper h) {
