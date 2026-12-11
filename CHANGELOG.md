@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A worker who fetched a tool back from Storage, or whose materials you took while they were fetching them, makes its next tool the same day again instead of waiting for the next morning.
 - The Blueprint Book is the only blueprint item. At the Builder's Table, "Get a Blueprint Book" is free and shows only when you carry no book; it needs the same rank as starting a blueprint (Steward or Owner). The old single-use Blueprint stays in the game files so old worlds load, but nobody can get one, and one found in your pack turns into a Blueprint Book with the same plan armed when that plan still exists.
 - Hold the Blueprint Book and every plan that is placed and not finished shows as a faint blue picture of what is still to build, up to 32 of the oldest, within 96 blocks. Put the book away and they go. The placing picture stays brighter, so the two never look alike.
 - Builders craft and smelt. When a plan needs a block that Storage does not have but can be made from raw materials Storage does have (logs to planks and sticks and fence gates, sand to glass, cobblestone to stone to stone bricks), the builder takes the raw items and some fuel, walks to the hut's crafting table and furnace, makes it, and builds with it. Materials another build has reserved are left alone. With no fuel, or not enough raw material, the build waits and says what it needs, as before.
