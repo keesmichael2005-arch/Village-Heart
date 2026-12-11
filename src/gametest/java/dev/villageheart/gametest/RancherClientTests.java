@@ -109,12 +109,13 @@ final class RancherClientTests {
 				});
 			}
 			System.out.println("[rancher] barnAndPens: feeding seen " + feeding);
-			double eyeY = y + 6 + 1.62, targetY = y + 1, pz = 32.5, tz = 14;
+			// close and low, a narrow view: the open barn front, the trough inside, the pen with the rancher and the green plaques fill the frame
+			double eyeY = y + 4 + 1.62, targetY = y + 1, pz = 29.5, tz = 14;
 			float pitch = (float) Math.toDegrees(Math.atan2(eyeY - targetY, pz - tz));
-			srv.runCommand("tp @a 4.5 " + (y + 6) + " " + pz + " 180 " + pitch);
+			srv.runCommand("tp @a 4.5 " + (y + 4) + " " + pz + " 180 " + pitch);
 			boolean hideGui = context.computeOnClient(mc -> mc.options.hideGui);
 			int fov = context.computeOnClient(mc -> mc.options.fov().get());
-			context.runOnClient(mc -> { mc.options.hideGui = true; mc.options.fov().set(70); });
+			context.runOnClient(mc -> { mc.options.hideGui = true; mc.options.fov().set(50); });
 			context.waitTicks(20);
 			sp.getClientWorld().waitForChunksRender();
 			context.takeScreenshot("rancher_barn_pens");

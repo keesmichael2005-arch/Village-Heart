@@ -154,7 +154,10 @@ public class RancherGameTests {
 
 	// ---- the morning routine ------------------------------------------------------------------------
 
-	/** Four cows in a pen with a limit of 9: every pair is fed in the morning (4 wheat from Storage, no reserve), two calves are born. */
+	/**
+	 * Four cows in a pen with a limit of 9: every pair is fed in the morning (4 wheat from Storage, no reserve), and each pair has a calf (or
+	 * twins: vanilla's BreedGoal can breed a pair twice in one tick, so a pair can leave two calves).
+	 */
 	@GameTest(environment = "villageheart-gametest:ranch_breed", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void breedsAllPairsInTheMorning(GameTestHelper h) {
 		begin(h);
@@ -167,7 +170,7 @@ public class RancherGameTests {
 			morning(h);
 			t0[0] = h.getTick();
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "two calves", () -> h.assertValueEqual(2L, yardBabies(h), census(h) + ", decision "
+		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "two calves", () -> h.assertTrue(yardBabies(h) >= 2, census(h) + ", decision "
 				+ RancherJob.decisionOf(v[0].getUUID()) + ", status " + status(h, v[0])));
 		seq.thenExecute(() -> {
 			System.out.println("[rancher] breedsAllPairsInTheMorning: two calves " + (h.getTick() - t0[0]) + " ticks into the morning");
@@ -180,7 +183,8 @@ public class RancherGameTests {
 
 	/**
 	 * Eight cows, a limit of 9 and a stone sword: all four pairs are fed first (12 animals), then three adults are culled, so the pen is back
-	 * at 9 with all four calves. The drops go to Storage and the sword wears 5 per cull.
+	 * at 9 with all four calves. The drops go to Storage and the sword wears 5 per cull. A pair can have twins (vanilla's BreedGoal can breed
+	 * a pair twice in one tick), so the calves are counted as born: every one is still there, and one more adult goes per extra calf.
 	 */
 	@GameTest(environment = "villageheart-gametest:ranch_cull", structure = YARD, skyAccess = true, maxTicks = 4800)
 	public void cullsAdultsAfterBreedingLeavesBabies(GameTestHelper h) {
@@ -188,7 +192,11 @@ public class RancherGameTests {
 		Villager[] v = new Villager[1];
 		long[] t0 = new long[1];
 		long[] peak = new long[1];
-		h.onEachTick(() -> peak[0] = Math.max(peak[0], inYard(h).size()));
+		long[] born = new long[1];
+		h.onEachTick(() -> {
+			peak[0] = Math.max(peak[0], inYard(h).size());
+			born[0] = Math.max(born[0], yardBabies(h));
+		});
 		logCensus(h, "cull");
 		GameTestSequence seq = scene(h, EntityType.COW, 8).thenExecute(() -> {
 			putInBarnChest(h, 0, new ItemStack(Items.STONE_SWORD));
@@ -201,12 +209,13 @@ public class RancherGameTests {
 		// of the yard (no calf was ever culled)
 		seq = BuildingTestSupport.awaitWithin(h, seq, 4000, "back at the limit with all four calves alive", () -> {
 			h.assertValueEqual(9, penned(h).size(), census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
-			h.assertValueEqual(4L, yardBabies(h), census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
+			h.assertTrue(born[0] >= 4, "every pair bred: " + born[0] + " calves, " + census(h));
+			h.assertValueEqual(born[0], yardBabies(h), "no calf culled: " + census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
 			h.assertValueEqual(0L, penned(h).stream().filter(Animal::isInLove).count(), census(h));
 		});
 		seq = seq.thenExecute(() -> {
 			System.out.println("[rancher] cullsAdultsAfterBreedingLeavesBabies: done " + (h.getTick() - t0[0]) + " ticks into the morning, peak " + peak[0]);
-			h.assertValueEqual(12L, peak[0], "all pairs were bred before any cull (8 cows + 4 calves at once)");
+			h.assertValueEqual(8L + born[0], peak[0], "all pairs were bred before any cull (8 cows + every calf at once)");
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the beef is handed in", () ->
 				h.assertTrue(stored(h, Items.BEEF) >= 3, "beef in Storage: " + stored(h, Items.BEEF) + ", carried " + carried(v[0], Items.BEEF)));
@@ -215,7 +224,7 @@ public class RancherGameTests {
 			var chest = StockpileTestSupport.container(h, barnChest());
 			for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(Items.STONE_SWORD)) damage = chest.getItem(i).getDamageValue();
 			for (int i = 0; i < v[0].getInventory().getContainerSize(); i++) if (v[0].getInventory().getItem(i).is(Items.STONE_SWORD)) damage = v[0].getInventory().getItem(i).getDamageValue();
-			h.assertValueEqual(15, damage, "the sword wore 5 per cull");
+			h.assertValueEqual((int) (5 * (8 + born[0] - 9)), damage, "the sword wore 5 per cull (" + born[0] + " calves)");
 			finish(h);
 		});
 	}
@@ -232,12 +241,15 @@ public class RancherGameTests {
 			v[0] = hire(h);
 			morning(h);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "four calves", () -> h.assertValueEqual(4L, yardBabies(h), census(h)));
+		long[] born = new long[1];
+		h.onEachTick(() -> born[0] = Math.max(born[0], yardBabies(h)));
+		// four pairs: four calves, or more when a pair has twins (vanilla's BreedGoal can breed a pair twice in one tick)
+		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "four calves", () -> h.assertTrue(yardBabies(h) >= 4, census(h)));
 		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "Needs axe or sword", () -> h.assertValueEqual(WorkerStatus.NEEDS_TOOL, status(h, v[0]), "status"));
 		seq = seq.thenIdle(400);
 		seq.thenExecute(() -> {
 			h.assertValueEqual(8L, yardAdults(h), "nobody culled: " + census(h));
-			h.assertValueEqual(4L, yardBabies(h), "the calves: " + census(h));
+			h.assertValueEqual(born[0], yardBabies(h), "every calf still there: " + census(h));
 			var text = dev.villageheart.worker.job.WorkerStatusText.of(WorkerStatus.NEEDS_TOOL, JobType.RANCHER);
 			h.assertValueEqual("Needs axe or sword", ((net.minecraft.network.chat.contents.TranslatableContents) text.getContents()).getFallback(), "text");
 			finish(h);

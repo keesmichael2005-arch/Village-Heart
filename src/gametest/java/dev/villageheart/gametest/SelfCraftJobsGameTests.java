@@ -110,6 +110,8 @@ public class SelfCraftJobsGameTests {
 		h.onEachTick(() -> {
 			if (v[0] != null && h.getTick() % 20 == 0 && safeStatus(h, v[0]) == WorkerStatus.MAKING_STONE_TOOL && "Making a stone sword".equals(words(h, v[0]))) words[0] = true;
 		});
+		long[] born = new long[1]; // calves born: a pair can have twins (vanilla's BreedGoal can breed a pair twice in one tick)
+		h.onEachTick(() -> born[0] = Math.max(born[0], RancherTestSupport.yardBabies(h)));
 		GameTestSequence seq = RancherTestSupport.scene(h, net.minecraft.world.entity.EntityType.COW, 8).thenExecute(() -> {
 			add(h, RancherTestSupport.storeChest(), new ItemStack(Items.COBBLESTONE, 2), new ItemStack(Items.STICK, 1));
 			h.getLevel().setDayTime(Math.floorDiv(h.getLevel().getDayTime(), 24000L) * 24000L + 24000L + 1000L);
@@ -128,7 +130,8 @@ public class SelfCraftJobsGameTests {
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 4000, "the next morning's cull with the new sword", () -> {
 			h.assertValueEqual(9, RancherTestSupport.penned(h).size(), RancherTestSupport.census(h));
-			h.assertValueEqual(4L, RancherTestSupport.yardBabies(h), RancherTestSupport.census(h));
+			h.assertTrue(born[0] >= 4, "every pair bred: " + born[0] + " calves, " + RancherTestSupport.census(h));
+			h.assertValueEqual(born[0], RancherTestSupport.yardBabies(h), "no calf culled: " + RancherTestSupport.census(h));
 		});
 		seq.thenExecute(() -> {
 			RancherTestSupport.clearPen(h);
