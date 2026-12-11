@@ -256,6 +256,78 @@ public class SelfCraftLifecycleGameTests {
 		return trace.subList(Math.max(0, trace.size() - 40), trace.size()).toString();
 	}
 
+	/**
+	 * #59: a miner coming back to work from outside, at the mine's door (11, 0, 3), gets in to its stonecutter in the inside corner (9, 1, 5)
+	 * and finishes its craft while a second miner works inside, as in the overnight test. In CI the overnight test left the first miner
+	 * jumping at this door for the rest of the day, its craft never finished.
+	 */
+	@GameTest(environment = "villageheart-gametest:selfcraft_outside_door", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void minerAtTheDoorGetsPastASecondMinerAtWork(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[2];
+		Sampler s = new Sampler();
+		long[] t0 = new long[1];
+		h.onEachTick(() -> s.sample(h));
+		GameTestSequence seq = scene(h, 0, true, SHAFT1).thenExecute(() -> {
+			lightYard(h, 0);
+			add(h, storeChest1(0), new ItemStack(Items.OAK_PLANKS, 5));
+			v[0] = hireAt(h, new BlockPos(11, 0, 3));
+			v[1] = hireAt(h, BuildingTestSupport.inside(MINE, 2, 0, 1));
+			insertRecord(h, committed(h, v[0], 4000));
+			h.getLevel().setDayTime(1_000);
+			t0[0] = h.getTick();
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(ownCount(h, v[0], Items.STONE_PICKAXE) == 1 || v[0].getInventory().getItem(0).is(Items.STONE_PICKAXE),
+				"the craft is not finished: " + s.log + " " + WorkerTestSupport.describeWorker(h, v[0]) + " second " + WorkerTestSupport.describeWorker(h, v[1])));
+		seq.thenExecute(() -> {
+			long took = h.getTick() - t0[0];
+			System.out.println("[59] at the door with a second miner: finished after " + took + " ticks");
+			// 800 ticks of crafting plus a few blocks of walking: the overnight test's 400-tick allowance
+			h.assertTrue(took <= 800 + 400, "getting in took too long: " + took + " " + WorkerTestSupport.describeWorker(h, v[0]));
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
+	 * #59 and #67: the same miner at the door, but saved and loaded again first (the runtime reset, the entity reloaded, the orders rebuilt:
+	 * the restart path the overnight test takes). Both tests that left a worker stuck at its workplace in CI reload it before the walk.
+	 */
+	@GameTest(environment = "villageheart-gametest:selfcraft_outside_door_reload", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void reloadedMinerAtTheDoorGetsIn(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[2];
+		Sampler s = new Sampler();
+		long[] t0 = new long[1];
+		h.onEachTick(() -> s.sample(h));
+		GameTestSequence seq = scene(h, 0, true, SHAFT1).thenExecute(() -> {
+			lightYard(h, 0);
+			add(h, storeChest1(0), new ItemStack(Items.OAK_PLANKS, 5));
+			v[0] = hireAt(h, new BlockPos(11, 0, 3));
+			v[1] = hireAt(h, BuildingTestSupport.inside(MINE, 2, 0, 1));
+			insertRecord(h, committed(h, v[0], 4000));
+			h.getLevel().setDayTime(9_100); // the meeting: the miner sets off for the bell, as in the overnight test
+		});
+		seq = seq.thenIdle(60);
+		seq = seq.thenExecute(() -> {
+			SelfCraftRuntime.resetForTests();
+			v[0] = SelfCraftTestSupport.reload(h, v[0], () -> { });
+			GearOrders.rebuild(h.getLevel().getServer());
+			h.getLevel().setDayTime(980);
+			t0[0] = h.getTick();
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(ownCount(h, v[0], Items.STONE_PICKAXE) == 1 || v[0].getInventory().getItem(0).is(Items.STONE_PICKAXE),
+				"the craft is not finished: " + s.log + " " + WorkerTestSupport.describeWorker(h, v[0]) + " at " + v[0].blockPosition().toShortString()
+						+ " second " + WorkerTestSupport.describeWorker(h, v[1])));
+		seq.thenExecute(() -> {
+			long took = h.getTick() - t0[0];
+			System.out.println("[59] reloaded at the door: finished after " + took + " ticks");
+			h.assertTrue(took <= 800 + 400, "getting in took too long: " + took + " " + WorkerTestSupport.describeWorker(h, v[0]));
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
 	// ---- T-L2-8 ----------------------------------------------------------------------------------
 
 	/** A fired worker's committed items go back to Storage once, and a late stop cannot bring the record back. */
