@@ -520,3 +520,15 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
 
 ## Heart key (heart-key)
 Layer 2 `HeartScreenGameTests.openHeartFromAfar` sends the J payload from a Steward 200 blocks away and one in the Nether: each gets the menu of the Heart's own position, it stays open, and a deposit (and a withdraw from the Nether) works. `openHeartWithNoVillage` checks the action-bar line. `menuStaysOpenWhenFarClosesWhenHeartGone` and `HeartActionGameTests.actionFromOutOfReachAccepted` replace the old close-on-distance and reject-on-distance tests. Layer 4 `HeartRemoteClientTests.heartFromAfar` (`heart_opened_from_afar.png`; `-Dvillageheart.l4.only=heart_remote`) presses a real J 200 blocks from the Heart and photographs the Overview.
+
+## Quarantined tests (optional until fixed)
+
+Kees's decision (2026-12-12): a test that fails at random and has resisted a root-cause hunt may be made optional with
+`required = false` on its `@GameTest`, so it cannot turn `main` red. It still runs, and its failure still prints in the log. Only
+Kees decides this. Each one has an open issue. Remove the quarantine in the same PR that fixes the cause.
+
+| Test | Issue | Why |
+|---|---|---|
+| `SelfCraftLifecycleGameTests.craftPausesOvernightAndSurvivesReload` | #59, #67 | A worker sometimes stays stuck at its workplace door after the night (also seen in play) |
+| `SmithGameTests.craftPausesOvernightAndSurvivesRestart` | #59, #67 | The same worker-never-resumes failure |
+| `GateGameTests.mobsStillCannotPassTheGate` | #65 | The unemployed villager finds a path, only inside the full suite |

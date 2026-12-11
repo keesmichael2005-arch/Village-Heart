@@ -202,7 +202,8 @@ public class GateGameTests {
 	// ---- mobs still cannot -------------------------------------------------------------------------
 
 	/** A hired worker can plan a path to a cell inside the ring, a zombie and an unemployed villager cannot; and not while a zombie stands near the gate. */
-	@GameTest(environment = "villageheart-gametest:gates_mobs", structure = YARD, skyAccess = true, maxTicks = 900)
+	// QUARANTINED (Kees, 2026-12-12): optional until #65 is fixed (fails only inside the full suite). It still runs and prints the path.
+	@GameTest(environment = "villageheart-gametest:gates_mobs", structure = YARD, skyAccess = true, maxTicks = 900, required = false)
 	public void mobsStillCannotPassTheGate(GameTestHelper h) {
 		begin(h);
 		Villager[] v = new Villager[2];

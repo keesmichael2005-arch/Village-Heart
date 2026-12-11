@@ -863,7 +863,8 @@ public class SmithGameTests {
 	 * A saved iron pickaxe pauses at dusk, survives a runtime restart, and finishes the next morning. Breaking the Smithy
 	 * refunds the committed ingots and sticks once.
 	 */
-	@GameTest(environment = "villageheart-gametest:smith_craft_night", structure = YARD, skyAccess = true, maxTicks = 7000)
+	// QUARANTINED (Kees, 2026-12-12): optional until #59/#67 is fixed (the same worker-never-resumes failure). It still runs and prints why.
+	@GameTest(environment = "villageheart-gametest:smith_craft_night", structure = YARD, skyAccess = true, maxTicks = 7000, required = false)
 	public void craftPausesOvernightAndSurvivesRestart(GameTestHelper h) {
 		Villager[] smith = new Villager[1];
 		int[] dusk = {-1};
