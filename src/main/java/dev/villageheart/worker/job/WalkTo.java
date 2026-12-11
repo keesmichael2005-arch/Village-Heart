@@ -58,6 +58,8 @@ public final class WalkTo {
 	private static final float VANILLA_WATER_MALUS = 8.0F;
 	/** Two villagers squeezing through one door push each other off the doorway and both stop: after this long without a step, one waits. */
 	private static final int JAM_TICKS = 30;
+	/** The walker that gives way in a jam moves at least this far (flat), or it stays in the way it is meant to clear. */
+	private static final double YIELD_MIN = 1.5;
 	/** The trail each villager came by (kept across walks; lost when the entity unloads). */
 	private static final Map<Villager, Trail> TRAILS = new WeakHashMap<>();
 
@@ -237,6 +239,31 @@ public final class WalkTo {
 		return true;
 	}
 
+	/**
+	 * Where the walker that gives way in a jam goes: back along its path, up to 4 nodes. Two walkers that leave one room side by side
+	 * (guards called out by the alarm) are both on the first node of a path planned from the cell in front of the door, so "back" is the
+	 * cell the walker stands in: it stepped into the middle of the doorway it was meant to clear, and the two stayed jammed (#58). When the
+	 * other one is walking too, it steps a few blocks away from where its path was heading instead. A neighbour that stands still (NoAI, or
+	 * done walking) gains nothing from the room, so the walker stays and the stall rule decides, as before.
+	 */
+	private static Vec3 yieldSpot(Villager v, Path path, boolean otherWalks) {
+		Vec3 back = Vec3.atBottomCenterOf(path.getNode(Math.max(0, path.getNextNodeIndex() - 4)).asBlockPos());
+		double dx = back.x - v.getX(), dz = back.z - v.getZ();
+		if (!otherWalks || dx * dx + dz * dz >= YIELD_MIN * YIELD_MIN) return back;
+		Vec3 ahead = Vec3.atBottomCenterOf(path.getNextNode().asBlockPos());
+		Vec3 away = net.minecraft.world.entity.ai.util.LandRandomPos.getPosAway(v, 4, 2, ahead);
+		if (away == null) away = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(v, 4, 2, ahead);
+		return away != null ? away : back;
+	}
+
+	/** True when a villager with the lower id within a block is walking itself (it can use the room this one makes). */
+	private static boolean walkingNeighbour(Villager v) {
+		for (Villager o : v.level().getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(1.0), x -> x != v && x.isAlive())) {
+			if (o.getId() < v.getId() && !o.isNoAi() && !o.getNavigation().isDone()) return true;
+		}
+		return false;
+	}
+
 	/** True when another villager stands within a block and has the lower id: this one gives way. */
 	private static boolean jamNeighbour(Villager v) {
 		for (Villager o : v.level().getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(1.0), x -> x != v && x.isAlive())) {
@@ -351,8 +378,8 @@ public final class WalkTo {
 				// planned again (as before backlog-2: two miners or lumberjacks at one spot must not lose up to a jam period per attempt)
 			} else if (cur != null && cur.getNextNodeIndex() > 0 && jamNeighbour(v)) {
 				jamAnchor = null;
-				var back = cur.getNode(Math.max(0, cur.getNextNodeIndex() - 4)).asBlockPos();
-				nav.moveTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5, SPEED);
+				Vec3 back = yieldSpot(v, cur, walkingNeighbour(v));
+				nav.moveTo(back.x, back.y, back.z, SPEED);
 				mine = nav.getPath();
 				nextPathAt = now + 30 + v.getRandom().nextInt(30);
 				hopAt = now;
