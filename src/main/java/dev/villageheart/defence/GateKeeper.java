@@ -95,7 +95,9 @@ public final class GateKeeper implements VillageSystem {
 
 	private static GateRules.OpenGate look(ServerLevel level, BlockPos pos, long age) {
 		AABB cell = new AABB(pos).expandTowards(0, 0.5, 0).inflate(0.1);
-		boolean occupied = !level.getEntitiesOfClass(LivingEntity.class, cell, e -> e.isAlive() && !e.isSpectator()).isEmpty();
+		// an animal in the gateway does not hold the gate open: the pen's animals would walk out behind the rancher (#61)
+		boolean occupied = !level.getEntitiesOfClass(LivingEntity.class, cell,
+				e -> e.isAlive() && !e.isSpectator() && !(e instanceof net.minecraft.world.entity.animal.Animal)).isEmpty();
 		boolean userNear = false, engaged = false;
 		for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(6.0), GatePaths::isHired)) {
 			if (usesGate(v, pos)) {

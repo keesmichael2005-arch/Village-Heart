@@ -431,7 +431,7 @@ public class BuildingGameTests {
 		});
 		seq = seq.thenExecute(() -> h.setBlock(new BlockPos(16, 0, 22), Blocks.AIR));
 		awaitWithin(h, seq, bound(1, 1), "a 4-wide opening is not closed", () -> {
-			assertStatus(h, marker, MarkerStatus.INVALID);
+			h.assertValueEqual(MarkerStatus.INVALID, status(h, marker), "the plaque, verdict " + verdict(h, marker));
 			h.assertValueEqual(List.of(Reason.room(new dev.villageheart.core.room.RoomProblem(dev.villageheart.core.room.RoomProblem.Kind.NOT_ENCLOSED,
 					pos(h, marker)))), reasons(h, marker), "the reason");
 			h.assertValueEqual("Needs walls, fences or a roof around it", reasons(h, marker).get(0).message(), "the words");

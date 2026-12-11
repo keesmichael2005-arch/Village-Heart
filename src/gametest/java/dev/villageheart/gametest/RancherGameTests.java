@@ -167,11 +167,11 @@ public class RancherGameTests {
 			morning(h);
 			t0[0] = h.getTick();
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "two calves", () -> h.assertValueEqual(2L, babies(h), census(h) + ", decision "
+		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "two calves", () -> h.assertValueEqual(2L, yardBabies(h), census(h) + ", decision "
 				+ RancherJob.decisionOf(v[0].getUUID()) + ", status " + status(h, v[0])));
 		seq.thenExecute(() -> {
 			System.out.println("[rancher] breedsAllPairsInTheMorning: two calves " + (h.getTick() - t0[0]) + " ticks into the morning");
-			h.assertValueEqual(4L, adults(h), "nobody culled under the limit");
+			h.assertValueEqual(4L, yardAdults(h), "nobody culled under the limit");
 			h.assertValueEqual(12L, stored(h, Items.WHEAT) + carried(v[0], Items.WHEAT), "four wheat fed, the rest kept or in Storage");
 			h.assertValueEqual(0, carried(v[0], Items.WHEAT), "only the feed for the pairs was fetched");
 			finish(h);
@@ -188,7 +188,8 @@ public class RancherGameTests {
 		Villager[] v = new Villager[1];
 		long[] t0 = new long[1];
 		long[] peak = new long[1];
-		h.onEachTick(() -> peak[0] = Math.max(peak[0], penned(h).size()));
+		h.onEachTick(() -> peak[0] = Math.max(peak[0], inYard(h).size()));
+		logCensus(h, "cull");
 		GameTestSequence seq = scene(h, EntityType.COW, 8).thenExecute(() -> {
 			putInBarnChest(h, 0, new ItemStack(Items.STONE_SWORD));
 			putInStorage(h, new ItemStack(Items.WHEAT, 16));
@@ -196,9 +197,12 @@ public class RancherGameTests {
 			morning(h);
 			t0[0] = h.getTick();
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 4000, "back at the limit with four calves", () -> {
-			h.assertValueEqual(4L, babies(h), census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
-			h.assertValueEqual(5L, adults(h), census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
+		// a calf that slips out of the gate while the rancher passes is still a calf of the yard: the counts are of the pen (the limit) and
+		// of the yard (no calf was ever culled)
+		seq = BuildingTestSupport.awaitWithin(h, seq, 4000, "back at the limit with all four calves alive", () -> {
+			h.assertValueEqual(9, penned(h).size(), census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
+			h.assertValueEqual(4L, yardBabies(h), census(h) + ", decision " + RancherJob.decisionOf(v[0].getUUID()));
+			h.assertValueEqual(0L, penned(h).stream().filter(Animal::isInLove).count(), census(h));
 		});
 		seq = seq.thenExecute(() -> {
 			System.out.println("[rancher] cullsAdultsAfterBreedingLeavesBabies: done " + (h.getTick() - t0[0]) + " ticks into the morning, peak " + peak[0]);
@@ -220,6 +224,7 @@ public class RancherGameTests {
 	@GameTest(environment = "villageheart-gametest:ranch_no_weapon", structure = YARD, skyAccess = true, maxTicks = 3600)
 	public void noWeaponNoCull(GameTestHelper h) {
 		begin(h);
+		logCensus(h, "noWeapon");
 		Villager[] v = new Villager[1];
 		GameTestSequence seq = scene(h, EntityType.COW, 8).thenExecute(() -> {
 			dev.villageheart.worker.gear.SelfCraftSwitch.off(); // the subject is the missing weapon, not making one
@@ -227,12 +232,12 @@ public class RancherGameTests {
 			v[0] = hire(h);
 			morning(h);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "four calves", () -> h.assertValueEqual(4L, babies(h), census(h)));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 2400, "four calves", () -> h.assertValueEqual(4L, yardBabies(h), census(h)));
 		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "Needs axe or sword", () -> h.assertValueEqual(WorkerStatus.NEEDS_TOOL, status(h, v[0]), "status"));
 		seq = seq.thenIdle(400);
 		seq.thenExecute(() -> {
-			h.assertValueEqual(8L, adults(h), "nobody culled");
-			h.assertValueEqual(4L, babies(h), "the calves");
+			h.assertValueEqual(8L, yardAdults(h), "nobody culled: " + census(h));
+			h.assertValueEqual(4L, yardBabies(h), "the calves: " + census(h));
 			var text = dev.villageheart.worker.job.WorkerStatusText.of(WorkerStatus.NEEDS_TOOL, JobType.RANCHER);
 			h.assertValueEqual("Needs axe or sword", ((net.minecraft.network.chat.contents.TranslatableContents) text.getContents()).getFallback(), "text");
 			finish(h);

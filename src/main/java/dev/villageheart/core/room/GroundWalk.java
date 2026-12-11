@@ -14,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * its feet in an OPEN cell above a cell that is not OPEN, with an OPEN head cell above. It moves to a neighbouring column (north, south,
  * west, east; never diagonally) when it can step there level, step up one block (with room to jump) or drop at most
  * {@link Balance#WALK_MAX_DROP} blocks. Blocked are: fences, fence gates and walls ({@link RoomContents#TALL}, whatever their height;
- * nobody steps onto one or stands on one), solid blocks two high, low ceilings and deeper drops. Pure; the world is seen through a
- * {@link BlockView}.
+ * nobody steps onto one or stands on one), solid blocks two high and low ceilings. A deeper drop is a way out, not a wall: whoever goes
+ * over the edge is gone ({@link Stop#FALL}). Pure; the world is seen through a {@link BlockView}.
  */
 public final class GroundWalk {
 	private GroundWalk() {}
@@ -27,7 +27,8 @@ public final class GroundWalk {
 
 	public record Feet(Pos at) implements Step {}
 
-	public enum Stop implements Step { BLOCKED }
+	/** BLOCKED: a wall, a fence, a step too high. FALL: a drop deeper than a walker climbs back, so the walk leaves the area there. */
+	public enum Stop implements Step { BLOCKED, FALL }
 
 	public record Unloaded(Pos at) implements Step {}
 
@@ -82,7 +83,7 @@ public final class GroundWalk {
 			if (i == Balance.WALK_MAX_DROP) break;
 			y--;
 		}
-		return Stop.BLOCKED; // a cliff: deeper than a walker drops
+		return Stop.FALL; // a cliff: deeper than a walker climbs back
 	}
 
 	/** One step from the feet at {@code from} to the neighbouring column in {@code d}. */
@@ -139,6 +140,11 @@ public final class GroundWalk {
 				if (feet.containsKey(nk)) continue;
 				Step s = step(view, cur, d);
 				if (s instanceof Unloaded u) return new Fill(feet, refused, escaped, u.at());
+				if (s == Stop.FALL) {
+					escaped = true; // over the edge and away
+					if (stopOnEscape) return new Fill(feet, refused, true, null);
+					continue;
+				}
 				if (s == Stop.BLOCKED) {
 					refused.add(nk);
 					continue;

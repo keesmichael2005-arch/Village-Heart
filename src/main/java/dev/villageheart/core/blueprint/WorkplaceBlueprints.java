@@ -193,7 +193,7 @@ public final class WorkplaceBlueprints {
 			b minecraft:white_bed[facing=west,part=head] part=EAST cell=solid +#bed
 			g minecraft:grindstone[facing=north,face=floor] <- minecraft:grindstone "grindstone" cell=solid
 			""" + CHEST + """
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence"
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
 			t minecraft:target <- minecraft:target "target" "targets" cell=solid
 			Y villageheart:training_yard_marker[facing=east,status=unchecked] <- villageheart:training_yard_marker "Training Yard marker" pass=attached cell=open
 			""", "bBgK", true, true, true);

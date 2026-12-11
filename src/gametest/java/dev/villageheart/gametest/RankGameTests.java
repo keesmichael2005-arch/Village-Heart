@@ -154,7 +154,7 @@ public class RankGameTests {
 	@GameTest(environment = "villageheart-gametest:ranks_scan", structure = YARD, skyAccess = true, maxTicks = 900)
 	public void guardUsesLastEnclosedScanAndFailsClosed(GameTestHelper h) {
 		BlockPos storageMarker = markerPos(STORAGE, 5);
-		BlockPos wall = STORAGE.offset(6, 2, 2);
+		Runnable[] undo = new Runnable[1];
 		BlockPos far = new BlockPos(11, 1, 28);
 		BlockPos near = new BlockPos(11, 1, 18);
 		OverlayPlayer[] v = new OverlayPlayer[1];
@@ -162,7 +162,7 @@ public class RankGameTests {
 			v[0] = ranked(h, "vis", Rank.VISITOR);
 			h.setBlock(far, Blocks.CHEST);
 			h.setBlock(near, Blocks.CHEST);
-			h.setBlock(wall, Blocks.AIR);
+			undo[0] = BuildingTestSupport.openUp(h, STORAGE, 5, 4); // #61: a wall gap alone no longer breaks a Storage
 		});
 		seq = awaitWithin(h, seq, bound(2, 0), "the leaking Storage reads red", () ->
 				h.assertTrue(status(h, storageMarker) != MarkerStatus.VALID, "storage not valid"));
@@ -178,7 +178,7 @@ public class RankGameTests {
 			h.assertFalse(opens(h, v[0], chest1()), "after a restart the fallback box around the saved marker protects the chest");
 			h.assertFalse(opens(h, v[0], near), "...and a chest within 16 blocks of it");
 			h.assertTrue(opens(h, v[0], far), "...but not one far from every marker");
-			h.setBlock(wall, Blocks.OAK_PLANKS);
+			undo[0].run();
 		});
 		seq = awaitWithin(h, seq, bound(2, 0) + 20, "the Storage is green again and both rooms have an enclosed scan", () -> {
 			h.assertTrue(status(h, storageMarker) == MarkerStatus.VALID, "storage valid");

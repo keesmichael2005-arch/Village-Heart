@@ -64,8 +64,8 @@ public final class Blueprints {
 			_ air
 			F minecraft:farmland[moisture=7] <- minecraft:dirt "dirt" "dirt" converts
 			W minecraft:water <- minecraft:water_bucket "water bucket" "water buckets" pass=last cell=open converts returns=minecraft:bucket
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence"
-			G minecraft:oak_fence_gate[facing=north,open=false] <- #minecraft:fence_gates "fence gate"
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
+			G minecraft:oak_fence_gate[facing=north,open=false] <- #minecraft:fence_gates "fence gate" +#tall
 			layer 0
 			...........
 			.FFFFFFFFF.

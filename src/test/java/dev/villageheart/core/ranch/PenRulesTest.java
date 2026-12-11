@@ -150,6 +150,19 @@ class PenRulesTest {
 	}
 
 	@Test
+	void aDropOffTheEdgeIsAWayOut() {
+		FakeGrid g = new FakeGrid().box(-2, 0, -4, 6, 0, 10, STONE); // the ground ends east of the pen floor: a cliff
+		for (int x = 0; x <= 7; x++) {
+			g.set(x, 1, 0, FENCE);
+			g.set(x, 1, 7, FENCE);
+		}
+		for (int z = 0; z <= 7; z++) g.set(0, 1, z, FENCE);
+		assertFalse(PenScanner.scan(g, MARKER, Dir.NORTH).fencedIn(), "no east fence: the animals fall off");
+		for (int z = 0; z <= 7; z++) g.set(7, 1, z, FENCE);
+		assertTrue(PenScanner.scan(g, MARKER, Dir.NORTH).fencedIn(), "fenced on every side");
+	}
+
+	@Test
 	void aMarkerOnAFenceInTheOpenIsNotAPen() {
 		FakeGrid g = new FakeGrid().box(-30, 0, -30, 30, 0, 30, STONE);
 		g.set(3, 1, 0, FENCE);

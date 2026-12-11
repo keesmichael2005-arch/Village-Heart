@@ -178,7 +178,28 @@ public final class RancherTestSupport {
 	public static long babies(GameTestHelper h) { return penned(h).stream().filter(Animal::isBaby).count(); }
 
 	public static String census(GameTestHelper h) {
-		return adults(h) + " adults, " + babies(h) + " babies, " + penned(h).stream().filter(Animal::isInLove).count() + " in love";
+		return adults(h) + " adults, " + babies(h) + " babies, " + penned(h).stream().filter(Animal::isInLove).count() + " in love, "
+				+ escaped(h) + " out of the pen";
+	}
+
+	/** Every live animal in the yard, in the pen or not (a calf can slip out of the gate while the rancher passes it). */
+	public static List<Animal> inYard(GameTestHelper h) {
+		AABB yard = new AABB(h.absolutePos(new BlockPos(0, -1, 0))).expandTowards(31, 6, 31);
+		return h.getLevel().getEntitiesOfClass(Animal.class, yard, Animal::isAlive);
+	}
+
+	public static long yardAdults(GameTestHelper h) { return inYard(h).stream().filter(a -> !a.isBaby()).count(); }
+
+	public static long yardBabies(GameTestHelper h) { return inYard(h).stream().filter(Animal::isBaby).count(); }
+
+	/** Animals in the yard that are not on the pen floor (walked out of an open gate). */
+	public static long escaped(GameTestHelper h) { return inYard(h).size() - penned(h).size(); }
+
+	/** Prints the pen's census every 200 ticks (the {@code [rancher]} log lines of a run). */
+	public static void logCensus(GameTestHelper h, String test) {
+		h.onEachTick(() -> {
+			if (h.getTick() % 200 == 0) System.out.println("[rancher] " + test + " @" + h.getTick() + " day " + (h.getLevel().getDayTime() % 24000) + ": " + census(h));
+		});
 	}
 
 	public static void putInBarnChest(GameTestHelper h, int slot, ItemStack stack) { LumberTestSupport.putInChest(h, barnChest(), slot, stack); }

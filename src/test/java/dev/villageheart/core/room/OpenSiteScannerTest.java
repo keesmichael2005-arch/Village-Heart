@@ -102,6 +102,21 @@ class OpenSiteScannerTest {
 		for (int gap = 4; gap <= 6; gap++) assertFalse(OpenSiteScanner.scan(camp(gap), CAMP_MARKER, Dir.NORTH).valid(), "gap " + gap);
 	}
 
+	/** A camp on a platform: the ground beyond it drops away. A drop is a way out, so it does not close the camp in. */
+	@Test
+	void aCliffDoesNotCloseACamp() {
+		FakeGrid three = camp(3);
+		FakeGrid four = camp(4);
+		for (FakeGrid g : List.of(three, four)) {
+			for (int x = -32; x <= 42; x++) for (int z = -32; z <= 42; z++) {
+				if (x < -3 || x > 13 || z < -6 || z > 14) g.clear(x, 0, z);
+			}
+		}
+		assertTrue(OpenSiteScanner.scan(three, CAMP_MARKER, Dir.NORTH).valid(), "a 3-wide gate on a platform");
+		RoomScan s = OpenSiteScanner.scan(four, CAMP_MARKER, Dir.NORTH);
+		assertEquals(RoomProblem.Kind.NOT_ENCLOSED, s.problems().get(0).kind(), "a 4-wide gap on a platform: " + s.problems());
+	}
+
 	@Test
 	void aLoneJobBlockFailsWithTheReason() {
 		FakeGrid g = ground();

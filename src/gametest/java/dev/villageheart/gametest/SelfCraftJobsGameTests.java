@@ -127,8 +127,8 @@ public class SelfCraftJobsGameTests {
 			RancherTestSupport.morning(h);
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 4000, "the next morning's cull with the new sword", () -> {
-			h.assertValueEqual(9L, RancherTestSupport.adults(h) + RancherTestSupport.babies(h), RancherTestSupport.census(h));
-			h.assertValueEqual(4L, RancherTestSupport.babies(h), RancherTestSupport.census(h));
+			h.assertValueEqual(9, RancherTestSupport.penned(h).size(), RancherTestSupport.census(h));
+			h.assertValueEqual(4L, RancherTestSupport.yardBabies(h), RancherTestSupport.census(h));
 		});
 		seq.thenExecute(() -> {
 			RancherTestSupport.clearPen(h);

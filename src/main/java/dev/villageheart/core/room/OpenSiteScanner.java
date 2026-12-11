@@ -75,8 +75,11 @@ public final class OpenSiteScanner {
 
 		boolean onEdge(long col) {
 			int x = GroundWalk.columnX(col), z = GroundWalk.columnZ(col);
-			return Math.abs(x - marker.x()) == r || Math.abs(z - marker.z()) == r;
+			return Math.abs(x - marker.x()) == r || Math.abs(z - marker.z()) == r || falls.contains(col);
 		}
+
+		/** Columns a walker falls off (a drop deeper than it climbs back): an edge of the area, like the box's. */
+		final Set<Long> falls = new HashSet<>();
 
 		/** Yards that are only open because they run into an unloaded area: maybe closed, maybe not. */
 		final Set<Long> unknown = new HashSet<>();
@@ -109,7 +112,10 @@ public final class OpenSiteScanner {
 				}
 			}
 			if (site.isEmpty()) return failed(new RoomProblem(Kind.NOT_ENCLOSED, marker));
-			for (long c : site) if (onEdge(c)) return failed(new RoomProblem(Kind.TOO_BIG, null));
+			for (long c : site) {
+				int x = GroundWalk.columnX(c), z = GroundWalk.columnZ(c);
+				if (Math.abs(x - marker.x()) == r || Math.abs(z - marker.z()) == r) return failed(new RoomProblem(Kind.TOO_BIG, null));
+			}
 			return air(site);
 		}
 
@@ -143,6 +149,10 @@ public final class OpenSiteScanner {
 					GroundWalk.Step s = GroundWalk.step(view, cur, d);
 					if (s instanceof GroundWalk.Unloaded u) {
 						unloadedNext.putIfAbsent(GroundWalk.column(cur.x(), cur.z()), u.at());
+						continue;
+					}
+					if (s == GroundWalk.Stop.FALL) {
+						falls.add(GroundWalk.column(cur.x(), cur.z()));
 						continue;
 					}
 					if (s == GroundWalk.Stop.BLOCKED) {

@@ -102,12 +102,13 @@ fenced camp, a roof on posts.
   treated as closed. An outside area that runs off (the yard beyond open barn doors) simply isn't part of the site.
 - How it is read (`OpenSiteScanner`, pure): the ground a walker reaches from the four sides of the marker's post, within
   `Balance.OPEN_SITE_RADIUS` (24) of the marker. A walker steps level, up one block or down at most 3; fences, fence gates and walls block
-  it whatever their height, and so do solid blocks two high. The unroofed ground falls into yards, split by walls, fences, roofs and closed
-  gaps; a yard that reaches the edge of the area (or an unloaded chunk), or is bigger than `OPEN_SITE_MAX_YARD` (1024) floor blocks, is
+  it whatever their height, and so do solid blocks two high. A deeper drop is a way out, not a wall (whoever goes over the edge is gone). The unroofed ground falls into yards, split by walls, fences, roofs and closed
+  gaps; a yard that reaches the edge of the area or a drop, or is bigger than `OPEN_SITE_MAX_YARD` (512) floor blocks, is
   outside. The site's air is filled like a room's (under a roof up to the roof, in a yard up to 2 above the floor), so contents, floor
   area, the 4096-air cap and the not-shared rule work exactly as for a room.
-- A job block with nothing around it fails with **"Needs walls, fences or a roof around it"**. A site whose own ground reaches an unloaded
-  area gets no new verdict (the old one stays), as a room does.
+- A job block with nothing around it fails with **"Needs walls, fences or a roof around it"**. A site whose own ground, or a yard it would
+  take in, reaches an unloaded area gets no new verdict (the old one stays), as a room does.
+- An animal in a fence gate no longer holds the gate open (`GateKeeper`): the pen's animals would walk out behind a worker passing it.
 
 Every failure has a clear reason, for example *"Roof missing at (12, 70, -4)"*, *"Needs 1 more chest"*
 or *"Room too big (max 4096 air)"*.

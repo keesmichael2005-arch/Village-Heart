@@ -38,11 +38,11 @@ public final class Balance {
 	public static final int OPEN_SITE_RADIUS = 24;
 	/** Gaps in walls or fences up to this many blocks wide are treated as closed (a gate, a barn door). */
 	public static final int OPEN_SITE_GAP = 3;
-	/** An unroofed yard bigger than this many floor blocks is not closed in (a walled village is not one big camp). */
-	public static final int OPEN_SITE_MAX_YARD = 1024;
+	/** An unroofed yard bigger than this many floor blocks (about 22 x 22) is not closed in: a walled village, or a GameTest area in its barrier box, is not one big camp. */
+	public static final int OPEN_SITE_MAX_YARD = 512;
 	/** Air above the floor that belongs to an unroofed part of a site: the feet cell and this many above it. */
 	public static final int OPEN_SITE_HEADROOM = 2;
-	/** A walker drops at most this many blocks; a deeper drop is a cliff, which closes a site or a pen like a wall. */
+	/** A walker drops at most this many blocks; a deeper drop is a way out of a site or a pen (whoever falls is gone), not a wall. */
 	public static final int WALK_MAX_DROP = 3;
 
 	// ---- Rancher, Barn and Pens (#61) ----------------------------------------------------------------
