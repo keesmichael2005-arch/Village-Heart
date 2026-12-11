@@ -241,14 +241,19 @@ public class SelfCraftLifecycleGameTests {
 			t0[0] = h.getTick();
 		});
 		seq = seq.thenWaitUntil(() -> h.assertTrue(h.getTick() - t0[0] >= 80 && GearOrders.size() == 2, "orders: " + GearOrders.size()));
-		seq = seq.thenWaitUntil(() -> h.assertTrue(ownCount(h, v[0], Items.STONE_PICKAXE) == 1 || v[0].getInventory().getItem(0).is(Items.STONE_PICKAXE), "the first craft is not finished: " + s.log));
+		seq = seq.thenWaitUntil(() -> h.assertTrue(ownCount(h, v[0], Items.STONE_PICKAXE) == 1 || v[0].getInventory().getItem(0).is(Items.STONE_PICKAXE), "the first craft is not finished: " + s.log + " " + WorkerTestSupport.describeWorker(h, v[0]) + " trace " + morning(trace)));
 		seq.thenExecute(() -> {
 			System.out.println("[m19a] craftPausesOvernight: finished after " + (h.getTick() - t0[0]) + " ticks of the new day; " + s.log);
-			h.assertTrue(h.getTick() - t0[0] <= (4800 - frozen[0]) + 400, "at most 200 ticks lost: " + (h.getTick() - t0[0]));
+			h.assertTrue(h.getTick() - t0[0] <= (4800 - frozen[0]) + 400, "at most 200 ticks lost: " + (h.getTick() - t0[0]) + " " + WorkerTestSupport.describeWorker(h, v[0]) + " trace " + morning(trace));
 			h.assertTrue(GearOrders.size() <= 2, "never a third order");
 			VillageTestSupport.done(h);
 			end(h);
 		});
+	}
+
+	/** The last 40 trace entries (1000 ticks, every 25), for a failure message (#59): the morning is where a stuck worker shows. */
+	private static String morning(java.util.List<String> trace) {
+		return trace.subList(Math.max(0, trace.size() - 40), trace.size()).toString();
 	}
 
 	// ---- T-L2-8 ----------------------------------------------------------------------------------

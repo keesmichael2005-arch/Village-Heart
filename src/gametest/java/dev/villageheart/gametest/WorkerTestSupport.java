@@ -61,6 +61,39 @@ public final class WorkerTestSupport {
 		h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, true, h.getLevel().getServer());
 	}
 
+	/**
+	 * Everything that decides whether a hired worker works right now, for a failure message (#59: a worker that never resumed after a
+	 * night and a reload). Phase and activity, sleep, shelter, rain, wandering, a trip, needs, the brain, the status and the self-craft.
+	 */
+	public static String describeWorker(GameTestHelper h, Villager v) {
+		ServerLevel level = h.getLevel();
+		StringBuilder b = new StringBuilder("worker[");
+		if (v == null) return b.append("null]").toString();
+		long dayTime = level.getDayTime();
+		b.append("removed=").append(v.isRemoved())
+				.append(" pos=").append(h.relativePos(v.blockPosition()).toShortString())
+				.append(" dayTime=").append(dayTime)
+				.append(" phase=").append(dev.villageheart.core.worker.DaySchedule.phaseAt(dayTime))
+				.append(" want=").append(dev.villageheart.worker.WorkerBrain.activityFor(v, level))
+				.append(" active=").append(v.getBrain().getActiveNonCoreActivity().map(Object::toString).orElse("none"))
+				.append(" workerBrain=").append(dev.villageheart.worker.WorkerBrain.isWorkerBrain(v))
+				.append(" sleeping=").append(v.isSleeping())
+				.append(" raining=").append(level.getLevelData().isRaining())
+				.append(" rainWait=").append(dev.villageheart.worker.WorkWeather.waiting(level, v))
+				.append(" wander=").append(Workers.shouldWander(level, v))
+				.append(" trip=").append(Workers.tripRunning(v))
+				.append(" away=").append(dev.villageheart.worker.job.AwayTrips.isAway(v))
+				.append(" status=").append(dev.villageheart.worker.job.WorkerStatuses.get(v.getUUID()));
+		dev.villageheart.worker.WorkerAttachments.get(v).ifPresentOrElse(
+				d -> b.append(" job=").append(d.jobId()).append(" speed=").append(d.needs().speed()).append(" jobBlock=").append(d.jobBlock()),
+				() -> b.append(" noWorkerData"));
+		var st = dev.villageheart.worker.gear.SelfCraftRuntime.get(level.getServer()).peek(v.getUUID());
+		if (st == null) b.append(" craft=nostate");
+		else b.append(" craft=").append(st.decision).append(" prog=").append(st.progress).append(" owning=").append(st.owning)
+				.append(" lastPlan=").append(st.lastPlan).append(" walk=").append(st.walk.active());
+		return b.append(']').toString();
+	}
+
 	public static void clearWeather(ServerLevel level) {
 		level.setWeatherParameters(0, 0, false, false);
 	}

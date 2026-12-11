@@ -59,6 +59,13 @@ public class GateGameTests {
 				&& p.getZ() >= Math.min(a.getZ(), b.getZ()) && p.getZ() <= Math.max(a.getZ(), b.getZ());
 	}
 
+	/** #65: a planned path in test coordinates, for a failure message. */
+	static String relNodes(GameTestHelper h, Path p) {
+		StringBuilder b = new StringBuilder("[");
+		for (int i = 0; i < p.getNodeCount(); i++) b.append(i == 0 ? "" : " ").append(h.relativePos(p.getNode(i).asBlockPos()).toShortString());
+		return b.append("] target ").append(h.relativePos(p.getTarget()).toShortString()).toString();
+	}
+
 	static boolean open(GameTestHelper h, int i) { return h.getBlockState(gate(i)).getValue(FenceGateBlock.OPEN); }
 
 	static boolean anyOpen(GameTestHelper h) { return open(h, 0) || open(h, 1) || open(h, 2); }
@@ -236,7 +243,9 @@ public class GateGameTests {
 				v[1].teleportTo(v[0].getX(), v[0].getY(), v[0].getZ());
 				Path plain = v[1].getNavigation().createPath(h.absolutePos(inside), 0);
 				// on ANY such tick: planning from a moving start is not stable tick to tick
-				if (plain != null && plain.canReach()) plainReached[0] = "from " + v[1].blockPosition() + " by " + plain.getEndNode() + " on tick " + h.getTick();
+				if (plain != null && plain.canReach()) plainReached[0] = "from " + h.relativePos(v[1].blockPosition()).toShortString() + " (hired at "
+						+ h.relativePos(v[0].blockPosition()).toShortString() + ", gates open " + open(h, 0) + open(h, 1) + open(h, 2) + ") by " + relNodes(h, plain)
+						+ " on tick " + h.getTick();
 			}
 			h.assertTrue(hired != null && hired.canReach(), "without the zombie the hired worker plans through the gate");
 		});

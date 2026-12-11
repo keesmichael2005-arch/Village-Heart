@@ -907,7 +907,7 @@ public class SmithGameTests {
 			if (finishDay[0] < 0 && SmithRuntime.unitsOf(h.getLevel().getServer(), smith[0].getUUID()).stream()
 					.anyMatch(u -> u.kind().equals("CRAFT") && u.id().equals("minecraft:iron_pickaxe"))) finishDay[0] = day;
 			h.assertTrue(SmithTestSupport.chestHas(h, SmithTestSupport.mineChest(), Items.IRON_PICKAXE),
-					"iron pickaxe not delivered, day " + day + " progress " + craftProgress(h));
+					"iron pickaxe not delivered, day " + day + " progress " + craftProgress(h) + " " + WorkerTestSupport.describeWorker(h, smith[0]));
 		}).thenExecute(() -> {
 			int expect = 1000 + (Balance.SMITH_TOOL_IRON - dusk[0]);
 			// The restart drops them off the anvil. The morning clock waits while they walk to the cell beside it.
