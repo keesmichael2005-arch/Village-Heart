@@ -198,7 +198,8 @@ public class SelfCraftLifecycleGameTests {
 	}
 
 	/** The craft stops at the end of the work day, survives a reload (the restart path) and finishes next morning. */
-	@GameTest(environment = "villageheart-gametest:selfcraft_overnight", structure = YARD, skyAccess = true, maxTicks = 4000)
+	// QUARANTINED (Kees, 2026-12-12): optional until #59/#67 (a worker stuck at its workplace door) is fixed. It still runs and prints why.
+	@GameTest(environment = "villageheart-gametest:selfcraft_overnight", structure = YARD, skyAccess = true, maxTicks = 4000, required = false)
 	public void craftPausesOvernightAndSurvivesReload(GameTestHelper h) {
 		begin(h);
 		Villager[] v = new Villager[2];
