@@ -186,6 +186,9 @@ class RancherPlannerTest {
 		assertEquals(Action.WAIT_BREED, RancherPlanner.decide(afterFeeding(2, fed, 100), READY).action());
 		assertEquals(Action.CULL, RancherPlanner.decide(afterFeeding(2, fed, Balance.RANCHER_BREED_WAIT_TICKS), READY).action(),
 				"pairs that never breed are not waited for all day");
+		List<Animal> lone = List.of(Animal.adult(1).fed(), Animal.parent(2), Animal.parent(3), Animal.baby(4, 20000));
+		assertEquals(Action.CULL, RancherPlanner.decide(afterFeeding(2, lone, 100), READY).action(),
+				"a lone animal in love has nobody to breed with: the cull is not held up for it");
 		List<Animal> growing = List.of(Animal.adult(1), Animal.adult(2), Animal.baby(3, Balance.RANCHER_GROW_WAIT_TICKS));
 		assertEquals(Action.WAIT_GROW, RancherPlanner.decide(morning(AnimalKind.COW, 8, growing), READY).action(),
 				"yesterday's calf grows up before the feeding");

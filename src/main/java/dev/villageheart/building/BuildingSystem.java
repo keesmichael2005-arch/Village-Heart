@@ -52,6 +52,7 @@ public final class BuildingSystem implements VillageSystem {
 	/** Tests: forget every cache, as after a restart. */
 	public static void resetRuntimeForTests() {
 		runtime = null;
+		dev.villageheart.worker.ranch.PenGates.clear();
 	}
 
 	/** Tests: markers noted by onPlace since the runtime was created. */

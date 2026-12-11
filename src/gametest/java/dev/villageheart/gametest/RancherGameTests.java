@@ -271,10 +271,20 @@ public class RancherGameTests {
 		});
 	}
 
+	private static String looseEggs(GameTestHelper h) {
+		StringBuilder out = new StringBuilder();
+		for (var i : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(-8, -3, -8))).expandTowards(47, 12, 47), e -> e.getItem().is(Items.EGG))) {
+			out.append(' ').append(i.getItem().getCount()).append('@').append(i.blockPosition());
+		}
+		return "[" + out + " ]";
+	}
+
 	/** Eggs lying in a chicken pen are picked up and handed in. */
 	@GameTest(environment = "villageheart-gametest:ranch_eggs", structure = YARD, skyAccess = true, maxTicks = 2400)
 	public void picksUpEggs(GameTestHelper h) {
 		begin(h);
+		logCensus(h, "eggs");
 		Villager[] v = new Villager[1];
 		GameTestSequence seq = scene(h, EntityType.CHICKEN, 2).thenExecute(() -> {
 			putInBarnChest(h, 0, new ItemStack(Items.STONE_SWORD));
@@ -286,7 +296,8 @@ public class RancherGameTests {
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 2000, "the eggs in Storage", () ->
 				h.assertTrue(stored(h, Items.EGG) >= 3, "eggs in Storage: " + stored(h, Items.EGG) + ", carried " + carried(v[0], Items.EGG)
-						+ ", decision " + RancherJob.decisionOf(v[0].getUUID())));
+						+ ", decision " + RancherJob.decisionOf(v[0].getUUID()) + ", eggs lying in the yard " + looseEggs(h)
+						+ ", in the Barn chest " + SelfCraftTestSupport.countIn(h, barnChest(), Items.EGG) + ", day " + h.getLevel().getDayTime() % 24000));
 		seq.thenExecute(() -> finish(h));
 	}
 }

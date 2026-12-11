@@ -199,6 +199,22 @@ public final class RancherTestSupport {
 	public static void logCensus(GameTestHelper h, String test) {
 		h.onEachTick(() -> {
 			if (h.getTick() % 200 == 0) System.out.println("[rancher] " + test + " @" + h.getTick() + " day " + (h.getLevel().getDayTime() % 24000) + ": " + census(h));
+			if (Boolean.getBoolean("villageheart.rancher.trace") && h.getTick() % 10 == 0 && h.getTick() < 1200) {
+				List<Animal> in = penned(h);
+				StringBuilder out = new StringBuilder();
+				for (Animal a : inYard(h)) if (!in.contains(a)) out.append(' ').append(h.relativePos(a.blockPosition()));
+				var gate = h.getBlockState(GATE);
+				var villagers = h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
+						new AABB(h.absolutePos(BlockPos.ZERO)).expandTowards(31, 6, 31), v -> true);
+				StringBuilder vs = new StringBuilder();
+				for (var v : villagers) vs.append(' ').append(h.relativePos(v.blockPosition()));
+				StringBuilder items = new StringBuilder();
+				for (var i : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+						new AABB(h.absolutePos(new BlockPos(0, -2, 0))).expandTowards(31, 8, 31), e -> true)) {
+					items.append(' ').append(i.getItem()).append('@').append(h.relativePos(i.blockPosition()));
+				}
+				System.out.println("[rancher] trace @" + h.getTick() + " gate " + gate + " out:" + out + " villagers:" + vs + " items:" + items);
+			}
 		});
 	}
 

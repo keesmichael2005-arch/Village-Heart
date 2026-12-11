@@ -78,5 +78,6 @@ final class BuildingRuntime {
 		sharedWith.remove(loc);
 		registeredOrder.remove(loc);
 		penScans.remove(loc);
+		dev.villageheart.worker.ranch.PenGates.forget(loc);
 	}
 }

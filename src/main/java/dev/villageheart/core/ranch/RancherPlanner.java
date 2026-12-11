@@ -110,7 +110,8 @@ public final class RancherPlanner {
 	public static Decision decide(Pen pen, Rancher r) {
 		if (!pen.feedingDone()) return feeding(pen, r);
 		if (!pen.cullDone()) {
-			boolean breeding = pen.animals().stream().anyMatch(Animal::inLove);
+			// a lone animal in love has nobody to breed with: only two or more are worth waiting for
+			boolean breeding = lovers(pen) >= 2;
 			if (breeding && pen.sinceFed() < Balance.RANCHER_BREED_WAIT_TICKS) return Decision.of(Action.WAIT_BREED);
 			int n = cullCount(pen);
 			if (n == 0) return Decision.of(Action.CULL_DONE);

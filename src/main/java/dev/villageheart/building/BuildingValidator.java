@@ -94,13 +94,36 @@ final class BuildingValidator {
 		}
 		if (survey.depth() != null) rt.shaftDeepest.put(record.marker(), survey.depth());
 		if (type == BuildingType.PEN) {
-			if (survey.pen() != null && survey.pen().fencedIn()) rt.penScans.put(record.marker(), survey.pen());
-			else rt.penScans.remove(record.marker());
+			if (survey.pen() != null && survey.pen().fencedIn()) {
+				rt.penScans.put(record.marker(), survey.pen());
+				dev.villageheart.worker.ranch.PenGates.set(record.marker(), penGates(level, survey.pen()));
+			} else {
+				rt.penScans.remove(record.marker());
+				dev.villageheart.worker.ranch.PenGates.forget(record.marker());
+			}
 		}
 		Pos link = type == BuildingType.CHOPPING_FLAG
 				? flagLink(village, rt, type, record)
 				: nearestParent(village, type, here, record);
 		return BuildingRules.checkSite(type, survey.facts(), new CheckContext(village.tier(), claimArea, link, 0));
+	}
+
+	/** The fence gates beside a pen's floor (at the feet, one below or one above). */
+	private static java.util.Set<HeartLocation> penGates(ServerLevel level, dev.villageheart.core.ranch.PenScanner.PenScan pen) {
+		java.util.Set<HeartLocation> out = new java.util.HashSet<>();
+		String dim = level.dimension().identifier().toString();
+		for (Pos f : pen.floor().values()) {
+			for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+				for (int dy = -1; dy <= 1; dy++) {
+					BlockPos p = new BlockPos(f.x() + d.getStepX(), f.y() + dy, f.z() + d.getStepZ());
+					if (!BuildingSystem.isLoaded(level, p)) continue;
+					if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) {
+						out.add(new HeartLocation(dim, p.getX(), p.getY(), p.getZ()));
+					}
+				}
+			}
+		}
+		return out;
 	}
 
 	/** A chopping flag: nearest free camp, and a living link stays. */
