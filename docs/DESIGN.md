@@ -358,8 +358,7 @@ With a bow, it uses arrows from the chest (1 per trip) and gets a +1 meat bonus.
   yield goes into the villager's inventory and the hunter hands in every hunted item at once (raw meat is not a kept food). A hunter that
   stands in a hidden hunter's way counts as arrived when it touches it near the flag. Statuses: "Needs bow or sword", "Needs a hunting flag",
   "Can't reach the Hunting Ground", and "Away (hunting)" on the Heart screen while it is out. If the flag's chunk is not
-  entity-ticking the hunter is not stepped (everything freezes, DESIGN 6). Known gap: a hunter hidden in the open has an invisible hitbox that can catch a player's
-  crosshair (BACKLOG, before v1).
+  entity-ticking the hunter is not stepped (everything freezes, DESIGN 6). While hidden they are not pickable and not solid, so they do not catch the crosshair or block walkers.
 
 ### 5.5 Cook (Kitchen, Smoker)
 It takes raw food from the stockpile, processes it at the Kitchen's smoker and crafting table, and stores the result:
@@ -586,7 +585,8 @@ Rules as built (M22, `docs/plans/M22.md`):
     nearest. Fill order inside a Storage: partial stacks first, then empty slots, in container then slot order. The worker
     walks to a spot beside the container that order would write first, and puts one item in every 5 ticks. What does not
     fit is returned to the caller. Withdraw takes from the nearest Storage that has the item.
-  - **Storage full** alert = no empty slot in any readable Storage, or a deposit that found no room within the last 10 s.
+  - **Storage full** alert = no empty slot in any readable Storage, or a deposit that found no room within the last 10 s
+    after it saw every Storage (an unread or unknown chest does not count as proof of full).
     It means "no empty slot", not per item: a partial stack can still take more of its item. *No Storage* alert when the
     village has no valid Storage. Shulker boxes and bundles count as one item, their contents are not counted (v1).
   - Reservations (a worker or build claims items, M20) are claims, not locks: the items stay in the chests.
@@ -734,13 +734,14 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
   treasury and tomorrow's wage bill, and alerts (raid, starving, storage full, strikes, invalid buildings).
 - **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid) and current activity.
   Actions: assign job, fire, set guard shift.
-- **Buildings**: every marker, with type, position, valid or invalid and the reasons, worker slots used,
+- **Buildings**: every marker, with type, position, valid or invalid and the reasons, worker slots used
+  ("1 worker, no slots" when the site is invalid),
   and an active blueprint with its missing materials.
   As built in M20: a "Builds" section under the buildings lists each build in progress (blueprint, where, "Building: 50%", what it is short of, the builder's name); Residents and above see it (at most 8 rows).
   The Builder's Table has its own screen (village plans with their material list and what Storage could still give, Take, the builds with Cancel, and the sandbox buttons).
 - **Stockpile**: item totals across Storage, food nutrition total, and surplus reserve settings.
   As built in M22: a third header line shows "Market: sold N emeralds today" (or "No merchant: nothing is sold" while the storage alert is not showing); an item
-  count is green when the market may sell some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
+  count is green when a merchant is hired and the market may sell some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
   sum); the bar at the bottom reads `Keep: food [-] 3 days [+]   other items [-16] 64 each [+16]` (buttons for a Steward or Owner, the values for
   Residents). The buttons send the absolute new pair, so a double click cannot drift.
 - **Ranks** (Owner and Stewards): players and their ranks.
@@ -812,13 +813,13 @@ builder's line is that. Recent deaths are at most three rows.
   `DOOR_WOOD_CLOSED`, which `WalkNodeEvaluator.getPathTypeWithinMobBB` turns into `WALKABLE_DOOR` for a mob that can open doors (villagers
   can), and vanilla's `InteractWithDoor` opens a door when the path reaches it. Two more mixins give gates the same treatment for hired
   workers and guards only: `WalkNodeEvaluatorMixin` redirects the per-cell path type so an eligible walker sees a gate as `DOOR_WOOD_CLOSED`
-  (`GatePaths.mayPass`: a hired villager, a gate inside the claim, not powered, no hostile within 8 blocks unless an engaged guard), and
+  (`GatePaths.mayPass`: a hired villager, a gate inside the claim, not powered, no hostile within 8 blocks unless an engaged guard that is not retreating), and
   `NodeEvaluatorAccess` reads the mob being planned for. `GateTraffic` (CORE of the worker and the guard brain) opens a gate that is among the
   next nodes of the navigation path; `GateKeeper` (a village system, every 5 ticks) closes each gate it opened when no worker is at it or about
   to pass, no one stands in it, and at the latest after 400 ticks. The gates it opened are a saved ledger (`GateLedger`), so a gate open at
-  shutdown, or left by a fired or removed walker, is closed after the reload.
+  shutdown, or left by a fired or removed walker, is closed after the reload. Removing the Heart closes every open ledger gate at once.
 - Worker data uses Fabric data attachments on the entity. Village data uses world saved data.
-- **Performance budget**: village logic averages under **1 ms per tick** with 20 villagers, measured by layer 3.
+- **Performance budget**: village logic averages under **1 ms per tick** with 20 villagers, measured by layer 3. Nested ticker sections count only once (the outermost).
 - Every number marked *(tunable)* belongs in one `core` balance class.
 - **Raids and sieges (M25).** The rules live in `core.raid` and `core.siege`. The world glue is `VillageRaids`, `ZombieSiege`,
   `SiegeDamage` and `WallRepair`. Three gamerules default on: `villageheart:random_raids`, `villageheart:sieges`,

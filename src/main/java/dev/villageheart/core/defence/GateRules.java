@@ -17,6 +17,11 @@ public final class GateRules {
 		return inClaim && !powered && (!hostileNear || engagedGuard);
 	}
 
+	/** A retreating guard still has a target, but must not hold a wall gate open for the mob chasing it. */
+	public static boolean engagedForGates(boolean fighting, boolean retreating) {
+		return fighting && !retreating;
+	}
+
 	/** What the keeper sees at a gate it opened. */
 	public record OpenGate(long ageTicks, boolean occupied, boolean userNear, boolean hostileNear, boolean engagedGuardNear) {}
 

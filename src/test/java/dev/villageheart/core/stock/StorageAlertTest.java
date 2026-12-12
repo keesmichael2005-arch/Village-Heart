@@ -50,6 +50,12 @@ class StorageAlertTest {
 		assertEquals(StorageAlert.OK, t.refresh(snap(0, 1, 0, 0), 20));
 	}
 
+	@Test void shortDepositWithAnUnreadChestProvesNothing() {
+		StorageAlertTracker t = new StorageAlertTracker();
+		t.noteDepositShort(1000, 1, 0, 1);
+		assertEquals(StorageAlert.OK, t.refresh(snap(1, 0, 2, 54), 1010));
+	}
+
 	@Test void shortDepositThatSawNoStorageProvesNothing() {
 		StorageAlertTracker t = new StorageAlertTracker();
 		t.noteDepositShort(1000, 0, 0); // no Storage at all

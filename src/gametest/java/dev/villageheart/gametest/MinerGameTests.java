@@ -726,6 +726,8 @@ public class MinerGameTests {
 			h.assertTrue(v[0].isInvisible() && v[0].isInvulnerable() && v[0].isSilent() && v[0].isNoAi(), "hidden: invisible, invulnerable, silent, NoAI");
 			h.assertFalse(v[0].isCustomNameVisible(), "the name tag is hidden");
 			h.assertTrue(AwayTrips.isAway(v[0]), "has a trip");
+			h.assertFalse(v[0].isPickable(), "the crosshair misses a hidden miner");
+			h.assertFalse(v[0].isPushable(), "walkers are not blocked by a hidden miner");
 			h.assertFalse(v[0].getBrain().hasMemoryValue(MemoryModuleType.LOOK_TARGET) || v[0].getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)
 					|| v[0].getBrain().hasMemoryValue(MemoryModuleType.PATH), "the brain's walk, look and path memories are empty");
 			h.assertTrue(v[0].position().distanceTo(hold[0]) < 0.01, "at the hold spot " + v[0].position() + " vs " + hold[0]);

@@ -22,6 +22,16 @@ class HeartTextsActivityTest {
 	}
 
 	@Test
+	void anInvalidWorkplaceDoesNotReadSlotsOverZero() {
+		assertEquals("detail.slots", HeartTexts.workerSlotsSuffix(RowStatus.VALID, 1));
+		assertEquals("detail.workers_no_slots", HeartTexts.workerSlotsSuffix(RowStatus.INVALID, 1));
+		assertEquals("detail.workers_no_slots_many", HeartTexts.workerSlotsSuffix(RowStatus.INVALID, 2));
+		assertEquals("detail.none", HeartTexts.workerSlotsSuffix(RowStatus.INVALID, 0));
+		assertEquals("1 worker, no slots", HeartTexts.EN.get(HeartTexts.key("detail.workers_no_slots")));
+		assertEquals("%s workers, no slots", HeartTexts.EN.get(HeartTexts.key("detail.workers_no_slots_many")));
+	}
+
+	@Test
 	void minerAwayWorkingSaysAwayMining() {
 		assertEquals(HeartTexts.key("activity.away_working.miner"), HeartTexts.activityKey(ActivityKind.AWAY_WORKING, "miner"));
 		assertEquals("Away (mining)", text(ActivityKind.AWAY_WORKING, "miner"));

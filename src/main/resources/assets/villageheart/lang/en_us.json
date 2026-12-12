@@ -312,6 +312,8 @@
 	"gui.villageheart.heart.status.unchecked": "Not checked",
 	"gui.villageheart.heart.status.deferred": "Cannot check now",
 	"gui.villageheart.heart.detail.slots": "Slots %s/%s",
+	"gui.villageheart.heart.detail.workers_no_slots": "1 worker, no slots",
+	"gui.villageheart.heart.detail.workers_no_slots_many": "%s workers, no slots",
 	"gui.villageheart.heart.detail.homes": "Homes %s",
 	"gui.villageheart.heart.detail.containers": "Containers %s",
 	"gui.villageheart.heart.detail.none": "",

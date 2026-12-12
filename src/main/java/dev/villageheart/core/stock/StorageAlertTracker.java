@@ -10,10 +10,15 @@ public final class StorageAlertTracker {
 
 	/**
 	 * A spilling deposit returned less than asked. It only means "nothing anywhere had room" when the deposit saw every Storage:
-	 * with no readable Storage, or with an unknown one (after a restart, an unloaded chunk), it proves nothing and is ignored.
+	 * with no readable Storage, with an unknown one (after a restart, an unloaded chunk), or with a listed chest that is not loaded
+	 * yet, it proves nothing and is ignored.
 	 */
 	public void noteDepositShort(long gameTime, int sitesSeen, int unknownSites) {
-		if (sitesSeen > 0 && unknownSites == 0) lastShort = gameTime;
+		noteDepositShort(gameTime, sitesSeen, unknownSites, 0);
+	}
+
+	public void noteDepositShort(long gameTime, int sitesSeen, int unknownSites, int unreadContainers) {
+		if (sitesSeen > 0 && unknownSites == 0 && unreadContainers == 0) lastShort = gameTime;
 	}
 
 	public StorageAlert refresh(StockSnapshot<?> s, long gameTime) {

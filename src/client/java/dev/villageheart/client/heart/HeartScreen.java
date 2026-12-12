@@ -232,6 +232,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	private static Component t(String suffix, Object... args) { return Component.translatable(HeartTexts.key(suffix), args); }
 
+	private static Component workerSlotsLine(BuildingRow b) {
+		String suffix = HeartTexts.workerSlotsSuffix(b.status(), b.workersHere());
+		if (suffix.equals("detail.none")) return Component.empty();
+		if (suffix.equals("detail.slots")) return t(suffix, b.workersHere(), b.detailCount());
+		return t(suffix, b.workersHere());
+	}
+
 	private void note(int area, int group, int x, int y, int w, int h) {
 		if (!recordLayout) return;
 		int x2 = Math.min(x + w, clip[2] > 0 ? clip[2] : Integer.MAX_VALUE);
@@ -1284,7 +1291,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		note(AREA_BODY, grp, x + 240, y + 1, 8, 8);
 		text(g, status, x + 250, y + 2, 80, color, AREA_BODY, grp);
 		Component detail = switch (b.detail()) {
-			case WORKER_SLOTS -> t("detail.slots", b.workersHere(), b.detailCount());
+			case WORKER_SLOTS -> workerSlotsLine(b);
 			case HOMES -> t("detail.homes", b.detailCount());
 			case CONTAINERS -> t("detail.containers", b.detailCount());
 			case NONE -> Component.empty();
