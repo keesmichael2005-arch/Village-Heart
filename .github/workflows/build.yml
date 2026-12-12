@@ -43,14 +43,23 @@ jobs:
           v=$(scripts/ci-version.sh main | sed -n 's/^version=//p')
           sed -i "s/^version=.*/version=$v/" gradle.properties
       - name: install virtual display
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: |
+          # ubuntu-24.04 runners sometimes ship packages.microsoft.com; a 403 there fails apt-get update and never installs xvfb
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/msprod.list
+          sudo apt-get update
+          sudo apt-get install -y xvfb
       - name: verify (layers 1, 2, 4)
         env:
           JAVA_HOME_25: ${{ env.JAVA_HOME }}
         run: scripts/verify.sh
       - name: job summary
         if: always()
-        run: cat reports/verify-summary.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          if [ -f reports/verify-summary.md ]; then
+            cat reports/verify-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "verify did not write reports/verify-summary.md (install or an earlier step failed)." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
