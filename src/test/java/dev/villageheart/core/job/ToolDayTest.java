@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
 class ToolDayTest {
 	@Test
 	void needsChestIsAppended() {
-		assertEquals(WorkerStatus.NEEDS_CHEST, WorkerStatus.values()[WorkerStatus.values().length - 1]);
-		assertEquals(ActivityKind.NEEDS_CHEST, ActivityKind.values()[ActivityKind.values().length - 1]);
+		// appended after the values that came before it; #61 appended NEEDS_FEED after it in turn
+		assertEquals(WorkerStatus.NEEDS_CHEST, WorkerStatus.values()[WorkerStatus.values().length - 2]);
+		assertEquals(ActivityKind.NEEDS_CHEST, ActivityKind.values()[ActivityKind.values().length - 2]);
 	}
 
 	@Test

@@ -16,6 +16,7 @@ public final class BuildingContentKeys {
 		if (state.is(BlockTags.RAILS)) keys.add(BuildingRequirements.RAIL);
 		if (state.is(Blocks.GRASS_BLOCK) || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)) keys.add(BuildingRequirements.NATURAL);
 		if (state.is(BlockTags.ANVIL)) keys.add(BuildingRequirements.ANVIL);
+		if (state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS)) keys.add(dev.villageheart.core.room.RoomContents.TALL);
 		return keys;
 	}
 }

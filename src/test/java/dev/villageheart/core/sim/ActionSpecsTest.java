@@ -19,11 +19,13 @@ class ActionSpecsTest {
 
 	@Test void standingOrdersAndOutdoorSitesParse() {
 		ScenarioParser.parse("x", doc("{\"action\":\"hire\",\"day\":1,\"tick\":200,\"when\":\"tier>=village\",\"job\":\"miner\",\"building\":\"mine\"},"
-				+ "{\"action\":\"mineshaft\",\"at\":[3,3],\"depth\":14},{\"action\":\"hunting_ground\",\"at\":[3,9]},"
+				+ "{\"action\":\"mineshaft\",\"at\":[3,3],\"depth\":14},{\"action\":\"pen\",\"at\":[3,9],\"size\":[6,6],\"animal\":\"cow\",\"count\":4},"
 				+ "{" + PREFAB.replace("\"house\"", "\"market\"").replace("\"bed\"", "\"market_stall\"") + "}"));
 		bad("{\"action\":\"hire\",\"day\":1,\"when\":\"tier>=castle\",\"job\":\"miner\",\"building\":\"mine\"}", "when must be one of");
 		bad("{\"action\":\"hire\",\"day\":0,\"when\":\"tier>=town\",\"job\":\"miner\",\"building\":\"mine\"}", "needs day >= 1");
 		bad("{\"action\":\"mineshaft\",\"at\":[3,3],\"depth\":5}", "depth must be 12..40");
+		bad("{\"action\":\"pen\",\"at\":[3,3],\"size\":[6,6],\"animal\":\"goat\",\"count\":4}", "animal must be cow, sheep, pig or chicken");
+		bad("{\"action\":\"pen\",\"at\":[3,3],\"size\":[6,6],\"animal\":\"cow\",\"count\":1}", "count");
 	}
 
 	@Test void validActionsParse() {

@@ -568,14 +568,21 @@ public final class VillageCodecs {
 		try {
 			MemberRepair.Result m = MemberRepair.repair(r.owner(), r.ranks(), r.known());
 			if (!m.dropped().isEmpty()) LOG.warn("Village save: dropped or demoted players to fit the member limits: {}", m.dropped());
+			// #61: the Hunter, the Hunting Lodge and the Hunting Flag are retired; their records go, the villagers stay
+			java.util.List<WorkerRecord> workers = dev.villageheart.core.LegacySave.workers(r.workers());
+			java.util.List<BuildingRecord> buildings = dev.villageheart.core.LegacySave.buildings(r.buildings());
+			if (workers.size() != r.workers().size() || buildings.size() != r.buildings().size()) {
+				LOG.warn("Village save: dropped {} retired worker record(s) and {} retired building record(s) (the Hunter, #61)",
+						r.workers().size() - workers.size(), r.buildings().size() - buildings.size());
+			}
 			java.util.Map<UUID, dev.villageheart.core.guard.GuardShift> saved = new java.util.LinkedHashMap<>();
 			for (GuardShiftEntry e : r.guardShifts()) saved.putIfAbsent(e.villager(), new dev.villageheart.core.guard.GuardShift(e.shift(), e.pinned()));
 			java.util.List<UUID> guards = new java.util.ArrayList<>();
-			for (WorkerRecord w : r.workers()) if (dev.villageheart.core.worker.JobType.GUARD.id().equals(w.jobId())) guards.add(w.villager());
+			for (WorkerRecord w : workers) if (dev.villageheart.core.worker.JobType.GUARD.id().equals(w.jobId())) guards.add(w.villager());
 			// a map that does not match the records is brought in line once, here
 			var shifts = dev.villageheart.core.guard.ShiftBalancer.rebalance(guards, saved);
 			return DataResult.success(new VillageState(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), m.ranks(), m.known(),
-					r.treasury(), r.tier(), dedupe(r.buildings()), r.workers(), dedupeTasks(r.treeTasks()),
+					r.treasury(), r.tier(), dedupe(buildings), workers, dedupeTasks(r.treeTasks()),
 					dedupeBuilds(r.builds()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats(), dedupePlans(r.playerPlans())));
 		} catch (IllegalArgumentException e) {
 			return DataResult.error(() -> "Invalid village: " + e.getMessage());

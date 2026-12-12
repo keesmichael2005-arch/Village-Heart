@@ -31,6 +31,7 @@ public class JobBlock extends HorizontalDirectionalBlock {
 	public static final MapCodec<JobBlock> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
 			TYPE_CODEC.fieldOf("job_block").forGetter(b -> b.type), propertiesCodec()).apply(i, JobBlock::new));
 	private static final VoxelShape STUMP = Block.box(1, 0, 1, 15, 12, 15);
+	private static final VoxelShape TROUGH = Block.box(1, 0, 1, 15, 8, 15);
 
 	private final JobBlockType type;
 
@@ -65,6 +66,10 @@ public class JobBlock extends HorizontalDirectionalBlock {
 
 	@Override
 	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-		return type == JobBlockType.CHOPPING_BLOCK ? STUMP : super.getShape(state, level, pos, context);
+		return switch (type) {
+			case CHOPPING_BLOCK -> STUMP;
+			case FEED_TROUGH -> TROUGH;
+			default -> super.getShape(state, level, pos, context);
+		};
 	}
 }

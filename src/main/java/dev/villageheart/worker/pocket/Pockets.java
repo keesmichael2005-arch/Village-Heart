@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A hired villager's own chest and the eight slots they carry. The tool of a lumberjack, miner, hunter or farmer sits in slot 0 during the
+ * A hired villager's own chest and the eight slots they carry. The tool of a lumberjack, miner, rancher or farmer sits in slot 0 during the
  * day and goes back into that chest at the end of work. Nobody else takes from the chest.
  */
 public final class Pockets {

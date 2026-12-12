@@ -1408,7 +1408,7 @@ public class LumberjackGameTests {
 		});
 	}
 
-	/** A hidden away worker (a miner or hunter) belongs to AwayTrips: when a block lands in its hold cell it is not moved by the unstick rescue. */
+	/** A hidden away worker (a miner) belongs to AwayTrips: when a block lands in its hold cell it is not moved by the unstick rescue. */
 	@GameTest(environment = "villageheart-gametest:lumber_away_unstick", structure = YARD, skyAccess = true, maxTicks = 600)
 	public void hiddenAwayWorkerIsNotUnstuck(GameTestHelper h) {
 		begin(h);

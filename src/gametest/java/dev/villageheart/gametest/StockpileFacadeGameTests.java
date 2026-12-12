@@ -424,9 +424,8 @@ public class StockpileFacadeGameTests {
 			h.assertValueEqual(20L, Stockpiles.count(server(h), Items.OAK_LOG), "logs");
 		});
 		seq = seq.thenExecute(() -> {
-			BlockPos door = new BlockPos(A.getX() + 3, 1, A.getZ());
-			h.setBlock(door, Blocks.AIR);
-			h.setBlock(door.above(), Blocks.AIR);
+			// #61: Storage may be an open site, so a missing door no longer breaks it: take the roof and a wall off instead
+			BuildingTestSupport.openUp(h, A, 5, 4);
 		});
 		seq = awaitWithin(h, seq, bound(1, 0), "marker red", () -> assertStatus(h, ma, MarkerStatus.INVALID));
 		seq.thenExecute(() -> {

@@ -4,7 +4,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Both work plaques, seen in the world. */
+/** The work plaques on fence posts (the Chopping Flag and the Pen), seen in the world. */
 final class FlagClientTests {
 	private FlagClientTests() {}
 
@@ -20,7 +20,7 @@ final class FlagClientTests {
 			srv.runCommand("setblock -2 " + y + " 0 minecraft:oak_fence");
 			srv.runCommand("setblock -2 " + (y + 1) + " 1 villageheart:chopping_flag_marker[facing=south]");
 			srv.runCommand("setblock 2 " + y + " 0 minecraft:oak_fence");
-			srv.runCommand("setblock 2 " + (y + 1) + " 1 villageheart:hunting_ground_marker[facing=south]");
+			srv.runCommand("setblock 2 " + (y + 1) + " 1 villageheart:pen_marker[facing=south]");
 			srv.runCommand("tp @a 0.5 " + (y + 1) + " 6.5 180 0");
 			boolean hideGui = context.computeOnClient(mc -> mc.options.hideGui);
 			int fov = context.computeOnClient(mc -> mc.options.fov().get());

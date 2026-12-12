@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "#minecraft:wooden_fences",
+    "E": "minecraft:wheat",
+    "#": "villageheart:blank_marker"
+  },
+  "pattern": [
+    "CEC",
+    "E#E",
+    "CEC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "villageheart:pen_marker"
+  }
+}

@@ -13,12 +13,15 @@ import java.util.Objects;
  * <p>Args per code: REQUIRES_TIER [Tier]; OUTSIDE_CLAIM [Integer distance (rounded up), Integer max]; OTHER_DIMENSION [];
  * ROOM [RoomProblem.Kind, String message]; FLOOR_TOO_SMALL [Integer have, Integer need]; NEEDS_MORE [Integer n, Thing];
  * NEEDS_LINKED_SITE [BuildingType site]; NO_PARENT [BuildingType parent, Integer range (MAX_VALUE = whole village)];
- * SHAFT_TOO_SHALLOW [Integer have, Integer need]; INSIDE_HOME_ROOM []; NOT_LOADED [String message]; NO_VILLAGE [].
+ * SHAFT_TOO_SHALLOW [Integer have, Integer need]; NOT_LOADED [String message]; NO_VILLAGE [];
+ * NOT_FENCED_IN []; MIXED_ANIMALS [String kinds, e.g. "cows and sheep"]; TOO_FEW_ANIMALS [Integer need]; NO_BARN_NEARBY [] (the Pen, #61).
  */
 public record Reason(Code code, List<Object> args) {
 	public enum Code {
 		REQUIRES_TIER, OUTSIDE_CLAIM, OTHER_DIMENSION, ROOM, FLOOR_TOO_SMALL, NEEDS_MORE, NEEDS_LINKED_SITE, NO_PARENT,
-		SHAFT_TOO_SHALLOW, INSIDE_HOME_ROOM, NOT_LOADED, NO_VILLAGE
+		SHAFT_TOO_SHALLOW, NOT_LOADED, NO_VILLAGE,
+		/** The Pen (#61). Appended. */
+		NOT_FENCED_IN, MIXED_ANIMALS, TOO_FEW_ANIMALS, NO_BARN_NEARBY
 	}
 
 	public Reason {
@@ -35,9 +38,12 @@ public record Reason(Code code, List<Object> args) {
 	public static Reason needsLinkedSite(BuildingType site) { return new Reason(Code.NEEDS_LINKED_SITE, List.of(site)); }
 	public static Reason noParent(BuildingType parent, int range) { return new Reason(Code.NO_PARENT, List.of(parent, range)); }
 	public static Reason shaftTooShallow(int have, int need) { return new Reason(Code.SHAFT_TOO_SHALLOW, List.of(have, need)); }
-	public static Reason insideHomeRoom() { return new Reason(Code.INSIDE_HOME_ROOM, List.of()); }
 	public static Reason notLoaded(String roomMessage) { return new Reason(Code.NOT_LOADED, List.of(roomMessage)); }
 	public static Reason noVillage() { return new Reason(Code.NO_VILLAGE, List.of()); }
+	public static Reason notFencedIn() { return new Reason(Code.NOT_FENCED_IN, List.of()); }
+	public static Reason mixedAnimals(String kinds) { return new Reason(Code.MIXED_ANIMALS, List.of(kinds)); }
+	public static Reason tooFewAnimals(int need) { return new Reason(Code.TOO_FEW_ANIMALS, List.of(need)); }
+	public static Reason noBarnNearby() { return new Reason(Code.NO_BARN_NEARBY, List.of()); }
 
 	public String message() {
 		return switch (code) {
@@ -56,9 +62,12 @@ public record Reason(Code code, List<Object> args) {
 						: "No " + parent.displayName() + " within " + range + " blocks";
 			}
 			case SHAFT_TOO_SHALLOW -> "Shaft too shallow: " + args.get(0) + " of " + args.get(1) + " blocks deep";
-			case INSIDE_HOME_ROOM -> "Must be outside House and Farmhouse rooms";
 			case NOT_LOADED -> "Cannot check now: " + args.get(0);
 			case NO_VILLAGE -> "No village yet: place a Village Heart near a bell, then right-click this marker again";
+			case NOT_FENCED_IN -> "Not fenced in";
+			case MIXED_ANIMALS -> "Mixed animals: " + args.get(0);
+			case TOO_FEW_ANIMALS -> "Needs at least " + args.get(0) + " animals";
+			case NO_BARN_NEARBY -> "No Barn nearby";
 		};
 	}
 

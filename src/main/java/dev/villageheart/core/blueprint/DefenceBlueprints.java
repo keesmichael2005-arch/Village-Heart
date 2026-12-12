@@ -35,13 +35,13 @@ public final class DefenceBlueprints {
 		String low = "C".repeat(o) + "GGG" + "C".repeat(n - o - 3) + "\n";
 		String mid = "C".repeat(o) + "___" + "C".repeat(n - o - 3) + "\n";
 		return header(GATE_ID, "Gate", "VILLAGE", "LINE", n + " 3 1", "0 0") + "palette\n_ air\n" + COBBLE
-				+ "G minecraft:oak_fence_gate[facing=north,open=false] <- #minecraft:fence_gates \"fence gate\"\n"
+				+ "G minecraft:oak_fence_gate[facing=north,open=false] <- #minecraft:fence_gates \"fence gate\" +#tall\n"
 				+ "layer 0\n" + low + "layer 1\n" + mid + "layer 2\n" + "C".repeat(n) + "\nend\n";
 	}
 
 	private static final String LAMP_POST_TEXT = header(LAMP_POST_ID, "Lamp Post", "VILLAGE", null, "1 3 1", "0 0") + """
 			palette
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence"
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
 			L minecraft:lantern[hanging=false] <- minecraft:lantern "lantern" pass=attached +#light
 			layer 0
 			f
@@ -58,7 +58,7 @@ public final class DefenceBlueprints {
 			_ air
 			C minecraft:cobblestone <- minecraft:cobblestone "cobblestone" "cobblestone"
 			P minecraft:oak_planks <- #minecraft:planks "planks" "planks"
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence"
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
 			H minecraft:ladder[facing=north] <- minecraft:ladder "ladder" pass=attached
 			layer 0
 			.....

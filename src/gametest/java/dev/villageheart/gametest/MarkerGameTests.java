@@ -583,7 +583,7 @@ public class MarkerGameTests {
 				h.assertTrue(st.getBlock() == JobBlocks.BLOCKS.get(t), t.id() + " placed, found " + st);
 				h.assertValueEqual(Direction.SOUTH, st.getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING), t.id() + " faces the placer");
 				double maxY = st.getShape(h.getLevel(), h.absolutePos(floor.above())).bounds().maxY;
-				h.assertValueEqual(t == JobBlockType.CHOPPING_BLOCK ? 0.75 : 1.0, maxY, t.id() + " shape height");
+				h.assertValueEqual(t == JobBlockType.CHOPPING_BLOCK ? 0.75 : t == JobBlockType.FEED_TROUGH ? 0.5 : 1.0, maxY, t.id() + " shape height");
 			}
 		} finally {
 			MarkerTestSupport.removePlayer(h, p);

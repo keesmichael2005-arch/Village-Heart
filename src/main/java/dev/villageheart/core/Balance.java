@@ -33,8 +33,46 @@ public final class Balance {
 	/** Cap on the cells the shaft fill visits. */
 	public static final int SHAFT_MAX_AIR = 4096;
 
-	public static final int HUNTING_GROUND_RADIUS = 12;
-	public static final int HUNTING_GROUND_MIN_NATURAL = 40;
+	// ---- open job sites (#61) ------------------------------------------------------------------------
+	/** How far (horizontally, Chebyshev) from the marker an open site is looked at; an open yard that reaches this far is not closed in. */
+	public static final int OPEN_SITE_RADIUS = 24;
+	/** Gaps in walls or fences up to this many blocks wide are treated as closed (a gate, a barn door). */
+	public static final int OPEN_SITE_GAP = 3;
+	/** An unroofed yard bigger than this many floor blocks (about 22 x 22) is not closed in: a walled village, or a GameTest area in its barrier box, is not one big camp. */
+	public static final int OPEN_SITE_MAX_YARD = 512;
+	/** Air above the floor that belongs to an unroofed part of a site: the feet cell and this many above it. */
+	public static final int OPEN_SITE_HEADROOM = 2;
+	/** A walker drops at most this many blocks; a deeper drop is a way out of a site or a pen (whoever falls is gone), not a wall. */
+	public static final int WALK_MAX_DROP = 3;
+
+	// ---- Rancher, Barn and Pens (#61) ----------------------------------------------------------------
+	/** A pen is at most this many floor blocks; a bigger (or open) fill is "Not fenced in". */
+	public static final int PEN_MAX_AREA = 256;
+	/** The pen limit is one animal per this many floor blocks, between {@link #PEN_MIN_ANIMALS} and {@link #PEN_MAX_ANIMALS}. Babies count. */
+	public static final int PEN_BLOCKS_PER_ANIMAL = 4;
+	public static final int PEN_MAX_ANIMALS = 12;
+	/** The player puts the first two in; a pen never drops below this. */
+	public static final int PEN_MIN_ANIMALS = 2;
+	/** A Pen links to the nearest Barn within this many blocks ("No Barn nearby"). */
+	public static final int PEN_LINK_RANGE = 48;
+	/** The rancher plans every this many ticks. */
+	public static final int RANCHER_PLAN_TICKS = 20;
+	/** Feeding, shearing and hitting reach (blocks, eye to the animal's position). */
+	public static final double RANCHER_REACH = 2.5;
+	/** Ticks between two hits of a cull (a player's sword cooldown is about 12). */
+	public static final int RANCHER_HIT_TICKS = 20;
+	/** After the feeding the rancher waits at most this long for the pairs to breed before it culls anyway (love lasts 600 ticks). */
+	public static final int RANCHER_BREED_WAIT_TICKS = 700;
+	/** A baby this close to growing up is waited for before the morning feeding, so yesterday's babies are adults this morning. */
+	public static final int RANCHER_GROW_WAIT_TICKS = 1200;
+	/** The cull keeps at least this many adults, so the pen can breed again tomorrow. */
+	public static final int RANCHER_MIN_ADULTS = 2;
+	/** Durability the weapon loses per animal culled: the hunter's 5 per trip, kept (owner, #61). */
+	public static final int RANCHER_WEAR_PER_CULL = 5;
+	/** Durability the shears lose per sheep (vanilla). */
+	public static final int RANCHER_SHEARS_WEAR = 1;
+	/** A walk to a pen, an animal or an item gives up after this long. */
+	public static final int RANCHER_WALK_TICKS = 400;
 
 	public static final int TRAINING_YARD_RADIUS = 6;
 	public static final int TRAINING_YARD_MIN_DUMMIES = 2;
@@ -190,7 +228,7 @@ public final class Balance {
 	/** XP beyond level 3 has no use; XP below a capped level is banked up to here and turns into levels when the village grows. */
 	public static final int MAX_BANKED_XP = LEVEL_3_XP;
 	/** Thousandths of an XP per unit of work, indexed by {@code WorkUnit.ordinal()} (integers, so 0.2 never drifts). Tunable in M26. */
-	private static final int[] MILLI_XP_PER_UNIT = {1000, 1000, 1000, 1000, 5000, 5000, 1000, 2000, 200, 2000};
+	private static final int[] MILLI_XP_PER_UNIT = {1000, 1000, 1000, 1000, 5000, 1000, 2000, 200, 2000, 1000};
 
 	public static int milliXpPerUnit(dev.villageheart.core.job.WorkUnit unit) { return MILLI_XP_PER_UNIT[unit.ordinal()]; }
 
@@ -442,12 +480,6 @@ public final class Balance {
 	public static final int BAND_HIGH_MIN_Y = 40;
 	public static final int BAND_MID_MIN_Y = 0;
 
-	// ---- M17: Hunter + Hunting Ground ---------------------------------------------------------------
-
-	/** Work units one hunting trip costs; at level 1 (1.0 unit per tick) a trip is 3000 ticks, 3 in-game hours away (DESIGN 5.4). */
-	public static final double HUNTER_TRIP_UNITS = 3000;
-	/** An away hunter is stepped every this many ticks. */
-	public static final int HUNTER_STEP_TICKS = 20;
 
 	// ---- self-made tools (M19a) ---------------------------------------------------------------------------------------------
 	/** Work ticks at level 1 to make a tool yourself, per CraftTier (tunable; never indexed by ordinal). */
@@ -468,29 +500,6 @@ public final class Balance {
 	/** A building that stays registered but invalid this many work days refunds its self-crafts. */
 	public static final int SELF_CRAFT_INVALID_REFUND_DAYS = 3;
 	// ---- end self-made tools ----
-	/** Durability the leased weapon loses per completed trip. */
-	public static final int HUNTER_WEAR_PER_TRIP = 5;
-	/** Completed trips per day by level (index level - 1, clamped). */
-	public static final int[] HUNTER_TRIPS_PER_DAY = {2, 3, 3};
-	/** A trip starts only if it can end this many ticks before WORK_END. */
-	public static final int HUNTER_DEPART_MARGIN = 300;
-	/** After the ground turned out unreachable the hunter waits this long before it tries again. */
-	public static final int HUNTER_RETRY_TICKS = 600;
-	/** Away steps in a row with an unreadable weapon chest before the hunter comes back. */
-	public static final int HUNTER_UNKNOWN_LIMIT = 60;
-	/** A hunter farther than this from the ground marker walks to its fletching table first (WalkTo plans at most 48 blocks). */
-	public static final int HUNTER_FAR_FROM_GROUND = 40;
-	/** Arrived at the hunting flag when this close; also when the pathfinder can get no nearer and the hunter is within HUNT_ENTRY_CLOSEST. */
-	public static final double HUNT_ENTRY_REACH = 3.0;
-	public static final double HUNT_ENTRY_CLOSEST = 6.0;
-	public static final int HUNT_MEAT_MIN = 2, HUNT_MEAT_MAX = 4;
-	public static final int HUNT_LEATHER_MIN = 1, HUNT_LEATHER_MAX = 2;
-	public static final int HUNT_FEATHER_MIN = 1, HUNT_FEATHER_MAX = 2;
-	public static final double HUNT_HIDE_CHANCE = 0.5;
-	/** Extra meat for a trip with a bow or crossbow and an arrow taken from the Lodge chest. */
-	public static final int HUNT_ARROW_BONUS_MEAT = 1;
-	/** Meat-kind draws per trip: always all of them, so an arrow never shifts the random stream. */
-	public static final int HUNT_MAX_MEAT_DRAWS = HUNT_MEAT_MAX + HUNT_ARROW_BONUS_MEAT;
 
 	// ---- M12: treasury and wages ---------------------------------------------------------------------
 

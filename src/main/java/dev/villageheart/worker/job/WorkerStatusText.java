@@ -33,6 +33,7 @@ public final class WorkerStatusText {
 			case TREASURY_FULL -> ActivityKind.TREASURY_FULL;
 			case NEEDS_FLAG -> ActivityKind.NEEDS_FLAG;
 			case NEEDS_CHEST -> ActivityKind.NEEDS_CHEST;
+			case NEEDS_FEED -> ActivityKind.NEEDS_FEED;
 		};
 	}
 

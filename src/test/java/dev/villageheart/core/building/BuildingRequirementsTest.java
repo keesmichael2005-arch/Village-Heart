@@ -34,7 +34,7 @@ class BuildingRequirementsTest {
 		EXPECTED.put(BuildingType.BUILDERS_HUT, new Row(9, needs("villageheart:builders_table", Thing.BUILDERS_TABLE, "#chest", Thing.CHEST,
 				"minecraft:crafting_table", Thing.CRAFTING_TABLE, "minecraft:furnace", Thing.FURNACE), 1));
 		EXPECTED.put(BuildingType.MINE, new Row(9, needs("minecraft:stonecutter", Thing.STONECUTTER, "#chest", Thing.CHEST), 1));
-		EXPECTED.put(BuildingType.HUNTING_LODGE, new Row(9, needs("minecraft:fletching_table", Thing.FLETCHING_TABLE, "#chest", Thing.CHEST), 1));
+		EXPECTED.put(BuildingType.BARN, new Row(9, needs("villageheart:feed_trough", Thing.FEED_TROUGH, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.BARRACKS, new Row(16, needs("minecraft:grindstone", Thing.GRINDSTONE, "#bed", Thing.BED, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.MARKET, new Row(9, needs("villageheart:market_stall", Thing.MARKET_STALL, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.SMITHY, new Row(12, needs("minecraft:blast_furnace", Thing.BLAST_FURNACE, "#anvil", Thing.ANVIL,

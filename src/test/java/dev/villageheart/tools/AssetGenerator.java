@@ -183,6 +183,15 @@ public final class AssetGenerator {
 						map("from", list(8.5, 16.0, 6.5), "to", list(12.5, 20.0, 9.5),
 								"rotation", map("origin", list(8L, 12L, 8L), "axis", "z", "angle", 22.5),
 								"faces", allFaces("#head"))))));
+		// the Feed Trough (#61): a low wooden box full of hay
+		out.put(A + "models/block/feed_trough.json", json(map(
+				"parent", "minecraft:block/block",
+				"textures", map("particle", NS + ":block/feed_trough_side", "side", NS + ":block/feed_trough_side",
+						"top", NS + ":block/feed_trough_top"),
+				"elements", list(map("from", list(1L, 0L, 1L), "to", list(15L, 8L, 15L), "faces", map(
+						"north", face("#side", list(1L, 0L, 15L, 8L)), "east", face("#side", list(1L, 0L, 15L, 8L)),
+						"south", face("#side", list(1L, 0L, 15L, 8L)), "west", face("#side", list(1L, 0L, 15L, 8L)),
+						"up", face("#top", list(1L, 1L, 15L, 15L)), "down", face("#side", null)))))));
 		out.put(A + "models/block/builders_table.json", json(map(
 				"parent", "minecraft:block/block",
 				"textures", map("particle", NS + ":block/builders_table_side", "top", NS + ":block/builders_table_top",

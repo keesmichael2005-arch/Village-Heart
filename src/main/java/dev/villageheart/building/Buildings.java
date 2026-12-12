@@ -89,6 +89,11 @@ public final class Buildings {
 		return Optional.ofNullable(BuildingSystem.runtime(server).shaftDeepest.get(loc));
 	}
 
+	/** The last complete survey of a Pen (#61), or empty when it has not been surveyed since the restart. */
+	public static Optional<dev.villageheart.core.ranch.PenScanner.PenScan> penScan(MinecraftServer server, HeartLocation loc) {
+		return Optional.ofNullable(BuildingSystem.runtime(server).penScans.get(loc));
+	}
+
 	/** The latest verdict of a building, without checking. */
 	public static Optional<Verdict> report(MinecraftServer server, HeartLocation loc) {
 		return Optional.ofNullable(BuildingSystem.runtime(server).verdicts.get(loc));

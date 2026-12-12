@@ -24,9 +24,9 @@ class WearProfileTest {
 	}
 
 	@Test
-	void hunterAndFarmerIgnoreTheTier() {
+	void rancherAndFarmerIgnoreTheTier() {
 		for (ToolTier tier : ToolTier.values()) {
-			assertEquals(3000, WearProfile.of(JobType.HUNTER).unitTicksAt(tier));
+			assertEquals(3000, WearProfile.of(JobType.RANCHER).unitTicksAt(tier));
 			assertEquals(20, WearProfile.of(JobType.FARMER).unitTicksAt(tier));
 		}
 	}

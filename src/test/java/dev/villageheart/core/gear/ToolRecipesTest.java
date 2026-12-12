@@ -37,8 +37,8 @@ class ToolRecipesTest {
 		assertEquals(4800, Balance.SELF_STONE_TICKS);
 		assertTrue(CraftTier.WOODEN.selfTicks() < CraftTier.STONE.selfTicks());
 		assertTrue(CraftTier.WOODEN.rank() < CraftTier.STONE.rank());
-		assertEquals(GearNeed.SWORD, GearNeed.of(ToolKind.BOW_OR_SWORD));
-		assertEquals(ToolKind.BOW_OR_SWORD, GearNeed.SWORD.toolKind());
+		assertEquals(GearNeed.SWORD, GearNeed.of(ToolKind.AXE_OR_SWORD));
+		assertEquals(ToolKind.AXE_OR_SWORD, GearNeed.SWORD.toolKind());
 		assertEquals(ToolRecipes.of(GearNeed.AXE, CraftTier.STONE), ToolRecipes.byOutput("minecraft:stone_axe").orElseThrow());
 	}
 

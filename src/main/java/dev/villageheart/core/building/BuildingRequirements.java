@@ -22,7 +22,6 @@ public final class BuildingRequirements {
 	public static final String CRAFTING_TABLE = "minecraft:crafting_table";
 	public static final String FURNACE = "minecraft:furnace";
 	public static final String STONECUTTER = "minecraft:stonecutter";
-	public static final String FLETCHING_TABLE = "minecraft:fletching_table";
 	public static final String GRINDSTONE = "minecraft:grindstone";
 	public static final String BLAST_FURNACE = "minecraft:blast_furnace";
 	public static final String TARGET = "minecraft:target";
@@ -32,6 +31,7 @@ public final class BuildingRequirements {
 	public static final String CHOPPING_BLOCK = "villageheart:" + JobBlockType.CHOPPING_BLOCK.id();
 	public static final String BUILDERS_TABLE = "villageheart:" + JobBlockType.BUILDERS_TABLE.id();
 	public static final String MARKET_STALL = "villageheart:" + JobBlockType.MARKET_STALL.id();
+	public static final String FEED_TROUGH = "villageheart:" + JobBlockType.FEED_TROUGH.id();
 
 	private static final Map<BuildingType, Requirements> TABLE = new EnumMap<>(BuildingType.class);
 
@@ -52,8 +52,8 @@ public final class BuildingRequirements {
 				need(Thing.CHEST, 1, CHEST)));
 		put(BuildingType.MINE, new Requirements(9, List.of(need(Thing.STONECUTTER, 1, STONECUTTER), need(Thing.CHEST, 1, CHEST)),
 				STONECUTTER, SlotRule.JOB_BLOCKS, BuildingType.MINESHAFT, DetailLine.WORKER_SLOTS));
-		put(BuildingType.HUNTING_LODGE, new Requirements(9, List.of(need(Thing.FLETCHING_TABLE, 1, FLETCHING_TABLE), need(Thing.CHEST, 1, CHEST)),
-				FLETCHING_TABLE, SlotRule.JOB_BLOCKS, null, DetailLine.WORKER_SLOTS));
+		// the Rancher's Barn (#61): one worker per Feed Trough; its pens are optional sites, so no required site here
+		put(BuildingType.BARN, job(9, FEED_TROUGH, need(Thing.FEED_TROUGH, 1, FEED_TROUGH), need(Thing.CHEST, 1, CHEST)));
 		// the only rule whose minimum scales with another count: one bed per guard slot (grindstone)
 		put(BuildingType.BARRACKS, new Requirements(16, List.of(need(Thing.GRINDSTONE, 1, GRINDSTONE),
 				new ContentRule(Thing.BED, Set.of(BED), 1, GRINDSTONE), need(Thing.CHEST, 1, CHEST)),

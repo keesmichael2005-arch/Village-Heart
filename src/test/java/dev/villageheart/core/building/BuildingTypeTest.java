@@ -17,14 +17,14 @@ class BuildingTypeTest {
 		{"kitchen", "Kitchen", Tier.HAMLET, BuildingKind.ROOM, "minecraft:cobblestone", "minecraft:coal", "minecraft:coal", "minecraft:coal", "minecraft:coal", null},
 		{"builders_hut", "Builder's Hut", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:brick", "minecraft:ladder", "minecraft:ladder", "minecraft:ladder", "minecraft:ladder", null},
 		{"mine", "Mine", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:cobblestone", "minecraft:stone_pickaxe", "minecraft:rail", "minecraft:rail", "minecraft:rail", null},
-		{"hunting_lodge", "Hunting Lodge", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:leather", "minecraft:arrow", "minecraft:arrow", "minecraft:arrow", "minecraft:arrow", null},
 		{"barracks", "Barracks", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:cobblestone", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot", null},
 		{"market", "Market", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:white_wool", "minecraft:emerald", "minecraft:emerald", "minecraft:emerald", "minecraft:emerald", null},
 		{"smithy", "Smithy", Tier.TOWN, BuildingKind.ROOM, "minecraft:iron_ingot", "minecraft:smooth_stone", "minecraft:smooth_stone", "minecraft:smooth_stone", "minecraft:smooth_stone", null},
 		{"mineshaft", "Mineshaft", Tier.VILLAGE, BuildingKind.OUTDOOR_SITE, "minecraft:rail", "minecraft:torch", "minecraft:torch", "minecraft:torch", "minecraft:torch", "mine"},
-		{"hunting_ground", "Hunting Flag", Tier.VILLAGE, BuildingKind.OUTDOOR_SITE, "minecraft:stick", "minecraft:feather", "minecraft:feather", "minecraft:feather", "minecraft:feather", "hunting_lodge"},
 		{"training_yard", "Training Yard", Tier.VILLAGE, BuildingKind.OUTDOOR_SITE, "minecraft:hay_block", "minecraft:wooden_sword", "minecraft:wooden_sword", "minecraft:wooden_sword", "minecraft:wooden_sword", "barracks"},
 		{"chopping_flag", "Chopping Flag", Tier.HAMLET, BuildingKind.OUTDOOR_SITE, "#minecraft:logs", "#minecraft:saplings", "#minecraft:saplings", "#minecraft:saplings", "#minecraft:saplings", "lumber_camp"},
+		{"barn", "Barn", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:hay_block", "minecraft:lead", "minecraft:lead", "minecraft:lead", "minecraft:lead", null},
+		{"pen", "Pen", Tier.VILLAGE, BuildingKind.OUTDOOR_SITE, "#minecraft:wooden_fences", "minecraft:wheat", "minecraft:wheat", "minecraft:wheat", "minecraft:wheat", "barn"},
 	};
 
 	@Test
@@ -69,5 +69,20 @@ class BuildingTypeTest {
 			}
 		}
 		assertTrue(BuildingType.byId("nope").isEmpty());
+		assertTrue(BuildingType.byId("hunting_lodge").isEmpty(), "retired with the Hunter (#61)");
+		assertTrue(BuildingType.byId("hunting_ground").isEmpty(), "retired with the Hunter (#61)");
+	}
+
+	/** #61: job buildings and Storage may be open sites; House and Barracks stay closed rooms; outdoor sites are neither. */
+	@Test
+	void onlyHouseAndBarracksMustBeEnclosed() {
+		for (BuildingType t : BuildingType.values()) {
+			boolean expected = t.kind() == BuildingKind.ROOM && t != BuildingType.HOUSE && t != BuildingType.BARRACKS;
+			assertEquals(expected, t.mayBeOpen(), t.id());
+		}
+		assertTrue(BuildingType.STORAGE.mayBeOpen());
+		assertTrue(BuildingType.BARN.mayBeOpen());
+		assertFalse(BuildingType.HOUSE.mayBeOpen());
+		assertFalse(BuildingType.BARRACKS.mayBeOpen());
 	}
 }

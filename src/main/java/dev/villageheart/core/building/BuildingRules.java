@@ -17,12 +17,19 @@ public final class BuildingRules {
 	 *
 	 * @param claimArea       OUTSIDE_CLAIM / OTHER_DIMENSION reason, or null when the marker is in the claim
 	 * @param parentLink      sites: the nearest parent building in range, null when there is none
-	 * @param validLinkedSites Mine / Hunting Lodge: valid sites linked to it
+	 * @param validLinkedSites Mine: valid sites linked to it
 	 */
 	public record CheckContext(Tier villageTier, @Nullable Reason claimArea, @Nullable Pos parentLink, int validLinkedSites) {}
 
-	/** What a site survey found (see ShaftScanner / AreaCounter). */
-	public record SiteFacts(int depth, int rails, int lights, int natural, int targets, int armorStands, boolean insideHomeRoom) {}
+	/** What a site survey found (see ShaftScanner / AreaCounter / PenScanner). {@code pen} is the Pen's survey, null for every other site. */
+	public record SiteFacts(int depth, int rails, int lights, int natural, int targets, int armorStands,
+			@Nullable dev.villageheart.core.ranch.PenFacts pen) {
+		public SiteFacts(int depth, int rails, int lights, int natural, int targets, int armorStands) {
+			this(depth, rails, lights, natural, targets, armorStands, null);
+		}
+
+		public static SiteFacts ofPen(dev.villageheart.core.ranch.PenFacts pen) { return new SiteFacts(0, 0, 0, 0, 0, 0, pen); }
+	}
 
 	/**
 	 * Reason order: claim area (then stop), tier gate, structure (then stop: contents of a leaking fill are partial), floor,
@@ -78,8 +85,10 @@ public final class BuildingRules {
 				if (f.rails() < Balance.MINESHAFT_MIN_RAILS) reasons.add(Reason.needsMore(Balance.MINESHAFT_MIN_RAILS - f.rails(), Thing.RAIL));
 				if (f.lights() < 1) reasons.add(Reason.needsMore(1 - f.lights(), Thing.LIGHT));
 			}
-			case HUNTING_GROUND -> {
-				if (f.insideHomeRoom()) reasons.add(Reason.insideHomeRoom());
+			case PEN -> {
+				reasons.addAll(dev.villageheart.core.ranch.PenRules.reasons(f.pen()));
+				if (link == null) reasons.add(Reason.noBarnNearby());
+				return Verdict.of(reasons, 0, link);
 			}
 			case TRAINING_YARD -> {
 				int dummies = f.targets() + f.armorStands();

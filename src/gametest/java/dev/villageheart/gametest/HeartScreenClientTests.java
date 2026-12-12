@@ -202,8 +202,9 @@ final class HeartScreenClientTests {
 				assertClean(context, "stockpile");
 				context.takeScreenshot("heart_stockpile");
 
-				// ---- Buildings: break the Farmhouse roof, wait for the client to see it
-				srv.runCommand("setblock 0 " + (y + 3) + " 8 minecraft:air");
+				// ---- Buildings: take the Farmhouse chest away, wait for the client to see it turn invalid. A Farmhouse may be open since #61,
+				// so one missing roof block no longer makes it invalid; a missing required chest does ("Needs 1 more chest").
+				srv.runCommand("setblock 2 " + y + " 10 minecraft:air");
 				boolean red = false;
 				for (int i = 0; i < 100 && !red; i++) {
 					context.waitTicks(1);

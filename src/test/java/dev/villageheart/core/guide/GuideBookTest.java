@@ -42,6 +42,25 @@ class GuideBookTest {
 		assertTrue(GuideBook.advance(GuideProgress.EMPTY, both).has(GuideTask.MINESHAFT.id()));
 	}
 
+	/** #61: the Rancher's chapter replaces the Hunter's: Barn marker, Feed Trough, Barn, Pen marker, Pen, hire a rancher. */
+	@Test void theRanchersChapter() {
+		List<String> ids = java.util.Arrays.stream(GuideTask.values()).map(GuideTask::id).toList();
+		int barnMarker = ids.indexOf("barn_marker");
+		assertEquals(List.of("barn_marker", "feed_trough", "barn", "pen_marker", "pen", "rancher"), ids.subList(barnMarker, barnMarker + 6));
+		assertTrue(ids.indexOf("miner") < barnMarker && barnMarker < ids.indexOf("barracks_marker"), "between the Mine and the Barracks");
+		for (String gone : List.of("lodge_marker", "hunting", "grove_marker", "hunting_ground", "hunter")) assertFalse(ids.contains(gone), gone);
+		assertEquals(GuideTask.Chapter.VILLAGE, GuideTask.BARN.chapter());
+		assertEquals("villageheart:barn_marker", GuideTask.BARN_MARKER.itemId());
+		assertEquals("villageheart:pen_marker", GuideTask.PEN_MARKER.itemId());
+		assertEquals("villageheart:feed_trough", GuideTask.FEED_TROUGH.itemId());
+		GuideSignals ranch = new GuideSignals(false, false, Set.of("barn", "pen"), Set.of("rancher"), false, false, false, false, false, false,
+				false, false, Set.of(), Tier.VILLAGE, 0, false, Set.of(), Set.of(), false);
+		GuideProgress done = GuideBook.advance(GuideProgress.EMPTY, ranch);
+		assertTrue(done.has("barn") && done.has("pen") && done.has("rancher"), done.ids().toString());
+		assertTrue(done.has("barn_marker") && done.has("pen_marker") && done.has("feed_trough"), "the crafts count once the building stands");
+		assertEquals(1, GuideProgress.parse(List.of("hunting", "hunter", GuideTask.BARN.id())).done().size(), "an old village's hunter steps are dropped");
+	}
+
 	@Test void needsComeAndGoWithoutCheckingATask() {
 		GuideSignals shortPaid = new GuideSignals(false, false, Set.of("farmhouse"), Set.of("farmer", "guard"), false, false, false, false,
 				false, false, false, false, Set.of(), Tier.VILLAGE, 3, false, Set.of(), Set.of(), false);

@@ -181,10 +181,10 @@ class GearDemandPlannerTest {
 		assertEquals("minecraft:diamond_pickaxe", next(List.of(miner), rich, 0, unloadedGuard, Map.of()).orElseThrow().recipe().outputId());
 		VillageGear openIron = new VillageGear(Map.of(miner.key(), false, other, true), 0);
 		assertEquals("minecraft:diamond_pickaxe", next(List.of(miner), rich, 0, openIron, Map.of()).orElseThrow().recipe().outputId());
-		GearDemand hunter = demand(at(50), GearNeed.SWORD, 0, "hunter", Urgency.U1_MISSING_REQUIRED, false);
+		GearDemand rancher = demand(at(50), GearNeed.SWORD, 0, "rancher", Urgency.U1_MISSING_REQUIRED, false);
 		GearDemand farmer = demand(at(60), GearNeed.HOE, 0, "farmer", Urgency.U5_HOE, false);
-		VillageGear everyone = new VillageGear(Map.of(hunter.key(), true, farmer.key(), true, other, true), 0);
-		assertEquals("minecraft:iron_sword", next(List.of(hunter), rich, 0, everyone, Map.of()).orElseThrow().recipe().outputId());
+		VillageGear everyone = new VillageGear(Map.of(rancher.key(), true, farmer.key(), true, other, true), 0);
+		assertEquals("minecraft:iron_sword", next(List.of(rancher), rich, 0, everyone, Map.of()).orElseThrow().recipe().outputId());
 		assertEquals("minecraft:iron_hoe", next(List.of(farmer), rich, 0, everyone, Map.of()).orElseThrow().recipe().outputId());
 		assertEquals("minecraft:iron_pickaxe", next(List.of(miner), rich, 0, new VillageGear(Map.of(other, false), 0), Map.of()).orElseThrow().recipe().outputId());
 		assertEquals("minecraft:diamond_pickaxe", next(List.of(miner), rich, 0, new VillageGear(Map.of(other, true), 0), Map.of()).orElseThrow().recipe().outputId());
@@ -256,19 +256,19 @@ class GearDemandPlannerTest {
 		// Gold has no recipe. A best-tier job's cheapest resort is wood, so the hint is planks (a wooden axe is a real order; the plan text said cobblestone).
 		assertTrue(next(List.of(axe(Urgency.U1_MISSING_REQUIRED)), mats(item("minecraft:stick", MaterialRole.STICK, 4)), 0, VillageGear.none(), Map.of()).isEmpty());
 		assertEquals("planks", TierChoice.cheapestShort(axe(Urgency.U1_MISSING_REQUIRED), mats(item("minecraft:stick", MaterialRole.STICK, 4))).cheapestMaterial());
-		assertEquals("cobblestone", TierChoice.cheapestShort(demand(at(50), GearNeed.SWORD, 0, "hunter", Urgency.U1_MISSING_REQUIRED, false),
+		assertEquals("cobblestone", TierChoice.cheapestShort(demand(at(50), GearNeed.SWORD, 0, "rancher", Urgency.U1_MISSING_REQUIRED, false),
 				mats(item("minecraft:stick", MaterialRole.STICK, 4))).cheapestMaterial());
 		CampTool golden = new CampTool(0, ToolTier.GOLD, ToolTier.GOLD.ordinal(), 32, 32);
 		assertTrue(ToolDemand.of(CAMP, JobType.LUMBERJACK, List.of(A), Set.of(), List.of(golden), 0).slots().isEmpty());
 		Materials both = sticksAnd(item("minecraft:cobblestone", MaterialRole.STONE, 3), item("minecraft:iron_ingot", MaterialRole.IRON_INGOT, 30),
 				item("minecraft:oak_planks", MaterialRole.PLANKS, 8));
 		GearDemand hoe = demand(at(60), GearNeed.HOE, 0, "farmer", Urgency.U5_HOE, false);
-		GearDemand hunter = demand(at(50), GearNeed.SWORD, 0, "hunter", Urgency.U1_MISSING_REQUIRED, false);
+		GearDemand rancher = demand(at(50), GearNeed.SWORD, 0, "rancher", Urgency.U1_MISSING_REQUIRED, false);
 		assertEquals("minecraft:stone_hoe", must(List.of(hoe), both, 0).recipe().outputId());
-		assertEquals("minecraft:stone_sword", must(List.of(hunter), both, 0).recipe().outputId());
+		assertEquals("minecraft:stone_sword", must(List.of(rancher), both, 0).recipe().outputId());
 		Materials onlyIron = sticksAnd(item("minecraft:iron_ingot", MaterialRole.IRON_INGOT, 30));
 		assertEquals("minecraft:iron_hoe", must(List.of(hoe), onlyIron, 0).recipe().outputId());
-		assertEquals("minecraft:iron_sword", must(List.of(hunter), onlyIron, 0).recipe().outputId());
+		assertEquals("minecraft:iron_sword", must(List.of(rancher), onlyIron, 0).recipe().outputId());
 	}
 
 	@Test
@@ -310,9 +310,9 @@ class GearDemandPlannerTest {
 
 	@Test
 	void oneSwordCoversOneDemand() {
-		GearDemand hunter = demand(at(50), GearNeed.SWORD, 0, "hunter", Urgency.U1_MISSING_REQUIRED, false);
+		GearDemand rancher = demand(at(50), GearNeed.SWORD, 0, "rancher", Urgency.U1_MISSING_REQUIRED, false);
 		GearDemand guard = demand(BARRACKS, GearNeed.SWORD, 0, "guard", Urgency.U2_GUARD_WEAPON, false);
-		List<GearDemand> left = OneStack.stillOpen(List.of(hunter, guard), List.of("minecraft:iron_sword"));
+		List<GearDemand> left = OneStack.stillOpen(List.of(rancher, guard), List.of("minecraft:iron_sword"));
 		assertEquals(List.of(guard), left);
 	}
 

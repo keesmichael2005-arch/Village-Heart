@@ -20,7 +20,7 @@ public record AwayProgress(double units) {
 	/** At most one haul per step; what is left over is capped at one haul. */
 	public Step add(int ticks, double multiplier) { return add(ticks, multiplier, Balance.MINER_HAUL_UNITS); }
 
-	/** The same for a job whose haul or trip costs {@code unitCost} units (the hunter, M17). */
+	/** The same for a job whose haul or trip costs {@code unitCost} units (a job other than the miner). */
 	public Step add(int ticks, double multiplier, double unitCost) {
 		double u = units + (multiplier > 0 ? ticks * multiplier : 0);
 		if (u >= unitCost - EPS) {

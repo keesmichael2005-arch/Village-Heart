@@ -25,10 +25,10 @@ class ToolWearTest {
 		assertTrue(worn(JobType.MINER, 24, 250));
 		assertTrue(worn(JobType.MINER, 24, 250));
 		assertFalse(worn(JobType.MINER, 25, 250));
-		assertTrue(worn(JobType.HUNTER, 9, 59));
-		assertFalse(worn(JobType.HUNTER, 10, 59));
-		assertTrue(worn(JobType.HUNTER, 38, 384));
-		assertFalse(worn(JobType.HUNTER, 39, 384));
+		assertTrue(worn(JobType.RANCHER, 9, 59));
+		assertFalse(worn(JobType.RANCHER, 10, 59));
+		assertTrue(worn(JobType.RANCHER, 38, 384));
+		assertFalse(worn(JobType.RANCHER, 39, 384));
 		assertTrue(worn(JobType.FARMER, 5, 59));
 		assertFalse(worn(JobType.FARMER, 6, 59));
 	}
@@ -51,7 +51,7 @@ class ToolWearTest {
 	void smithLinesUseTheTiersOwnPace() {
 		WearProfile axe = WearProfile.of(JobType.LUMBERJACK);
 		WearProfile pick = WearProfile.of(JobType.MINER);
-		WearProfile sword = WearProfile.of(JobType.HUNTER);
+		WearProfile sword = WearProfile.of(JobType.RANCHER);
 		assertTrue(line(axe, ToolTier.STONE, 44, 131));
 		assertFalse(line(axe, ToolTier.STONE, 45, 131));
 		assertTrue(line(axe, ToolTier.WOOD, 14, 59));

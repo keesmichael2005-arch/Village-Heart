@@ -32,8 +32,10 @@ public enum WorkerStatus {
 	DAILY_LIMIT,
 	/** The treasury is full: the merchant stops selling (M22). */
 	TREASURY_FULL,
-	/** A lumberjack or hunter whose camp has no flag yet. Appended. */
+	/** A lumberjack whose camp has no flag yet. Appended. */
 	NEEDS_FLAG,
 	/** The worker's own chest is missing or was never paired. Appended so older status numbers stay valid. */
-	NEEDS_CHEST
+	NEEDS_CHEST,
+	/** A rancher with pairs to breed and nothing to feed them in Storage (#61): "Needs feed". Appended. */
+	NEEDS_FEED
 }

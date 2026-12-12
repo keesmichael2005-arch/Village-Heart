@@ -89,9 +89,9 @@ public final class GuideBook {
 			case MINE -> s.valid("mine");
 			case MINESHAFT -> s.valid("mineshaft");
 			case MINER -> s.job("miner");
-			case HUNTING -> s.valid("hunting_lodge");
-			case HUNTING_GROUND -> s.valid("hunting_ground");
-			case HUNTER -> s.job("hunter");
+			case BARN -> s.valid("barn");
+			case PEN -> s.valid("pen");
+			case RANCHER -> s.job("rancher");
 			case BARRACKS -> s.valid("barracks");
 			case TRAINING_YARD -> s.valid("training_yard");
 			case GUARD -> s.job("guard");

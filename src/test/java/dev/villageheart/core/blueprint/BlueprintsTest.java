@@ -67,7 +67,7 @@ class BlueprintsTest {
 				assertEquals(expected, lines(bp));
 			}
 		}
-		assertEquals(17, ids.size());
+		assertEquals(15, ids.size(), "the Hunting Lodge and the Hunting Grove went with the Hunter (#61)");
 		for (Blueprint bp : Blueprints.all()) assertTrue(bp.materials().lines().size() <= TableSnapshot.MAX_MATERIALS, bp.id());
 		assertTrue(Blueprints.byId("nope").isEmpty());
 		assertEquals("Needs 12 more planks".substring(0, 0) + "12 planks", Blueprints.SMALL_HOUSE.materials().lines().get(1).material().words(12));

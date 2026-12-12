@@ -15,7 +15,7 @@ public enum Thing {
 	CRAFTING_TABLE,
 	BUILDERS_TABLE("builder's table", "builder's tables"),
 	STONECUTTER,
-	FLETCHING_TABLE,
+	FEED_TROUGH,
 	GRINDSTONE,
 	MARKET_STALL,
 	BLAST_FURNACE,

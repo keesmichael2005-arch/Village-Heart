@@ -161,6 +161,7 @@ public final class HeartFacts {
 				case TREASURY_FULL -> ActivityKind.TREASURY_FULL;
 				case NEEDS_FLAG -> ActivityKind.NEEDS_FLAG;
 				case NEEDS_CHEST -> ActivityKind.NEEDS_CHEST;
+				case NEEDS_FEED -> ActivityKind.NEEDS_FEED;
 				default -> {
 					ActivityKind smith = dev.villageheart.worker.smith.SmithRuntime.activity(server, rec.villager());
 					if (smith != null) yield smith;

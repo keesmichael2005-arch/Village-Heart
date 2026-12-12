@@ -33,14 +33,15 @@ public final class ProfessionArt {
 				"####.", ".####", "####.", ".####", "####."}));
 		ART.put(JobType.MINER, new Art(0xFF666B75, 0xFFC9962E, 0xFFFFE08A, new String[] {
 				".###.", "#.#.#", "..#..", "..#..", "..#.."}));
-		ART.put(JobType.HUNTER, new Art(0xFF3C5A38, 0xFFB08850, 0xFFE9E0C0, new String[] {
-				"..#..", "...#.", "#####", "...#.", "..#.."}));
 		ART.put(JobType.GUARD, new Art(0xFF3D5A8C, 0xFFC8CDD4, 0xFFE8EEF8, new String[] {
 				"#####", "#####", "#####", ".###.", "..#.."}));
 		ART.put(JobType.MERCHANT, new Art(0xFF6A3D8C, 0xFFE3B341, 0xFFFFE28A, new String[] {
 				".###.", "#####", "##.##", "#####", ".###."}));
 		ART.put(JobType.BLACKSMITH, new Art(0xFF2E2E34, 0xFFB5651D, 0xFFC9CED6, new String[] {
 				"#####", ".###.", "..#..", ".###.", "#####"}));
+		// a cow's head with horns on a barn-red apron (#61)
+		ART.put(JobType.RANCHER, new Art(0xFF8C2F1E, 0xFFC9A54A, 0xFFF2E6C8, new String[] {
+				"#...#", "#####", ".#.#.", ".###.", ".#.#."}));
 	}
 
 	public static boolean[][] bitmap(JobType job) {

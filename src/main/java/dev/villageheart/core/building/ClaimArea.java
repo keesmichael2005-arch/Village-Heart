@@ -6,13 +6,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The claim shape: a 3-D Euclidean sphere around the Heart, inclusive (DESIGN section 1). Only the marker position is
- * checked. The Mineshaft, the Hunting Flag and the Chopping Flag may be farther out than the rest.
+ * checked. The Mineshaft and the Chopping Flag may be farther out than the rest.
  */
 public final class ClaimArea {
 	private ClaimArea() {}
 
 	public static int maxDistance(BuildingType t) {
-		return t == BuildingType.MINESHAFT || t == BuildingType.HUNTING_GROUND || t == BuildingType.CHOPPING_FLAG
+		return t == BuildingType.MINESHAFT || t == BuildingType.CHOPPING_FLAG
 				? Balance.OUTDOOR_SITE_RADIUS : Balance.CLAIM_RADIUS;
 	}
 

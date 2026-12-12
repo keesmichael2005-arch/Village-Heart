@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The outdoor sites of the {@code full} scenario (M26): a Mineshaft and a Hunting Ground, placed the way {@code training_yard} places its marker
+ * The outdoor sites of the {@code full} scenario (M26): a Mineshaft and a cow Pen (#61), placed the way {@code training_yard} places its marker
  * (site-relative {@code at}, an oak fence post, the marker hanging on the post's south face).
  */
 final class FullActions {
@@ -37,10 +37,39 @@ final class FullActions {
 		return new BlockPos(site.getX() + ((Number) at.get(0)).intValue(), site.getY(), site.getZ() + ((Number) at.get(1)).intValue());
 	}
 
-	/** {@code hunting_ground}: an oak fence post with the Hunting Ground marker; the grass around it is what the survey counts. */
-	static void huntingGround(Host ctx, ScenarioAction a) {
-		BlockPos g = at(ctx, a, "hunting_ground");
-		marker(ctx.level(), BuildingType.HUNTING_GROUND, g.above(), "hunting ground");
+	/**
+	 * {@code pen} (#61): a ring of oak fence around {@code size} grass floor blocks (its north-west corner at {@code at}), with {@code count}
+	 * adult animals of one kind inside and the Pen marker hanging on the outside of the north fence, facing north.
+	 */
+	static void pen(Host ctx, ScenarioAction a) {
+		ServerLevel level = ctx.level();
+		BlockPos g = at(ctx, a, "pen");
+		var size = (java.util.List<?>) a.fields().get("size");
+		int w = ((Number) size.get(0)).intValue(), d = ((Number) size.get(1)).intValue();
+		int y = g.getY() + 1;
+		for (int x = -1; x <= w; x++) for (int z = -1; z <= d; z++) {
+			BlockPos floor = new BlockPos(g.getX() + x, g.getY(), g.getZ() + z);
+			set(level, floor, Blocks.GRASS_BLOCK.defaultBlockState());
+			for (int h = 1; h <= 3; h++) set(level, floor.above(h), Blocks.AIR.defaultBlockState());
+			boolean edge = x == -1 || x == w || z == -1 || z == d;
+			if (edge) set(level, new BlockPos(floor.getX(), y, floor.getZ()), Blocks.OAK_FENCE.defaultBlockState());
+		}
+		BlockPos post = new BlockPos(g.getX() + w / 2, y, g.getZ() - 1);
+		BlockPos marker = post.north();
+		BlockState m = MarkerBlocks.BLOCKS.get(BuildingType.PEN).defaultBlockState().setValue(MarkerBlock.FACING, Direction.NORTH);
+		if (!m.canSurvive(level, marker)) throw new IllegalStateException("pen: the marker has no support at " + marker.toShortString());
+		set(level, marker, m);
+		String animal = (String) a.fields().get("animal");
+		int count = ((Number) a.fields().get("count")).intValue();
+		var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(animal));
+		for (int i = 0; i < count; i++) {
+			var e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+			if (e == null) continue;
+			e.snapTo(g.getX() + 0.5 + (i % w), y, g.getZ() + 0.5 + (i / w) % d, 0, 0);
+			if (e instanceof net.minecraft.world.entity.Mob mob) mob.setPersistenceRequired();
+			level.addFreshEntity(e);
+		}
+		VillageHeart.LOG.info("[sim] pen of {} {} at {}", count, animal, marker.toShortString());
 	}
 
 	/**

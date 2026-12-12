@@ -21,6 +21,12 @@ public final class RoomScans {
 		return RoomScanner.scanFromMarker(new LevelBlockView(level), pos(marker), Dir.valueOf(outward.name()));
 	}
 
+	/** The scan for a building of {@code type}: a job building or Storage may be an open site (#61), House and Barracks are rooms. */
+	public static RoomScan scan(ServerLevel level, BlockPos marker, Direction outward, dev.villageheart.core.building.BuildingType type) {
+		if (!level.getServer().isSameThread()) throw new IllegalStateException("Room scans must run on the server thread");
+		return dev.villageheart.core.room.OpenSiteScanner.scanFor(type, new LevelBlockView(level), pos(marker), Dir.valueOf(outward.name()));
+	}
+
 	public static Pos pos(BlockPos p) { return new Pos(p.getX(), p.getY(), p.getZ()); }
 
 	public static BlockPos blockPos(Pos p) { return new BlockPos(p.x(), p.y(), p.z()); }

@@ -3,7 +3,7 @@ package dev.villageheart.core.job;
 import dev.villageheart.core.worker.JobType;
 
 /**
- * The eight slots a hired villager carries. Slot 0 is reserved for the tool of a lumberjack, miner, hunter or farmer, so a broken tool
+ * The eight slots a hired villager carries. Slot 0 is reserved for the tool of a lumberjack, miner, rancher or farmer, so a broken tool
  * still has a place and logs never fill it. The other jobs use all eight. A dump starts when every cargo slot is taken, not after one stack.
  */
 public final class PocketRules {
@@ -14,7 +14,7 @@ public final class PocketRules {
 
 	public static boolean reservesToolSlot(JobType job) {
 		return switch (job) {
-			case LUMBERJACK, MINER, HUNTER, FARMER -> true;
+			case LUMBERJACK, MINER, RANCHER, FARMER -> true;
 			case BUILDER, COOK, MERCHANT, BLACKSMITH, GUARD -> false;
 		};
 	}

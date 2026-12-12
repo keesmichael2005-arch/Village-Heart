@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
-/** The three new job blocks and their items. */
+/** The four new job blocks and their items. */
 public final class JobBlocks {
 	public static final Map<JobBlockType, JobBlock> BLOCKS = new EnumMap<>(JobBlockType.class);
 	public static final Map<JobBlockType, BlockItem> ITEMS = new EnumMap<>(JobBlockType.class);
@@ -34,7 +34,7 @@ public final class JobBlocks {
 					.strength(2.0f)
 					.sound(SoundType.WOOD)
 					.ignitedByLava();
-			if (type == JobBlockType.CHOPPING_BLOCK) props = props.noOcclusion();
+			if (type == JobBlockType.CHOPPING_BLOCK || type == JobBlockType.FEED_TROUGH) props = props.noOcclusion();
 			JobBlock block = new JobBlock(type, props);
 			BlockItem item = new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
 			Registry.register(BuiltInRegistries.BLOCK, blockKey, block);

@@ -74,10 +74,10 @@ class AwayProgressTest {
 	}
 
 	@Test
-	void hunterTripCostsExactly150StepsAtPaceOne() {
+	void aTripOf3000UnitsCostsExactly150StepsAtPaceOne() {
 		AwayProgress p = AwayProgress.ZERO;
 		for (int i = 1; i <= 150; i++) {
-			AwayProgress.Step s = p.add(20, 1.0, Balance.HUNTER_TRIP_UNITS);
+			AwayProgress.Step s = p.add(20, 1.0, 3000.0);
 			if (i < 150) assertEquals(0, s.hauls(), "step " + i);
 			else {
 				assertEquals(1, s.hauls());
@@ -88,11 +88,11 @@ class AwayProgressTest {
 	}
 
 	@Test
-	void hunterTripAtPace125IsDueAtStep120() {
+	void aTripOf3000UnitsAtPace125IsDueAtStep120() {
 		AwayProgress p = AwayProgress.ZERO;
 		int trip = 0;
 		for (int i = 1; i <= 120; i++) {
-			AwayProgress.Step s = p.add(20, 1.25, Balance.HUNTER_TRIP_UNITS);
+			AwayProgress.Step s = p.add(20, 1.25, 3000.0);
 			if (s.hauls() > 0) trip = i;
 			p = s.next();
 		}

@@ -28,12 +28,13 @@ class ClaimAreaTest {
 		assertNull(ClaimArea.check(HEART, at(56, 64, 56), BuildingType.HOUSE), "79.2");
 	}
 
-	@Test void outdoorExceptionIsTheShaftAndTheTwoFlags() {
-		for (BuildingType t : new BuildingType[] {BuildingType.MINESHAFT, BuildingType.HUNTING_GROUND, BuildingType.CHOPPING_FLAG}) {
+	@Test void outdoorExceptionIsTheShaftAndTheChoppingFlag() {
+		for (BuildingType t : new BuildingType[] {BuildingType.MINESHAFT, BuildingType.CHOPPING_FLAG}) {
 			assertNull(ClaimArea.check(HEART, at(128, 64, 0), t), t.toString());
 			assertEquals("Outside the village: 129 blocks from the Heart (max 128)", ClaimArea.check(HEART, at(129, 64, 0), t).message());
 		}
 		assertNotNull(ClaimArea.check(HEART, at(100, 64, 0), BuildingType.TRAINING_YARD));
+		assertNotNull(ClaimArea.check(HEART, at(100, 64, 0), BuildingType.PEN), "a pen is in the claim like the Barn");
 		assertNotNull(ClaimArea.check(HEART, at(100, 64, 0), BuildingType.MINE));
 	}
 
