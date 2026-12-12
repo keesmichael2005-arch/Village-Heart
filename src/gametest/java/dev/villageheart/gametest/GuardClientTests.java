@@ -108,21 +108,40 @@ final class GuardClientTests {
 				boolean hideGui = context.computeOnClient(mc -> mc.options.hideGui);
 				context.runOnClient(mc -> mc.options.hideGui = true);
 				srv.runCommand("tp @a -0.5 " + y + " 1.2 0 6");
-				// A client that was still gliding the walking villager when it lay down adds the jump onto the bed to its glide and draws it a
-				// bed's height too high until the next position update (vanilla). Send that update now instead of hoping it has arrived.
+				int dayEid = srv.computeOnServer(sv -> sv.overworld().getEntity(day).getId());
+				int nightEid = srv.computeOnServer(sv -> sv.overworld().getEntity(night).getId());
+				// #58. The guard lay down in the server tick that just ran, but the tracker broadcasts at the start of the next tick, so the client
+				// still draws it walking. With that broadcast the client gets the move to the bed (it starts a 3-tick glide there) and then the
+				// sleep data, which puts the client entity on the bed at once. Vanilla's glide adds that jump to its target, so the client ends a
+				// bed's height too high and as far past the bed as it was short of it, and nothing corrects it until a forced update (up to 60
+				// ticks later). A resync sent before the sleep data reaches the client is undone by it. So wait until the client has the sleep,
+				// then send the position the server already holds, and wait for the client's glide to it to finish.
+				final BlockPos sleptAt = srv.computeOnServer(sv -> ((Villager) sv.overworld().getEntity(night)).getSleepingPos().orElse(null));
+				boolean clientAsleep = false;
+				for (int i = 0; i < 100 && !clientAsleep; i++) {
+					context.waitTicks(1);
+					clientAsleep = context.computeOnClient(mc -> mc.level.getEntity(nightEid) instanceof Villager n && n.getPose() == Pose.SLEEPING
+							&& n.getSleepingPos().filter(p -> p.equals(sleptAt)).isPresent());
+				}
+				if (!clientAsleep) throw new AssertionError("the client never got the night guard's sleep in " + sleptAt);
 				srv.computeOnServer(sv -> {
 					sv.getPlayerList().getPlayers().get(0).connection.send(
 							net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(sv.overworld().getEntity(night)));
 					return null;
 				});
+				boolean settled = false;
+				for (int i = 0; i < 100 && !settled; i++) {
+					context.waitTicks(1);
+					settled = context.computeOnClient(mc -> mc.level.getEntity(nightEid) instanceof Villager n && !n.isInterpolating());
+				}
+				if (!settled) throw new AssertionError("the client never finished moving the night guard to its bed");
 				context.waitTicks(30);
 				sp.getClientWorld().waitForChunksRender();
-				int dayEid = srv.computeOnServer(sv -> sv.overworld().getEntity(day).getId());
-				int nightEid = srv.computeOnServer(sv -> sv.overworld().getEntity(night).getId());
 				String where = srv.computeOnServer(sv -> {
 					Villager n = (Villager) sv.overworld().getEntity(night);
 					double d = n.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(bed));
-					return (d <= 1.5 && n.isSleeping() ? "ok" : "bad") + " " + n.position() + " sleeping=" + n.isSleeping() + " pos=" + n.getSleepingPos() + " d=" + d;
+					boolean ownBed = n.getSleepingPos().filter(bed::equals).isPresent();
+					return (d <= 1.5 && n.isSleeping() && ownBed ? "ok" : "bad") + " " + n.position() + " sleeping=" + n.isSleeping() + " pos=" + n.getSleepingPos() + " bed=" + bed + " d=" + d;
 				});
 				if (!where.startsWith("ok")) throw new AssertionError("the night guard is not in its bed: " + where);
 				List<String> wrong = context.computeOnClient(mc -> {
@@ -131,7 +150,7 @@ final class GuardClientTests {
 							|| !d.getMainHandItem().is(Items.WOODEN_SWORD)) bad.add("the day guard does not hold the wooden sword on the client");
 					if (!(mc.level.getEntity(nightEid) instanceof Villager n)
 							|| n.getPose() != Pose.SLEEPING) bad.add("the night guard is not sleeping on the client");
-					else if (n.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(bed)) > 1.5) bad.add("the night guard is not at its bed on the client: " + n.position());
+					else if (n.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(bed)) > 1.5) bad.add("the night guard is not at its bed on the client: " + n.position() + " sleeping in " + n.getSleepingPos() + ", bed " + bed + ", gliding " + n.isInterpolating());
 					return bad;
 				});
 				if (!wrong.isEmpty()) throw new AssertionError("client side differs: " + wrong);

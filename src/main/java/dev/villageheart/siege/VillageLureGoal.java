@@ -3,6 +3,7 @@ package dev.villageheart.siege;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.defence.DefenceIndex;
+import dev.villageheart.core.siege.Lure;
 import dev.villageheart.world.VillageClaims;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
@@ -16,9 +17,9 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Walks a zombie toward the village with no line-of-sight test (docs/plans/M25.md 3.11). A blocked path is walked until
- * the zombie stands next to a defence cell, then this goal stops so {@link BreachGoal} can take the move flag. The last
- * node of a blocked path is the cell in front of the wall, not the wall itself.
+ * Walks a zombie toward the village with no line-of-sight test (docs/plans/M25.md 3.11). A blocked path is walked to its
+ * end, and when the zombie stands there next to a defence cell this goal stops so {@link BreachGoal} can take the move flag
+ * ({@link Lure#handOff}). The last node of a blocked path is the cell in front of the wall, not the wall itself.
  */
 public final class VillageLureGoal extends Goal {
 	private final Mob mob;
@@ -98,12 +99,17 @@ public final class VillageLureGoal extends Goal {
 			mob.getNavigation().stop();
 			return true;
 		}
-		if (!path.canReach() && besideDefence(level)) {
+		if (Lure.handOff(path.canReach(), besideDefence(level), atEnd(path))) {
 			mob.getNavigation().stop();
 			return false;
 		}
 		mob.getNavigation().moveTo(path, 1.0);
 		return true;
+	}
+
+	private boolean atEnd(Path path) {
+		BlockPos end = path.getNodePos(path.getNodeCount() - 1);
+		return Lure.atPathEnd(mob.getX() - (end.getX() + 0.5), mob.getY() - end.getY(), mob.getZ() - (end.getZ() + 0.5));
 	}
 
 	private Vec3 waypoint() {

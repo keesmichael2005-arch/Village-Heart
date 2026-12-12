@@ -104,6 +104,7 @@ public class ThreatShelterGameTests {
 			atTime(h, 3000);
 			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
+			apron(h);
 			WorkerTestSupport.farmhouse(h, farm, 1);
 			BuildingTestSupport.room(h, house, 5, 4);
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
@@ -184,6 +185,7 @@ public class ThreatShelterGameTests {
 		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
 			nearHeart(h);
 			floor(h);
+			apron(h);
 			atTime(h, 3000);
 			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
 			BuildingTestSupport.setTier(h, Tier.VILLAGE);
@@ -249,6 +251,8 @@ public class ThreatShelterGameTests {
 			h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 			ensureDay(h);
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
+			apron(h);
+			fenceYard(h);
 			BuildingTestSupport.room(h, house, 5, 4);
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
 			h.setBlock(BuildingTestSupport.inside(house, 4, 0, 3), Blocks.TORCH);
@@ -307,6 +311,8 @@ public class ThreatShelterGameTests {
 			h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 			ensureDay(h);
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
+			apron(h);
+			fenceYard(h);
 			BuildingTestSupport.room(h, house, 5, 4);
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 2, 0, 1));
@@ -403,6 +409,7 @@ public class ThreatShelterGameTests {
 			nearHeart(h);
 			ensureDay(h);
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
+			apron(h);
 			WorkerTestSupport.bed(h, bed.below());
 			BlockPos bell = h.absolutePos(BuildingTestSupport.BELL);
 			h.getLevel().getPoiManager().take(type -> type.is(net.minecraft.tags.PoiTypeTags.VILLAGE), (type, pos) -> pos.equals(bell), bell, 1);
@@ -422,6 +429,37 @@ public class ThreatShelterGameTests {
 			raid[0].stop();
 			finish(h);
 		});
+	}
+
+	/**
+	 * #57: ground at the yard's level for {@link #APRON} blocks round the 32 by 32 yard. The yard stands two blocks above the world's flat
+	 * ground, so a villager that stepped out (a stroll, vanilla's hide after the bell) could never climb back, and its shelter walk ended
+	 * below the edge nearest its bed: twice in CI, both times at (19, -2, -2) north of the bed at (19, 1, 7). A real village has no such
+	 * cliff. Only cells outside the yard are touched.
+	 */
+	private static final int APRON = 4;
+
+	private static void apron(GameTestHelper h) {
+		for (int x = -APRON; x <= 31 + APRON; x++) for (int z = -APRON; z <= 31 + APRON; z++) {
+			if (x >= 0 && x <= 31 && z >= 0 && z <= 31) continue;
+			h.setBlock(new BlockPos(x, -2, z), Blocks.DIRT);
+			h.setBlock(new BlockPos(x, -1, z), Blocks.GRASS_BLOCK);
+			for (int y = 0; y <= 2; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+		}
+	}
+
+	/**
+	 * #57: a fence ring one block outside the yard, on the apron. CI showed the unhired villager's shelter walk itself leaving the yard to the
+	 * north (left on tick 254 at (25, 0, -1), walking to the house at (21, 1, 7)) and ending below the apron's edge. Only the siege tests use
+	 * it: their zombie has no AI, so a fence changes nothing but where the villager can walk.
+	 */
+	private static void fenceYard(GameTestHelper h) {
+		for (int i = -1; i <= 32; i++) {
+			h.setBlock(new BlockPos(i, 0, -1), Blocks.OAK_FENCE);
+			h.setBlock(new BlockPos(i, 0, 32), Blocks.OAK_FENCE);
+			h.setBlock(new BlockPos(-1, 0, i), Blocks.OAK_FENCE);
+			h.setBlock(new BlockPos(32, 0, i), Blocks.OAK_FENCE);
+		}
 	}
 
 	private static void inside(GameTestHelper h, Villager v, RoomScan scan, String who) {

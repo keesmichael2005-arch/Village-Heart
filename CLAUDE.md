@@ -72,7 +72,7 @@ Debbie is shared with every other project's agents (Kees, 2026-11-18). Builds an
 1. `verify` is green on the PR. CI runs the full `scripts/verify.sh` (layers 1, 2 and 4) on every PR and on every push to `main`.
 2. New or fixed behaviour has a test at the lowest layer that can prove it: unit, then GameTest, then client. It failed before the change.
 3. Any visual change has a client-test screenshot, and the png has been shown to Kees in chat.
-4. Never weaken, skip or delete a test to make it pass. If a test is wrong, say why in the commit.
+4. Never weaken, skip or delete a test to make it pass. If a test is wrong, say why in the commit. Only Kees can quarantine a flaky test (`required = false`, listed in `docs/TESTING.md` with its issue).
 5. A player-visible change has a line under `## Unreleased` in `CHANGELOG.md`. `docs/DESIGN.md` and `docs/PLAYER_GUIDE.md` match the behaviour.
 
 ## Do not break
