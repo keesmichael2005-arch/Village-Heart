@@ -84,6 +84,35 @@ public class SiegeLureGameTests {
 	}
 
 	/**
+	 * #69. A zombie that reaches the ring at its outside corner, beside the corner cell, while its blocked path ends at the
+	 * east face nearest the villager, walks on to that end and breaks in. The lure used to stop it at the corner, where the
+	 * breach goal does not start (it breaks only from the end of the path), and the zombie stood still until a random stroll
+	 * moved it: first damage took 2401 to 2762 ticks in CI, and 2481 alone with the zombie stuck at (9, 0, -7).
+	 */
+	@GameTest(environment = "villageheart-gametest:siege_zombie_corner", structure = YARD, skyAccess = true, maxTicks = 2500)
+	public void zombieAtRingCornerWalksOnAndBreaks(GameTestHelper h) {
+		Zombie[] zombie = new Zombie[1];
+		Mob[] villager = new Mob[1];
+		long[] t0 = new long[1];
+		var seq = ring(h, Ring.CLOSED).thenExecute(() -> {
+			villager[0] = h.spawn(EntityType.VILLAGER, rel(6, 0, 2));
+			villager[0].setNoAi(true);
+			h.spawn(EntityType.VILLAGER, rel(5, 0, 4)).setNoAi(true);
+			seeWalls(h);
+			zombie[0] = zombie(h, rel(X1 + 1, 0, Z0 - 1), false);
+			h.assertTrue(!zombie[0].getSensing().hasLineOfSight(villager[0]), "no line of sight from the corner");
+			t0[0] = h.getTick();
+		});
+		seq.thenWaitUntil(() -> {
+			h.assertTrue(zombie[0].getTarget() == null, "the zombie took a target " + zombie[0].getTarget());
+			h.assertTrue(maxDamage(h) > 0, "no damage yet at " + at(h, zombie[0]));
+		}).thenExecute(() -> {
+			h.assertTrue(h.getTick() - t0[0] <= 600, "first damage from the corner took " + (h.getTick() - t0[0]) + ", zombie at " + at(h, zombie[0]));
+			finish(h);
+		});
+	}
+
+	/**
 	 * T-L2-25. At night a creeper walks to the wall, lights, and leaves a two-cell hole plus a crack. By day it never lights.
 	 */
 	@GameTest(environment = "villageheart-gametest:siege_creeper_wall", structure = YARD, skyAccess = true, maxTicks = 5000)
@@ -371,12 +400,16 @@ public class SiegeLureGameTests {
 		}).thenExecute(() -> finish(h));
 	}
 
-	/** T-L2-37. A trench stops the zombie on the edge, and the creeper never lights. */
+	/**
+	 * T-L2-37. A trench stops the zombie at the edge or in the trench, and the creeper never lights. Every tick is checked: a crack
+	 * that turned into a breach reads as no crack, so a check of the cracks at the last tick alone missed a broken wall (#16).
+	 */
 	@GameTest(environment = "villageheart-gametest:siege_trench", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void trenchInFrontOfWall(GameTestHelper h) {
 		Zombie[] zombie = new Zombie[1];
 		Creeper[] creeper = new Creeper[1];
 		long[] t0 = new long[1];
+		String[] hit = new String[1];
 		var seq = ring(h, Ring.TRENCH).thenExecute(() -> {
 			seeWalls(h);
 			zombie[0] = zombie(h, rel(1, 0, Z0 - 30), false);
@@ -384,12 +417,51 @@ public class SiegeLureGameTests {
 			t0[0] = h.getTick();
 		});
 		seq.thenWaitUntil(() -> {
-			h.assertTrue(maxDamage(h) == 0, "the trench let a hit through, zombie " + at(h, zombie[0]) + " creeper " + at(h, creeper[0])
-					+ " lit " + creeper[0].isIgnited() + " tag " + creeper[0].getTags().contains(dev.villageheart.siege.CreeperBreachGoal.BREACHER));
-			h.assertTrue(!creeper[0].isIgnited() && creeper[0].getSwellDir() <= 0, "the creeper lit at the trench " + at(h, creeper[0]));
+			if (hit[0] == null && (maxDamage(h) > 0 || anyBreach(h))) {
+				hit[0] = "the trench let a hit through on tick " + (h.getTick() - t0[0]) + ", crack " + maxDamage(h) + " breach " + anyBreach(h)
+						+ ", zombie " + at(h, zombie[0]) + " creeper " + at(h, creeper[0]) + " lit " + creeper[0].isIgnited();
+			}
+			if (hit[0] == null && (creeper[0].isIgnited() || creeper[0].getSwellDir() > 0)) {
+				hit[0] = "the creeper lit at the trench " + at(h, creeper[0]) + " on tick " + (h.getTick() - t0[0]);
+			}
+			h.assertTrue(hit[0] == null, String.valueOf(hit[0]));
 			BlockPos p = at(h, zombie[0]);
 			h.assertTrue(p.getZ() >= Z0 - 4, "has not reached the edge " + p);
 			h.assertTrue(h.getTick() - t0[0] >= 1800, "still at the trench");
+		}).thenExecute(() -> finish(h));
+	}
+
+	/**
+	 * #16. A zombie breaking the wall from a one-deep spot in the trench drops to the trench floor, two below the wall's base,
+	 * and stops: from there the wall's bottom cell is above its body, so it is not an opening it may break, although it is still
+	 * in reach. The breach goal used to keep hitting a cell it chose while it stood higher, or while it fell or jumped past it
+	 * (the full suite: "the trench let a hit through on tick 362, crack 1", the zombie at y -1 in a two-deep trench).
+	 */
+	@GameTest(environment = "villageheart-gametest:siege_trench_drop", structure = YARD, skyAccess = true, maxTicks = 2500)
+	public void zombieDroppedIntoTrenchStopsHitting(GameTestHelper h) {
+		Zombie[] zombie = new Zombie[1];
+		BlockPos step = rel(6, -2, Z0 - 1);
+		int[] crack = {-1};
+		long[] t0 = new long[1];
+		var seq = ring(h, Ring.TRENCH).thenExecute(() -> {
+			h.spawn(EntityType.VILLAGER, rel(6, 0, 2)).setNoAi(true);
+			h.setBlock(step, Blocks.STONE.defaultBlockState());
+			seeWalls(h);
+			zombie[0] = zombie(h, rel(6, -1, Z0 - 1), false);
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(maxDamage(h) > 0, "no hit from the step at " + at(h, zombie[0])))
+				.thenExecute(() -> h.setBlock(step, Blocks.AIR.defaultBlockState()));
+		seq = seq.thenWaitUntil(() -> {
+			h.assertTrue(zombie[0].onGround() && at(h, zombie[0]).getY() == -2, "not on the trench floor yet " + zombie[0].position());
+		}).thenExecute(() -> {
+			crack[0] = maxDamage(h);
+			t0[0] = h.getTick();
+		});
+		seq.thenWaitUntil(() -> {
+			h.assertTrue(maxDamage(h) == crack[0] && !anyBreach(h), "hit from the trench floor: crack " + crack[0] + " -> " + maxDamage(h)
+					+ " breach " + anyBreach(h) + " on tick " + (h.getTick() - t0[0]) + " at " + at(h, zombie[0]));
+			h.assertTrue(at(h, zombie[0]).getY() == -2, "left the trench floor " + at(h, zombie[0]));
+			h.assertTrue(h.getTick() - t0[0] >= 400, "still watching");
 		}).thenExecute(() -> finish(h));
 	}
 
@@ -462,7 +534,8 @@ public class SiegeLureGameTests {
 
 	/**
 	 * 15 by 15 outer ring. The gate is on the north, so a zombie walking up from the south meets solid cobble and cannot
-	 * see a villager through the gate's eye-level air. A gap drops three south columns. A trench is the outside face, two deep.
+	 * see a villager through the gate's eye-level air. A gap drops three south columns. A trench runs all round the outside face,
+	 * one wide and two deep ({@link #dig}).
 	 */
 	private static void lureLayout(GameTestHelper h, Ring ring) {
 		// Wide enough that a 16-block lure waypoint from the south approach stays on forced ground (storage is x >= 27).
@@ -492,10 +565,16 @@ public class SiegeLureGameTests {
 		}
 	}
 
+	/**
+	 * Two blocks dug into the ground (y -1 and -2), so the trench floor is y -3 and a mob in it stands two below the wall's base.
+	 * y 0 is the open air a mob stands in, not ground: clearing y 0 and -1 made a one-deep ditch, and a zombie that stepped down
+	 * into it had the wall's bottom cell at head height and broke it, as the moat rule says it may (#16).
+	 */
 	private static void dig(GameTestHelper h, int x, int z) {
 		h.setBlock(rel(x, 0, z), Blocks.AIR.defaultBlockState());
 		h.setBlock(rel(x, -1, z), Blocks.AIR.defaultBlockState());
-		h.setBlock(rel(x, -2, z), Blocks.STONE.defaultBlockState());
+		h.setBlock(rel(x, -2, z), Blocks.AIR.defaultBlockState());
+		h.setBlock(rel(x, -3, z), Blocks.STONE.defaultBlockState());
 	}
 
 	private static void floor(GameTestHelper h, int x0, int x1, int z0, int z1) {

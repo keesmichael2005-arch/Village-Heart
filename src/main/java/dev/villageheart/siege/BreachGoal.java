@@ -8,6 +8,7 @@ import dev.villageheart.core.defence.DefenceIndex;
 import dev.villageheart.core.defence.DefenceSite;
 import dev.villageheart.core.room.Pos;
 import dev.villageheart.core.siege.BreachChoice;
+import dev.villageheart.core.siege.Lure;
 import dev.villageheart.core.siege.SiegeHits;
 import dev.villageheart.world.VillageClaims;
 import java.util.ArrayList;
@@ -72,7 +73,7 @@ public final class BreachGoal extends Goal {
 		if (pushed() || targetReachable()) return false;
 		ServerLevel level = (ServerLevel) mob.level();
 		if (!holding(level, cell) || SiegeDamage.isBreached(level.getServer(), cell.packed())) return false;
-		return canTouch(level, cell);
+		return opening(cell) && canTouch(level, cell);
 	}
 
 	@Override
@@ -139,10 +140,7 @@ public final class BreachGoal extends Goal {
 			return true;
 		}
 		BlockPos end = through != null ? through : path.getNodePos(path.getNodeCount() - 1);
-		double dx = mob.getX() - (end.getX() + 0.5);
-		double dy = mob.getY() - end.getY();
-		double dz = mob.getZ() - (end.getZ() + 0.5);
-		pathClose = dx * dx + dy * dy + dz * dz <= 2.25;
+		pathClose = Lure.atPathEnd(mob.getX() - (end.getX() + 0.5), mob.getY() - end.getY(), mob.getZ() - (end.getZ() + 0.5));
 		return pathClose;
 	}
 
@@ -181,11 +179,47 @@ public final class BreachGoal extends Goal {
 			if (!counts(level, state, candidate) || !canTouch(level, candidate)) continue;
 			touchable.add(candidate);
 		}
-		boolean ravager = mob instanceof Ravager;
-		List<DefenceCell> picked = BreachChoice.pick(mob.getBlockX(), mob.getBlockY(), mob.getBlockZ(), ravager ? 2 : 1, ravager ? 3 : 2,
-				goalPos.getX(), goalPos.getY(), goalPos.getZ(), touchable);
+		List<DefenceCell> picked = window(touchable);
 		return picked.isEmpty() ? null : picked.get(0);
 	}
+
+	/**
+	 * Whether the chosen cell is still in the opening the mob may break from where it stands now (BreachChoice: one block ahead,
+	 * at its feet or head). Reach and a clear ray are not enough: from the floor of a two-deep trench the wall's bottom cell is
+	 * in reach but above the mob's body, and the moat rule says a trench protects the wall (docs/plans/M25.md 3.2 #14).
+	 */
+	private boolean opening(DefenceCell candidate) {
+		return goalPos != null && !window(List.of(candidate)).isEmpty();
+	}
+
+	/**
+	 * The opening is measured from the ground the mob stands over ({@link #groundY}), not from where its feet are: a mob
+	 * falling into a trench, jumping in one, or leaning out over its edge passes the wall's bottom cell in the air.
+	 */
+	private List<DefenceCell> window(List<DefenceCell> cells) {
+		int feet = groundY();
+		if (feet == Integer.MIN_VALUE) return List.of();
+		boolean ravager = mob instanceof Ravager;
+		return BreachChoice.pick(mob.getBlockX(), feet, mob.getBlockZ(), ravager ? 2 : 1, ravager ? 3 : 2,
+				goalPos.getX(), goalPos.getY(), goalPos.getZ(), cells);
+	}
+
+	/**
+	 * The block a mob stands in when it is down on the ground under its centre: the first block with a solid floor at or below
+	 * its feet. {@link Integer#MIN_VALUE} when there is none within {@link #GROUND_SEARCH} blocks.
+	 */
+	private int groundY() {
+		BlockPos.MutableBlockPos at = mob.blockPosition().mutable();
+		for (int i = 0; i <= GROUND_SEARCH; i++) {
+			BlockPos below = at.below();
+			if (!mob.level().getBlockState(below).getCollisionShape(mob.level(), below).isEmpty()) return at.getY();
+			if (!mob.level().getBlockState(at).getCollisionShape(mob.level(), at).isEmpty()) return at.getY();
+			at.move(net.minecraft.core.Direction.DOWN);
+		}
+		return Integer.MIN_VALUE;
+	}
+
+	private static final int GROUND_SEARCH = 4;
 
 	private boolean counts(ServerLevel level, VillageState village, DefenceCell candidate) {
 		if (SiegeDamage.isBreached(level.getServer(), candidate.packed())) return false;
