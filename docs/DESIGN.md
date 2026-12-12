@@ -735,7 +735,7 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 - **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid) and current activity.
   Actions: assign job, fire, set guard shift.
 - **Buildings**: every marker, with type, position, valid or invalid and the reasons, worker slots used
-  ("1 worker, no slots" when the site is invalid),
+  ("No slots" when the site is invalid),
   and an active blueprint with its missing materials.
   As built in M20: a "Builds" section under the buildings lists each build in progress (blueprint, where, "Building: 50%", what it is short of, the builder's name); Residents and above see it (at most 8 rows).
   The Builder's Table has its own screen (village plans with their material list and what Storage could still give, Take, the builds with Cancel, and the sandbox buttons).

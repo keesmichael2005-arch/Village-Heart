@@ -75,8 +75,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "status.unchecked", "Not checked");
 		EN.put(PREFIX + "status.deferred", "Cannot check now");
 		EN.put(PREFIX + "detail.slots", "Slots %s/%s");
-		EN.put(PREFIX + "detail.workers_no_slots", "1 worker, no slots");
-		EN.put(PREFIX + "detail.workers_no_slots_many", "%s workers, no slots");
+		EN.put(PREFIX + "detail.no_slots", "No slots");
 		EN.put(PREFIX + "detail.homes", "Homes %s");
 		EN.put(PREFIX + "detail.containers", "Containers %s");
 		EN.put(PREFIX + "detail.none", "");
@@ -247,12 +246,9 @@ public final class HeartTexts {
 
 	public static String english(String suffix) { return EN.get(key(suffix)); }
 
-	/** Buildings tab: an invalid workplace never reads "Slots 1/0". */
+	/** Buildings tab: an invalid workplace never reads "Slots 1/0" (that line is also too wide for the row). */
 	public static String workerSlotsSuffix(RowStatus status, int workersHere) {
-		if (status == RowStatus.INVALID) {
-			if (workersHere <= 0) return "detail.none";
-			return workersHere == 1 ? "detail.workers_no_slots" : "detail.workers_no_slots_many";
-		}
+		if (status == RowStatus.INVALID) return workersHere <= 0 ? "detail.none" : "detail.no_slots";
 		return "detail.slots";
 	}
 

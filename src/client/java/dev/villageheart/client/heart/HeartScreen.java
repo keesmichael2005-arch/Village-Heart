@@ -236,7 +236,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		String suffix = HeartTexts.workerSlotsSuffix(b.status(), b.workersHere());
 		if (suffix.equals("detail.none")) return Component.empty();
 		if (suffix.equals("detail.slots")) return t(suffix, b.workersHere(), b.detailCount());
-		return t(suffix, b.workersHere());
+		return t(suffix);
 	}
 
 	private void note(int area, int group, int x, int y, int w, int h) {

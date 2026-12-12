@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- An invalid workplace on the Heart no longer reads "Slots 1/0". It says "1 worker, no slots" (or the plural) instead.
+- An invalid workplace on the Heart no longer reads "Slots 1/0". It says "No slots" instead.
 - Stockpile counts stay grey, not green, until the village has a merchant.
 - A short deposit into Storage does not flash FULL while a Storage chest is still loading.
 - Guard duty, beds and open-gate timers are forgotten when the server stops, so a new world in the same game does not inherit the last one.
