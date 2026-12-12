@@ -41,5 +41,20 @@ class LureTest {
 		assertEquals(Balance.MAX_LURED, again.size());
 	}
 
+	/** #69: a zombie beside the ring's corner, with its blocked path ending nine blocks along the east wall, keeps walking. */
+	@Test
+	void blockedPathIsWalkedToItsEndBeforeTheHandOff() {
+		assertTrue(Lure.atPathEnd(0, 0, 0));
+		assertTrue(Lure.atPathEnd(1.5, 0, 0));
+		assertTrue(Lure.atPathEnd(-0.87, 0, -0.87));
+		assertFalse(Lure.atPathEnd(1.51, 0, 0));
+		assertFalse(Lure.atPathEnd(-0.13, 0, -8.65), "the corner, the path's end 9 blocks along the wall");
+
+		assertTrue(Lure.handOff(false, true, true));
+		assertFalse(Lure.handOff(false, true, false), "beside a wall but short of the path's end: keep walking");
+		assertFalse(Lure.handOff(true, true, true), "a path that gets in is walked");
+		assertFalse(Lure.handOff(false, false, true), "the end of a blocked path away from any wall is no breach");
+	}
+
 	private static UUID id(int n) { return new UUID(0, n); }
 }
