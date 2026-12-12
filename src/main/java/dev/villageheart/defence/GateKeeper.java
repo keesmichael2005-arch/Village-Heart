@@ -11,6 +11,7 @@ import dev.villageheart.worker.Workers;
 import dev.villageheart.worker.guard.GuardCombat;
 import dev.villageheart.worker.guard.Guards;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -57,6 +58,27 @@ public final class GateKeeper implements VillageSystem {
 	/** Test: forget when each gate was opened, as a restart does (the saved ledger stays). */
 	public static void forgetAgesForTests() { OPENED_AT.clear(); }
 
+	/** Close every ledger gate now (the Heart is gone, so the keeper will not tick). */
+	public static void closeAll(MinecraftServer server) {
+		var ledger = GateLedger.of(server);
+		for (HeartLocation g : List.copyOf(ledger.gates())) closeNow(server, g, ledger);
+	}
+
+	private static void closeNow(MinecraftServer server, HeartLocation g, GateLedger ledger) {
+		ServerLevel level = Workers.levelOf(server, g);
+		BlockPos pos = new BlockPos(g.x(), g.y(), g.z());
+		if (level != null && level.isLoaded(pos)) {
+			BlockState state = level.getBlockState(pos);
+			if (state.getBlock() instanceof FenceGateBlock && state.getValue(FenceGateBlock.OPEN)) {
+				level.setBlock(pos, state.setValue(FenceGateBlock.OPEN, false), 10);
+				level.playSound(null, pos, SoundEvents.FENCE_GATE_CLOSE, SoundSource.BLOCKS, 1.0F, level.getRandom().nextFloat() * 0.1F + 0.9F);
+				level.gameEvent((net.minecraft.world.entity.Entity) null, GameEvent.BLOCK_CLOSE, pos);
+			}
+		}
+		ledger.remove(g);
+		OPENED_AT.remove(g);
+	}
+
 	/** Test reset: forget every gate without touching blocks. */
 	public static void resetForTests(MinecraftServer server) {
 		OPENED_AT.clear();
@@ -69,7 +91,7 @@ public final class GateKeeper implements VillageSystem {
 		var ledger = GateLedger.of(server);
 		if (ledger.gates().isEmpty()) return;
 		try (var t = VillageTicker.section()) {
-			for (HeartLocation g : ledger.gates()) {
+			for (HeartLocation g : List.copyOf(ledger.gates())) {
 				ServerLevel level = Workers.levelOf(server, g);
 				BlockPos pos = new BlockPos(g.x(), g.y(), g.z());
 				if (level == null || !level.isLoaded(pos)) continue;
@@ -82,13 +104,7 @@ public final class GateKeeper implements VillageSystem {
 				long now = level.getGameTime();
 				long age = now - OPENED_AT.computeIfAbsent(g, k -> now);
 				GateRules.OpenGate facts = look(level, pos, age);
-				if (GateRules.shouldClose(facts)) {
-					level.setBlock(pos, state.setValue(FenceGateBlock.OPEN, false), 10);
-					level.playSound(null, pos, SoundEvents.FENCE_GATE_CLOSE, SoundSource.BLOCKS, 1.0F, level.getRandom().nextFloat() * 0.1F + 0.9F);
-					level.gameEvent((net.minecraft.world.entity.Entity) null, GameEvent.BLOCK_CLOSE, pos);
-					ledger.remove(g);
-					OPENED_AT.remove(g);
-				}
+				if (GateRules.shouldClose(facts)) closeNow(server, g, ledger);
 			}
 		}
 	}
@@ -100,7 +116,7 @@ public final class GateKeeper implements VillageSystem {
 		for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(pos).inflate(6.0), GatePaths::isHired)) {
 			if (usesGate(v, pos)) {
 				userNear = true;
-				if (Guards.isGuard(v) && GuardCombat.engaged(v)) engaged = true;
+				if (Guards.isGuard(v) && GuardCombat.holdsGateOpen(v)) engaged = true;
 			}
 		}
 		return new GateRules.OpenGate(age, occupied, userNear, GatePaths.hostileNear(level, pos), engaged);

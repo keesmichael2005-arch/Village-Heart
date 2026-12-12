@@ -20,6 +20,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -85,8 +86,14 @@ public final class MineTestSupport {
 	private static void fill(GameTestHelper h, int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
 		ServerLevel level = h.getLevel();
 		BlockState state = block.defaultBlockState();
+		boolean air = block == Blocks.AIR;
 		for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {
-			level.setBlock(h.absolutePos(new BlockPos(x, y, z)), state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			BlockPos abs = h.absolutePos(new BlockPos(x, y, z));
+			if (air) {
+				var be = level.getBlockEntity(abs);
+				if (be instanceof Container c) c.clearContent();
+			}
+			level.setBlock(abs, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 		}
 	}
 
@@ -99,7 +106,11 @@ public final class MineTestSupport {
 			for (int x = 0; x < 32; x++) for (int y = dy; y <= dy + 14; y++) for (int z = 0; z < 32; z++) {
 				if (x <= 4 && y <= dy + 3 && z <= 3) continue;
 				BlockPos p = h.absolutePos(new BlockPos(x, y, z));
-				if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				if (!level.getBlockState(p).isAir()) {
+					var be = level.getBlockEntity(p);
+					if (be instanceof Container c) c.clearContent();
+					level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				}
 			}
 		} else {
 			LumberTestSupport.sweepStrayTrees(h, 48);

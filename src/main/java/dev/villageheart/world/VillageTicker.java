@@ -15,19 +15,28 @@ public final class VillageTicker {
 
 	private VillageTicker() {}
 
+	private static int depth;
+
 	public static final class Section implements AutoCloseable {
+		private final boolean outermost;
 		private final long start = System.nanoTime();
+
+		private Section(boolean outermost) { this.outermost = outermost; }
 
 		@Override
 		public void close() {
-			TIMER.add(System.nanoTime() - start);
+			if (outermost) TIMER.add(System.nanoTime() - start);
+			depth--;
 		}
 	}
 
-	/** try (var t = VillageTicker.section()) { ... } */
+	/** try (var t = VillageTicker.section()) { ... } Nested sections count once (the outermost). */
 	public static Section section() {
-		return new Section();
+		depth++;
+		return new Section(depth == 1);
 	}
+
+	static int depthForTests() { return depth; }
 
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(VillageTicker::onEndTick);

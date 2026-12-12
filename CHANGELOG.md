@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An invalid workplace on the Heart no longer reads "Slots 1/0". It says "No slots" instead.
+- Stockpile counts stay grey, not green, until the village has a merchant.
+- A short deposit into Storage does not flash FULL while a Storage chest is still loading.
+- Guard duty, beds and open-gate timers are forgotten when the server stops, so a new world in the same game does not inherit the last one.
+- A wounded guard falling back no longer holds a wall gate open for the zombie chasing it.
+- Fence gates a worker opened close when the Heart is removed.
+- A miner or hunter away on a trip no longer catches the crosshair or blocks other villagers.
 - A trench two blocks deep in front of a wall now always keeps zombies off it. A zombie that fell or jumped into the trench could start hitting the wall in mid-air and then go on breaking it from the trench floor.
 - A zombie drawn to a walled village that reaches the wall at a corner, or away from the face nearest the villager it is after, now walks along the wall to that face and breaks in. It used to stop wherever it first touched the wall and stand there, sometimes for most of the night.
 - Two villagers leaving a room side by side through its one door, such as two guards called out by the alarm, no longer block each other in the doorway for up to a minute: the one that gives way now steps back from the door instead of into it.

@@ -6,6 +6,7 @@ import static dev.villageheart.gametest.WorkerTestSupport.end;
 
 import dev.villageheart.core.job.ToolTier;
 import dev.villageheart.defence.GateKeeper;
+import dev.villageheart.world.VillageClaims;
 import dev.villageheart.worker.Workers;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -300,6 +301,23 @@ public class GateGameTests {
 			GateKeeper.forgetAgesForTests();
 		});
 		seq.thenWaitUntil(() -> h.assertTrue(!anyOpen(h), "closed after the restart")).thenExecute(() -> {
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** #22: removing the Heart closes every gate the keeper was holding open. */
+	@GameTest(environment = "villageheart-gametest:gates_unclaim", structure = YARD, skyAccess = true, maxTicks = 200)
+	public void gatesCloseWhenTheHeartIsRemoved(GameTestHelper h) {
+		begin(h);
+		scene(h).thenExecute(() -> {
+			BlockPos abs = h.absolutePos(gate(1));
+			GateKeeper.open(h.getLevel(), abs, h.getLevel().getBlockState(abs), WorkerTestSupport.spawnVillager(h, new BlockPos(2, 0, 8)));
+			h.assertTrue(open(h, 1), "opened by the keeper");
+			var loc = VillageClaims.current(h.getLevel().getServer()).orElseThrow().heart();
+			VillageClaims.releaseAt(h.getLevel(), new BlockPos(loc.x(), loc.y(), loc.z()));
+			h.assertTrue(!open(h, 1), "still open after the Heart is gone");
+			h.assertValueEqual(0, GateKeeper.openGates(h.getLevel().getServer()), "open gates in the ledger");
 			VillageTestSupport.done(h);
 			end(h);
 		});

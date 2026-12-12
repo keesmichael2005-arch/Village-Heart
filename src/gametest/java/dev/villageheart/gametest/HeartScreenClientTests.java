@@ -214,6 +214,10 @@ final class HeartScreenClientTests {
 				openTab(context, 2);
 				s = snapshot(context);
 				if (s.buildings().size() != 2) throw new AssertionError("building rows: " + s.buildings());
+				var farm = s.buildings().stream().filter(b -> b.typeId().equals("farmhouse")).findFirst().orElseThrow();
+				if ("detail.slots".equals(dev.villageheart.core.heart.HeartTexts.workerSlotsSuffix(farm.status(), farm.workersHere()))) {
+					throw new AssertionError("invalid Farmhouse still reads Slots n/0: " + farm);
+				}
 				assertClean(context, "buildings");
 				context.takeScreenshot("heart_buildings");
 

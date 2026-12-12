@@ -75,6 +75,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "status.unchecked", "Not checked");
 		EN.put(PREFIX + "status.deferred", "Cannot check now");
 		EN.put(PREFIX + "detail.slots", "Slots %s/%s");
+		EN.put(PREFIX + "detail.no_slots", "No slots");
 		EN.put(PREFIX + "detail.homes", "Homes %s");
 		EN.put(PREFIX + "detail.containers", "Containers %s");
 		EN.put(PREFIX + "detail.none", "");
@@ -244,6 +245,12 @@ public final class HeartTexts {
 	}
 
 	public static String english(String suffix) { return EN.get(key(suffix)); }
+
+	/** Buildings tab: an invalid workplace never reads "Slots 1/0" (that line is also too wide for the row). */
+	public static String workerSlotsSuffix(RowStatus status, int workersHere) {
+		if (status == RowStatus.INVALID) return workersHere <= 0 ? "detail.none" : "detail.no_slots";
+		return "detail.slots";
+	}
 
 	/**
 	 * The key of what a villager is doing, for the Villagers tab and for every other place that shows a worker's status (one set of words):

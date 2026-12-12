@@ -312,6 +312,7 @@
 	"gui.villageheart.heart.status.unchecked": "Not checked",
 	"gui.villageheart.heart.status.deferred": "Cannot check now",
 	"gui.villageheart.heart.detail.slots": "Slots %s/%s",
+	"gui.villageheart.heart.detail.no_slots": "No slots",
 	"gui.villageheart.heart.detail.homes": "Homes %s",
 	"gui.villageheart.heart.detail.containers": "Containers %s",
 	"gui.villageheart.heart.detail.none": "",

@@ -60,6 +60,11 @@ public final class GuardRuntime {
 
 	public static void resetForTests() { STATES.clear(); }
 
+	/** Test hook: pretend this guard already has runtime state from a previous server. */
+	public static void rememberForTests(UUID id) { STATES.computeIfAbsent(id, k -> new State()); }
+
+	public static int heldForTests() { return STATES.size(); }
+
 	public static Mode modeOf(UUID guard) {
 		State s = STATES.get(guard);
 		return s == null ? Mode.PATROL : s.mode;
