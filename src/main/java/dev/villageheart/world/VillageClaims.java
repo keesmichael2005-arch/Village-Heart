@@ -89,6 +89,7 @@ public final class VillageClaims {
 		if (current(level.getServer()).filter(v -> v.isHeartAt(locate(level, pos))).isPresent()) dev.villageheart.growth.Growth.onRelease(level.getServer()); // M23: give back the baby's bed first
 		Optional<VillageState> released = data(level.getServer()).releaseAt(locate(level, pos));
 		released.ifPresent(v -> {
+			dev.villageheart.defence.GateKeeper.closeAll(level.getServer());
 			dev.villageheart.worker.JobSiteReservations.releaseAll(level.getServer(), held);
 			dev.villageheart.worker.Workers.restoreAfterRelease(level.getServer(), v.workers());
 			dev.villageheart.building.MarkerAdoption.resetReleased(level.getServer(), v);

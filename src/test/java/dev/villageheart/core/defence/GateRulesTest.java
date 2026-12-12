@@ -15,6 +15,9 @@ class GateRulesTest {
 		assertFalse(GateRules.mayOpen(true, false, true, false), "a hostile is near");
 		assertTrue(GateRules.mayOpen(true, false, true, true), "an engaged guard may open it anyway");
 		assertFalse(GateRules.mayOpen(false, false, true, true), "but never outside the claim");
+		assertTrue(GateRules.engagedForGates(true, false));
+		assertFalse(GateRules.engagedForGates(true, true), "a retreating guard does not hold the gate");
+		assertFalse(GateRules.engagedForGates(false, false));
 	}
 
 	@Test

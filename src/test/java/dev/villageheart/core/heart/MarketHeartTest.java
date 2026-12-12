@@ -52,6 +52,14 @@ class MarketHeartTest {
 		return new VillageFacts("Owner", Tier.VILLAGE, 7, 2, 0, 2, 1, List.of(), List.of(), List.of(), s, List.of(), List.of());
 	}
 
+	@Test void forSaleCountsAreHiddenWhenThereIsNoMerchant() {
+		StockFacts sf = new StockFacts(List.of(new StockItemFact("minecraft:cobblestone", 200, 0, true, 136)),
+				1, 0, 2, 54, 40, StorageAlert.OK, new Reserves(2, 80), 0, 0);
+		HeartSnapshot owner = HeartSnapshotBuilder.build(facts(sf), Rank.OWNER);
+		assertEquals(0, owner.stock().merchants());
+		assertEquals(0, owner.stock().items().get(0).forSale(), "green for-sale counts with no merchant");
+	}
+
 	@Test void forSaleAndMarketFiguresReachAResidentAndNotAVisitor() {
 		StockFacts sf = new StockFacts(List.of(new StockItemFact("minecraft:cobblestone", 200, 0, true, 136), new StockItemFact("minecraft:wheat", 30, 0, true, 0)),
 				1, 0, 2, 54, 40, StorageAlert.OK, new Reserves(2, 80), 5, 1);

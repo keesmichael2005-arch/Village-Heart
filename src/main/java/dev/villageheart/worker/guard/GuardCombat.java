@@ -3,6 +3,7 @@ package dev.villageheart.worker.guard;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.ClaimGeometry;
 import dev.villageheart.core.VillageState;
+import dev.villageheart.core.defence.GateRules;
 import dev.villageheart.core.defence.DefenceCell;
 import dev.villageheart.core.defence.DefenceIndex;
 import dev.villageheart.core.defence.DefenceKind;
@@ -104,6 +105,12 @@ public final class GuardCombat {
 	public static boolean engaged(Villager guard) {
 		Fight f = FIGHTS.get(guard.getUUID());
 		return f != null && f.target != null;
+	}
+
+	/** True while this guard may keep a wall gate open: fighting, not falling back. */
+	public static boolean holdsGateOpen(Villager guard) {
+		Fight f = FIGHTS.get(guard.getUUID());
+		return f != null && GateRules.engagedForGates(f.target != null, f.retreating);
 	}
 
 	/** True while this guard is falling back behind a healthier one (tests, status). */

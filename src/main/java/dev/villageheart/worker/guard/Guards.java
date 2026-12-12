@@ -43,11 +43,19 @@ public final class Guards {
 
 	private Guards() {}
 
+	public static void forgetServerState() {
+		GuardRuntime.resetForTests();
+		GuardSystem.resetForTests();
+		dev.villageheart.defence.GateKeeper.forgetAgesForTests();
+	}
+
 	public static void register() {
 		GuardActivities.register();
 		GuardAttachments.register();
 		GuardCombat.register();
 		GuardAlarm.register();
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> forgetServerState());
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> forgetServerState());
 		// the finished Lamp Posts and Watchtowers of M21 are patrol points (BACKLOG M21, blocking for M18)
 		PatrolPoints.register(dev.villageheart.defence.Defences::patrolPoints);
 		FabricDefaultAttributeRegistry.register(EntityType.VILLAGER,

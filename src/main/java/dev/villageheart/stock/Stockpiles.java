@@ -213,7 +213,8 @@ public final class Stockpiles {
 		int asked = stack.getCount();
 		int stored = view(server, c).deposit(RoomScans.pos(from), key, asked);
 		stack.shrink(stored);
-		if (stored < asked) runtime(server).tracker.noteDepositShort(level.getGameTime(), c.sites().size(), c.unknownSites());
+		if (stored < asked) runtime(server).tracker.noteDepositShort(level.getGameTime(), c.sites().size(), c.unknownSites(),
+				c.unreadContainers());
 		return stored;
 	}
 

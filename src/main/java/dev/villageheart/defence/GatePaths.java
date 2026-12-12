@@ -48,7 +48,7 @@ public final class GatePaths {
 	/** May this walker pass the closed gate at {@code pos} (plan a path through it, and open it when it gets there)? */
 	public static boolean mayPass(Mob mob, BlockPos pos, BlockState state) {
 		if (!isClosedGate(state) || !isHired(mob) || !(mob.level() instanceof ServerLevel level)) return false;
-		boolean engaged = mob instanceof Villager v && GuardCombat.engaged(v);
+		boolean engaged = mob instanceof Villager v && GuardCombat.holdsGateOpen(v);
 		return GateRules.mayOpen(inClaim(level, pos), state.getValue(FenceGateBlock.POWERED),
 				engaged ? false : hostileNear(level, pos), engaged);
 	}

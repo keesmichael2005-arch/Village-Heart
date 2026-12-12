@@ -239,7 +239,7 @@ They harvest until the field is done, then wait at the Farmhouse. During work th
 
 ### Miner
 
-Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
+Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them and other villagers walk through them. There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
 
 The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wooden pickaxe uses the same table, more slowly. Diamonds need an iron pickaxe or better, and Y below 0.
 
@@ -552,7 +552,7 @@ The honest summary: a village with no player in it can lose people to a raid, ev
 
 The ready-made Wall, Gate, Lamp Post and Watchtower plans are gone. Ones already built keep working as below. Walls, gates and lamps you draw yourself are ordinary blocks: light and fence gates behave the same, but guards do not patrol to them, sieges do not target them, and the builder does not repair them.
 
-**Gates.** Hired workers and guards open and close the village's fence gates as they pass, the same way they open doors. Mobs cannot. A gate opens only inside the claim, never while a hostile is within **8 blocks** (a guard who is already fighting may still open it), and never when redstone is powering it. It closes once nobody needs it.
+**Gates.** Hired workers and guards open and close the village's fence gates as they pass, the same way they open doors. Mobs cannot. A gate opens only inside the claim, never while a hostile is within **8 blocks** (a fighting guard who is not falling back may still open it), and never when redstone is powering it. It closes once nobody needs it, and if you pick up the Heart.
 
 **Lamp posts.** A lantern on a fence post. Vanilla refuses a monster spawn in a cell whose block light is above 0. The lantern is light level 15, and that light falls by one per block. On level ground, every cell within **12 steps** (a diamond of blocks, not a circle) is safe from natural monster spawns. Pillager patrols, slimes, phantoms, drowned, spawners, raids, and mobs that walk in from outside are not stopped by the light. Walls and houses shade it. A finished lamp is a guard patrol point. If the lantern is broken, it stops being one.
 
@@ -566,8 +566,8 @@ Right-click the claimed Heart, or press J from anywhere, in any dimension. Every
 
 - **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
-- **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
-- **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings.
+- **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. An invalid workplace with someone still hired reads "No slots" instead of "Slots 1/0". Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
+- **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings. Item counts are green only while a merchant is hired.
 - **Ranks.** Owner and Stewards. Others see the tab greyed out ("Only the Owner and Stewards can manage ranks").
 - **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (cobble or similar, unbroken from one to the other). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 

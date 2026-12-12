@@ -8,6 +8,7 @@
 		"BrainActivityMixin",
 		"CreeperExplodeMixin",
 		"EntityTickMixin",
+		"HiddenAwayMixin",
 		"MobGoalsAccessor",
 		"RaidAccessor",
 		"RaidGroups",
