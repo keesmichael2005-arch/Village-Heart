@@ -49,7 +49,7 @@ public final class AwayCheck {
 		return check(in, Balance.MINER_HAUL_UNITS, Balance.MINER_STEP_TICKS, Balance.MINER_UNKNOWN_LIMIT);
 	}
 
-	/** The same checks with another job's numbers (the hunter, M17): units per trip, ticks per step, unknown steps before giving up. */
+	/** The same checks with another job's numbers (a trip that is not the miner's haul): units per trip, ticks per step, unknown steps before giving up. */
 	public static Outcome check(Inputs in, double unitCost, int stepTicks, int unknownLimit) {
 		if (!in.registeredMiner()) return up(SurfaceReason.NOT_A_MINER, in.progress(), 0);
 		if (!in.phaseIsWork()) return up(SurfaceReason.DAY_END, in.progress(), 0);

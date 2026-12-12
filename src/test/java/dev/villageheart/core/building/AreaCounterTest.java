@@ -20,7 +20,7 @@ class AreaCounterTest {
 		return g;
 	}
 
-	static int count(FakeGrid g) { return AreaCounter.count(g, CENTRE, Balance.HUNTING_GROUND_RADIUS, "#natural").n(); }
+	static int count(FakeGrid g) { return AreaCounter.count(g, CENTRE, 12, "#natural").n(); }
 
 	@Test void countsInsideTheSphere() {
 		assertEquals(40, count(forty()));

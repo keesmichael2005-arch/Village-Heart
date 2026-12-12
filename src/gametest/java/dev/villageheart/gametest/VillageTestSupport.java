@@ -84,7 +84,7 @@ public final class VillageTestSupport {
 		dev.villageheart.worker.WorkXp.clear();
 		dev.villageheart.worker.job.AwayTrips.clearForTests();
 		dev.villageheart.worker.mine.MinerJob.clearForTests();
-		dev.villageheart.worker.hunt.HunterRuntime.resetForTests();
+		dev.villageheart.worker.ranch.RancherJob.clearForTests();
 		dev.villageheart.worker.guard.GuardSystem.resetForTests();
 		dev.villageheart.worker.guard.GuardRuntime.resetForTests();
 		dev.villageheart.worker.guard.GuardCombat.resetForTests();

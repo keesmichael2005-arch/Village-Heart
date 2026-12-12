@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param jobKey       content key of the building's job block (null: none)
  * @param slots        what {@link Verdict#slots()} counts
- * @param requiredSite outdoor site that must be linked and valid (Mine, Hunting Lodge)
+ * @param requiredSite outdoor site that must be linked and valid (the Mine)
  * @param detail       which number the right-click report shows
  */
 public record Requirements(int minFloor, List<ContentRule> contents, @Nullable String jobKey, SlotRule slots,

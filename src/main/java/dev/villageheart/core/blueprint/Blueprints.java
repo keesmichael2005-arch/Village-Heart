@@ -64,8 +64,8 @@ public final class Blueprints {
 			_ air
 			F minecraft:farmland[moisture=7] <- minecraft:dirt "dirt" "dirt" converts
 			W minecraft:water <- minecraft:water_bucket "water bucket" "water buckets" pass=last cell=open converts returns=minecraft:bucket
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence"
-			G minecraft:oak_fence_gate[facing=north,open=false] <- #minecraft:fence_gates "fence gate"
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
+			G minecraft:oak_fence_gate[facing=north,open=false] <- #minecraft:fence_gates "fence gate" +#tall
 			layer 0
 			...........
 			.FFFFFFFFF.
@@ -117,7 +117,7 @@ public final class Blueprints {
 	/** For a LINE blueprint the entry is the shortest instance: used for names, tier and the table, never for a site. */
 	private static final List<Blueprint> ALL = List.of(SMALL_HOUSE, STORAGE_SHED, FARM_PLOT,
 			WorkplaceBlueprints.FARMHOUSE, WorkplaceBlueprints.LUMBER_CAMP, WorkplaceBlueprints.KITCHEN, WorkplaceBlueprints.BUILDERS_HUT,
-			WorkplaceBlueprints.MINE, WorkplaceBlueprints.HUNTING_LODGE, WorkplaceBlueprints.HUNTING_GROVE, WorkplaceBlueprints.BARRACKS,
+			WorkplaceBlueprints.MINE, WorkplaceBlueprints.BARRACKS,
 			WorkplaceBlueprints.MARKET, WorkplaceBlueprints.SMITHY, WALL_SEGMENT, GATE, LAMP_POST, WATCHTOWER);
 
 	/** In menu order. */

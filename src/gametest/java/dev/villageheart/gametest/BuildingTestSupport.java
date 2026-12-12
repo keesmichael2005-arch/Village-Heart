@@ -168,6 +168,21 @@ public final class BuildingTestSupport {
 		return new BlockPos(doorX, origin.getY() + 3, origin.getZ() - 1);
 	}
 
+	/**
+	 * #61: a job building or Storage may be an open site, so one missing wall or roof block no longer makes it invalid. This takes the
+	 * whole roof off a {@link #room} and its whole east wall out, so nothing closes it in any more ("Needs walls, fences or a roof around
+	 * it"). Returns the undo, which puts the planks back.
+	 */
+	public static Runnable openUp(GameTestHelper h, BlockPos origin, int w, int d) {
+		java.util.List<BlockPos> gone = new java.util.ArrayList<>();
+		for (int x = 1; x <= w; x++) for (int z = 1; z <= d; z++) gone.add(origin.offset(x, 4, z));
+		for (int y = 1; y <= 4; y++) for (int z = 0; z <= d + 1; z++) gone.add(origin.offset(w + 1, y, z));
+		for (BlockPos p : gone) h.setBlock(p, Blocks.AIR);
+		return () -> {
+			for (BlockPos p : gone) h.setBlock(p, Blocks.OAK_PLANKS);
+		};
+	}
+
 	/** Where {@link #room}'s marker goes for a room of interior width {@code w} at {@code origin}. */
 	public static BlockPos markerPos(BlockPos origin, int w) {
 		return new BlockPos(origin.getX() + (w + 1) / 2, origin.getY() + 3, origin.getZ() - 1);

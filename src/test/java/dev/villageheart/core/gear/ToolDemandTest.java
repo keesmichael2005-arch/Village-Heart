@@ -130,12 +130,12 @@ class ToolDemandTest {
 	}
 
 	@Test
-	void hunterAndFarmerUrgency() {
+	void rancherAndFarmerUrgency() {
 		List<CampTool> none = new ArrayList<>();
 		CampDemand f = ToolDemand.of(CAMP, JobType.FARMER, List.of(A), Set.of(), none, 0);
 		assertEquals(Urgency.U5_HOE, f.slots().get(0).urgency());
 		assertEquals(GearNeed.HOE, f.slots().get(0).key().need());
-		CampDemand h = ToolDemand.of(CAMP, JobType.HUNTER, List.of(A), Set.of(), none, 0);
+		CampDemand h = ToolDemand.of(CAMP, JobType.RANCHER, List.of(A), Set.of(), none, 0);
 		assertEquals(GearNeed.SWORD, h.slots().get(0).key().need());
 	}
 }

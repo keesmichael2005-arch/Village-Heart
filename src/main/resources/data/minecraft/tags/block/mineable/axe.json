@@ -8,16 +8,17 @@
     "villageheart:kitchen_marker",
     "villageheart:builders_hut_marker",
     "villageheart:mine_marker",
-    "villageheart:hunting_lodge_marker",
     "villageheart:barracks_marker",
     "villageheart:market_marker",
     "villageheart:smithy_marker",
     "villageheart:mineshaft_marker",
-    "villageheart:hunting_ground_marker",
     "villageheart:training_yard_marker",
     "villageheart:chopping_flag_marker",
+    "villageheart:barn_marker",
+    "villageheart:pen_marker",
     "villageheart:chopping_block",
     "villageheart:builders_table",
-    "villageheart:market_stall"
+    "villageheart:market_stall",
+    "villageheart:feed_trough"
   ]
 }

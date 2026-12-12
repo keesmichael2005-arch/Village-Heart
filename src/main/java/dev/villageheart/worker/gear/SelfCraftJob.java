@@ -143,7 +143,7 @@ public final class SelfCraftJob {
 			switch (job) {
 				case LUMBERJACK -> dev.villageheart.worker.lumber.LumberJob.stop(level, v);
 				case MINER -> dev.villageheart.worker.mine.MinerJob.stop(level, v);
-				case HUNTER -> dev.villageheart.worker.hunt.HunterJob.stop(level, v);
+				case RANCHER -> dev.villageheart.worker.ranch.RancherJob.stop(level, v);
 				case FARMER -> dev.villageheart.worker.farm.FarmJob.stop(level, v);
 				default -> { }
 			}
@@ -169,7 +169,7 @@ public final class SelfCraftJob {
 		return switch (job) {
 			case LUMBERJACK -> dev.villageheart.worker.lumber.LumberJob.atBoundary(level, v);
 			case MINER -> !AwayTrips.isAway(v) && !dev.villageheart.worker.mine.MinerKeep.carriesNonFood(v) && AwayTrips.state(v).pending().isEmpty();
-			case HUNTER -> !AwayTrips.isAway(v) && !dev.villageheart.worker.hunt.HuntGear.carriesYield(v) && AwayTrips.state(v).pending().isEmpty();
+			case RANCHER -> dev.villageheart.worker.ranch.RancherJob.atBoundary(v);
 			case FARMER -> true;
 			default -> false;
 		};
@@ -628,7 +628,7 @@ public final class SelfCraftJob {
 		for (UUID w : ToolCensus.hired(village.get(), data.building(), job)) if (!crafting.contains(w)) workers.add(w);
 		var assigned = ToolAllocation.assign(tools, workers, t -> {
 			ItemStack s = t.ref().c().getItem(t.ref().slot());
-			return job == JobType.HUNTER ? dev.villageheart.worker.hunt.HuntGear.rank(s) : t.tier().ordinal();
+			return t.tier().ordinal();
 		});
 		Set<Ref> keep = new HashSet<>(assigned.values());
 		for (ToolAllocation.Tool<Ref> t : tools) {

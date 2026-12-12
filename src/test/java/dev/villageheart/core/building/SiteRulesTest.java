@@ -15,9 +15,9 @@ class SiteRulesTest {
 	static final CheckContext LINKED = new CheckContext(Tier.VILLAGE, null, PARENT, 0);
 	static final CheckContext ALONE = new CheckContext(Tier.VILLAGE, null, null, 0);
 
-	static SiteFacts shaft(int depth, int rails, int lights) { return new SiteFacts(depth, rails, lights, 0, 0, 0, false); }
-	static SiteFacts ground(int natural, boolean home) { return new SiteFacts(0, 0, 0, natural, 0, 0, home); }
-	static SiteFacts yard(int targets, int stands) { return new SiteFacts(0, 0, 0, 0, targets, stands, false); }
+	static SiteFacts shaft(int depth, int rails, int lights) { return new SiteFacts(depth, rails, lights, 0, 0, 0); }
+	static SiteFacts flag() { return new SiteFacts(0, 0, 0, 0, 0, 0); }
+	static SiteFacts yard(int targets, int stands) { return new SiteFacts(0, 0, 0, 0, targets, stands); }
 
 	static List<String> messages(Verdict v) { return v.reasons().stream().map(Reason::message).toList(); }
 
@@ -34,23 +34,22 @@ class SiteRulesTest {
 		assertNull(noMine.link());
 	}
 
-	@Test void huntingGround() {
-		assertEquals(BuildingStatus.VALID, BuildingRules.checkSite(BuildingType.HUNTING_GROUND, ground(0, false), LINKED).status(),
-				"the grass quota is gone");
-		assertEquals(BuildingStatus.VALID, BuildingRules.checkSite(BuildingType.HUNTING_GROUND, ground(40, false), LINKED).status());
-		assertEquals(List.of("Must be outside House and Farmhouse rooms"),
-				messages(BuildingRules.checkSite(BuildingType.HUNTING_GROUND, ground(40, true), LINKED)));
-		assertEquals(List.of("No Hunting Lodge in the village"),
-				messages(BuildingRules.checkSite(BuildingType.HUNTING_GROUND, ground(0, false), ALONE)));
-		assertEquals(List.of(Reason.noParent(BuildingType.HUNTING_LODGE, Integer.MAX_VALUE)),
-				BuildingRules.checkSite(BuildingType.HUNTING_GROUND, ground(0, false), ALONE).reasons());
+	@Test void pen() {
+		java.util.Map<dev.villageheart.core.ranch.AnimalKind, Integer> two = java.util.Map.of(dev.villageheart.core.ranch.AnimalKind.COW, 2);
+		SiteFacts good = SiteFacts.ofPen(new dev.villageheart.core.ranch.PenFacts(true, 36, two));
+		Verdict ok = BuildingRules.checkSite(BuildingType.PEN, good, LINKED);
+		assertEquals(BuildingStatus.VALID, ok.status());
+		assertEquals(PARENT, ok.link());
+		assertEquals(List.of("No Barn nearby"), messages(BuildingRules.checkSite(BuildingType.PEN, good, ALONE)));
+		assertEquals(List.of("Not fenced in", "No Barn nearby"),
+				messages(BuildingRules.checkSite(BuildingType.PEN, SiteFacts.ofPen(dev.villageheart.core.ranch.PenFacts.notFenced()), ALONE)));
 	}
 
 	@Test void choppingFlag() {
-		assertEquals(BuildingStatus.VALID, BuildingRules.checkSite(BuildingType.CHOPPING_FLAG, ground(0, false),
+		assertEquals(BuildingStatus.VALID, BuildingRules.checkSite(BuildingType.CHOPPING_FLAG, flag(),
 				new CheckContext(Tier.HAMLET, null, PARENT, 0)).status());
 		assertEquals(List.of("No Lumber Camp in the village"),
-				messages(BuildingRules.checkSite(BuildingType.CHOPPING_FLAG, ground(0, false), new CheckContext(Tier.HAMLET, null, null, 0))));
+				messages(BuildingRules.checkSite(BuildingType.CHOPPING_FLAG, flag(), new CheckContext(Tier.HAMLET, null, null, 0))));
 	}
 
 	@Test void trainingYard() {
@@ -63,8 +62,9 @@ class SiteRulesTest {
 
 	@Test void tierGateComesFirst() {
 		CheckContext hamlet = new CheckContext(Tier.HAMLET, null, PARENT, 0);
-		for (BuildingType t : new BuildingType[] {BuildingType.MINESHAFT, BuildingType.HUNTING_GROUND, BuildingType.TRAINING_YARD}) {
-			Verdict v = BuildingRules.checkSite(t, new SiteFacts(99, 99, 99, 99, 99, 99, false), hamlet);
+		java.util.Map<dev.villageheart.core.ranch.AnimalKind, Integer> two = java.util.Map.of(dev.villageheart.core.ranch.AnimalKind.PIG, 2);
+		for (BuildingType t : new BuildingType[] {BuildingType.MINESHAFT, BuildingType.PEN, BuildingType.TRAINING_YARD}) {
+			Verdict v = BuildingRules.checkSite(t, new SiteFacts(99, 99, 99, 99, 99, 99, new dev.villageheart.core.ranch.PenFacts(true, 99, two)), hamlet);
 			assertEquals(List.of("Requires Village tier"), messages(v), t.toString());
 		}
 	}

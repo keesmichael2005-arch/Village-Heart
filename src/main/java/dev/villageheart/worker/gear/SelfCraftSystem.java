@@ -68,7 +68,7 @@ public final class SelfCraftSystem implements VillageSystem {
 		return switch (sc.craft().key().need()) {
 			case AXE -> JobType.LUMBERJACK;
 			case PICKAXE -> JobType.MINER;
-			case SWORD -> JobType.HUNTER;
+			case SWORD -> JobType.RANCHER;
 			case HOE -> JobType.FARMER;
 			case HEAD, CHEST, LEGS, FEET -> throw new IllegalStateException("a self-craft is never armour: " + sc.craft().key().need());
 		};

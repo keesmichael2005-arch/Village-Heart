@@ -1,7 +1,0 @@
-{
-  "parent": "villageheart:block/marker_plaque",
-  "textures": {
-    "front": "villageheart:block/marker/hunting_ground_invalid",
-    "edge": "villageheart:block/marker_edge"
-  }
-}

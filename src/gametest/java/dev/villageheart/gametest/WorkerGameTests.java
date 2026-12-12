@@ -918,7 +918,7 @@ public class WorkerGameTests {
 			h.assertTrue(Workers.hire(h.getLevel(), v[2], JobType.FARMER, java.util.Optional.of(loc(h, goneMarker))) instanceof HireResult.Hired, "later hire");
 			Workers.setLevel(h.getLevel().getServer(), v[1], 2);
 			Workers.setLevel(h.getLevel().getServer(), v[2], 3);
-			h.destroyBlock(red.offset(3, 4, 2));
+			BuildingTestSupport.openUp(h, red, 5, 4); // #61: a roof hole no longer breaks a Farmhouse
 		});
 		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, redMarker, MarkerStatus.INVALID));
 		seq = seq.thenExecute(() -> breakMarker(h, goneMarker));
@@ -1067,7 +1067,7 @@ public class WorkerGameTests {
 		begin(h);
 		BlockPos marker = BuildingTestSupport.markerPos(ORIGIN_A, 5);
 		BlockPos comp = BuildingTestSupport.inside(ORIGIN_A, 0, 0, 0);
-		BlockPos roof = ORIGIN_A.offset(3, 4, 2);
+		Runnable[] undo = new Runnable[1];
 		Villager[] a = new Villager[1];
 		dev.villageheart.core.WorkerRecord[] rec = new dev.villageheart.core.WorkerRecord[1];
 		GameTestSequence seq = validFarmhouse(h, ORIGIN_A).thenExecute(() -> {
@@ -1077,7 +1077,8 @@ public class WorkerGameTests {
 			// a farmer with no farmland in reach is "No work" (M10); the test is about the building, so give it a field
 			FarmTestSupport.emptyFarmland(h, 20, 8);
 			h.assertValueEqual(dev.villageheart.core.worker.WorkerStatus.OK, Workers.status(h.getLevel().getServer(), rec[0]), "status while valid");
-			h.destroyBlock(roof);
+			// #61: a roof hole no longer breaks a Farmhouse (it may be an open site): take the roof and a wall off instead
+			undo[0] = BuildingTestSupport.openUp(h, ORIGIN_A, 5, 4);
 		});
 		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, marker, MarkerStatus.INVALID));
 		seq = BuildingTestSupport.awaitWithin(h, seq, 60, "the reservation is released while invalid", () -> {
@@ -1088,7 +1089,7 @@ public class WorkerGameTests {
 			h.assertValueEqual(java.util.Optional.of(rec[0]), record(h, a[0]), "the worker keeps its record");
 			h.assertTrue(WorkerAttachments.isWorker(a[0]) && !isUnemployed(a[0]), "attachment and mod profession kept");
 			h.assertValueEqual(dev.villageheart.core.worker.WorkerStatus.WORKPLACE_INVALID, Workers.status(h.getLevel().getServer(), rec[0]), "status while invalid");
-			h.setBlock(roof, Blocks.OAK_PLANKS);
+			undo[0].run();
 		});
 		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, marker, MarkerStatus.VALID));
 		seq = BuildingTestSupport.awaitWithin(h, seq, 60, "reserved again after the roof is fixed", () -> {

@@ -19,10 +19,10 @@ class JobTypeTest {
 		check(JobType.COOK, "cook", BuildingType.KITCHEN, "minecraft:smoker");
 		check(JobType.BUILDER, "builder", BuildingType.BUILDERS_HUT, "villageheart:builders_table");
 		check(JobType.MINER, "miner", BuildingType.MINE, "minecraft:stonecutter");
-		check(JobType.HUNTER, "hunter", BuildingType.HUNTING_LODGE, "minecraft:fletching_table");
 		check(JobType.GUARD, "guard", BuildingType.BARRACKS, "minecraft:grindstone");
 		check(JobType.MERCHANT, "merchant", BuildingType.MARKET, "villageheart:market_stall");
 		check(JobType.BLACKSMITH, "blacksmith", BuildingType.SMITHY, "minecraft:blast_furnace");
+		check(JobType.RANCHER, "rancher", BuildingType.BARN, "villageheart:feed_trough");
 	}
 
 	private static void check(JobType j, String id, BuildingType b, String key) {
@@ -44,6 +44,7 @@ class JobTypeTest {
 		assertEquals("villageheart:" + JobBlockType.CHOPPING_BLOCK.id(), JobType.LUMBERJACK.jobBlockKey());
 		assertEquals("villageheart:" + JobBlockType.BUILDERS_TABLE.id(), JobType.BUILDER.jobBlockKey());
 		assertEquals("villageheart:" + JobBlockType.MARKET_STALL.id(), JobType.MERCHANT.jobBlockKey());
+		assertEquals("villageheart:" + JobBlockType.FEED_TROUGH.id(), JobType.RANCHER.jobBlockKey());
 		for (JobBlockType t : JobBlockType.values()) {
 			assertTrue(java.util.Arrays.stream(JobType.values()).anyMatch(j -> j.building() == t.building()), t.id());
 		}
@@ -61,6 +62,7 @@ class JobTypeTest {
 		for (JobType j : JobType.values()) assertEquals(Optional.of(j), JobType.byId(j.id()));
 		assertEquals(Optional.empty(), JobType.byId("wizard"));
 		assertEquals(Optional.empty(), JobType.byId("FARMER"));
+		assertEquals(Optional.empty(), JobType.byId("hunter"), "the Hunter is retired (#61)");
 	}
 
 	@Test
@@ -69,7 +71,7 @@ class JobTypeTest {
 		assertEquals(dev.villageheart.core.job.ToolKind.AXE, axe.kind());
 		assertTrue(axe.required());
 		assertEquals(dev.villageheart.core.job.ToolKind.PICKAXE, JobType.MINER.tool().orElseThrow().kind());
-		assertEquals(dev.villageheart.core.job.ToolKind.BOW_OR_SWORD, JobType.HUNTER.tool().orElseThrow().kind());
+		assertEquals(dev.villageheart.core.job.ToolKind.AXE_OR_SWORD, JobType.RANCHER.tool().orElseThrow().kind());
 		var hoe = JobType.FARMER.tool().orElseThrow();
 		assertEquals(dev.villageheart.core.job.ToolKind.HOE, hoe.kind());
 		assertFalse(hoe.required());

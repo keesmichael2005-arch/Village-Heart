@@ -110,7 +110,7 @@ public final class Workers {
 		dev.villageheart.build.BuildJobs.onWorkerRemoved(server, villager.getUUID(), villager);
 		dev.villageheart.worker.farm.FarmJob.forget(server, villager.getUUID());
 		dev.villageheart.worker.mine.MinerJob.forget(villager.getUUID());
-		dev.villageheart.worker.hunt.HunterJob.forget(villager.getUUID());
+		dev.villageheart.worker.ranch.RancherJob.forget(villager.getUUID());
 		dev.villageheart.market.MerchantJob.forget(villager.getUUID());
 		dev.villageheart.worker.cook.CookJob.forget(server, villager.getUUID());
 		dev.villageheart.worker.smith.SmithJob.handIn(level, villager);
@@ -238,7 +238,7 @@ public final class Workers {
 		dev.villageheart.build.BuildJobs.onWorkerRemoved(server, villager, null);
 		dev.villageheart.worker.farm.FarmJob.forget(server, villager);
 		dev.villageheart.worker.mine.MinerJob.forget(villager);
-		dev.villageheart.worker.hunt.HunterJob.forget(villager);
+		dev.villageheart.worker.ranch.RancherJob.forget(villager);
 		dev.villageheart.market.MerchantJob.forget(villager);
 		dev.villageheart.worker.cook.CookJob.forget(server, villager);
 		dev.villageheart.worker.smith.SmithJob.forget(server, villager);

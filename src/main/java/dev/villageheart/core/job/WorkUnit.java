@@ -10,8 +10,6 @@ public enum WorkUnit {
 	ITEM_COOKED,
 	/** Miner, 1 per item in a haul (M16). */
 	ITEM_MINED,
-	/** Hunter, per trip (M17). */
-	GAME_HUNTED,
 	/** Guard, per hostile killed in the claim (M18). */
 	HOSTILE_KILLED,
 	/** Guard, 1 per sparring work-clock unit (M18). */
@@ -21,5 +19,7 @@ public enum WorkUnit {
 	/** Builder, 0.2 XP per block placed (500 blocks a day at one block a second) (M20). */
 	BLOCK_PLACED,
 	/** Merchant (M22). */
-	TRADE_MADE
+	TRADE_MADE,
+	/** Rancher (#61), 1 per animal fed, culled or sheared and per pick-up of drops or eggs. */
+	RANCH_WORK
 }

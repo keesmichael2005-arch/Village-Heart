@@ -51,7 +51,7 @@ public final class SimActions {
 			Map.entry("build", BuildActions::build),
 			Map.entry("move_in", GuardActions::moveIn),
 			Map.entry("mineshaft", FullActions::mineshaft),
-			Map.entry("hunting_ground", FullActions::huntingGround));
+			Map.entry("pen", FullActions::pen));
 
 	static void crashTick(MinecraftServer server) {
 		if (crashRequested) throw new IllegalStateException("scenario crash action: deliberate server crash");

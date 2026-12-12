@@ -26,7 +26,7 @@ public enum GearNeed {
 			case AXE -> AXE;
 			case PICKAXE -> PICKAXE;
 			case HOE -> HOE;
-			case BOW_OR_SWORD -> SWORD;
+			case AXE_OR_SWORD -> SWORD;
 		};
 	}
 
@@ -36,7 +36,7 @@ public enum GearNeed {
 			case AXE -> ToolKind.AXE;
 			case PICKAXE -> ToolKind.PICKAXE;
 			case HOE -> ToolKind.HOE;
-			case SWORD -> ToolKind.BOW_OR_SWORD;
+			case SWORD -> ToolKind.AXE_OR_SWORD;
 			case HEAD, CHEST, LEGS, FEET -> throw new IllegalStateException("armour is not a tool: " + this);
 		};
 	}

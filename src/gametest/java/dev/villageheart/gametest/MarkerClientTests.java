@@ -28,7 +28,7 @@ final class MarkerClientTests {
 		return ids;
 	}
 
-	/** T-L4-1: a stone-brick wall with every marker, the three job blocks and a fence-post site marker. */
+	/** T-L4-1: a stone-brick wall with every marker, the four job blocks and a fence-post site marker. */
 	static void markerWall(ClientGameTestContext context) {
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getClientWorld().waitForChunksRender();
@@ -48,7 +48,7 @@ final class MarkerClientTests {
 			}
 			JobBlockType[] jobs = JobBlockType.values();
 			for (int i = 0; i < jobs.length; i++) {
-				srv.runCommand("setblock " + (i * 3 - 3) + " " + y + " 0 villageheart:" + jobs[i].id() + "[facing=south]");
+				srv.runCommand("setblock " + (i * 2 - 3) + " " + y + " 0 villageheart:" + jobs[i].id() + "[facing=south]");
 			}
 			srv.runCommand("setblock 5 " + y + " 0 minecraft:oak_fence");
 			srv.runCommand("setblock 5 " + (y + 1) + " 0 minecraft:oak_fence");
@@ -72,7 +72,7 @@ final class MarkerClientTests {
 					expected.add(Identifier.fromNamespaceAndPath("villageheart", types[i].markerId()));
 				}
 				for (int i = 0; i < jobs.length; i++) {
-					spots.add(new BlockPos(i * 3 - 3, fy, 0));
+					spots.add(new BlockPos(i * 2 - 3, fy, 0));
 					expected.add(Identifier.fromNamespaceAndPath("villageheart", jobs[i].id()));
 				}
 				spots.add(new BlockPos(5, fy + 1, 1));
@@ -83,7 +83,7 @@ final class MarkerClientTests {
 					if (!got.equals(expected.get(i))) bad.add(spots.get(i) + " expected " + expected.get(i) + " but found " + got);
 					else if (st.getValue(HorizontalDirectionalBlock.FACING) != Direction.SOUTH) bad.add(spots.get(i) + " facing " + st.getValue(HorizontalDirectionalBlock.FACING));
 				}
-				if (spots.size() != 19) bad.add("expected 19 spots, have " + spots.size());
+				if (spots.size() != 20) bad.add("expected 20 spots, have " + spots.size());
 				return bad;
 			});
 			if (!problems.isEmpty()) throw new AssertionError("marker wall not as expected: " + problems);

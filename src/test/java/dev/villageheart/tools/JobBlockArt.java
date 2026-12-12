@@ -20,7 +20,46 @@ public final class JobBlockArt {
 		m.put("chopping_block_side", ExtraArt.choppingSide());
 		m.put("chopping_block_handle", ExtraArt.choppingHandle());
 		m.put("chopping_block_head", ExtraArt.choppingHead());
+		m.put("feed_trough_top", troughTop());
+		m.put("feed_trough_side", troughSide());
 		return m;
+	}
+
+	/** The Feed Trough seen from above (#61): a plank rim around loose hay, with a few darker straws. */
+	private static BufferedImage troughTop() {
+		BufferedImage img = ArtKit.image(16, 16);
+		for (int y = 0; y < 16; y++) {
+			for (int x = 0; x < 16; x++) {
+				boolean rim = x <= 1 || x >= 14 || y <= 1 || y >= 14;
+				int c;
+				if (rim) {
+					c = (x + y) % 5 == 0 ? ArtKit.OAK_DK : ArtKit.OAK;
+					if (x == 0 || y == 0) c = ArtKit.OAK_HI;
+					if (x == 15 || y == 15) c = ArtKit.OAK_SH;
+				} else {
+					c = ((x * 3 + y) % 7 == 0) ? ArtKit.GOLD_MID : ((x + 2 * y) % 5 == 0 ? ArtKit.GOLD_HI : ArtKit.GOLD);
+					if ((x == 4 && y >= 4 && y <= 9) || (x >= 8 && x <= 11 && y == 6) || (x == 11 && y >= 9 && y <= 12)) c = ArtKit.GOLD_DK;
+				}
+				img.setRGB(x, y, c);
+			}
+		}
+		return img;
+	}
+
+	/** The trough's sides: two plank boards with a dark seam and a hay fringe along the top edge. */
+	private static BufferedImage troughSide() {
+		BufferedImage img = ArtKit.image(16, 16);
+		for (int y = 0; y < 16; y++) {
+			for (int x = 0; x < 16; x++) {
+				int c = y < 8 ? (x % 6 == 0 ? ArtKit.OAK_MD : ArtKit.OAK) : (x % 6 == 3 ? ArtKit.OAK_SH : ArtKit.OAK_DK);
+				if (y == 7) c = ArtKit.OAK_SH;
+				if (y == 0) c = x % 2 == 0 ? ArtKit.GOLD : ArtKit.GOLD_MID;
+				if (y == 15) c = ArtKit.darken(c, 0.72);
+				if ((x == 1 || x == 14) && (y == 3 || y == 11)) c = ArtKit.IRON_MD; // nails
+				img.setRGB(x, y, c);
+			}
+		}
+		return img;
 	}
 
 	private static BufferedImage tableTop() {

@@ -401,56 +401,40 @@ public class BuildingGameTests {
 		}).thenExecute(() -> VillageTestSupport.done(h));
 	}
 
-	// ---- T-L2-10 ---------------------------------------------------------------------------------
+	// ---- #61: open job sites -----------------------------------------------------------------------
 
-	@GameTest(environment = "villageheart-gametest:buildings_hunting", structure = Y, skyAccess = true, maxTicks = 900)
-	public void huntingGround(GameTestHelper h) {
-		BlockPos lodgeOrigin = new BlockPos(2, 1, 4);
-		BlockPos houseOrigin = new BlockPos(2, 1, 14);
-		BlockPos lodge = markerPos(lodgeOrigin, 5);
-		BlockPos house = markerPos(houseOrigin, 5);
-		BlockPos ground = new BlockPos(16, 13, 16);
-		BlockPos leaf = new BlockPos(10, 14, 10);
-		BlockPos homeFence = inside(houseOrigin, 2, 0, 2);
-		BlockPos homeGround = inside(houseOrigin, 3, 0, 2);
+	/**
+	 * A Lumber Camp that is only an oak fence ring with a 3-wide opening (no roof, no door) registers: the marker hangs on the fence. Widen
+	 * the opening to 4 and the camp is not closed any more ("Needs walls, fences or a roof around it").
+	 */
+	@GameTest(environment = "villageheart-gametest:buildings_open_lumber_camp", structure = Y, skyAccess = true, maxTicks = 700)
+	public void openLumberCampRegisters(GameTestHelper h) {
+		BlockPos marker = new BlockPos(14, 0, 9);
 		GameTestSequence seq = begin(h).thenExecute(() -> {
-			setTier(h, Tier.VILLAGE);
-			fill(h, 0, 0, 0, 31, 0, 31, Blocks.STONE);
-			room(h, lodgeOrigin, 5, 4);
-			h.setBlock(inside(lodgeOrigin, 0, 0, 0), Blocks.FLETCHING_TABLE);
-			chest(h, inside(lodgeOrigin, 4, 0, 3));
-			fill(h, 16, 1, 15, 16, 12, 15, Blocks.STONE);
-			h.setBlock(new BlockPos(16, 13, 15), Blocks.OAK_FENCE);
-			BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-			for (int x = 10; x <= 14; x++) for (int y = 14; y <= 17; y++) for (int z = 10; z <= 11; z++) h.setBlock(new BlockPos(x, y, z), leaves);
-			var count = AreaCounter.count(new LevelBlockView(h.getLevel()), pos(h, ground), 12, "#natural");
-			h.assertValueEqual(40, count.n(), "the survey sees exactly 40 natural blocks (a wrong environment fails here)");
-			placeMarker(h, BuildingType.HUNTING_LODGE, lodge, Direction.NORTH);
-			placeMarker(h, BuildingType.HUNTING_GROUND, ground, Direction.SOUTH);
+			for (int x = 8; x <= 20; x++) for (int z = 10; z <= 22; z++) for (int y = 0; y <= 3; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+			for (int i = 8; i <= 20; i++) {
+				h.setBlock(new BlockPos(i, 0, 10), Blocks.OAK_FENCE);
+				h.setBlock(new BlockPos(i, 0, 22), Blocks.OAK_FENCE);
+			}
+			for (int z = 10; z <= 22; z++) {
+				h.setBlock(new BlockPos(8, 0, z), Blocks.OAK_FENCE);
+				h.setBlock(new BlockPos(20, 0, z), Blocks.OAK_FENCE);
+			}
+			for (int x = 13; x <= 15; x++) h.setBlock(new BlockPos(x, 0, 22), Blocks.AIR);
+			h.setBlock(new BlockPos(11, 0, 13), dev.villageheart.block.JobBlocks.BLOCKS.get(dev.villageheart.core.building.JobBlockType.CHOPPING_BLOCK));
+			chest(h, new BlockPos(17, 0, 13));
+			placeMarker(h, BuildingType.LUMBER_CAMP, marker, Direction.NORTH);
 		});
-		seq = awaitWithin(h, seq, bound(2, 1), "ground valid", () -> {
-			assertStatus(h, ground, MarkerStatus.VALID);
-			h.assertValueEqual(loc(h, lodge), record(h, ground).orElseThrow().link(), "linked to the lodge");
+		seq = awaitWithin(h, seq, bound(1, 1), "the fenced camp is valid", () -> {
+			assertStatus(h, marker, MarkerStatus.VALID);
+			h.assertValueEqual(1, verdict(h, marker).orElseThrow().slots(), "one Chopping Block, one slot");
 		});
-		seq = seq.thenExecute(() -> h.setBlock(leaf, Blocks.AIR));
-		seq = awaitWithin(h, seq, bound(2, 0), "a missing leaf does not invalidate the flag", () -> {
-			assertStatus(h, ground, MarkerStatus.VALID);
-			h.assertValueEqual(loc(h, lodge), record(h, ground).orElseThrow().link(), "the link stays");
-		});
-		seq = seq.thenExecute(() -> {
-			room(h, houseOrigin, 5, 4);
-			bed(h, inside(houseOrigin, 0, 0, 1));
-			h.setBlock(inside(houseOrigin, 4, 0, 0), Blocks.TORCH);
-			placeMarker(h, BuildingType.HOUSE, house, Direction.NORTH);
-		});
-		seq = awaitWithin(h, seq, bound(3, 0), "house valid (scan cached)", () -> assertStatus(h, house, MarkerStatus.VALID));
-		seq = seq.thenExecute(() -> {
-			h.setBlock(homeFence, Blocks.OAK_FENCE);
-			placeMarker(h, BuildingType.HUNTING_GROUND, homeGround, Direction.EAST);
-		});
-		awaitWithin(h, seq, bound(4, 0), "inside a home", () -> {
-			assertStatus(h, homeGround, MarkerStatus.INVALID);
-			h.assertTrue(reasons(h, homeGround).contains(Reason.insideHomeRoom()), "INSIDE_HOME_ROOM in " + reasons(h, homeGround));
+		seq = seq.thenExecute(() -> h.setBlock(new BlockPos(16, 0, 22), Blocks.AIR));
+		awaitWithin(h, seq, bound(1, 1), "a 4-wide opening is not closed", () -> {
+			h.assertValueEqual(MarkerStatus.INVALID, status(h, marker), "the plaque, verdict " + verdict(h, marker));
+			h.assertValueEqual(List.of(Reason.room(new dev.villageheart.core.room.RoomProblem(dev.villageheart.core.room.RoomProblem.Kind.NOT_ENCLOSED,
+					pos(h, marker)))), reasons(h, marker), "the reason");
+			h.assertValueEqual("Needs walls, fences or a roof around it", reasons(h, marker).get(0).message(), "the words");
 		}).thenExecute(() -> VillageTestSupport.done(h));
 	}
 

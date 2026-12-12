@@ -24,15 +24,17 @@ class ReasonTest {
 		check(seen, Reason.needsMore(2, Thing.CHEST), "Needs 2 more chests");
 		check(seen, Reason.needsMore(1, Thing.LIGHT), "Needs 1 more light source");
 		check(seen, Reason.needsLinkedSite(BuildingType.MINESHAFT), "Needs a linked Mineshaft");
-		check(seen, Reason.needsLinkedSite(BuildingType.HUNTING_GROUND), "Needs a linked Hunting Flag");
 		check(seen, Reason.noParent(BuildingType.MINE, Balance.MINESHAFT_LINK_RANGE), "No Mine within 48 blocks");
-		check(seen, Reason.noParent(BuildingType.HUNTING_LODGE, Integer.MAX_VALUE), "No Hunting Lodge in the village");
 		check(seen, Reason.noParent(BuildingType.BARRACKS, Integer.MAX_VALUE), "No Barracks in the village");
 		check(seen, Reason.shaftTooShallow(9, Balance.MINESHAFT_MIN_DEPTH), "Shaft too shallow: 9 of 12 blocks deep");
-		check(seen, Reason.insideHomeRoom(), "Must be outside House and Farmhouse rooms");
 		check(seen, Reason.notLoaded("Room reaches an unloaded area at (1, 2, 3)"),
 				"Cannot check now: Room reaches an unloaded area at (1, 2, 3)");
 		check(seen, Reason.noVillage(), "No village yet: place a Village Heart near a bell, then right-click this marker again");
+		check(seen, Reason.notFencedIn(), "Not fenced in");
+		check(seen, Reason.mixedAnimals("cows and sheep"), "Mixed animals: cows and sheep");
+		check(seen, Reason.tooFewAnimals(2), "Needs at least 2 animals");
+		check(seen, Reason.noBarnNearby(), "No Barn nearby");
+		check(seen, Reason.room(new RoomProblem(RoomProblem.Kind.NOT_ENCLOSED, new Pos(1, 2, 3))), "Needs walls, fences or a roof around it");
 		assertEquals(EnumSet.allOf(Reason.Code.class), seen, "every Code has an example");
 	}
 

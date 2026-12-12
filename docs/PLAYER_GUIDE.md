@@ -1,6 +1,6 @@
 # Village Heart — player guide
 
-Village Heart is a Fabric mod for Minecraft 1.21.11. You craft a Village Heart, place it by a village bell, and that village is yours: one village in the world. You mark buildings, hire villagers, and keep them fed, housed, and paid. They chop, farm, mine, hunt, cook, build, sell, and stand guard. You lead. You can still do any of the work yourself.
+Village Heart is a Fabric mod for Minecraft 1.21.11. You craft a Village Heart, place it by a village bell, and that village is yours: one village in the world. You mark buildings, hire villagers, and keep them fed, housed, and paid. They chop, farm, mine, raise animals, cook, build, sell, and stand guard. You lead. You can still do any of the work yourself.
 
 A Minecraft day is 24000 ticks (20 real minutes). Day time 0 is dawn, 6000 is noon, 12000 is dusk, and 18000 is midnight. Where this guide gives a tick, that is the number you see as the day time.
 
@@ -16,7 +16,7 @@ E D E      E = emerald
 G E G      D = diamond
 ```
 
-Place it within **16 blocks of a village bell**. You become the Owner. The claim is a sphere of **80 blocks** around the Heart. Buildings and work have to sit inside that sphere. Three outdoor sites, the Mineshaft, the Hunting Flag, and the Chopping Flag, may be up to **128 blocks** from the Heart.
+Place it within **16 blocks of a village bell**. You become the Owner. The claim is a sphere of **80 blocks** around the Heart. Buildings and work have to sit inside that sphere. Two outdoor sites, the Mineshaft and the Chopping Flag, may be up to **128 blocks** from the Heart.
 
 One claimed village per world. A second Heart, anywhere, is refused and stays in your hand.
 
@@ -53,7 +53,7 @@ An operator can take over an abandoned village with `/villageheart owner <player
 
 ## Markers and valid buildings
 
-A building counts when it is enclosed and holds what that type asks for, and a marker names it.
+A building counts when it is enclosed (a House or a Barracks), or closed in enough (every other building, see [Open sites](#open-sites)), holds what that type asks for, and a marker names it.
 
 ### Craft a marker
 
@@ -81,7 +81,7 @@ Buildings are re-checked about once a second, one after another, and straight aw
 
 ### What every room must be
 
-The check starts in the air just inside the marked door and fills outward.
+The check starts in the air just inside the marked door and fills outward. A House and a Barracks must pass all of this. Every other building may also be an open site (below).
 
 - **Enclosed.** Walls, floor, and roof are solid. Doors, glass, panes, fences, trapdoors, and slabs count as wall. If the fill reaches the sky, or more than **4096** air blocks, the room fails.
 - **A door** in the marked doorway.
@@ -92,6 +92,16 @@ The check starts in the air just inside the marked door and fills outward.
 Every failure has a reason, such as "Roof missing at (12, 70, -4)", "Needs 1 more chest", or "Room too big (max 4096 air)". Storage counts chests and barrels, and the reason still says "chest". A marker outside the claim turns red and is not registered: "Outside the village: 93 blocks from the Heart (max 80)" is the shape of that message. A marker placed before you claim is adopted when the Heart is placed, if its chunk is loaded, or when you right-click it.
 
 Each **job block** inside a valid building is one worker slot.
+
+### Open sites
+
+Job buildings and Storage do not have to be closed rooms: a barn with big open doors, a fenced lumber camp, or a roof on posts counts. Only the **House** and the **Barracks** still need a closed room behind a door.
+
+- Hang the marker on any wall, post, or fence. No door is needed.
+- The building is the **roofed part** around the marker, plus any part **without a roof that walls or fences close in**. Gaps up to **3 blocks** wide, like a gate, count as closed. A gap of 4 or more does not.
+- The open ground outside (the yard beyond open barn doors) is simply not part of it.
+- The floor size, the required blocks, and "one building per room" work as for a room. A closed room with a door still counts as it always did.
+- A job block with nothing around it says **"Needs walls, fences or a roof around it"**.
 
 ### Room buildings
 
@@ -104,40 +114,41 @@ Each **job block** inside a valid building is one worker slot.
 | Kitchen | Hamlet | 9 | smoker, chest, crafting table | cobblestone / coal |
 | Builder's Hut | Village | 9 | Builder's Table, chest, crafting table, furnace | brick / ladder |
 | Mine | Village | 9 | stonecutter, chest, a linked Mineshaft | cobblestone / stone pickaxe on top, rails on the other edges |
-| Hunting Lodge | Village | 9 | fletching table, chest | leather / arrow |
 | Barracks | Village | 16 | grindstone, 1 bed per guard slot, chest | cobblestone / iron ingot |
 | Market | Village | 9 | Market Stall, chest | white wool / emerald |
 | Smithy | Town | 12 | blast furnace, anvil, chest | iron ingot / smooth stone |
+| Barn | Village | 9 | Feed Trough, chest | hay bale / lead |
 
 The Smithy is the blacksmith's workshop. What the blacksmith does is in [Blacksmith](#blacksmith).
 
 A House's beds are homes: one bed, one villager. A Barracks needs a bed for every grindstone, because each grindstone is a guard slot. Where the table says a workstation, more than one means more than one worker.
 
-Three job blocks are crafted. The others are vanilla blocks.
+Four job blocks are crafted. The others are vanilla blocks.
 
 | Job block | Recipe |
 |---|---|
 | Chopping Block | any axe on top of any log |
 | Builder's Table | paper, centred, over a row of brick, crafting table, brick |
 | Market Stall | three wool over plank, emerald, plank |
+| Feed Trough | plank, hay bale, plank over three planks |
 
 ```
-Chopping Block     Builder's Table     Market Stall
+Chopping Block     Builder's Table     Market Stall     Feed Trough
 
-A                  . P .               W W W
-L                  B C B               P E P
+A                  . P .               W W W            P H P
+L                  B C B               P E P            P P P
 ```
 
-A is any axe, L any log, P paper (Builder's Table) or any planks (Market Stall), B a brick, C a crafting table, W any wool, E an emerald. The paper sits in the middle of the top row.
+A is any axe, L any log, P paper (Builder's Table) or any planks (Market Stall, Feed Trough), B a brick, C a crafting table, W any wool, E an emerald, H a hay bale. The paper sits in the middle of the top row.
 
 ### Outdoor sites
 
-These have no room and no floor size. The marker goes on a post or a fence. The Mineshaft, the Hunting Flag, and the Chopping Flag may be up to 128 blocks from the Heart. The Training Yard uses the normal 80-block claim.
+These have no room and no floor size. The marker goes on a post or a fence. The Mineshaft and the Chopping Flag may be up to 128 blocks from the Heart. The Training Yard and the Pen use the normal 80-block claim.
 
 | Site | Tier | Marker corners / edges | Valid when |
 |---|---|---|---|
 | Mineshaft | Village | rail / torch | The entrance is a player-dug hole. Connected air drops **at least 12 blocks** below the marker, with **at least 8 rails** and a light. The hole has to be under the post or next to it: near the surface the check only spreads one block around the marker. It links to the nearest Mine within **48 blocks**. |
-| Hunting Flag | Village | stick / feather | Outside any House or Farmhouse. It links to the nearest Hunting Lodge that does not have one yet. There is no grass quota and no distance limit from the lodge. |
+| Pen | Village | wooden fences / wheat | Hang it on the pen's fence. The pen is the ground closed in by fences, fence gates, walls, or blocks at least 2 high, **with no gaps**, up to **256** floor blocks. It holds **one kind** of animal (cows, sheep, pigs, or chickens), at least **2** of them, which you put in. It links to the nearest Barn within 48 blocks. Red reasons: "Not fenced in", "Mixed animals: cows and sheep", "Needs at least 2 animals", "No Barn nearby". |
 | Chopping Flag | Hamlet | logs / saplings | Links to the nearest Lumber Camp that does not have one yet. The camp cuts nothing until the flag is placed. |
 | Training Yard | Village | hay bale / wooden sword | **At least 2** armor stands or target blocks within 6 blocks. It links to the nearest Barracks. Optional. Guards gain sparring experience only here. You build the targets yourself. |
 
@@ -170,7 +181,7 @@ Hired villagers walk until they get there, including a fetch from Storage, walki
 
 On a server, one player in bed is enough to skip the night or a thunderstorm for everyone. The others do not have to sleep.
 
-A lumberjack, miner, hunter, or farmer keeps the first slot for the tool. The other slots carry goods. When those are full, or when work ends, they walk up to the chest in the nearest Storage with room and put the goods in, one item every quarter of a second, then go on. The tool stays in the pocket. Tools, seeds, raw food, and ore are fetched the same way. At a workstation they stand beside the block, not on top of it.
+A lumberjack, miner, rancher, or farmer keeps the first slot for the tool. The other slots carry goods. When those are full, or when work ends, they walk up to the chest in the nearest Storage with room and put the goods in, one item every quarter of a second, then go on. The tool stays in the pocket. Tools, seeds, raw food, and ore are fetched the same way. At a workstation they stand beside the block, not on top of it.
 
 While it is raining, snowing, or thundering, workers stop during work time and wait inside their workplace, beside the workstation. They do not keep working there. A drop-off that has already started is finished; anything still in their hands stays until the usual deposit. The moment the sky clears, if it is still work time, they go straight back to work. Dinner, the walk home, and sleep happen on time even in the rain. The Villagers tab says "Out of the rain".
 
@@ -178,7 +189,7 @@ While it is raining, snowing, or thundering, workers stop during work time and w
 
 Right-click a hired villager to see what they are carrying. The window title is their name. Job, level, and XP sit on the right, plus what they are doing and whether they are fed, housed, and paid. The eight slots on the left are look-only. A guard's window also shows the sword and armour they are wearing. An unhired villager still opens their trades.
 
-Each worker has their own chest in the workplace, the nearest one nobody else owns. A lumberjack, miner, hunter, or farmer keeps the first slot for their tool. During the work day the tool is in that slot. At the end of work they put it back in their chest, take gathered goods to Storage, then go home. In the morning they take the tool out again. If the chest is full, the tool stays in their pocket overnight. If they die, the tool goes back into the chest and the rest drops. A room with two workplaces and one chest hires one worker. The other, in an old village that already had two, waits until you add a chest and shows "Needs a chest".
+Each worker has their own chest in the workplace, the nearest one nobody else owns. A lumberjack, miner, rancher, or farmer keeps the first slot for their tool. During the work day the tool is in that slot. At the end of work they put it back in their chest, take gathered goods to Storage, then go home. In the morning they take the tool out again. If the chest is full, the tool stays in their pocket overnight. If they die, the tool goes back into the chest and the rest drops. A room with two workplaces and one chest hires one worker. The other, in an old village that already had two, waits until you add a chest and shows "Needs a chest".
 
 A tool in **that worker's chest** is the one they carry. It loses durability while they work. A better tier is faster. The multiplier is the vanilla tool speed divided by 2, so a stone tool is the baseline:
 
@@ -192,17 +203,17 @@ A tool in **that worker's chest** is the one they carry. It loses durability whi
 | Netherite | ×4.5 |
 | Gold | ×6.0 |
 
-The lumberjack, miner, and hunter do nothing without their tool. The farmer works at full speed without a hoe; a hoe is ×1.25.
+The lumberjack and the miner do nothing without their tool; the rancher only stops culling. The farmer works at full speed without a hoe; a hoe is ×1.25.
 
 Workers are level 1, 2, or 3. Level 2 is **100 XP**. Level 3 is **300 XP**. Speed is ×1.0, ×1.25, and ×1.5. Hamlet caps them at level 1, Village at 2, Town at 3. XP still banks up to 300 while the tier holds the level back, and the level arrives within a second of the tier-up. Firing wipes level and XP. A rehire starts at level 1 with 0 XP.
 
-XP per bit of work: a log, a harvested crop, a cooked item, or a mined item is 1. A hunting trip is 5. A kill is 5. A sparring unit is 1. A block the builder places is 0.2. A sale is 2. Walking, replanting, and the trip to Storage earn nothing. A level-up plays the celebrate sound, shows happy particles, and tells Residents and above in chat.
+XP per bit of work: a log, a harvested crop, a cooked item, or a mined item is 1. An animal fed, culled, or sheared, or a pick-up in a pen, is 1. A kill is 5. A sparring unit is 1. A block the builder places is 0.2. A sale is 2. Walking, replanting, and the trip to Storage earn nothing. A level-up plays the celebrate sound, shows happy particles, and tells Residents and above in chat.
 
 Work speed is tool × level × the needs multipliers below.
 
 ### Wooden and stone tools, made on the job
 
-Until the smith arrives, a hired lumberjack, miner, hunter, or farmer makes a missing tool, or replaces one that is about to wear out (under 10% durability, or under two uses left). They do this at every tier.
+Until the smith arrives, a hired lumberjack, miner, rancher, or farmer makes a missing tool, or replaces one that is about to wear out (under 10% durability, or under two uses left). They do this at every tier.
 
 They make **stone** when Storage can afford cobblestone, blackstone, or cobbled deepslate, plus sticks or planks. Otherwise they make **wood** from planks, sticks, or logs. They never make copper or better. Those tiers are the smith's (see [Blacksmith](#blacksmith)). The counts are the vanilla ones: an axe or a pickaxe is 3 material and 2 sticks, a hoe is 2 and 2, a sword is 2 and 1. Two planks make 4 sticks. One log makes 4 planks. A usable tool already in Storage is fetched instead of crafted.
 
@@ -240,13 +251,21 @@ The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wo
 
 A redstone or lapis hit is 4 of that item. Gold and diamond hits are 1. What does not fit is delivered later, never dropped on the ground. If the rails are removed, the miner comes up and the Mine goes invalid until a Mineshaft is linked again.
 
-### Hunter
+### Rancher
 
-Needs a Hunting Lodge, a fletching table, a hunting flag, and a **bow, crossbow, or sword**. The lodge is a valid room without a flag; the hunter waits, and the Villagers tab says "Needs a hunting flag". Spears, the mace, and the trident are not hunter weapons. A bow or crossbow is taken before any sword. The weapon is in that hunter's pocket during the day and loses 5 durability per finished trip. The tier of the weapon does not change how often they hunt.
+Needs a **Barn** with a Feed Trough and a chest, and at least one valid **Pen** next to it (see [Outdoor sites](#outdoor-sites)). A pen's **limit** is one animal per 4 floor blocks, from 2 to 12; babies count.
 
-They walk to the hunting flag and are gone for **3 in-game hours** (3000 ticks at level 1, 2400 at level 2, 2000 at level 3), then return. A trip brings 2–4 raw meat (beef, pork, mutton, or chicken, weighted by the animals that spawn in the biomes around the flag), 1–2 leather, 1–2 feathers, and a 50% chance of a rabbit hide. With a bow or crossbow, one arrow from the chest (plain arrows first) adds one extra meat. With no arrow they still hunt, without the bonus. Infinity is not special-cased. No animals appear.
+**Every morning**, pen by pen:
 
-Level 1 takes **2 trips a day**. Levels 2 and 3 take **3**. A trip starts only when the walk there, the time away, and the walk back all finish 300 ticks before work ends at 9000. A short walk leaves the last start at day time 5700 for level 1. A hunter already out comes back with no haul when staying would make the return late.
+1. A baby about to grow up is waited for, so yesterday's calves are adults this morning.
+2. **Breed first.** The rancher feeds every adult that can breed, **in pairs**, whatever the limit. An odd one out waits. The feed comes from Storage, with no reserve kept: wheat for cows and sheep; carrots, potatoes, or beetroot for pigs; wheat, beetroot, melon, or pumpkin seeds for chickens. With nothing to feed them, that pen does not breed today ("Needs feed").
+3. **Then cull.** Once the pairs have bred and the babies are born, the rancher culls **adults only** until the pen is back at its limit. Babies are never culled, and a pen never drops below 2.
+
+Example: a pen with a limit of 8 holds 8 cows. In the morning the 8 breed and 4 calves are born, making 12. The rancher culls 4 cows, leaving 4 cows and 4 calves. Next morning the calves are grown, the 8 breed again, and so on.
+
+Culling needs an **axe or a sword** in the Barn chest. It wears 5 per animal. Without one the rancher still feeds, shears, and collects, but culls nobody ("Needs axe or sword"); like the other tool jobs it makes itself a stone sword from Storage, or the blacksmith makes one. With **shears** in the chest it shears the sheep (the shears wear out). It picks up the meat, leather, wool, feathers, and eggs lying in its pens and takes them to Storage, where the cook finds the meat. No milking. The rancher only touches animals in its own pens.
+
+The Hunter is gone. A hunter hired in an older world comes back as an ordinary villager at its spot; hire it again as a Rancher. Hunting Lodge and Hunting Flag markers disappear.
 
 ### Cook
 
@@ -340,7 +359,7 @@ Population is the villagers loaded inside the claim, babies included, plus hired
 | Tier | Reached when | What it unlocks | Job level cap |
 |---|---|---|---|
 | Hamlet | Heart placed | House, Storage, Farmhouse, Lumber Camp, Kitchen | 1 |
-| Village | population at least 6, at least 3 workers, a valid Storage, Farmhouse, and Kitchen, and fed 3 days in a row | Builder's Hut, Mine and Mineshaft, Hunting Lodge and Hunting Flag, Barracks and Training Yard, Market, and your own blueprints | 2 |
+| Village | population at least 6, at least 3 workers, a valid Storage, Farmhouse, and Kitchen, and fed 3 days in a row | Builder's Hut, Mine and Mineshaft, Barn and Pens, Barracks and Training Yard, Market, and your own blueprints | 2 |
 | Town | population at least 12, at least 8 workers, at least 2 guards, fed 7 days in a row, and treasury at least 32 at some dawn | The Smithy (blacksmith, gear, golems). | 3 |
 
 On the way up, everyone online at Resident or above gets a chat line and a sound, and every building is re-checked.

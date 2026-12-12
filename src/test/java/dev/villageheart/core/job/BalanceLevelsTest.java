@@ -13,6 +13,12 @@ class BalanceLevelsTest {
 		assertEquals(200, Balance.milliXpPerUnit(WorkUnit.BLOCK_PLACED));
 		assertEquals(1000, Balance.milliXpPerUnit(WorkUnit.LOG_FELLED));
 		assertEquals(1000, Balance.milliXpPerUnit(WorkUnit.CROP_HARVESTED));
+		// #61: the hunter's 5 XP a trip went with it; every other job keeps its number, the rancher earns 1 per bit of ranch work
+		assertEquals(5000, Balance.milliXpPerUnit(WorkUnit.HOSTILE_KILLED));
+		assertEquals(1000, Balance.milliXpPerUnit(WorkUnit.SPAR));
+		assertEquals(2000, Balance.milliXpPerUnit(WorkUnit.ITEM_SMITHED));
+		assertEquals(2000, Balance.milliXpPerUnit(WorkUnit.TRADE_MADE));
+		assertEquals(1000, Balance.milliXpPerUnit(WorkUnit.RANCH_WORK));
 	}
 
 	@Test

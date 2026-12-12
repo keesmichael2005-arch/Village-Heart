@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What a worker that goes away to its site (the miner, later the hunter) keeps on its entity, apart from its worker data so that firing
+ * What a worker that goes away to its site (the miner; once also the Hunter, retired in #61) keeps on its entity, apart from its worker data so that firing
  * cannot lose what is needed to restore the villager's flags. Pure data; the codec is in {@code world.AwayCodecs}.
  *
  * @param trip          set while the villager is hidden in the site
@@ -19,7 +19,7 @@ import java.util.Optional;
  * @param lastReason    why the villager came up the last time (tests and logs)
  * @param unknownSteps  consecutive underground steps spent waiting for an unreadable chest or an unknown depth
  * @param broken        the saved trip could not be read (decode only, never saved): the flags are repaired to the vanilla defaults
- * @param doneDay       the day (day time / 24000) {@code doneToday} was counted on, -1 = never (the hunter's daily trip cap, M17)
+ * @param doneDay       the day (day time / 24000) {@code doneToday} was counted on, -1 = never (the retired Hunter's daily trip cap, M17; kept so old saves read)
  * @param doneToday     trips completed on {@code doneDay}
  */
 public record AwayState(Optional<AwayTrip> trip, AwayProgress progress, Optional<HeartLocation> progressShaft, long rolls,
@@ -67,7 +67,7 @@ public record AwayState(Optional<AwayTrip> trip, AwayProgress progress, Optional
 		return new AwayState(trip, progress, progressShaft, rolls, pending, lastReason, n, broken, doneDay, doneToday);
 	}
 
-	/** The completed-trips counter (the hunter's daily cap). */
+	/** The completed-trips counter (the retired Hunter's daily cap). */
 	public AwayState withDone(long day, int n) {
 		return new AwayState(trip, progress, progressShaft, rolls, pending, lastReason, unknownSteps, broken, day, n);
 	}

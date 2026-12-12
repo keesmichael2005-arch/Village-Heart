@@ -15,10 +15,10 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 |---|---|
 | Mod entry point, registration | `VillageHeart.java` |
 | **Every tunable number** (rates, wages, timings, raid sizes, tier goals) | `core/Balance.java` |
-| The saved village (claim, owner, treasury, tier, buildings, workers) | `core/VillageState.java`, `core/WorkerRecord.java`, `core/BuildingRecord.java`; saved data glue in `world/` |
+| The saved village (claim, owner, treasury, tier, buildings, workers); retired ids of old saves (`LegacySave`: the Hunter) | `core/VillageState.java`, `core/WorkerRecord.java`, `core/BuildingRecord.java`, `core/LegacySave.java`; saved data glue in `world/` |
 | Claim radius and geometry | `core/ClaimRules.java`, `core/ClaimGeometry.java`, `core/WorldClaim.java` |
 | Mixins into vanilla | `mixin/` (main), `src/gametest/java/.../gametest/mixin/` (test-only) |
-| Blocks and items (Heart, markers, Chopping Block, Builder's Table, Market Stall, Blueprints) | `block/`, `item/`, `build/BlueprintItem.java` |
+| Blocks and items (Heart, markers, Chopping Block, Builder's Table, Market Stall, Feed Trough, Blueprints) | `block/`, `item/`, `build/BlueprintItem.java` |
 | Recipes, loot, tags | `src/main/resources/data/villageheart/` |
 | Textures, models, lang (all player-visible text) | `src/main/resources/assets/villageheart/` (`lang/en_us.json`) |
 | Client: Heart screen, rendering, art | `src/client/java/dev/villageheart/client/` (`heart/`, `build/`, `art/`) |
@@ -29,7 +29,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 |---|---|---|---|
 | Heart block and screen tabs, networking | `heart/` | `heart/`, `heart/net/`, client `heart/` | HeartAction, HeartScreen, VillageHeart |
 | Ranks | `rank/`, `Rank.java` | `rank/` | Rank |
-| Markers and room validation (flood fill) | `room/`, `building/` | `room/`, `building/` | Room, Building, Marker |
+| Markers and room validation (flood fill), open job sites (`OpenSiteScanner`, `GroundWalk`) | `room/`, `building/` | `room/`, `building/` | Room, Building, Marker |
 | Stockpile (Storage chests) | `stock/` | `stock/` | Stockpile, StockpileFacade |
 | Hiring, worker status, the work day | `worker/`, `job/` | `worker/`, `worker/job/` | Worker |
 | Village walking (walk map, route planner, hops, trail) | `walk/`, `path/PathDrop` | `worker/walk/`, `worker/job/WalkTo`, `worker/GoToJobBlock`, `mixin/ServerLevelWalkMapMixin`, `mixin/WalkNodeEvaluatorMixin`, `mixin/MobMaxFallMixin` | VillageWalk, Worker |
@@ -41,7 +41,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Farmer | `farm/` | `worker/farm/` | Farmer |
 | Cook (Kitchen) | `cook/` | `worker/cook/` | Cook |
 | Miner (Mine and Mineshaft) | `mine/` (`HaulTable`) | `worker/mine/` | Miner |
-| Hunter (Hunting Lodge and Ground) | `hunt/` | `worker/hunt/` | Hunter |
+| Rancher (Barn, Feed Trough, Pens) | `ranch/` (`RancherPlanner`, `PenRules`, `PenScanner`, `AnimalKind`) | `worker/ranch/` (`RancherJob`, `PenAnimals`, `RanchGear`) | Rancher |
 | Self-made wood and stone tools, tool wear | `gear/` | `worker/gear/` | SelfCraft* |
 | Merchant (Market) | `market/` (`PriceTable`) | `market/` | Market |
 | Builder and blueprints, the Blueprint Book, walls, gates | `blueprint/` (`BlueprintCatalog`, `CraftChain`, `PendingBuilds`), `defence/` | `build/` (`BlueprintBookItem`, `CraftBook`, `CraftOrders`, `LegacyBlueprints`, `PendingBuildsSync`), `build/net/`, `worker/build/` (`BuildCrafting`), `defence/` | Build, Defence, Gate |

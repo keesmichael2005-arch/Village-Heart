@@ -25,7 +25,18 @@ abstract class WalkNodeEvaluatorMixin {
 			ordinal = 0))
 	private PathType villageheart$gateAsDoor(WalkNodeEvaluator self, PathfindingContext ctx, int x, int y, int z) {
 		PathType type = self.getPathType(ctx, x, y, z);
-		if (type != PathType.FENCE) return type;
+		if (type != PathType.FENCE) {
+			// #61: an animal never plans a path through a pen's gate, open or closed, so it does not wander out behind a worker
+			if (dev.villageheart.worker.ranch.PenGates.any()) {
+				Mob m = ((NodeEvaluatorAccess) (Object) self).villageheart$mob();
+				if (m instanceof net.minecraft.world.entity.animal.Animal) {
+					BlockPos p = new BlockPos(x, y, z);
+					if (ctx.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock
+							&& dev.villageheart.worker.ranch.PenGates.isPenGate(m.level(), p)) return PathType.FENCE;
+				}
+			}
+			return type;
+		}
 		Mob mob = ((NodeEvaluatorAccess) (Object) self).villageheart$mob();
 		if (mob == null) return type;
 		BlockPos pos = new BlockPos(x, y, z);

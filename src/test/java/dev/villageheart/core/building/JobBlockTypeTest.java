@@ -9,7 +9,7 @@ class JobBlockTypeTest {
 	@Test
 	void matchesDesign() {
 		JobBlockType[] all = JobBlockType.values();
-		assertEquals(3, all.length);
+		assertEquals(4, all.length);
 		assertEquals("chopping_block", JobBlockType.CHOPPING_BLOCK.id());
 		assertEquals("Chopping Block", JobBlockType.CHOPPING_BLOCK.displayName());
 		assertEquals(BuildingType.LUMBER_CAMP, JobBlockType.CHOPPING_BLOCK.building());
@@ -19,6 +19,9 @@ class JobBlockTypeTest {
 		assertEquals("market_stall", JobBlockType.MARKET_STALL.id());
 		assertEquals("Market Stall", JobBlockType.MARKET_STALL.displayName());
 		assertEquals(BuildingType.MARKET, JobBlockType.MARKET_STALL.building());
+		assertEquals("feed_trough", JobBlockType.FEED_TROUGH.id());
+		assertEquals("Feed Trough", JobBlockType.FEED_TROUGH.displayName());
+		assertEquals(BuildingType.BARN, JobBlockType.FEED_TROUGH.building());
 	}
 
 	@Test

@@ -4,7 +4,7 @@ import dev.villageheart.core.Balance;
 
 /**
  * The walk home from a flag. Straight-line distance times {@link #TICKS_PER_BLOCK}. A short walk leaves the work day as
- * it is. A long one starts no new tree and no new hunt unless the work and the walk both finish before the day ends.
+ * it is. A long one starts no new tree unless the work and the walk both finish before the day ends.
  */
 public final class FlagDay {
 	public static final int TICKS_PER_BLOCK = 10;
@@ -35,32 +35,5 @@ public final class FlagDay {
 	public static boolean newTree(long dayTime, double blocksHome) {
 		long t = Math.floorMod(dayTime, (long) Balance.DAY_TICKS);
 		return t < treeCutoff(blocksHome);
-	}
-
-	/**
-	 * A new hunt starts only when the walk there, the time away, and the walk back all finish, with the same depart
-	 * margin the hunter already had. A walk of zero leaves that rule as it was.
-	 */
-	public static boolean newHunt(long dayTime, double blocksThere, double blocksHome, double progressUnits, double multiplier) {
-		if (multiplier <= 0) return false;
-		long t = Math.floorMod(dayTime, (long) Balance.DAY_TICKS);
-		if (t < Balance.WORK_START) return false;
-		double left = Math.max(0, Balance.HUNTER_TRIP_UNITS - progressUnits);
-		long away = (long) Math.ceil(left / multiplier - 1e-9);
-		long need = walkTicks(blocksThere) + away + walkTicks(blocksHome) + Balance.HUNTER_DEPART_MARGIN;
-		return t + need <= Balance.WORK_END;
-	}
-
-	/**
-	 * An away hunter comes back with no haul when finishing the trip and walking home would pass the end of the work
-	 * day. A trip that is already due is not cut short: the haul still comes home.
-	 */
-	public static boolean stayWouldBeLate(long dayTime, double blocksHome, double progressUnits, double multiplier) {
-		if (multiplier <= 0) return false;
-		long t = Math.floorMod(dayTime, (long) Balance.DAY_TICKS);
-		double left = Math.max(0, Balance.HUNTER_TRIP_UNITS - progressUnits);
-		if (left <= 1e-6) return false;
-		long away = (long) Math.ceil(left / multiplier - 1e-9);
-		return t + away + walkTicks(blocksHome) > Balance.WORK_END;
 	}
 }
