@@ -282,7 +282,7 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
 - **Registering per-tick samplers (`h.onEachTick`) must happen from the test body**, never inside a callback (same hazard as `runAfterDelay`); gate them with a flag set later. `LumberTestSupport.Watcher` records the tick of every log removal.
 - **Never put a torch where a test block stands:** `lightYard` puts torches on the grass every 4 blocks outside the two rooms; call it before building anything else.
 - **Measured bounds**, not guesses: `fellBound(logs, dist, tier) = logs * 80/multiplier + 10 * dist + 200`. Felling itself is deterministic (the gaps between logs are exactly 40 ticks with a stone axe, asserted); walking is not. Every roadmap test logs its tick counts (`[m9] ...`). Debug a stuck worker with `-Dvillageheart.lumber.trace=true` in `JAVA_TOOL_OPTIONS`: every plan, cut, path and jam is logged.
-- **Walking.** A lumberjack walks with `WalkTo` (its own long-range path, published in the PATH memory so doors open), not with a WALK_TARGET: the vanilla sink plans about 16 blocks and stops at the first dead end (a worker in a room whose tree is on the far side of a wall walks to the wall). Two workers leaving one door jam (they push each other off the doorway); `WalkTo` makes the one with the higher entity id step back and wait 30-60 ticks. `DepositTrip` uses it too. The tree search also runs in the background each tick.
+- **Walking.** A lumberjack walks with `WalkTo` (its own long-range path, published in the PATH memory so doors open), not with a WALK_TARGET: the vanilla sink plans about 16 blocks and stops at the first dead end (a worker in a room whose tree is on the far side of a wall walks to the wall). Two workers leaving one door jam (they push each other off the doorway); `WalkTo` makes the one with the higher entity id step back and wait 30-60 ticks: up to 4 nodes back along its path, or, when that is less than 1.5 blocks from where it stands (both walkers on the first node of a path planned in front of the door) and the other one is walking too, a few blocks away from where its path was heading. Beside a neighbour that stands still (NoAI) it stays, and the stall rule decides (`wallWithABystanderNearTheMarkerIsStillUnreachable`). Stepping "back" onto its own cell put it in the middle of the doorway and kept two guards jammed for hundreds of ticks (#58, `GuardGameTests.twoGuardsJammedInTheDoorwayBothGetOut`). `DepositTrip` uses it too. The tree search also runs in the background each tick.
 - **Leaves block the ground up to the trunk**, so a tree is chopped from the nearest reachable spot within `CHOP_CLOSEST` (8 blocks); a tree inside a glass box with walls 9 blocks out is unreachable (T-L2-12).
 - **Replanted saplings grow into trees** and the lumberjack fells those again: assert "felled" with a sticky flag from a per-tick sampler, never "no log stands" at the end of a long test.
 - Leaf drops are random (5% saplings per oak leaf): only T-L2-6 relies on them, as the roadmap asks; the others put saplings in the chest or the worker's inventory.
@@ -422,7 +422,7 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
   penned so it cannot stroll out of the zombie's range), `newGuardTrainsOneDayThenWorksTheNight`, `traineeSparsAtTheYardAndGainsXp`,
   `guardEatsItsRationToHeal`, `noFoodNoHealingNotEvenInBed`, `offDutyGuardRefillsFromStorageAndHeals`, `guardDeathWakesTheOffDutyGuards`,
   `noGuardIsHiredAtNight`, `seniorGuardsTakeTheNights`, `hurtGuardFallsBackEatsAndRejoins`, `alarmResetsAndKeepsItsDimension`,
-  `fireAndRehireIsNoFreeHeal`. L1: `ShiftBalancerTest`, `GuardRationTest` (ration, heal, training, night hire), `GuardScheduleTest`, `GuardPerksTest`.
+  `fireAndRehireIsNoFreeHeal`, `twoGuardsJammedInTheDoorwayBothGetOut` (#58: two guards pressed against the wall either side of the Barracks door, the alarm spot moving with the zombie; both out within 240 ticks. Before the fix 10 of 30 runs took 243 to 722). L1: `ShiftBalancerTest`, `GuardRationTest` (ration, heal, training, night hire), `GuardScheduleTest`, `GuardPerksTest`.
 - **Gate tests are mutation-checked**: `mobsStillCannotPassTheGate` asks for the cell `(16,0,15)` at accuracy 0, which an unhired villager reaches when
   `GatePaths.isHired` is mutated to "any adult villager" (the earlier target `(15,0,16)` at accuracy 1 never reached, so that mutation stayed green).
 - **Trace**: `-Dvillageheart.guard.trace=true` logs every target, hit and drop of a guard (`[guard] ...`).
@@ -430,7 +430,7 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
   than 8 blocks from any spot outside the wall (the lumberjack chops from the nearest reachable spot within 8, so a smaller ring proves nothing).
   `insideRing` compares in world coordinates (structures may be rotated).
 - **Layer 4**: `GuardClientTests` (`guard_on_duty.png`: a day guard holding an iron sword and a night guard asleep, the client-side main hand and pose
-  are asserted; `heart_villagers_guards.png`: the Villagers tab with a Shift button that is clicked once). `-Dvillageheart.l4.only=guards` runs just these.
+  are asserted. The client check waits for the client to have the sleep (pose and bed), then resends the guard's position and waits for the client's glide to end: the sleep data arrives one tick after the guard lay down, and vanilla adds that jump onto the bed to a glide still running, so a resend before it is undone (#58); `heart_villagers_guards.png`: the Villagers tab with a Shift button that is clicked once). `-Dvillageheart.l4.only=guards` runs just these.
 - **Layer 3**: `scripts/simulate.sh defended` (the starter village + a Barracks with two guards + a Training Yard + 27 scripted zombies). New actions
   `tier`, `training_yard`, `night_spawn`; `prefab` words `grindstone` and `target`; two `hire ... replace` actions keep two guards on the roll.
   `scripts/simulate.sh defended_walled` is the realistic twin: the same village and assertions, plus `wall_ring` (a two-high cobblestone wall on the
@@ -520,3 +520,15 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
 
 ## Heart key (heart-key)
 Layer 2 `HeartScreenGameTests.openHeartFromAfar` sends the J payload from a Steward 200 blocks away and one in the Nether: each gets the menu of the Heart's own position, it stays open, and a deposit (and a withdraw from the Nether) works. `openHeartWithNoVillage` checks the action-bar line. `menuStaysOpenWhenFarClosesWhenHeartGone` and `HeartActionGameTests.actionFromOutOfReachAccepted` replace the old close-on-distance and reject-on-distance tests. Layer 4 `HeartRemoteClientTests.heartFromAfar` (`heart_opened_from_afar.png`; `-Dvillageheart.l4.only=heart_remote`) presses a real J 200 blocks from the Heart and photographs the Overview.
+
+## Quarantined tests (optional until fixed)
+
+Kees's decision (2026-12-12): a test that fails at random and has resisted a root-cause hunt may be made optional with
+`required = false` on its `@GameTest`, so it cannot turn `main` red. It still runs, and its failure still prints in the log. Only
+Kees decides this. Each one has an open issue. Remove the quarantine in the same PR that fixes the cause.
+
+| Test | Issue | Why |
+|---|---|---|
+| `SelfCraftLifecycleGameTests.craftPausesOvernightAndSurvivesReload` | #59, #67 | A worker sometimes stays stuck at its workplace door after the night (also seen in play) |
+| `SmithGameTests.craftPausesOvernightAndSurvivesRestart` | #59, #67 | The same worker-never-resumes failure |
+| `GateGameTests.mobsStillCannotPassTheGate` | #65 | The unemployed villager finds a path, only inside the full suite |
