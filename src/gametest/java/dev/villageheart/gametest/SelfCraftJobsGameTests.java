@@ -8,6 +8,7 @@ import static dev.villageheart.gametest.SelfCraftTestSupport.*;
 import static dev.villageheart.gametest.WorkerTestSupport.begin;
 import static dev.villageheart.gametest.WorkerTestSupport.end;
 
+import dev.villageheart.core.VillageState;
 import dev.villageheart.core.farm.CropKind;
 import dev.villageheart.core.gear.CraftTier;
 import dev.villageheart.core.gear.GearNeed;
@@ -26,6 +27,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -231,6 +233,47 @@ public class SelfCraftJobsGameTests {
 			long at = s.commitTick(v[0].getUUID()) - t0[0];
 			System.out.println("[m19a] smithSeamStopsSelfCraft: the fallback committed " + at + " ticks after hiring");
 			h.assertTrue(at >= 2950 && at <= 3400, "the fallback after about 3000 work ticks: " + at);
+			SmithService.CURRENT.clear();
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
+	 * #82: while the smith is busy and could make the pickaxe, the fallback clock waits; once the smith is not working it runs, and the
+	 * fallback starts about 3000 work ticks later.
+	 */
+	@GameTest(environment = "villageheart-gametest:selfcraft_smith_busy", structure = YARD, skyAccess = true, maxTicks = 7800)
+	public void busySmithPausesTheFallback(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		Sampler s = new Sampler();
+		long[] t0 = new long[1];
+		boolean[] busy = {true};
+		h.onEachTick(() -> s.sample(h));
+		GameTestSequence seq = mineScene(h, v, s, items(new ItemStack(Items.OAK_PLANKS, 5)));
+		seq = seq.thenExecute(() -> {
+			SmithService.CURRENT.set(new SmithService() {
+				@Override
+				public boolean serves(MinecraftServer server, VillageState village) { return true; }
+
+				@Override
+				public boolean busyWith(MinecraftServer server, VillageState village, GearNeed need) { return busy[0]; }
+			});
+			t0[0] = h.getTick();
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(h.getTick() - t0[0] >= 3500, "waiting"));
+		seq = seq.thenExecute(() -> {
+			h.assertTrue(s.log.isEmpty(), "no fallback while the smith is busy: " + s.log);
+			h.assertValueEqual(WorkerStatus.NEEDS_TOOL, status(h, v[0]), "still Needs pickaxe");
+			busy[0] = false;
+			t0[0] = h.getTick();
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(s.committed(v[0].getUUID()), "the fallback has not started"));
+		seq.thenExecute(() -> {
+			long at = s.commitTick(v[0].getUUID()) - t0[0];
+			System.out.println("[m19a] busySmithPausesTheFallback: the fallback committed " + at + " ticks after the smith stopped");
+			h.assertTrue(at >= 2950 && at <= 3400, "the fallback about 3000 work ticks after the smith stopped: " + at);
 			SmithService.CURRENT.clear();
 			VillageTestSupport.done(h);
 			end(h);
