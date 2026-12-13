@@ -87,6 +87,7 @@ public final class SmithRuntime {
 		public long lastWorkStamp;
 		/** The tools the stockpile cannot make, as of this smith's last plan (#82). */
 		public Set<GearNeed> cannotMake = Set.of();
+		public long lastMakeCheck = Long.MIN_VALUE / 2;
 	}
 
 	final MinecraftServer server;

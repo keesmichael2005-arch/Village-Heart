@@ -572,45 +572,39 @@ public class SmithGameTests {
 	// ---- T-L2-5m --------------------------------------------------------------------------------------
 
 	/**
-	 * A smith busy with a saved diamond axe does not take the miner's pickaxe. The miner waits out the fallback, then makes a stone
-	 * pickaxe. The lumberjack's axe slot stays the smith's order, so that lumberjack never starts a self-craft.
+	 * #82 (Kees, 2026-12-13): a smith busy with a saved diamond axe, and Storage able to pay for a stone pickaxe. The miner does not
+	 * fall back to its own pickaxe while the smith works; the smith takes the pickaxe after the axe and delivers a stone one. The
+	 * lumberjack's axe slot stays the smith's order, so that lumberjack never starts a self-craft either.
+	 *
+	 * <p>Before #82 this test asserted the opposite (the miner's fallback at 3000 work ticks while the smith was busy). The owner changed
+	 * that rule, so the test follows it; {@link #fallbackWhileBusySmithCannotMakeIt} keeps the fallback covered for a tool the smith cannot
+	 * make.
 	 */
-	// The fallback starts after 3000 work ticks and a stone pickaxe is 4800 more, so it crosses the meeting and finishes the next morning.
+	// The diamond axe is 4800 work ticks, the stone pickaxe 1200 more, so the delivery can cross the evening and finish the next morning.
 	@GameTest(environment = "villageheart-gametest:smith_self_fallback", structure = YARD, skyAccess = true, maxTicks = 32000)
-	public void selfCraftFallbackWhileSmithBusy(GameTestHelper h) {
+	public void minerWaitsForBusySmith(GameTestHelper h) {
 		Villager[] jack = new Villager[1];
 		Villager[] miner = new Villager[1];
 		Villager[] smith = new Villager[1];
 		long[] t0 = {-1};
-		long[] started = {-1};
-		long[] openAtStart = {-1};
-		String[] startedRecipe = {""};
 		boolean[] jackCrafted = {false};
+		boolean[] minerFellBack = {false};
 		boolean[] smithTookPick = {false};
 		boolean[] diamondCrafted = {false};
 		SelfCraftTestSupport.Sampler sampler = new SelfCraftTestSupport.Sampler();
 		h.onEachTick(() -> {
 			sampler.sample(h);
 			if (jack[0] != null && h.getTick() % 20 == 0 && SelfCraftTestSupport.record(h, jack[0].getUUID()).isPresent()) jackCrafted[0] = true;
-			if (miner[0] != null && t0[0] >= 0 && h.getTick() > t0[0] && started[0] < 0 && h.getTick() % 20 == 0) {
-				h.assertValueEqual("Needs pickaxe", activityWords(h, miner[0]), "status");
-				h.assertTrue(smithServes(h), "the smith is not serving");
-				h.assertValueEqual(0, mineOrders(h), "a pickaxe order is open");
-				h.assertTrue(SelfCraftTestSupport.record(h, miner[0].getUUID()).isEmpty(), "the miner self-crafted early");
-			}
-			if (miner[0] != null && started[0] < 0 && fallbackStarted(h, miner[0])) {
-				started[0] = h.getTick();
-				var st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(miner[0].getUUID());
-				openAtStart[0] = st == null ? -1 : st.slotOpenTicks;
-				var rec = SelfCraftTestSupport.record(h, miner[0].getUUID());
-				if (rec.isPresent()) startedRecipe[0] = rec.get().craft().recipeId();
-				else if (st != null && st.fetching != null) startedRecipe[0] = st.fetching.plan().recipe().outputId();
-			}
+			if (miner[0] != null && fallbackStarted(h, miner[0])) minerFellBack[0] = true;
 			if (smith[0] != null && !diamondCrafted[0] && SmithRuntime.unitsOf(h.getLevel().getServer(), smith[0].getUUID()).stream()
 					.anyMatch(u -> u.kind().equals("CRAFT") && u.id().equals("minecraft:diamond_axe"))) diamondCrafted[0] = true;
-			if (diamondCrafted[0]) {
+			if (smith[0] != null) {
 				var order = GearOrders.heldBy(smith[0].getUUID());
 				if (order.isPresent() && order.get().key().need() == GearNeed.PICKAXE) smithTookPick[0] = true;
+			}
+			if (miner[0] != null && t0[0] >= 0 && !smithTookPick[0] && h.getTick() % 20 == 0) {
+				h.assertValueEqual("Needs pickaxe", activityWords(h, miner[0]), "status");
+				h.assertTrue(smithServes(h), "the smith is not serving");
 			}
 		});
 		scene(h).thenExecute(() -> {
@@ -630,29 +624,77 @@ public class SmithGameTests {
 			smith[0] = hire(h);
 			seedDiamondAxe(h, smith[0]);
 			t0[0] = h.getTick();
-		}).thenWaitUntil(() -> h.assertTrue(started[0] >= 0, "the fallback has not started")
-		).thenExecute(() -> {
-			long at = started[0] - t0[0];
-			log("fallback at " + at + " open " + openAtStart[0] + " recipe " + startedRecipe[0]);
-			h.assertTrue(at >= 2900 && at <= 3100, "the fallback window: " + at);
-			h.assertTrue(openAtStart[0] >= Balance.SELF_CRAFT_FALLBACK_TICKS, "work ticks at the start: " + openAtStart[0]);
-			h.assertValueEqual("minecraft:stone_pickaxe", startedRecipe[0], "the fallback recipe");
-			var order = GearOrders.heldBy(miner[0].getUUID());
-			h.assertTrue(order.isPresent() && order.get().key().need() == GearNeed.PICKAXE, "the miner holds the pickaxe key: " + order);
-			h.assertTrue(GearOrders.heldBy(smith[0].getUUID()).map(o -> o.key().need() != GearNeed.PICKAXE).orElse(true), "the smith holds the miner's key");
 		}).thenWaitUntil(() -> h.assertValueEqual(1, chestCount(h, SmithTestSupport.mineChest(), Items.STONE_PICKAXE), "the stone pickaxe")
 		).thenExecute(() -> {
 			h.assertTrue(diamondCrafted[0], "the diamond axe never finished");
-			h.assertFalse(smithTookPick[0], "the smith ordered the miner's key after the diamond axe");
+			h.assertTrue(smithTookPick[0], "the smith never took the miner's pickaxe");
+			h.assertFalse(minerFellBack[0], "the miner fell back to its own pickaxe while the smith was busy: " + sampler.log);
+			h.assertFalse(sampler.committed(miner[0].getUUID()), "the miner committed: " + sampler.log);
 			h.assertFalse(jackCrafted[0], "the lumberjack self-crafted");
 			h.assertFalse(sampler.committed(jack[0].getUUID()), "the lumberjack committed: " + sampler.log);
-			h.assertValueEqual("minecraft:stone_pickaxe", sampler.recipeOf(miner[0].getUUID()), "the miner made the pickaxe");
-			h.assertValueEqual(0, chestCount(h, SmithTestSupport.mineChest(), Items.WOODEN_PICKAXE), "a wooden pickaxe");
-			h.assertValueEqual(0, chestCount(h, SmithTestSupport.mineChest(), Items.IRON_PICKAXE), "an iron pickaxe");
-			h.assertValueEqual(0, chestCount(h, SmithTestSupport.mineChest(), Items.DIAMOND_PICKAXE), "a diamond pickaxe");
 			h.assertTrue(SmithRuntime.unitsOf(h.getLevel().getServer(), smith[0].getUUID()).stream()
-					.noneMatch(u -> u.id().contains("pickaxe")), "the smith crafted a pickaxe");
-			log("fallback finished, diamond axe crafted, miner kept the key");
+					.anyMatch(u -> u.kind().equals("CRAFT") && u.id().equals("minecraft:stone_pickaxe")), "the smith made the stone pickaxe");
+			h.assertValueEqual(0, chestCount(h, SmithTestSupport.mineChest(), Items.WOODEN_PICKAXE), "a wooden pickaxe");
+			log("the smith made the miner's stone pickaxe after the diamond axe; the miner waited " + (h.getTick() - t0[0]) + " ticks");
+			VillageTestSupport.done(h);
+		});
+	}
+
+	/**
+	 * #82: the fallback still runs while the smith is busy when the smith cannot make the tool. Storage has only logs: a worker turns logs
+	 * into a wooden pickaxe, the smith cannot (logs are fuel to it). The miner is hired after the smith has started its 4800-tick diamond
+	 * axe, so it starts its own wooden pickaxe about 3000 work ticks after hiring, while the smith is still on the axe.
+	 */
+	@GameTest(environment = "villageheart-gametest:smith_self_fallback_logs", structure = YARD, skyAccess = true, maxTicks = 9000)
+	public void fallbackWhileBusySmithCannotMakeIt(GameTestHelper h) {
+		Villager[] miner = new Villager[1];
+		Villager[] smith = new Villager[1];
+		long[] t0 = {-1};
+		long[] started = {-1};
+		String[] startedRecipe = {""};
+		boolean[] diamondAtStart = {false};
+		boolean[] busyAtStart = {false};
+		SelfCraftTestSupport.Sampler sampler = new SelfCraftTestSupport.Sampler();
+		h.onEachTick(() -> {
+			sampler.sample(h);
+			if (miner[0] != null && started[0] < 0 && fallbackStarted(h, miner[0])) {
+				started[0] = h.getTick();
+				var st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(miner[0].getUUID());
+				var rec = SelfCraftTestSupport.record(h, miner[0].getUUID());
+				if (rec.isPresent()) startedRecipe[0] = rec.get().craft().recipeId();
+				else if (st != null && st.fetching != null) startedRecipe[0] = st.fetching.plan().recipe().outputId();
+				diamondAtStart[0] = SmithRuntime.unitsOf(h.getLevel().getServer(), smith[0].getUUID()).stream()
+						.anyMatch(u -> u.kind().equals("CRAFT") && u.id().equals("minecraft:diamond_axe"));
+				var mode = SmithRuntime.get(h.getLevel().getServer()).state(smith[0].getUUID()).mode;
+				busyAtStart[0] = mode == SmithRuntime.Mode.CRAFT || mode == SmithRuntime.Mode.PREREQ;
+			}
+		});
+		scene(h).thenExecute(() -> {
+			SelfCraftSwitch.reset();
+			SmithTestSupport.addLumberCamp(h);
+			SmithTestSupport.addMine(h);
+		}).thenWaitUntil(() -> {
+			BuildingTestSupport.assertStatus(h, SmithTestSupport.campMarker(), dev.villageheart.block.MarkerStatus.VALID);
+			BuildingTestSupport.assertStatus(h, SmithTestSupport.mineMarker(), dev.villageheart.block.MarkerStatus.VALID);
+			BuildingTestSupport.assertStatus(h, MineTestSupport.shaftMarker(0, SmithTestSupport.SHAFT), dev.villageheart.block.MarkerStatus.VALID);
+		}).thenExecute(() -> {
+			putStore(h, Items.OAK_LOG, 2);
+			setDayTime(h, 1000);
+			SmithTestSupport.hireLumberjack(h); // the diamond axe's camp is staffed, so the smith keeps the craft
+			smith[0] = hire(h);
+			seedDiamondAxe(h, smith[0]);
+		}).thenIdle(200).thenExecute(() -> {
+			// hired after the smith is already on the axe: only the smith's refresh during a craft sees the pickaxe it cannot make
+			miner[0] = SmithTestSupport.hireMiner(h);
+			t0[0] = h.getTick();
+		}).thenWaitUntil(() -> h.assertTrue(started[0] >= 0, "the fallback has not started")
+		).thenExecute(() -> {
+			long at = started[0] - t0[0];
+			log("fallback with a busy smith that cannot make it at " + at + " recipe " + startedRecipe[0]);
+			h.assertTrue(at >= 2900 && at <= 3200, "the fallback window: " + at);
+			h.assertFalse(diamondAtStart[0], "the diamond axe was already finished when the miner started");
+			h.assertTrue(busyAtStart[0], "the smith was not busy on the diamond axe when the miner started");
+			h.assertValueEqual("minecraft:wooden_pickaxe", startedRecipe[0], "the fallback recipe");
 			VillageTestSupport.done(h);
 		});
 	}
