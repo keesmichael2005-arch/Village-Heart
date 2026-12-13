@@ -582,7 +582,9 @@ public final class WalkTo {
 			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "off the map");
 			return true;
 		}
-		if (!WalkMaps.takePlan(now)) {
+		// a short walk (both ends within a hop) is a small search: it does not wait for the per-tick plan budget, which the long ones share
+		boolean shortWalk = Math.max(Math.abs(fdx), Math.abs(fdz)) <= Balance.WALK_HOP_BLOCKS && Math.abs(target.getY() - at.getY()) <= 4;
+		if (!shortWalk && !WalkMaps.takePlan(now)) {
 			if (WalkLogger.ON) logWait(now, "plan budget");
 			return false;
 		}
