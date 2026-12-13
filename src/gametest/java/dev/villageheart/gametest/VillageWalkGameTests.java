@@ -19,9 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
@@ -166,32 +164,31 @@ public class VillageWalkGameTests {
 	// ---- a hop that cannot be walked ---------------------------------------------------------------------------------------------------
 
 	/**
-	 * A stone wall 3 high (x 20) crosses the ringed yard. On the straight line it has an iron door with nothing above it: the map reads a
-	 * door as a way through, but villagers cannot open iron doors. The other opening is far off the line, at z 72 and 73, beyond the usual
-	 * search box. The door is the first hop point (10 blocks from the start). The hop through the door cannot be walked, so the stretch
-	 * ahead of the walker, the door included, is marked blocked at the first failure, and the route is planned again, in the widest box,
-	 * round by the open gap. The walker arrives and never gives up or stands at the wall.
+	 * The walk from (10, 0, 10) to (40, 0, 10) is planned straight over open grass. Once it is under way, a stone wall 3 high goes up across
+	 * the ringed yard at x 20, in the walker's way, with its only gap far off the line, at z 72 and 73, beyond the usual search box. The
+	 * route the walker is on runs into the wall: that hop cannot be walked, so the stretch ahead of the walker (the wall's column on the
+	 * line included) is marked blocked at the first failure, and the route is planned again, in the widest box, round by the gap. The walker
+	 * arrives and never gives up or stands at the wall.
+	 *
+	 * <p>This used to be an iron door the column map read as a way through. The 3D map knows an iron door is a wall, so a walker never plans
+	 * through one; a wall built after the plan is what a map cannot see in advance, and it proves the same thing: a hop that cannot be
+	 * walked is gone round.
 	 */
 	@GameTest(environment = "villageheart-gametest:walk_blocked_hop", structure = WALK_YARD, skyAccess = true, maxTicks = 4000)
 	public void blockedHopPlansAgain(GameTestHelper h) {
 		BlockPos start = new BlockPos(10, 0, 10);
 		BlockPos target = new BlockPos(40, 0, 10);
-		BlockPos door = new BlockPos(20, 0, 10);
+		BlockPos onTheLine = new BlockPos(20, 0, 10);
 		Leg leg = new Leg();
 		WalkTo walk = new WalkTo();
 		Villager[] v = new Villager[1];
-		boolean[] doorBlocked = {false};
-		/** Whether the first spots marked blocked (the first failed hop) include the door. */
-		Boolean[] firstBlockedHasDoor = {null};
+		boolean[] walled = {false};
+		boolean[] lineBlocked = {false};
+		/** Whether the first spots marked blocked (the first failed hop) include the wall's column on the line. */
+		Boolean[] firstBlockedHasLine = {null};
 		GameTestSequence seq = startScene(h, () -> {
 			floor(h, 1, 1, 58, 78);
 			ring(h, 0, 0, 59, 79, 1);
-			fill(h, 20, 0, 1, 20, 2, 78, Blocks.STONE);
-			fill(h, 20, 0, 72, 20, 2, 73, Blocks.AIR);
-			BlockState lower = Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, net.minecraft.core.Direction.EAST);
-			set(h, door, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
-			set(h, door.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-			set(h, door.above(2), Blocks.AIR.defaultBlockState()); // no lintel: the map reads the door column as the floor, a way through
 		});
 		seq = seq.thenExecute(() -> {
 			v[0] = walker(h, start);
@@ -202,16 +199,24 @@ public class VillageWalkGameTests {
 			h.assertTrue(v[0] != null, "no walker: an earlier step failed");
 			WalkTo.State st = walk.tick(v[0], now);
 			leg.observe(h, v[0], st, walk);
-			BlockPos d = h.absolutePos(door);
+			if (!walled[0] && rel(h, v[0]).getX() >= 12) {
+				// the route is planned and walked: now the wall goes up across it (each block reaches the map through the block-change hook)
+				h.assertTrue(rel(h, v[0]).getX() < 17, "the wall goes up before the walker reaches it: " + rel(h, v[0]));
+				walled[0] = true;
+				fill(h, 20, 0, 1, 20, 2, 78, Blocks.STONE);
+				fill(h, 20, 0, 72, 20, 2, 73, Blocks.AIR);
+			}
+			BlockPos d = h.absolutePos(onTheLine);
 			BlockedSpots spots = WalkMaps.blocked(h.getLevel());
-			if (spots.blocked(BlockedSpots.column(d.getX(), d.getZ()), now)) doorBlocked[0] = true;
-			if (firstBlockedHasDoor[0] == null && spots.size() > 0) firstBlockedHasDoor[0] = doorBlocked[0];
+			if (spots.blocked(BlockedSpots.column(d.getX(), d.getZ()), now)) lineBlocked[0] = true;
+			if (firstBlockedHasLine[0] == null && spots.size() > 0) firstBlockedHasLine[0] = lineBlocked[0];
 			h.assertTrue(leg.gaveUp.isEmpty(), "gave up " + leg.gaveUp);
 			h.assertTrue(st == WalkTo.State.ARRIVED, "walking, at " + rel(h, v[0]));
 		});
 		seq.thenExecute(() -> {
-			h.assertTrue(Boolean.TRUE.equals(firstBlockedHasDoor[0]), "the first failed hop marked the door blocked: " + firstBlockedHasDoor[0]);
-			h.assertTrue(leg.any(p -> p.getX() == 20 && p.getZ() >= 72 && p.getZ() <= 73), "went through the open gap: " + leg.range());
+			h.assertTrue(walled[0], "the wall went up on the way");
+			h.assertTrue(Boolean.TRUE.equals(firstBlockedHasLine[0]), "the first failed hop marked the wall on the line blocked: " + firstBlockedHasLine[0]);
+			h.assertTrue(leg.any(p -> p.getX() == 20 && p.getZ() >= 72 && p.getZ() <= 73), "went through the gap: " + leg.range());
 			finish(h);
 		});
 	}
@@ -361,7 +366,7 @@ public class VillageWalkGameTests {
 	// ---- what a walk went through ----------------------------------------------------------------------------------------------------
 
 	/** The test-relative positions of one walk, one per tick, and the ticks in the water and below the surface. */
-	private static final class Leg {
+	static final class Leg {
 		final List<BlockPos> path = new ArrayList<>();
 		int wet;
 		int below;
@@ -426,14 +431,14 @@ public class VillageWalkGameTests {
 	// ---- scenes ----------------------------------------------------------------------------------------------------------------------
 
 	/** Starts a walking test: a fresh walk map, the hired seam on, then the scene built in one tick, and a few ticks for it to settle. */
-	private static GameTestSequence startScene(GameTestHelper h, Runnable build) {
+	static GameTestSequence startScene(GameTestHelper h, Runnable build) {
 		begin(h);
 		WalkMaps.resetForTests();
 		WalkTo.setRouteAllForTest(true);
 		return h.startSequence().thenExecute(build).thenIdle(5);
 	}
 
-	private static void finish(GameTestHelper h) {
+	static void finish(GameTestHelper h) {
 		WalkTo.setRouteAllForTest(false);
 		WalkMaps.resetForTests();
 		VillageTestSupport.done(h);
@@ -441,7 +446,7 @@ public class VillageWalkGameTests {
 	}
 
 	/** A plain villager at {@code rel} with its own vanilla behaviours removed, to be walked by a test's {@link WalkTo}. */
-	private static Villager walker(GameTestHelper h, BlockPos rel) {
+	static Villager walker(GameTestHelper h, BlockPos rel) {
 		Villager v = spawnVillager(h, rel);
 		v.setNoAi(false);
 		v.getBrain().removeAllBehaviors();
@@ -449,31 +454,31 @@ public class VillageWalkGameTests {
 		return v;
 	}
 
-	private static BlockPos rel(GameTestHelper h, Villager v) { return VillageTestSupport.rel(h, v.blockPosition()); }
+	static BlockPos rel(GameTestHelper h, Villager v) { return VillageTestSupport.rel(h, v.blockPosition()); }
 
-	private static boolean onRoad(GameTestHelper h, BlockPos rel) {
+	static boolean onRoad(GameTestHelper h, BlockPos rel) {
 		return h.getLevel().getBlockState(h.absolutePos(rel.atY(-1))).is(Blocks.COBBLESTONE);
 	}
 
 	/** Sets one block without neighbour updates (a large scene is built in one tick). */
-	private static void set(GameTestHelper h, BlockPos rel, BlockState state) {
+	static void set(GameTestHelper h, BlockPos rel, BlockState state) {
 		h.getLevel().setBlock(h.absolutePos(rel), state, Block.UPDATE_CLIENTS);
 	}
 
-	private static void fill(GameTestHelper h, int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
+	static void fill(GameTestHelper h, int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
 		BlockState s = block.defaultBlockState();
 		for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) set(h, new BlockPos(x, y, z), s);
 	}
 
 	/** Grass at y -1 (walk height 0) over stone, and air above it up to y 12. */
-	private static void floor(GameTestHelper h, int x0, int z0, int x1, int z1) {
+	static void floor(GameTestHelper h, int x0, int z0, int x1, int z1) {
 		fill(h, x0, -3, z0, x1, -2, z1, Blocks.STONE);
 		fill(h, x0, -1, z0, x1, -1, z1, Blocks.GRASS_BLOCK);
 		fill(h, x0, 0, z0, x1, 12, z1, Blocks.AIR);
 	}
 
 	/** A closed ring round the scene: stone from y -3 to {@code top - 1} and a wall on top, which neither the map nor a villager passes. */
-	private static void ring(GameTestHelper h, int x0, int z0, int x1, int z1, int top) {
+	static void ring(GameTestHelper h, int x0, int z0, int x1, int z1, int top) {
 		for (int x = x0; x <= x1; x++) {
 			ringColumn(h, x, z0, top);
 			ringColumn(h, x, z1, top);
@@ -484,24 +489,24 @@ public class VillageWalkGameTests {
 		}
 	}
 
-	private static void ringColumn(GameTestHelper h, int x, int z, int top) {
+	static void ringColumn(GameTestHelper h, int x, int z, int top) {
 		fill(h, x, -3, z, x, top - 1, z, Blocks.STONE);
 		set(h, new BlockPos(x, top, z), Blocks.COBBLESTONE_WALL.defaultBlockState());
 	}
 
 	/** A river two deep (water at y -2 and -1) from x0 to x1, z0 to z1, on stone. */
-	private static void river(GameTestHelper h, int x0, int x1, int z0, int z1) {
+	static void river(GameTestHelper h, int x0, int x1, int z0, int z1) {
 		fill(h, x0 - 1, -3, z0, x1 + 1, -2, z1, Blocks.STONE);
 		fill(h, x0, -2, z0, x1, -1, z1, Blocks.WATER);
 	}
 
 	/** A plank bridge flush with the banks (y -1) over the river, x0 to x1, z0 to z1. */
-	private static void bridge(GameTestHelper h, int x0, int x1, int z0, int z1) {
+	static void bridge(GameTestHelper h, int x0, int x1, int z0, int z1) {
 		fill(h, x0, -1, z0, x1, -1, z1, Blocks.OAK_PLANKS);
 	}
 
 	/** A cobblestone road flush with the grass (y -1), x0 to x1, z0 to z1. */
-	private static void road(GameTestHelper h, int x0, int z0, int x1, int z1) {
+	static void road(GameTestHelper h, int x0, int z0, int x1, int z1) {
 		fill(h, Math.min(x0, x1), -1, Math.min(z0, z1), Math.max(x0, x1), -1, Math.max(z0, z1), Blocks.COBBLESTONE);
 	}
 }

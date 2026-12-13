@@ -87,6 +87,18 @@ public final class WalkTo {
 	private List<RoutePlanner.Step> route;
 	private int[] hops;
 	private int hopIdx;
+	/**
+	 * The farthest route cell the walker has come to (ROUTE mode). It is looked for only a few cells ahead along the route
+	 * ({@link #PROGRESS_AHEAD}), so a later stretch of the route that passes close by on the far side of a wall or a floor never counts as
+	 * reached.
+	 */
+	private int progress;
+	/** How many cells ahead of {@link #progress} along the route the walker is looked for. */
+	private static final int PROGRESS_AHEAD = 6;
+	/** A route cell is come to within this distance across and a block up or down. */
+	private static final double PROGRESS_NEAR = 1.5;
+	/** A hop point counts as reached this many cells before it along the route (the next hop is planned at once). */
+	private static final int HOP_AHEAD = 3;
 	/** When the current hop (or trail hop) started, or the walker last moved a block on it. */
 	private long hopAt;
 	/** Hops failed in a row since the last one reached. */
@@ -105,6 +117,17 @@ public final class WalkTo {
 	private boolean stallShown;
 	/** The walk log's record of this walk (#77): null unless the simulation turned the log on ({@link WalkLogger#ON}). */
 	private WalkLogger.Session log;
+	/**
+	 * The last route planned, kept across walks: a walk begun again to the same place soon after (the bell meeting starts a walk each time
+	 * the villager is jostled off its spot) walks it again from the cell beside the villager instead of planning a new one.
+	 */
+	private List<RoutePlanner.Step> lastRoute;
+	private BlockPos lastRouteTarget;
+	private boolean lastRoutePreferPath;
+	private long lastRouteAt;
+	private String lastRouteKind;
+	/** A route is reused for this long after it was planned (a minute); then a walk plans afresh. */
+	private static final int REUSE_TICKS = 1200;
 
 	public boolean active() { return target != null; }
 
@@ -194,7 +217,20 @@ public final class WalkTo {
 		route = null;
 		hops = null;
 		hopIdx = 0;
+		progress = 0;
 		backLeft = 0;
+	}
+
+	/** Moves {@link #progress} on to the farthest route cell within {@link #PROGRESS_AHEAD} cells of it that the walker is at. */
+	private void trackProgress(Villager v) {
+		for (int i = Math.min(route.size() - 1, progress + PROGRESS_AHEAD); i > progress; i--) {
+			RoutePlanner.Step s = route.get(i);
+			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5);
+			if (dx * dx + dz * dz <= PROGRESS_NEAR * PROGRESS_NEAR && Math.abs(v.getY() - s.y()) <= 1.0) {
+				progress = i;
+				return;
+			}
+		}
 	}
 
 	/** Called with each villager a walker asks to step aside (tests observe it; null in play). */
@@ -381,6 +417,7 @@ public final class WalkTo {
 			nextPathAt = now;
 			// start over: a fresh plan, and the trail may be walked back again
 			forgetRoute();
+			lastRoute = null;
 			failsInRow = 0;
 			backedUp = false;
 			return State.WALKING;
@@ -448,10 +485,12 @@ public final class WalkTo {
 	/** ROUTE: past the next hop points (they may be skipped). BACK: the trail point reached. True when the walker moved on to a new hop. */
 	private boolean advance(Villager v, long now) {
 		if (mode == Mode.ROUTE && hops != null) {
+			trackProgress(v);
 			int reached = -1;
 			for (int k = hopIdx; k < Math.min(hops.length, hopIdx + 3); k++) {
 				RoutePlanner.Step s = route.get(hops[k]);
-				if (k == hops.length - 1 ? atEnd(v, s) : near(v, s.x(), s.y(), s.z())) reached = k;
+				// reached along the route only: never a hop point close by on the far side of a wall or a floor
+				if (k == hops.length - 1 ? progress >= hops[k] - 1 && atEnd(v, s) : progress >= hops[k] - HOP_AHEAD) reached = k;
 			}
 			if (reached < 0) return false;
 			hopIdx = reached + 1;
@@ -491,6 +530,7 @@ public final class WalkTo {
 			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "not hired");
 			return true;
 		}
+		if (reuse(v, level, now)) return true;
 		BlockPos at = v.blockPosition();
 		long fdx = target.getX() - at.getX(), fdz = target.getZ() - at.getZ();
 		long flat2 = fdx * fdx + fdz * fdz;
@@ -519,14 +559,30 @@ public final class WalkTo {
 			wide = true;
 			return false;
 		}
+		if (plan.found() && !plan.surface() && !wide) {
+			// the route swims or goes through a cave: there may be a dry way on the surface beyond the usual box, so the widest box first
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "NONE", "NO_DRY_WAY", 0, null, target, false, "wide next");
+			wide = true;
+			return false;
+		}
 		if (plan.found()) {
+			RoutePlanner.Step first = plan.steps().get(0);
+			String kind = !plan.surface() ? dev.villageheart.core.sim.WalkLog.ROUTE_WET
+					: map.kind(first.x(), first.y(), first.z()) == dev.villageheart.core.walk.Ground.WATER ? dev.villageheart.core.sim.WalkLog.ROUTE_OUT
+					: dev.villageheart.core.sim.WalkLog.ROUTE_DRY;
 			if (WalkLogger.ON) {
 				RoutePlanner.Step e = plan.steps().get(plan.steps().size() - 1);
-				WalkLogger.plan(log, now, "ROUTE", plan.status().name(), plan.steps().size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "plan");
+				WalkLogger.plan(log, now, "ROUTE", plan.status().name(), plan.steps().size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "plan", kind);
 			}
+			lastRoute = plan.steps();
+			lastRouteTarget = target;
+			lastRoutePreferPath = preferPath;
+			lastRouteAt = now;
+			lastRouteKind = kind;
 			route = plan.steps();
 			hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
 			hopIdx = 0;
+			progress = 0;
 			hopAt = now;
 			mode = Mode.ROUTE;
 			return true;
@@ -538,6 +594,48 @@ public final class WalkTo {
 		}
 		mode = Mode.DIRECT;
 		if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", plan.status().name(), 0, null, target, wide, backedUp ? "no route, backed up already" : "no route, no trail");
+		return true;
+	}
+
+	/**
+	 * Walks the last route planned again when this walk goes to the same place with the same prices, it was planned less than
+	 * {@link #REUSE_TICKS} ago, the villager stands beside one of its cells (at its level), and every cell from there on is still on the
+	 * map and not blocked. True when it does.
+	 */
+	private boolean reuse(Villager v, ServerLevel level, long now) {
+		if (lastRoute == null || !target.equals(lastRouteTarget) || preferPath != lastRoutePreferPath || now - lastRouteAt > REUSE_TICKS) return false;
+		int best = -1;
+		double bestD = ROUTE_BESIDE * ROUTE_BESIDE;
+		for (int i = 0; i < lastRoute.size(); i++) {
+			RoutePlanner.Step s = lastRoute.get(i);
+			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5), dy = v.getY() - s.y();
+			if (Math.abs(dy) > 1.0) continue;
+			double d = dx * dx + dz * dz;
+			if (d <= bestD) {
+				bestD = d;
+				best = i;
+			}
+		}
+		if (best < 0) return false;
+		WalkMap map = WalkMaps.map(level);
+		BlockedSpots blocked = WalkMaps.blocked(level);
+		for (int i = best; i < lastRoute.size(); i++) {
+			RoutePlanner.Step s = lastRoute.get(i);
+			if (!map.isCell(s.x(), s.y(), s.z()) || blocked.blockedCell(WalkMap.cell(s.x(), s.y(), s.z()), now)) {
+				lastRoute = null;
+				return false;
+			}
+		}
+		route = new java.util.ArrayList<>(lastRoute.subList(best, lastRoute.size()));
+		hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
+		hopIdx = 0;
+		progress = 0;
+		hopAt = now;
+		mode = Mode.ROUTE;
+		if (WalkLogger.ON) {
+			RoutePlanner.Step e = route.get(route.size() - 1);
+			WalkLogger.plan(log, now, "ROUTE", "REUSED", route.size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "reused", lastRouteKind);
+		}
 		return true;
 	}
 
@@ -588,6 +686,7 @@ public final class WalkTo {
 			}
 		}
 		failsInRow++;
+		lastRoute = null; // it did not get on: never walked again
 		if (WalkLogger.ON) WalkLogger.hopFailed(log, now, v.blockPosition(), logged, failsInRow);
 		route = null;
 		hops = null;
@@ -690,14 +789,15 @@ public final class WalkTo {
 	}
 
 	/**
-	 * The index of the route cell nearest the walker, at most {@code to}, looked for from a hop's length before the last hop point (a hop
-	 * point counts as reached from up to {@link #HOP_REACH} before it).
+	 * The index of the route cell nearest the walker, at most {@code to}, looked for only around the walker's {@link #progress} along the
+	 * route (from {@link #PROGRESS_AHEAD} cells before it to as many after), never a later stretch on the far side of a wall.
 	 */
 	private int nearestRouteIndex(Villager v, int to) {
-		int from = hopIdx == 0 ? 0 : Math.max(0, hops[hopIdx - 1] - Balance.WALK_HOP_BLOCKS);
+		int from = Math.max(0, Math.min(to, progress) - PROGRESS_AHEAD);
+		int end = Math.min(to, progress + PROGRESS_AHEAD);
 		int bestI = from;
 		double best = Double.MAX_VALUE;
-		for (int i = from; i <= to; i++) {
+		for (int i = from; i <= end; i++) {
 			RoutePlanner.Step s = route.get(i);
 			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5), dy = v.getY() - s.y();
 			double d = dx * dx + dz * dz + dy * dy;
