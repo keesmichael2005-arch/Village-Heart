@@ -1,6 +1,7 @@
 package dev.villageheart.worker.smith;
 
 import dev.villageheart.core.HeartLocation;
+import dev.villageheart.core.gear.GearNeed;
 import dev.villageheart.core.gear.GearOrder;
 import dev.villageheart.core.gear.OrderKey;
 import dev.villageheart.core.heart.ActivityKind;
@@ -84,6 +85,8 @@ public final class SmithRuntime {
 		public @Nullable Mode paused;
 		public boolean buildFetch;
 		public long lastWorkStamp;
+		/** The tools the stockpile cannot make, as of this smith's last plan (#82). */
+		public Set<GearNeed> cannotMake = Set.of();
 	}
 
 	final MinecraftServer server;
@@ -139,6 +142,15 @@ public final class SmithRuntime {
 		if (st.hint == SmithDecision.Hint.NEEDS_VILLAGERS) return ActivityKind.NEEDS_VILLAGERS;
 		if (st.hint == SmithDecision.Hint.NEEDS_MATERIAL) return ActivityKind.NEEDS_MATERIAL;
 		return null;
+	}
+
+	/** True when this loaded smith is working towards {@code need}: see {@link dev.villageheart.core.gear.SupplyRule#smithWorking}. */
+	public static boolean workingToward(MinecraftServer server, net.minecraft.world.entity.npc.villager.Villager smith, GearNeed need) {
+		State st = get(server).workers.get(smith.getUUID());
+		if (st == null) return false;
+		dev.villageheart.core.worker.WorkerData data = smith.getAttached(WorkerAttachments.WORKER);
+		boolean canWork = data != null && dev.villageheart.core.job.WorkSpeed.untooled(data.level(), data.needs()) > 0;
+		return dev.villageheart.core.gear.SupplyRule.smithWorking(st.mode != Mode.IDLE, st.walk.stalled(), canWork, !st.cannotMake.contains(need));
 	}
 
 	public static SmithDecision.Hint hint(MinecraftServer server, UUID id) {

@@ -205,6 +205,9 @@ public final class SmithJob {
 		village = VillageClaims.current(server);
 		if (village.isEmpty()) return;
 		SmithFacts f = facts(level, v, data, st, village.get(), now);
+		Set<dev.villageheart.core.gear.GearNeed> cannot = new HashSet<>();
+		for (var d : GearDemandPlanner.deficits(f.demands, f.materials, f.smeltableUnits, f.gear, f.settings)) cannot.add(d.need());
+		st.cannotMake = Set.copyOf(cannot);
 		HeartLocation furnace = data.jobBlock();
 		Optional<SmithCraft> saved = village.get().smithCraft(furnace);
 		if (saved.isPresent() && !saved.get().refundPending() && GearOrders.of(saved.get().craft().key()).isEmpty())

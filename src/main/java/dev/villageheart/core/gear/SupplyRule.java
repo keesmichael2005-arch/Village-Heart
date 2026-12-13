@@ -15,4 +15,21 @@ public final class SupplyRule {
 		if (!smithServes) return true;
 		return state == SlotState.MISSING && mode == ToolRequirement.Mode.REQUIRED && slotOpenWorkTicks >= Balance.SELF_CRAFT_FALLBACK_TICKS;
 	}
+
+	/**
+	 * The fallback clock of one slot, stepped once a plan. A slot that is filled or has an order resets it. While a smith is working towards
+	 * the tool the clock waits (Kees, 2026-12-13, #82): the smith gets to the order, and the worker does not start a slower self-made tool.
+	 */
+	public static long nextOpenTicks(long ticks, boolean slotOpen, boolean smithWorking, int step) {
+		if (!slotOpen) return 0;
+		return smithWorking ? ticks : ticks + step;
+	}
+
+	/**
+	 * A smith works towards a tool while it is on a job (not idle), not stuck on a walk, fed enough to work, and the stockpile can make that
+	 * tool. If any of those is false, the worker's fallback clock runs.
+	 */
+	public static boolean smithWorking(boolean onAJob, boolean stuck, boolean canWork, boolean canMake) {
+		return onAJob && !stuck && canWork && canMake;
+	}
 }
