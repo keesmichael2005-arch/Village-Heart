@@ -52,6 +52,7 @@ final class SimWalkWatch {
 				String mode;
 				BlockPos goal;
 				String purpose;
+				String route = s == null ? null : s.route();
 				if (s != null) {
 					mode = s.mode();
 					goal = s.goal();
@@ -65,7 +66,7 @@ final class SimWalkWatch {
 					goal = null;
 					purpose = null;
 				}
-				WalkLogger.write(WalkLog.track(now, v.getUUID().toString(), w.jobId(), pos(v.blockPosition()), mode, pos(goal), purpose, v.isInWater()));
+				WalkLogger.write(WalkLog.track(now, v.getUUID().toString(), w.jobId(), pos(v.blockPosition()), mode, pos(goal), purpose, v.isInWater(), route));
 			}
 		}
 		WalkLogger.sweep(now);

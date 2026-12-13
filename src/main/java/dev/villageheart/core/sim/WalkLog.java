@@ -196,6 +196,15 @@ public final class WalkLog {
 
 	/** @param mode the current walk's mode, or IDLE; goal and purpose are null without a walk */
 	public static String track(long t, String v, String job, Pos at, String mode, Pos goal, String purpose, boolean water) {
+		return track(t, v, job, at, mode, goal, purpose, water, null);
+	}
+
+	/**
+	 * @param route the route the walk is on: {@link #ROUTE_DRY} (the dry way on the surface), {@link #ROUTE_OUT} (the same, from a start in
+	 *              the water: it swims out first), {@link #ROUTE_WET} (there was no dry way: it swims or goes through a cave), or null
+	 *              (no route: not walking one, or walked by Minecraft's own walker)
+	 */
+	public static String track(long t, String v, String job, Pos at, String mode, Pos goal, String purpose, boolean water, String route) {
 		Map<String, Object> m = head(t, "track", null, v);
 		m.put("job", job);
 		m.put("at", pos(at));
@@ -203,8 +212,16 @@ public final class WalkLog {
 		m.put("goal", pos(goal));
 		m.put("purpose", purpose);
 		m.put("water", water);
+		if (route != null) m.put("route", route);
 		return line(m);
 	}
+
+	/** A route that is the dry way on the surface. */
+	public static final String ROUTE_DRY = "dry";
+	/** The dry way on the surface from a start in the water: it swims out first. */
+	public static final String ROUTE_OUT = "out";
+	/** No dry way existed: the route swims or goes through a cave. */
+	public static final String ROUTE_WET = "wet";
 
 	/** A hired villager not in its bed at {@code dayTime} (13000 or 18000) of sim day {@code day}. */
 	public static String night(long t, int day, long dayTime, String v, String job, Pos at, Pos bed, Pos goal, String purpose) {

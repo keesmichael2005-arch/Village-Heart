@@ -74,6 +74,8 @@ public final class WalkLogger {
 		long ticked;
 		int plans, hopFails, stalls, routeLen;
 		String mode = "NONE";
+		/** The route being walked ({@link WalkLog#ROUTE_DRY}, {@link WalkLog#ROUTE_OUT}, {@link WalkLog#ROUTE_WET}), null without one. */
+		String route;
 
 		Session(String purpose, BlockPos goal, double reach, long now) {
 			this.id = nextId++;
@@ -90,6 +92,9 @@ public final class WalkLogger {
 		public BlockPos goal() { return goal; }
 
 		public String mode() { return mode; }
+
+		/** The route being walked, while the walk is on one (ROUTE mode); else null. */
+		public String route() { return "ROUTE".equals(mode) ? route : null; }
 
 		public void setPurpose(String p) { purpose = p; }
 
@@ -196,9 +201,17 @@ public final class WalkLogger {
 
 	/** @param end the route's last column (null without a route), {@code len} its columns */
 	public static void plan(Session s, long now, String mode, String status, int len, BlockPos end, BlockPos goal, boolean wide, String note) {
+		plan(s, now, mode, status, len, end, goal, wide, note, null);
+	}
+
+	/** @param route what kind of route was planned ({@link WalkLog#ROUTE_DRY} ...), null for none */
+	public static void plan(Session s, long now, String mode, String status, int len, BlockPos end, BlockPos goal, boolean wide, String note, String route) {
 		if (s == null || !s.open) return;
 		s.plans++;
-		if (end != null) s.routeLen = len;
+		if (end != null) {
+			s.routeLen = len;
+			s.route = route;
+		}
 		ensureStarted(s);
 		write(WalkLog.plan(now, s.id, s.v, mode, status, len, pos(end), pos(goal), wide, note));
 	}

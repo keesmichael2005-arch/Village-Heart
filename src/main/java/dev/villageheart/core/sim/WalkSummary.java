@@ -31,7 +31,16 @@ public final class WalkSummary {
 
 	public record Spot(Pos pos, int count, int hopFails, int stalls, int gaveUp, Set<String> purposes, Set<String> villagers) {}
 
-	public record Water(String villager, String job, int samples, long firstT, Pos first) {}
+	/**
+	 * A villager seen in water. The samples are split by the route the walk was on: the dry way (so a dry way existed and the villager was
+	 * in the water anyway), the dry way from a start in the water (swimming out), no dry way (the route swims), or no route at all.
+	 */
+	public record Water(String villager, String job, int samples, long firstT, Pos first, int onDryRoute, int swimmingOut, int noDryWay, int noRoute) {
+		Water add(String route) {
+			return new Water(villager, job, samples + 1, firstT, first, onDryRoute + (WalkLog.ROUTE_DRY.equals(route) ? 1 : 0),
+					swimmingOut + (WalkLog.ROUTE_OUT.equals(route) ? 1 : 0), noDryWay + (WalkLog.ROUTE_WET.equals(route) ? 1 : 0), noRoute + (route == null ? 1 : 0));
+		}
+	}
 
 	public record Night(int day, long dayTime, String villager, String job, Pos at, Pos bed, Double bedDist, String purpose, Pos goal) {}
 
@@ -104,8 +113,8 @@ public final class WalkSummary {
 				tracked++;
 				if (Boolean.TRUE.equals(m.get("water"))) {
 					Water w = water.get(v);
-					water.put(v, w == null ? new Water(v, str(m.get("job")), 1, num(m.get("t")), Pos.of(m.get("at")))
-							: new Water(v, w.job(), w.samples() + 1, w.firstT(), w.first()));
+					if (w == null) w = new Water(v, str(m.get("job")), 0, num(m.get("t")), Pos.of(m.get("at")), 0, 0, 0, 0);
+					water.put(v, w.add(str(m.get("route"))));
 				}
 				return;
 			}
@@ -324,11 +333,18 @@ public final class WalkSummary {
 		List<Water> ws = inWater();
 		if (ws.isEmpty()) sb.append("No hired villager was seen in water.\n");
 		else {
-			sb.append("Hired villagers seen in water (track samples, one every 20 ticks).\n\n| villager | job | samples | first seen (t) | first at |\n|---|---|---|---|---|\n");
+			sb.append("Hired villagers seen in water (track samples, one every 20 ticks), by the route the walk was on: the dry way (a dry way existed),"
+					+ " the dry way from a start in the water (swimming out), no dry way (the route swims), or no route.\n\n"
+					+ "| villager | job | samples | on a dry route | swimming out | no dry way | no route | first seen (t) | first at |\n"
+					+ "|---|---|---|---|---|---|---|---|---|\n");
+			int dry = 0;
 			for (Water w : ws) {
+				dry += w.onDryRoute();
 				sb.append("| ").append(shortId(w.villager())).append(" | ").append(or(w.job())).append(" | ").append(w.samples()).append(" | ")
-						.append(w.firstT()).append(" | ").append(or(w.first())).append(" |\n");
+						.append(w.onDryRoute()).append(" | ").append(w.swimmingOut()).append(" | ").append(w.noDryWay()).append(" | ").append(w.noRoute())
+						.append(" | ").append(w.firstT()).append(" | ").append(or(w.first())).append(" |\n");
 			}
+			sb.append("\nWater samples during walks on a dry route: ").append(dry).append(".\n");
 		}
 
 		sb.append("\n### Night check\n\n");

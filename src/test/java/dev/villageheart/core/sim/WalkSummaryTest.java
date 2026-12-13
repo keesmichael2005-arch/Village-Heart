@@ -38,8 +38,8 @@ class WalkSummaryTest {
 		l.add(WalkLog.start(2000, 5, A, "farmer", "deposit", O, new Pos(1, 64, 0), 1.5, true, false, false));
 		l.add(WalkLog.end(2200, 5, A, End.ARRIVED, "", 200, 2, 0, 1, new Pos(1, 64, 0), 0.1, 0, 0, 0, 200));
 		// tracks: A in water twice, B never
-		l.add(WalkLog.track(20, A, "farmer", new Pos(3, 62, 3), "ROUTE", new Pos(20, 64, 0), "deposit", true));
-		l.add(WalkLog.track(40, A, "farmer", new Pos(4, 62, 3), "ROUTE", new Pos(20, 64, 0), "deposit", true));
+		l.add(WalkLog.track(20, A, "farmer", new Pos(3, 62, 3), "ROUTE", new Pos(20, 64, 0), "deposit", true, WalkLog.ROUTE_OUT));
+		l.add(WalkLog.track(40, A, "farmer", new Pos(4, 62, 3), "ROUTE", new Pos(20, 64, 0), "deposit", true, WalkLog.ROUTE_WET));
 		l.add(WalkLog.track(40, B, "miner", new Pos(0, 64, 0), "IDLE", null, null, false));
 		// a night check
 		l.add(WalkLog.night(13000, 1, 13000, B, "miner", new Pos(2, 64, 0), new Pos(10, 64, 0), new Pos(10, 64, 0), "home"));
@@ -94,6 +94,10 @@ class WalkSummaryTest {
 		assertEquals(A, s.inWater().get(0).villager());
 		assertEquals(2, s.inWater().get(0).samples());
 		assertEquals(new Pos(3, 62, 3), s.inWater().get(0).first());
+		assertEquals(1, s.inWater().get(0).swimmingOut(), "swimming out of the water it started in");
+		assertEquals(1, s.inWater().get(0).noDryWay(), "on a route with no dry way");
+		assertEquals(0, s.inWater().get(0).onDryRoute());
+		assertEquals(0, s.inWater().get(0).noRoute());
 		assertEquals(1, s.nights().size());
 		assertEquals(3, s.tracked(), "track lines");
 	}
@@ -107,7 +111,8 @@ class WalkSummaryTest {
 		assertTrue(md.contains("### Stuck spots"), md);
 		assertTrue(md.contains("| 5 64 5 | 3 |"), md);
 		assertTrue(md.contains("### In water"), md);
-		assertTrue(md.contains("| aaaaaaaa | farmer | 2 |"), md);
+		assertTrue(md.contains("| aaaaaaaa | farmer | 2 | 0 | 1 | 1 | 0 | 20 | 3 62 3 |"), md);
+		assertTrue(md.contains("Water samples during walks on a dry route: 0."), md);
 		assertTrue(md.contains("### Night check"), md);
 		assertTrue(md.contains("| 1 | 13000 | bbbbbbbb | miner | 2 64 0 | 10 64 0 | 8.0 | home | 10 64 0 |"), md);
 		assertTrue(md.contains("1 unreadable line"), md);
