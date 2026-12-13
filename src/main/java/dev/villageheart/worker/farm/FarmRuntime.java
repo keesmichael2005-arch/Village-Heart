@@ -158,8 +158,6 @@ public final class FarmRuntime {
 		long stallLoggedAt = Long.MIN_VALUE / 2;
 		/** What the last plan saw of the field, for the stall report: cells, mature cells, mature cells in entity-ticking chunks, cells skipped as claimed/blacklisted. */
 		int seenCells, seenMature, seenMatureTicking, seenUnavailable;
-		/** The point an idle worker is walking to: its job block, or the end of a leg of the way back when it is far from it. */
-		BlockPos idleGoal;
 		final WalkTo walk = new WalkTo();
 		WorkClock clock = new WorkClock(1);
 		@Nullable Pos clockKey;

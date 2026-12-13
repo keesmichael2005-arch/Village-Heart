@@ -322,6 +322,8 @@ public final class WalkMap implements MoveRules.Pieces {
 	 * ladders), ground, water, or cave. A road through a chunk is a region of its own, and so is a pond.
 	 */
 	private void regions(WalkPiece p) {
+		// the regions are numbered afresh: links other pieces cached into this one (they read its version) must be worked out again
+		p.version = ++versions;
 		int n = p.cellCount();
 		java.util.Arrays.fill(p.region, (short) -1);
 		int count = 0;

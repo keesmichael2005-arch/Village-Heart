@@ -384,6 +384,7 @@ public final class WalkTo {
 			start = now;
 			clock.restart(now);
 			stalled = false;
+			forgetRoute();
 			return State.ARRIVED;
 		}
 		settled = null;
@@ -397,6 +398,9 @@ public final class WalkTo {
 			stalled = false;
 			nav.stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
+			// the route is walked: a walk that goes on later (pushed off the spot, or back from a deposit trip far away) plans again or
+			// reuses the route from beside it, never the "last few blocks" to a target that is far off by then
+			forgetRoute();
 			return State.ARRIVED;
 		}
 		if (clock.observe(v.getX(), v.getY(), v.getZ(), now)) stalled = false;

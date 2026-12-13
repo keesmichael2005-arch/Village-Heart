@@ -251,23 +251,10 @@ public final class LumberJob {
 			ws.walk.release(v);
 			return;
 		}
-		// A worker that drifted further than the walk's path range (48) from its job block (vanilla idle strolls wander) walks back in legs.
-		BlockPos goal = jb;
-		if (ws.idleGoal != null && ws.walk.active() && ws.walk.target().equals(ws.idleGoal) && WalkTo.distance(v, ws.idleGoal) > 3.5) {
-			goal = ws.idleGoal; // finish the leg
-		} else {
-			double[] leg = dev.villageheart.core.worker.ReturnLeg.next(v.getX(), v.getZ(), jb.getX() + 0.5, jb.getZ() + 0.5);
-			if (leg[0] != jb.getX() + 0.5 || leg[1] != jb.getZ() + 0.5) {
-				BlockPos column = BlockPos.containing(leg[0], v.getY(), leg[1]);
-				if (level.hasChunkAt(column)) {
-					goal = new BlockPos(column.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-							column.getX(), column.getZ()), column.getZ());
-				}
-			}
-		}
-		ws.idleGoal = goal;
-		BlockPos aim = goal.equals(jb) ? dev.villageheart.worker.job.WorkstationStand.spot(level, jb, v.position()) : goal;
-		double reach = !goal.equals(jb) ? 3.0 : aim.equals(jb) ? Balance.JOB_BLOCK_REACH : dev.villageheart.worker.job.WorkstationStand.REACH;
+		// the walk plans its route all the way to the job block, however far the worker drifted (no legs: they aimed at the heightmap top,
+		// the surface of a lake or the top of a tree)
+		BlockPos aim = dev.villageheart.worker.job.WorkstationStand.spot(level, jb, v.position());
+		double reach = aim.equals(jb) ? Balance.JOB_BLOCK_REACH : dev.villageheart.worker.job.WorkstationStand.REACH;
 		if (!ws.walk.active() || !ws.walk.target().equals(aim)) ws.walk.begin(aim, reach, now);
 		if (ws.walk.tick(v, now) == WalkTo.State.UNREACHABLE) {
 			ws.walk.clear();
