@@ -582,7 +582,8 @@ for ever) and `Swim`. Each walk3d scene must arrive within a measured bound (`Wa
 again; each walk logs `[walk3d] <scene>: arrived after N ticks`). A scene meant to fail on the column map must defeat Minecraft's own path
 search too: the old walker planned to the nearest open ground and let vanilla's walker (48 blocks, 4 x its nodes) do the rest, which still
 finds a door 10 blocks round. The covered deck's only way on is more than 48 blocks from the room. On origin/main the deck, ladder and shore
-scenes fail; the basement, two-storey and lake scenes pass there too. Turn the walk log on for a GameTest run with
+scenes fail; the basement, two-storey and lake scenes pass there too. `outOfACornerBoxedInByChests` fails without the path node one block up
+for a cell whose floor is inside its block (Minecraft's walker never jumps onto the chest). Turn the walk log on for a GameTest run with
 `-Dvillageheart.walklog=<file>` in `JAVA_TOOL_OPTIONS` (the file is flushed only by the simulation's sweep, so the end of a short run may be
 missing).
 
