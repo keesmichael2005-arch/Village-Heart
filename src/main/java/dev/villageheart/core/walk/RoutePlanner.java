@@ -15,7 +15,9 @@ import java.util.function.LongPredicate;
  * ground, however much longer, and water is swum only when there is no dry way. The moves are {@link MoveRules}: steps of at most one block
  * up, drops of less than two, doors and gates walked through, ladders climbed.
  *
- * <p>The route ends at the target itself when the target is a cell; else at a cell beside it at its height (beside a bed or a workstation),
+ * <p>The route ends at the target itself when the target is a cell (never on top of the target block, nor on a floor inside it: a
+ * workstation, a chest or a bed is reached beside it, and stood on only when nothing beside it is free); else at a cell beside it at its
+ * height (beside a bed or a workstation),
  * else at the nearest cell within {@link Balance#WALK_END_RADIUS} across (a goal below the map: the mine). The few blocks between such an end and the target are priced at
  * {@link #OFF_ROUTE} times the ground price a block. A target on a deck ends on the deck, never under it. A target in the water ends on
  * the shore beside it when there is one.
@@ -195,12 +197,17 @@ public final class RoutePlanner {
 	 */
 	static List<int[]> goals(WalkMap map, int tx, int ty, int tz, WalkCosts costs, LongPredicate blocked) {
 		List<int[]> goals = new ArrayList<>();
+		int[] onTheBlock = null;
 		for (int dy : new int[] {0, 1, -1}) {
-			if (map.isCell(tx, ty + dy, tz) && !blocked.test(WalkMap.cell(tx, ty + dy, tz))) {
-				goals.add(new int[] {tx, ty + dy, tz, 0});
-				if (map.kind(tx, ty + dy, tz) != Ground.WATER) return goals;
-				break;
+			if (!map.isCell(tx, ty + dy, tz) || blocked.test(WalkMap.cell(tx, ty + dy, tz))) continue;
+			if (dy == 1 || (dy == 0 && map.floor(tx, ty, tz) > 0)) {
+				// the target is a block to stand beside, not on (a workstation, a chest, a bed): on it only when nothing beside is free
+				if (onTheBlock == null) onTheBlock = new int[] {tx, ty + dy, tz, 10 * costs.ground() * OFF_ROUTE * 4};
+				continue;
 			}
+			goals.add(new int[] {tx, ty + dy, tz, 0});
+			if (map.kind(tx, ty + dy, tz) != Ground.WATER) return goals;
+			break;
 		}
 		// beside the target at its height (a bed, a workstation, a chest)
 		for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
@@ -212,6 +219,10 @@ public final class RoutePlanner {
 			}
 		}
 		if (!goals.isEmpty()) return goals;
+		if (onTheBlock != null) {
+			goals.add(onTheBlock);
+			return goals;
+		}
 		// off the map (in a block, below the map's band): the nearest cells, nearest in height first
 		int r = Balance.WALK_END_RADIUS;
 		for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++) {

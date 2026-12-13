@@ -160,6 +160,7 @@ public final class WalkTo {
 		this.failsInRow = 0;
 		this.backedUp = false;
 		this.wide = false;
+		this.waitLogged = "";
 		if (WalkLogger.ON) log = WalkLogger.begin(log, target, reach, now);
 		return this;
 	}
@@ -569,7 +570,10 @@ public final class WalkTo {
 		int r = Balance.WALK_END_RADIUS;
 		int mx = RoutePlanner.margin((int) Math.abs(fdx) + 2 * r, wide) + r, mz = RoutePlanner.margin((int) Math.abs(fdz) + 2 * r, wide) + r;
 		if (!WalkMaps.ensure(level, Math.min(at.getX(), target.getX()) - mx, Math.min(at.getZ(), target.getZ()) - mz,
-				Math.max(at.getX(), target.getX()) + mx, Math.max(at.getZ(), target.getZ()) + mz)) return false;
+				Math.max(at.getX(), target.getX()) + mx, Math.max(at.getZ(), target.getZ()) + mz)) {
+			if (WalkLogger.ON) logWait(now, "map pieces");
+			return false;
+		}
 		WalkMap map = WalkMaps.map(level);
 		// both ends off the map and near each other (a miner deep in its tunnels): Minecraft's own walker
 		if (map.standCell(at.getX(), at.getY(), at.getZ()) == WalkMap.NONE && map.standCell(target.getX(), target.getY(), target.getZ()) == WalkMap.NONE
@@ -578,7 +582,10 @@ public final class WalkTo {
 			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "off the map");
 			return true;
 		}
-		if (!WalkMaps.takePlan(now)) return false;
+		if (!WalkMaps.takePlan(now)) {
+			if (WalkLogger.ON) logWait(now, "plan budget");
+			return false;
+		}
 		BlockedSpots blocked = WalkMaps.blocked(level);
 		WalkCosts costs = preferPath ? WalkCosts.hired() : WalkCosts.guard();
 		RoutePlanner planner = RoutePlanner.shared();
@@ -678,6 +685,15 @@ public final class WalkTo {
 			WalkLogger.plan(log, now, "ROUTE", "REUSED", route.size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "reused", lastRouteKind);
 		}
 		return true;
+	}
+
+	/** The walk log: the first tick a walk waits for map pieces or the plan budget, and for which (once per walk and reason). */
+	private String waitLogged = "";
+
+	private void logWait(long now, String why) {
+		if (waitLogged.contains(why)) return;
+		waitLogged += why;
+		WalkLogger.plan(log, now, "NONE", "WAIT", 0, null, target, wide, "waits for the " + why);
 	}
 
 	private boolean startBackUp(Villager v, WalkMap map, BlockedSpots blocked, long now) {

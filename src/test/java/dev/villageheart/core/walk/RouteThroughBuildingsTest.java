@@ -121,6 +121,28 @@ class RouteThroughBuildingsTest {
 		assertTrue(Math.abs(end.x() - 14) <= 1 && Math.abs(end.z() - 14) <= 1, "beside the bed: " + end);
 	}
 
+	/**
+	 * A target that is a block to stand beside, not on: a bed and a chest (the floor would be inside the block) and a full-block
+	 * workstation (the cell would be on top of it), in the open house. The route ends on the floor beside each, never on top: a walker
+	 * that climbs onto its job block is moved off it again (Minecraft's walker jumps up onto a chest or a workstation now that the route's
+	 * node aims at its top).
+	 */
+	@Test
+	void aTargetBlockIsReachedBesideItNotOnIt() {
+		FakeBlocks w = WalkCellsTest.house();
+		long chest = BlockInfo.of(14, 0, 0, BlockInfo.Material.BUILT, 40);
+		w.set(14, F, 14, FakeBlocks.BED).set(12, F, 14, chest).set(11, F, 12, FakeBlocks.PLANKS);
+		WalkMap m = w.map();
+		assertTrue(m.isCell(14, F, 14) && m.isCell(12, F, 14) && m.isCell(11, F + 1, 12), "each can be stood on");
+		for (int[] t : new int[][] {{14, F, 14}, {12, F, 14}, {11, F, 12}}) {
+			List<RoutePlanner.Step> r = route(m, 13, F, 5, t[0], t[1], t[2]);
+			RoutePlanner.Step end = r.get(r.size() - 1);
+			assertEquals(F, end.y(), "on the floor, not on the block at " + java.util.Arrays.toString(t) + ": " + end);
+			assertTrue(m.floor(end.x(), end.y(), end.z()) == 0, "on the floor: " + end);
+			assertTrue(Math.abs(end.x() - t[0]) <= 2 && Math.abs(end.z() - t[2]) <= 2 && !(end.x() == t[0] && end.z() == t[2]), "beside it: " + end);
+		}
+	}
+
 	/** West and north of 0 a packed cell is a negative number: the walker there is still on the map (it was read as off the map). */
 	@Test
 	void aWalkWestAndNorthOfZeroIsPlanned() {
