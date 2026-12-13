@@ -218,20 +218,31 @@ public final class WalkTo {
 		hops = null;
 		hopIdx = 0;
 		progress = 0;
+		straightTo = -1;
 		backLeft = 0;
 	}
 
-	/** Moves {@link #progress} on to the farthest route cell within {@link #PROGRESS_AHEAD} cells of it that the walker is at. */
+	/**
+	 * Moves {@link #progress} on to the farthest route cell within {@link #PROGRESS_AHEAD} cells of it that the walker is at. On a hop
+	 * walked in a straight line ({@link #straightTo}) the line may run up to a couple of blocks from the route's own cells, over ground
+	 * checked open and level: there any cell of the hop within {@link #ROUTE_BESIDE} counts.
+	 */
 	private void trackProgress(Villager v) {
-		for (int i = Math.min(route.size() - 1, progress + PROGRESS_AHEAD); i > progress; i--) {
+		boolean straight = straightTo > progress;
+		int last = straight ? Math.min(route.size() - 1, straightTo) : Math.min(route.size() - 1, progress + PROGRESS_AHEAD);
+		double near = straight ? ROUTE_BESIDE : PROGRESS_NEAR;
+		for (int i = last; i > progress; i--) {
 			RoutePlanner.Step s = route.get(i);
 			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5);
-			if (dx * dx + dz * dz <= PROGRESS_NEAR * PROGRESS_NEAR && Math.abs(v.getY() - s.y()) <= 1.0) {
+			if (dx * dx + dz * dz <= near * near && Math.abs(v.getY() - s.y()) <= 1.0) {
 				progress = i;
 				return;
 			}
 		}
 	}
+
+	/** The last route cell of the hop being walked in a straight line, or -1 (the hop walks the route's own cells). */
+	private int straightTo = -1;
 
 	/** Called with each villager a walker asks to step aside (tests observe it; null in play). */
 	private static java.util.function.Consumer<Villager> nudgeSeam;
@@ -354,11 +365,20 @@ public final class WalkTo {
 	private String reason = "";
 	private long lastTickAt = Long.MIN_VALUE;
 
+	/** How many ticks this walker has returned {@link State#WALKING}, over all its walks (a job's log tells a step-in from standing still). */
+	public long walkingTicks() { return walkingTicks; }
+
+	private long walkingTicks;
+
 	public State tick(Villager v, long now) {
-		if (!WalkLogger.ON || target == null) return walk(v, now);
-		WalkLogger.beforeTick(log, v, now, keepTrying, !preferPath);
-		State st = walk(v, now);
-		if (target != null) log = WalkLogger.afterTick(log, v, target, st.name(), mode.name(), keepTrying, !preferPath, reason, now);
+		State st;
+		if (!WalkLogger.ON || target == null) st = walk(v, now);
+		else {
+			WalkLogger.beforeTick(log, v, now, keepTrying, !preferPath);
+			st = walk(v, now);
+			if (target != null) log = WalkLogger.afterTick(log, v, target, st.name(), mode.name(), keepTrying, !preferPath, reason, now);
+		}
+		if (st == State.WALKING) walkingTicks++;
 		return st;
 	}
 
@@ -603,6 +623,7 @@ public final class WalkTo {
 			hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
 			hopIdx = 0;
 			progress = 0;
+			straightTo = -1;
 			hopAt = now;
 			mode = Mode.ROUTE;
 			return true;
@@ -649,6 +670,7 @@ public final class WalkTo {
 		hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
 		hopIdx = 0;
 		progress = 0;
+		straightTo = -1;
 		hopAt = now;
 		mode = Mode.ROUTE;
 		if (WalkLogger.ON) {
@@ -798,6 +820,13 @@ public final class WalkTo {
 		if (dx * dx + dz * dz + dy * dy > ROUTE_BESIDE * ROUTE_BESIDE) return null;
 		List<net.minecraft.world.level.pathfinder.Node> nodes = new java.util.ArrayList<>(to - first + 1);
 		WalkMap map = v.level() instanceof ServerLevel level ? WalkMaps.map(level) : null;
+		// a hop over open, level ground: walked straight at its last cell, as Minecraft's walker did (the line itself is checked on the
+		// map, so nothing is cut and a road is never left), not zigzagging cell by cell, diagonal steps first, then straight ones
+		straightTo = -1;
+		if (map != null && to - first <= SHORT_STRAIGHT && straightAndLevel(map, first, to)) {
+			straightTo = to;
+			first = to;
+		}
 		for (int i = first; i <= to; i++) {
 			RoutePlanner.Step s = route.get(i);
 			// A cell whose floor is inside its own block (a chest, a slab, a carpet) gets its node one block up: Minecraft's walker aims at
@@ -809,6 +838,39 @@ public final class WalkTo {
 		}
 		RoutePlanner.Step end = route.get(to);
 		return new Path(nodes, new BlockPos(end.x(), end.y(), end.z()), true);
+	}
+
+	/** At most this many route cells ahead are walked straight at the last one when the line is level, open ground ({@link #straightAndLevel}). */
+	private static final int SHORT_STRAIGHT = Balance.WALK_HOP_BLOCKS;
+
+	/**
+	 * True when a walk straight from route cell {@code first} to route cell {@code to} stays on open, level ground of the route's own
+	 * kind: every column the villager's body (0.6 wide) passes over on the line is a cell at the same height with its floor at the top of
+	 * the block below, and road where the route's cells are all road (so a straight line never leaves a road for the grass beside it),
+	 * else road or ground (never a door, gate, ladder, water or cave).
+	 */
+	private boolean straightAndLevel(WalkMap map, int first, int to) {
+		RoutePlanner.Step a = route.get(first), b = route.get(to);
+		if (a.y() != b.y()) return false;
+		boolean allRoad = true;
+		for (int i = first; i <= to; i++) {
+			RoutePlanner.Step s = route.get(i);
+			if (s.y() != a.y()) return false;
+			allRoad &= map.kind(s.x(), s.y(), s.z()) == dev.villageheart.core.walk.Ground.ROAD;
+		}
+		double ax = a.x() + 0.5, az = a.z() + 0.5, bx = b.x() + 0.5, bz = b.z() + 0.5;
+		int n = (int) Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
+		for (int i = 0; i <= n; i++) {
+			double t = n == 0 ? 0 : i / (double) n;
+			double x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+			for (double ox : new double[] {-0.3, 0.3}) for (double oz : new double[] {-0.3, 0.3}) {
+				int cx = (int) Math.floor(x + ox), cz = (int) Math.floor(z + oz);
+				if (!map.isCell(cx, a.y(), cz) || map.floor(cx, a.y(), cz) != 0) return false;
+				dev.villageheart.core.walk.Ground g = map.kind(cx, a.y(), cz);
+				if (g != dev.villageheart.core.walk.Ground.ROAD && (allRoad || g != dev.villageheart.core.walk.Ground.GROUND)) return false;
+			}
+		}
+		return true;
 	}
 
 	/**

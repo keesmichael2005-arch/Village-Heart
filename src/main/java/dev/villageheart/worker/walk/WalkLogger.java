@@ -275,6 +275,7 @@ public final class WalkLogger {
 		if (!s.started) return;
 		write(WalkLog.end(now, s.id, s.v, how, reason, now - s.startTick, s.walked, s.routeLen, s.straight, s.at(), s.distLeft(), s.plans, s.hopFails,
 				s.stalls, s.ticked));
+		flush(); // a GameTest run with the log on has no sweep to flush it
 	}
 
 	/** The walk the villager ticked within the last {@code within} ticks, or null. */

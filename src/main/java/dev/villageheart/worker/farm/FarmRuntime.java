@@ -64,12 +64,17 @@ public final class FarmRuntime {
 	/** Tests: forget every claim, index and log, as after a restart. */
 	public static void resetForTests() { current = null; }
 
-	/** One finished unit of work: the world changed at {@code cell} (HARVEST, PLANT, BONEMEAL, COMPOST, TAKE_BONE_MEAL, FETCH, COLLECT). */
-	public record Unit(long tick, UUID worker, String unit, BlockPos cell, double x, double z) {}
+	/**
+	 * One finished unit of work: the world changed at {@code cell} (HARVEST, PLANT, BONEMEAL, COMPOST, TAKE_BONE_MEAL, FETCH, COLLECT).
+	 *
+	 * @param walked the ticks the worker's job walk had walked so far ({@code WalkTo.walkingTicks}): two units with the same count have no
+	 *               walk between them, however short
+	 */
+	public record Unit(long tick, UUID worker, String unit, BlockPos cell, double x, double z, long walked) {}
 
-	void log(long tick, net.minecraft.world.entity.npc.villager.Villager worker, String unit, BlockPos cell) {
+	void log(long tick, net.minecraft.world.entity.npc.villager.Villager worker, String unit, BlockPos cell, long walked) {
 		if (log.size() >= LOG_CAP) log.remove(0);
-		log.add(new Unit(tick, worker.getUUID(), unit, cell.immutable(), worker.getX(), worker.getZ()));
+		log.add(new Unit(tick, worker.getUUID(), unit, cell.immutable(), worker.getX(), worker.getZ(), walked));
 	}
 
 	/** The finished units so far (a copy; at most the last 8192). */

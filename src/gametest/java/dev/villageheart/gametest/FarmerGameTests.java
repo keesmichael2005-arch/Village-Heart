@@ -165,7 +165,8 @@ public class FarmerGameTests {
 				var a = units.get(i - 1);
 				var b = units.get(i);
 				double moved = Math.hypot(a.x() - b.x(), a.z() - b.z());
-				if (moved < 0.3) {
+				// without moving: no walk at all between the two (a step-in of a tenth of a block to get within reach is a walk)
+				if (moved < 0.3 && a.walked() == b.walked()) {
 					stationary++;
 					long gap = b.tick() - a.tick();
 					gaps.append(gap).append(' ');
@@ -515,6 +516,7 @@ public class FarmerGameTests {
 	// ---- T-L2-8 ----------------------------------------------------------------------------------
 
 	private static List<Long> stationaryGaps(GameTestHelper h, List<BlockPos> relCells) {
+		h.assertTrue(relCells != null, "the patch was never laid out: an earlier step failed");
 		java.util.Set<BlockPos> abs = new java.util.HashSet<>();
 		for (BlockPos r : relCells) abs.add(h.absolutePos(r));
 		var units = FarmRuntime.get(h.getLevel().getServer()).unitLog().stream()
@@ -523,7 +525,8 @@ public class FarmerGameTests {
 		for (int i = 1; i < units.size(); i++) {
 			var a = units.get(i - 1);
 			var b = units.get(i);
-			if (Math.hypot(a.x() - b.x(), a.z() - b.z()) < 0.3) gaps.add(b.tick() - a.tick());
+			// stationary: no walk at all between the two (a step-in of a tenth of a block to get within reach is a walk)
+			if (Math.hypot(a.x() - b.x(), a.z() - b.z()) < 0.3 && a.walked() == b.walked()) gaps.add(b.tick() - a.tick());
 		}
 		return gaps;
 	}
