@@ -221,6 +221,7 @@ public final class WalkTo {
 		progress = 0;
 		straightTo = -1;
 		backLeft = 0;
+		directRecheckAt = Long.MAX_VALUE;
 	}
 
 	/**
@@ -484,6 +485,17 @@ public final class WalkTo {
 			mine = null;
 			nextPathAt = now;
 		}
+		if (mode == Mode.DIRECT && now >= directRecheckAt && v.level() instanceof ServerLevel level) {
+			directRecheckAt = now + DIRECT_RECHECK_TICKS;
+			if (WalkMaps.map(level).standCell(v.getBlockX(), v.getBlockY(), v.getBlockZ()) != WalkMap.NONE) {
+				// back on the map: a route again, not Minecraft's walker for the rest of the walk
+				if (WalkLogger.ON) WalkLogger.direct(log, now, v.blockPosition(), "back on the map: plan again");
+				forgetRoute();
+				nav.stop();
+				mine = null;
+				nextPathAt = now;
+			}
+		}
 		// a hop ends a few blocks short of its point: the next one is planned at once, not after the repath timer
 		if (advance(v, now) && !nav.isDone()) {
 			nav.stop();
@@ -642,7 +654,7 @@ public final class WalkTo {
 			if (WalkLogger.ON) WalkLogger.plan(log, now, "BACK", plan.status().name(), 0, null, target, wide, "no route: back up; " + how);
 			return true;
 		}
-		mode = Mode.DIRECT;
+		fallBack(v, now);
 		if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", plan.status().name(), 0, null, target, wide, (backedUp ? "no route, backed up already" : "no route, no trail") + "; " + how);
 		return true;
 	}
@@ -698,6 +710,22 @@ public final class WalkTo {
 		WalkLogger.plan(log, now, "NONE", "WAIT", 0, null, target, wide, "waits for the " + why);
 	}
 
+	/** A walk left to Minecraft's walker from off the map plans again this often, once the walker stands on the map. */
+	private static final int DIRECT_RECHECK_TICKS = 40;
+	/** When a walk left to Minecraft's walker from off the map next looks whether the walker is back on it; never when it was on it. */
+	private long directRecheckAt = Long.MAX_VALUE;
+
+	/**
+	 * Leaves the walk to Minecraft's own walker. When the walker is off the map (up on leaves, in a hole), the walk plans again as soon as
+	 * it stands on the map: Minecraft's walker alone heads straight for the target, into a lake or under a floor, for the rest of the walk.
+	 */
+	private void fallBack(Villager v, long now) {
+		mode = Mode.DIRECT;
+		boolean off = v.level() instanceof ServerLevel level
+				&& WalkMaps.map(level).standCell(v.getBlockX(), v.getBlockY(), v.getBlockZ()) == WalkMap.NONE;
+		directRecheckAt = off ? now + DIRECT_RECHECK_TICKS : Long.MAX_VALUE;
+	}
+
 	private boolean startBackUp(Villager v, WalkMap map, BlockedSpots blocked, long now) {
 		Trail t = trail(v);
 		if (t.size() < 2) return false;
@@ -726,7 +754,7 @@ public final class WalkTo {
 		nextPathAt = now;
 		hopAt = now;
 		if (mode == Mode.BACK) {
-			mode = Mode.DIRECT; // the way back is shut too: Minecraft's own walker, and the stall rule decides
+			fallBack(v, now); // the way back is shut too: Minecraft's own walker, and the stall rule decides
 			if (WalkLogger.ON) WalkLogger.direct(log, now, v.blockPosition(), "back-up shut");
 			return;
 		}
@@ -757,7 +785,7 @@ public final class WalkTo {
 			if (!backedUp && v.level() instanceof ServerLevel level) {
 				if (startBackUp(v, WalkMaps.map(level), WalkMaps.blocked(level), now)) return;
 			}
-			mode = Mode.DIRECT;
+			fallBack(v, now);
 			if (WalkLogger.ON) WalkLogger.direct(log, now, v.blockPosition(), Balance.WALK_REPLANS + " failed hops in a row");
 		}
 	}
