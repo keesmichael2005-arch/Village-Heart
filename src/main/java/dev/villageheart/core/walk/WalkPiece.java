@@ -12,6 +12,8 @@ public final class WalkPiece {
 	static final int HOLLOW = 1 << 3;
 	/** Something climbable at the feet. */
 	static final int CLIMB = 1 << 4;
+	/** Natural ground stood on under a natural roof (no sky above): a cave cell ({@link Ground#CAVE}). */
+	static final int CAVE = 1 << 5;
 
 	final int cx, cz;
 	/** The band of feet heights the piece was built for. */
@@ -31,7 +33,7 @@ public final class WalkPiece {
 	/** The cells connected within the piece share a region. */
 	short[] region = new short[0];
 	int regionCount;
-	/** Per region: how it is priced ({@link WalkMap#priceClass}: 0 road, 1 ground, 2 water). */
+	/** Per region: how it is priced ({@link WalkMap#priceClass}: 0 road, 1 ground, 2 water, 3 cave). */
 	byte[] regionClass = new byte[0];
 	/** Pairs of regions of this piece next to each other (a move between them, either way). */
 	int[] innerLinks = new int[0];

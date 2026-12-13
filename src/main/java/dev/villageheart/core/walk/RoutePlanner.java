@@ -17,7 +17,12 @@ import java.util.function.LongPredicate;
  *
  * <p>The route ends at the target itself when the target is a cell; else at a cell beside it at its height (beside a bed or a workstation),
  * else at the nearest cell within {@link Balance#WALK_END_RADIUS} across (a goal below the map: the mine). The few blocks between such an end and the target are priced at
- * {@link #OFF_ROUTE} times the ground price a block. A target on a deck ends on the deck, never under it.
+ * {@link #OFF_ROUTE} times the ground price a block. A target on a deck ends on the deck, never under it. A target in the water ends on
+ * the shore beside it when there is one.
+ *
+ * <p>A dry way on the surface is searched first: no move from a dry cell into water or a cave ({@link Ground#dear}). Only when there is
+ * none is everything searched at its price (water dear, a cave dearer still), so a walker swims only when there is no dry way and never
+ * takes a short cut through a cave (Kees). A walker that starts in the water or a cave may move on through it to get out.
  *
  * <p>Planned coarse first: the cells connected within each chunk and priced alike (road, ground, water) form regions. When the regions do
  * not connect the two ends at all, there is no route and no detailed search is made. For a long route the cheapest way over the regions
@@ -32,8 +37,14 @@ public final class RoutePlanner {
 	/** One cell of a route: its feet block. */
 	public record Step(int x, int y, int z) {}
 
-	/** A plan: the cells from the start to the end (empty unless {@link Status#FOUND}). */
-	public record Plan(Status status, List<Step> steps) {
+	/**
+	 * A plan: the cells from the start to the end (empty unless {@link Status#FOUND}).
+	 *
+	 * @param surface the route is the dry way on the surface (it enters no water and no cave); false when there was none in the box
+	 */
+	public record Plan(Status status, List<Step> steps, boolean surface) {
+		public Plan(Status status, List<Step> steps) { this(status, steps, false); }
+
 		public boolean found() { return status == Status.FOUND; }
 	}
 
@@ -41,6 +52,7 @@ public final class RoutePlanner {
 	static final int OFF_ROUTE = 2;
 	/** Two ends farther apart than this (on either axis) are a long route: its detailed search keeps to a corridor. */
 	static final int LONG_ROUTE = 96;
+	private static final Ground[] KINDS = Ground.values();
 	private static final ThreadLocal<RoutePlanner> SHARED = ThreadLocal.withInitial(RoutePlanner::new);
 
 	public static RoutePlanner shared() { return SHARED.get(); }
@@ -144,24 +156,37 @@ public final class RoutePlanner {
 		if (box.total >= (1 << 24)) return new Plan(Status.NO_ROUTE, List.of()); // the heap packs a cell index in 24 bits
 		// ---- coarse: regions
 		boolean longRoute = Math.max(Math.abs(tx - sx), Math.abs(tz - sz)) > LONG_ROUTE;
-		boolean[] corridor = corridor(box, sx, sy, sz, goals, costs, longRoute);
+		// a dry way on the surface first: no move from a dry cell into water or a cave; only when there is none, everything at its price
+		Plan dry = search(box, sx, sy, sz, tx, tz, goals, goalRadius, costs, blocked, longRoute, true, minX, minZ, maxX, maxZ);
+		if (dry.found()) return dry;
+		return search(box, sx, sy, sz, tx, tz, goals, goalRadius, costs, blocked, longRoute, false, minX, minZ, maxX, maxZ);
+	}
+
+	/** The coarse corridor, then the detailed search (in the whole box when the corridor has no way). */
+	private Plan search(Box box, int sx, int sy, int sz, int tx, int tz, List<int[]> goals, int goalRadius, WalkCosts costs, LongPredicate blocked,
+			boolean longRoute, boolean surface, int minX, int minZ, int maxX, int maxZ) {
+		boolean[] corridor = corridor(box, sx, sy, sz, goals, costs, longRoute, surface);
 		if (corridor == null) return new Plan(Status.NO_ROUTE, List.of());
-		Plan p = detail(box, sx, sy, sz, tx, tz, goals, goalRadius, costs, blocked, corridor, minX, minZ, maxX, maxZ);
+		Plan p = detail(box, sx, sy, sz, tx, tz, goals, goalRadius, costs, blocked, corridor, surface, minX, minZ, maxX, maxZ);
 		if (p.found()) return p;
 		boolean all = true;
 		for (boolean b : corridor) all &= b;
 		if (all) return p;
 		Arrays.fill(corridor, true);
-		return detail(box, sx, sy, sz, tx, tz, goals, goalRadius, costs, blocked, corridor, minX, minZ, maxX, maxZ);
+		return detail(box, sx, sy, sz, tx, tz, goals, goalRadius, costs, blocked, corridor, surface, minX, minZ, maxX, maxZ);
 	}
 
-	/** The cells a route to (tx, ty, tz) may end in, each with the price of the blocks left to the target. */
+	/**
+	 * The cells a route to (tx, ty, tz) may end in, each with the price of the blocks left to the target. A target in the water also ends
+	 * on dry cells beside it (the shore), which win: the walk is not sent into the water for the last block.
+	 */
 	static List<int[]> goals(WalkMap map, int tx, int ty, int tz, WalkCosts costs, LongPredicate blocked) {
 		List<int[]> goals = new ArrayList<>();
 		for (int dy : new int[] {0, 1, -1}) {
 			if (map.isCell(tx, ty + dy, tz) && !blocked.test(WalkMap.cell(tx, ty + dy, tz))) {
 				goals.add(new int[] {tx, ty + dy, tz, 0});
-				return goals;
+				if (map.kind(tx, ty + dy, tz) != Ground.WATER) return goals;
+				break;
 			}
 		}
 		// beside the target at its height (a bed, a workstation, a chest)
@@ -169,7 +194,7 @@ public final class RoutePlanner {
 			if (dx * dx + dz * dz > 6) continue;
 			for (int y : map.cellsAt(tx + dx, tz + dz)) {
 				int dy = y - ty;
-				if (Math.abs(dy) > 1 || blocked.test(WalkMap.cell(tx + dx, y, tz + dz))) continue;
+				if (Math.abs(dy) > 1 || (dx == 0 && dz == 0) || blocked.test(WalkMap.cell(tx + dx, y, tz + dz))) continue;
 				goals.add(new int[] {tx + dx, y, tz + dz, offRoute(dx, dy, dz, costs)});
 			}
 		}
@@ -216,7 +241,7 @@ public final class RoutePlanner {
 	 * The chunks (box slots) the detailed search keeps to: for a long route, those of the regions on the cheapest way over the regions and
 	 * the chunks around them; for a short one, all. Null when the regions do not connect the start to any goal.
 	 */
-	private static boolean[] corridor(Box box, int sx, int sy, int sz, List<int[]> goals, WalkCosts costs, boolean longRoute) {
+	private static boolean[] corridor(Box box, int sx, int sy, int sz, List<int[]> goals, WalkCosts costs, boolean longRoute, boolean surface) {
 		int n = box.pieces.length;
 		int[] rbase = new int[n + 1];
 		for (int s = 0; s < n; s++) rbase[s + 1] = rbase[s] + (box.pieces[s] == null ? 0 : box.pieces[s].regionCount);
@@ -273,8 +298,9 @@ public final class RoutePlanner {
 			}
 		}
 		if (!any) return null;
-		// price of entering each region: a chunk of road, ground or water
+		// price of entering each region: a chunk of road, ground, water or cave
 		int[] price = new int[regions];
+		boolean[] dear = new boolean[regions];
 		for (int sl = 0; sl < n; sl++) {
 			WalkPiece p = box.pieces[sl];
 			if (p == null) continue;
@@ -282,9 +308,11 @@ public final class RoutePlanner {
 				int unit = switch (p.regionClass[r]) {
 					case 0 -> costs.road();
 					case 1 -> costs.ground();
-					default -> costs.water();
+					case 2 -> costs.water();
+					default -> costs.cave();
 				};
 				price[rbase[sl] + r] = 16 * 10 * unit;
+				dear[rbase[sl] + r] = WalkMap.dearClass(p.regionClass[r]);
 			}
 		}
 		// the cheapest way over the regions
@@ -306,6 +334,7 @@ public final class RoutePlanner {
 			}
 			for (int e = off[r]; e < off[r + 1]; e++) {
 				int t = adj[e];
+				if (surface && dear[t] && !dear[r]) continue; // the dry way on the surface never goes into water or a cave
 				long nd = dist[r] + price[t];
 				if (nd < dist[t]) {
 					dist[t] = nd;
@@ -423,8 +452,12 @@ public final class RoutePlanner {
 
 	// ---- detailed level
 
+	/**
+	 * @param surface the dry way on the surface: no move from a dry cell into water or a cave (a walker already in the water or a cave may
+	 *                move on through it, to get out)
+	 */
 	private Plan detail(Box box, int sx, int sy, int sz, int tx, int tz, List<int[]> goals, int goalRadius, WalkCosts costs, LongPredicate blocked,
-			boolean[] corridor, int minX, int minZ, int maxX, int maxZ) {
+			boolean[] corridor, boolean surface, int minX, int minZ, int maxX, int maxZ) {
 		ensure(box.total);
 		gen++;
 		if (gen == Integer.MAX_VALUE) {
@@ -472,6 +505,7 @@ public final class RoutePlanner {
 			int ca = WalkMap.colOf(pa, ka);
 			int ax = pa.cx * 16 + (ca & 15), az = pa.cz * 16 + (ca >> 4);
 			int ay = pa.y[ka];
+			boolean aDear = KINDS[pa.kind[ka]].dear();
 			for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
 				int bx = ax + dx, bz = az + dz;
 				if (bx < minX || bx > maxX || bz < minZ || bz > maxZ) continue;
@@ -488,9 +522,11 @@ public final class RoutePlanner {
 					int ni = box.base[bs] + kb;
 					if (closed[ni] == gen) continue;
 					if (climb ? !MoveRules.climb(pa, ka, kb) : !MoveRules.step(box, pa, ka, ax, az, pb, kb, bx, bz)) continue;
+					Ground bk = KINDS[pb.kind[kb]];
+					if (surface && !aDear && bk.dear()) continue;
 					if (blocked.test(WalkMap.cell(bx, by, bz))) continue;
 					int rise = pb.stand(kb) - pa.stand(ka);
-					int unit = costs.price(Ground.values()[pb.kind[kb]]);
+					int unit = costs.price(bk);
 					int price = unit * (climb ? 10 : dx != 0 && dz != 0 ? 14 : 10) + (rise > 0 ? (rise * costs.climb() * 10 + 15) / 16 : 0);
 					int ng = g[i] + price;
 					if (stamp[ni] == gen && g[ni] <= ng) continue;
@@ -512,7 +548,7 @@ public final class RoutePlanner {
 			steps.add(new Step(p.cx * 16 + (c & 15), p.y[k], p.cz * 16 + (c >> 4)));
 		}
 		Collections.reverse(steps);
-		return new Plan(Status.FOUND, steps);
+		return new Plan(Status.FOUND, steps, surface);
 	}
 
 	private static int index(Box box, int x, int y, int z) {

@@ -262,7 +262,7 @@ public final class WalkMap implements MoveRules.Pieces {
 			case WalkPiece.DOOR -> Ground.DOOR;
 			case WalkPiece.GATE -> Ground.GATE;
 			case WalkPiece.LADDER -> Ground.LADDER;
-			default -> Ground.GROUND; // road-like natural ground is classified against the ground around it
+			default -> (raw & WalkPiece.CAVE) != 0 ? Ground.CAVE : Ground.GROUND; // road-like natural ground is classified against the ground around it
 		};
 	}
 
@@ -283,7 +283,7 @@ public final class WalkMap implements MoveRules.Pieces {
 			for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
 				int c = WalkPiece.column(x, z);
 				for (int k = p.colStart[c]; k < p.colStart[c + 1]; k++) {
-					if (p.cls(k) != WalkPiece.ROADLIKE) continue;
+					if (p.cls(k) != WalkPiece.ROADLIKE || (p.raw[k] & WalkPiece.CAVE) != 0) continue;
 					byte kind = (byte) (differsAround(x, p.y[k], z, p.id[k]) ? Ground.ROAD : Ground.GROUND).ordinal();
 					if (p.kind[k] != kind) {
 						p.kind[k] = kind;
@@ -319,7 +319,7 @@ public final class WalkMap implements MoveRules.Pieces {
 
 	/**
 	 * Numbers the cells connected within the piece (moves both ways count) that are priced alike: road (with bridges, doors, gates and
-	 * ladders), ground, or water. A road through a chunk is a region of its own, and so is a pond.
+	 * ladders), ground, water, or cave. A road through a chunk is a region of its own, and so is a pond.
 	 */
 	private void regions(WalkPiece p) {
 		int n = p.cellCount();
@@ -385,11 +385,14 @@ public final class WalkMap implements MoveRules.Pieces {
 		regionPrices(p);
 	}
 
-	/** 0 road-priced, 1 ground, 2 water. */
+	/** 0 road-priced, 1 ground, 2 water, 3 cave. */
 	static int priceClass(WalkPiece p, int k) {
 		Ground g = KINDS[p.kind[k]];
-		return g == Ground.WATER ? 2 : g == Ground.GROUND ? 1 : 0;
+		return g == Ground.WATER ? 2 : g == Ground.CAVE ? 3 : g == Ground.GROUND ? 1 : 0;
 	}
+
+	/** Water or cave regions ({@link #priceClass} 2 or 3): only entered when there is no dry way on the surface. */
+	static boolean dearClass(int priceClass) { return priceClass >= 2; }
 
 	private static void regionPrices(WalkPiece p) {
 		p.regionClass = new byte[p.regionCount];

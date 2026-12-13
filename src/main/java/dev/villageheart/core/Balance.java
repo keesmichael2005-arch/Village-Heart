@@ -163,6 +163,12 @@ public final class Balance {
 	public static final int WALK_GROUND_COST = 30;
 	/** Price of a step into water: far dearer than ground, so water is walked only when there is no dry way. */
 	public static final int WALK_WATER_COST = 600;
+	/**
+	 * Price of a step into a cave (natural ground under a natural roof). A route never enters a cave or water while a dry way on the surface
+	 * exists (planned first); after that a cave is dearer than water, so it is used only when there is no other way (Kees: never a short cut
+	 * through a cave).
+	 */
+	public static final int WALK_CAVE_COST = 2000;
 	/** Extra price for each block a step climbs. */
 	public static final int WALK_CLIMB_COST = 1;
 	/** A route is walked in hops about this many blocks long, each by Minecraft's own walker. */

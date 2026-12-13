@@ -148,6 +148,7 @@ public final class PieceBuilder {
 						&& !BlockInfo.has(u2, BlockInfo.UNKNOWN);
 				if (water || drop) raw |= WalkPiece.HOLLOW;
 			}
+			if ((cls == WalkPiece.PLAIN || cls == WalkPiece.ROADLIKE) && naturalRoof(blocks, base, fy + 1, top)) raw |= WalkPiece.CAVE;
 			int i = out.n++;
 			out.y[i] = (short) fy;
 			out.floor[i] = (byte) floor;
@@ -155,6 +156,21 @@ public final class PieceBuilder {
 			out.raw[i] = (byte) raw;
 			out.id[i] = BlockInfo.id(support);
 		}
+	}
+
+	/**
+	 * True when the first block in the way above the feet (from {@code y0} up to {@code top}; leaves, doors, gates and climbables do not
+	 * count) is natural ground: no sky above and no built roof, so the spot is in a cave or under a natural overhang. A deck, a roof, a
+	 * floor or anything else built above is not a cave, and neither is a spot under leaves or the open sky.
+	 */
+	private static boolean naturalRoof(long[] blocks, int base, int y0, int top) {
+		for (int k = y0; k <= top; k++) {
+			long b = blocks[k - base];
+			if (BlockInfo.has(b, BlockInfo.UNKNOWN)) return false;
+			if (BlockInfo.top(b) == 0 || BlockInfo.passThrough(b) || BlockInfo.has(b, BlockInfo.LEAVES)) continue;
+			return BlockInfo.material(b) != BlockInfo.Material.BUILT;
+		}
+		return false;
 	}
 
 	private static int materialClass(long b) {

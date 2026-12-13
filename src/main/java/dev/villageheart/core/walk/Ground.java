@@ -16,6 +16,11 @@ public enum Ground {
 	GATE,
 	/** On a ladder, vine or scaffolding with nothing under the feet: climbed. Priced like road, plus the climb. */
 	LADDER,
+	/**
+	 * Natural ground under a natural roof, with no sky above (a cave, a natural overhang): never on a route while a dry way on the surface
+	 * exists, and dearer than water (Kees: routes never take a short cut through a cave).
+	 */
+	CAVE,
 	/** Not walked: no cell there. */
 	CLOSED;
 
@@ -23,6 +28,9 @@ public enum Ground {
 	public boolean isRoad() { return this == ROAD || this == BRIDGE; }
 
 	public boolean passable() { return this != CLOSED; }
+
+	/** Water or a cave: only entered when there is no dry way on the surface ({@link RoutePlanner}). */
+	public boolean dear() { return this == WATER || this == CAVE; }
 
 	/** A door, a gate or a ladder: only walked into and out of straight, never cut across diagonally. */
 	public boolean straightOnly() { return this == DOOR || this == GATE || this == LADDER; }
