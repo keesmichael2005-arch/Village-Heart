@@ -2,8 +2,13 @@
 # Layer 3: boot a real headless server on a fixed seed, claim the village, fast-forward N days, write
 # reports/sim/<scenario>.json. See docs/TESTING.md ("Layer 3: simulations") and docs/plans/M2.md section 3.7.
 #
-#   scripts/simulate.sh <scenario> [days] [--assert "<expr>"]... [--reload-at <day>]
+#   scripts/simulate.sh <scenario> [days] [--assert "<expr>"]... [--reload-at <day>] [--walk-log]
+#   scripts/simulate.sh --world <saved world dir> [days] [--assert "<expr>"]...
 #   scripts/simulate.sh --list
+#
+# --world (#77) runs a copy of a saved player world (default 2 days): the folder is copied into $SIM_DIR/world and never written; the
+# village already in the save is watched as it is (no claim, no build, no hires, the save's own clock). Report name world_<folder name>.
+# It always writes the walk log ($REPORT_DIR/<name>.walk.jsonl) and its summary section; --walk-log turns it on for a seeded scenario.
 #
 # Exit codes: 0 PASS (clean shutdown, N day records, no crash report) | 1 FAIL (an assertion was false)
 #             2 ERROR (anything else: crash, hang, compile failure, timeout, bad report, lock held) | 64 usage
@@ -29,7 +34,8 @@ SIM_POLL=${SIM_POLL:-5}
 : "${SIM_DIR:?}" "${REPORT_DIR:?}"
 
 usage() {
-  echo "usage: scripts/simulate.sh <scenario> [days] [--assert \"<expr>\"]... [--reload-at <day>]" >&2
+  echo "usage: scripts/simulate.sh <scenario> [days] [--assert \"<expr>\"]... [--reload-at <day>] [--walk-log]" >&2
+  echo "       scripts/simulate.sh --world <saved world dir> [days] [--assert \"<expr>\"]..." >&2
   echo "       scripts/simulate.sh --list" >&2
   exit 64
 }
@@ -44,15 +50,36 @@ PY
   exit 0
 fi
 
-SCENARIO=${1:-}
-[ -n "$SCENARIO" ] || usage
-shift
-case "$SCENARIO" in -*|*[!a-z0-9_]*) echo "bad scenario name: $SCENARIO" >&2; usage ;; esac
-SCEN_FILE="sim/scenarios/$SCENARIO.json"
-[ -f "$SCEN_FILE" ] || { echo "unknown scenario '$SCENARIO' (try --list)" >&2; exit 64; }
+WORLD=""
+WALK_LOG=0
+if [ "${1:-}" = "--world" ]; then
+  [ $# -ge 2 ] && [ -n "$2" ] || { echo "--world needs a saved world folder" >&2; usage; }
+  [ -d "$2" ] || { echo "no such world folder: $2" >&2; exit 64; }
+  WORLD=$(realpath "$2")
+  [ -f "$WORLD/level.dat" ] || { echo "not a saved world (no level.dat): $WORLD" >&2; exit 64; }
+  [ -f "$WORLD/data/villageheart_village.dat" ] || { echo "the world has no village (no data/villageheart_village.dat): $WORLD" >&2; exit 64; }
+  # the run deletes and rewrites $SIM_DIR/world: the original must not be in the run dir
+  SIM_ABS=$(realpath -m "$SIM_DIR")
+  case "$WORLD/" in "$SIM_ABS"/*) echo "the world folder is inside the run dir $SIM_ABS; copy it somewhere else first" >&2; exit 64 ;; esac
+  case "$SIM_ABS/" in "$WORLD"/*) echo "the run dir $SIM_ABS is inside the world folder" >&2; exit 64 ;; esac
+  SLUG=$(basename "$WORLD" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9_]/_/g' -e 's/__*/_/g' -e 's/^_//' -e 's/_$//')
+  SCENARIO="world_${SLUG:-unnamed}"
+  WALK_LOG=1
+  shift 2
+  SCEN_FILE=""
+  DEFAULT_DAYS=2
+  SEED=1   # unused: the save has its own seed
+else
+  SCENARIO=${1:-}
+  [ -n "$SCENARIO" ] || usage
+  shift
+  case "$SCENARIO" in -*|*[!a-z0-9_]*) echo "bad scenario name: $SCENARIO" >&2; usage ;; esac
+  SCEN_FILE="sim/scenarios/$SCENARIO.json"
+  [ -f "$SCEN_FILE" ] || { echo "unknown scenario '$SCENARIO' (try --list)" >&2; exit 64; }
+  DEFAULT_DAYS=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["default_days"])' "$SCEN_FILE") || exit 64
+  SEED=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("seed", 1))' "$SCEN_FILE") || exit 64
+fi
 
-DEFAULT_DAYS=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["default_days"])' "$SCEN_FILE") || exit 64
-SEED=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("seed", 1))' "$SCEN_FILE") || exit 64
 DAYS=$DEFAULT_DAYS
 EXTRA=()
 RELOAD_AT=""
@@ -61,9 +88,11 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --assert) [ $# -ge 2 ] || usage; EXTRA+=("$2"); shift 2 ;;
     --reload-at) [ $# -ge 2 ] || usage; RELOAD_AT=$2; shift 2 ;;
+    --walk-log) WALK_LOG=1; shift ;;
     *) echo "unexpected argument: $1" >&2; usage ;;
   esac
 done
+[ -z "$WORLD" ] || [ -z "$RELOAD_AT" ] || { echo "--reload-at does not work with --world" >&2; exit 64; }
 [[ "$DAYS" =~ ^[0-9]+$ ]] && [ "$DAYS" -le 365 ] || { echo "days must be an integer 0..365, got '$DAYS'" >&2; usage; }
 [ "$DAYS" -gt 0 ] || [ ${#EXTRA[@]} -eq 0 ] || { echo "days = 0 together with --assert is refused (nothing would be checked)" >&2; exit 64; }
 if [ -n "$RELOAD_AT" ]; then
@@ -83,12 +112,19 @@ flock -n 9 || { echo "another simulation is running (lock $SIM_DIR/.lock)" >&2; 
 ROOT_DIR=$PWD
 REPORT="$REPORT_DIR/$SCENARIO.json"
 REPORT_ABS=$(realpath -m "$REPORT")
-SCEN_ABS=$(realpath "$SCEN_FILE")
+SCEN_ABS=""; [ -z "$SCEN_FILE" ] || SCEN_ABS=$(realpath "$SCEN_FILE")
+WALK_ABS=""; [ "$WALK_LOG" -eq 0 ] || WALK_ABS=$(realpath -m "$REPORT_DIR/$SCENARIO.walk.jsonl")
 FALLBACK="$SIM_DIR/sim-error.json"
 REQUEST="$SIM_DIR/sim-request.json"
 find "$REPORT_DIR" -maxdepth 1 -name "$SCENARIO.*" -type f -delete
 rm -f "$FALLBACK" "$REQUEST"
 rm -rf "${SIM_DIR:?}/world" "${SIM_DIR:?}/crash-reports"
+if [ -n "$WORLD" ]; then
+  # a copy: the server writes only into $SIM_DIR/world. The save's session.lock belongs to the game that wrote it.
+  cp -R "$WORLD" "$SIM_DIR/world" || { echo "could not copy $WORLD" >&2; exit 2; }
+  rm -f "$SIM_DIR/world/session.lock"
+  echo "saved world: $WORLD copied to $SIM_DIR/world ($(du -sh "$SIM_DIR/world" | cut -f1))"
+fi
 echo "eula=true" > "$SIM_DIR/eula.txt"
 cat > "$SIM_DIR/server.properties" <<PROPS
 online-mode=false
@@ -107,12 +143,15 @@ motd=villageheart-sim
 PROPS
 
 write_request() { # stop_after_day|"" resume(true|false)
-  python3 - "$REQUEST" "$SCEN_ABS" "$SCENARIO" "$DAYS" "$REPORT_ABS" "$1" "$2" ${EXTRA[@]+"${EXTRA[@]}"} <<'PY'
+  python3 - "$REQUEST" "$SCEN_ABS" "$SCENARIO" "$DAYS" "$REPORT_ABS" "$1" "$2" "$WORLD" "$WALK_ABS" ${EXTRA[@]+"${EXTRA[@]}"} <<'PY'
 import json, sys
-path, scen_file, name, days, out, stop, resume = sys.argv[1:8]
-req = {"scenario_file": scen_file, "scenario": name, "days": int(days), "out": out,
-       "extra_assertions": sys.argv[8:], "stop_after_day": int(stop) if stop else None,
+path, scen_file, name, days, out, stop, resume, world, walk_log = sys.argv[1:10]
+req = {"scenario": name, "days": int(days), "out": out,
+       "extra_assertions": sys.argv[10:], "stop_after_day": int(stop) if stop else None,
        "resume": resume == "true"}
+if scen_file: req["scenario_file"] = scen_file
+if world: req["world"] = world
+if walk_log: req["walk_log"] = walk_log
 json.dump(req, open(path, "w"))
 PY
 }
@@ -227,6 +266,7 @@ finish() { # code reason
     done
   elif [ "$code" -eq 1 ]; then echo "SIMULATION FAIL: an assertion was false (see above)" >&2
   else echo "SIMULATION PASS: $REPORT"; fi
+  [ -z "$WALK_ABS" ] || [ ! -f "$WALK_ABS" ] || echo "walk log: $WALK_ABS ($(wc -l < "$WALK_ABS") lines)"
   exit "$code"
 }
 

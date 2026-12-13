@@ -112,7 +112,7 @@ A separate tick listener, or behaviour code outside a section, escapes the budge
 - **Layer 3 baseline.** `starter_cook` compares nutrition per eaten item with the committed run `sim/baselines/starter.json` through `x@base` (only inside a function: `sum(food.eaten_nutrition@base) / sum(food.eaten_items@base)`; no baseline or a scope the baseline does not cover is a FAIL with a reason). The report carries `scenario_sha256` (SHA-256 of the scenario's canonical JSON) and `git_commit`; `StarterCookFilesTest` fails when `sim/scenarios/starter.json` changed since the baseline was captured. **Rule:** a change to `starter.json`, `DinnerPlanner`, `FoodRules` or the farmer's harvest rules re-captures the baseline in the same commit: `scripts/simulate.sh starter`, then `cp reports/sim/starter.json sim/baselines/starter.json`.
 
 ## Layer 3: simulations
-`scripts/simulate.sh <scenario> [days] [--assert "<expr>"]... [--reload-at <day>]` (`--list` shows the scenarios). It boots a real headless
+`scripts/simulate.sh <scenario> [days] [--assert "<expr>"]... [--reload-at <day>] [--walk-log]` (`--list` shows the scenarios; `--world <dir>` runs a saved world, below). It boots a real headless
 dedicated server (`./gradlew runSimulation`, a Loom run config over the `gametest` source set, run dir `build/run/sim`) on seed 1, finds the plains
 village, force-loads it, joins a fixed creative fake owner (`SimOwner`), runs the scenario's setup actions (the `claim` action places the Heart
 through the real `useItemOn` path), sets the time to dawn, records a baseline and sprints N days (24000 ticks each). Output:
@@ -138,9 +138,38 @@ simulation distance is what keeps a village's surroundings ticking. The sim stan
 | 0 | `PASS`, `clean_shutdown`, N day records, no crash report, Gradle rc 0 |
 | 1 | `FAIL`: an assertion was false (red is red) and everything else was healthy |
 | 2 | `ERROR`: crash, hang, compile failure, timeout, stalled or missing report, bad assertion text, lock held. Gradle's own exit code is never trusted: a server crash still ends it with 0 |
-| 64 | usage error (unknown scenario, `days` not 0..365, `days 0` with `--assert`, bad `--reload-at`) |
+| 64 | usage error (unknown scenario, `days` not 0..365, `days 0` with `--assert`, bad `--reload-at`, a `--world` folder that is missing, not a saved world, without a village or overlapping the run dir, `--world` with `--reload-at`) |
 
 Concurrency: every run kills only what it started (its process group, plus any process carrying its private `SIM_RUN_TOKEN`), uses its own server port, and locks `$SIM_DIR/.lock`. Different worktrees (each with its own `build/run/sim`) can simulate at the same time; a second run in the same directory is refused (exit 2). On a crash, `simulate.sh` rewrites the report itself: `status: ERROR`, `clean_shutdown: false`, `crash_reports: [...]`.
+
+**Saved world (#77).** `scripts/simulate.sh --world <saved world dir> [days] [--assert "<expr>"]...` (default 2 days) runs a player's own
+world instead of seed 1. The folder is copied into `$SIM_DIR/world` (without its `session.lock`) and never written; a folder inside the run dir,
+or a run dir inside the folder, is refused (64), as is a folder without `level.dat` or `data/villageheart_village.dat`. The report is
+`reports/sim/world_<folder name, lower case, [a-z0-9_]>.json`. The village already in the save is watched as it is: no claim, no site, no
+build, no hires, no golem count; the save's own clock, weather and gamerules stay (random raids and sieges included). The static square is
+force-loaded round the saved Heart and the follow tickets work as above; the owner stand-in `SimOwner` joins at the Heart once the square is
+entity-ticking, and the run records its baseline then. The one assertion is `claimed == 1 on every day`, plus any `--assert`. `--reload-at`
+is refused with `--world`. Kees's playtest world lives on Debbie (`~/vh-playtest-worlds/`, other players' data): never commit it; a run is
+`DEBBIE_JOB_MAX_MIN=0 ~/.local/bin/debbie-run scripts/simulate.sh --world "<dir>" 2` (about 2 minutes a day). L1: `SimRequestTest`; the
+script's arguments, the copy and the untouched original: `scripts/test-simulate.sh`.
+
+**Walk log (#77).** Off in play: the walker (`WalkTo`) writes through `worker/walk/WalkLogger`, which opens only when the JVM has
+`-Dvillageheart.walklog=<file>`, and `SimulationRun` sets that from the request. `--world` always has it; `--walk-log` turns it on for a seeded
+scenario. The file is `reports/sim/<name>.walk.jsonl`, one JSON object per line (`core.sim.WalkLog`): `session` (the file was opened; walk ids
+start again), `note`, and per walk `start` (villager, job, purpose, from, goal, reach, keep_trying, fastest, resumed, straight), `plan` (the mode
+chosen: ROUTE, DIRECT with the reason (`short`, `underground`, `not hired`), BACK, or NONE before the wide plan; the planner's status, route
+length, the route's end column against the goal: `end_flat`, `end_dy`, `wide`), `hop_failed` (where, the blocked stretch), `back`, `direct`
+(a fall-back to Minecraft's walker), `retarget`, `stall`, `end` (`arrived`, `unreachable`, `released`, `cut_short` (begun again elsewhere, or
+not ticked for `WalkLogger.ABANDON_TICKS`), `open`; ticks, walked, route length, straight line, plans, failed hops, stalls). A walk is logged from
+its first tick that walks: one that is already there is not a walk, and one that walks again after it arrived is a new, `resumed` one. The
+purpose is what the call site set with `WalkTo.purpose` (deposit, home, bell, tool chest, job block, shelter, guard patrol, guard alarm), else the
+class and method that began it (`LumberJob.fell`). `SimWalkWatch` adds a `track` line for every loaded hired villager every 20 ticks (position,
+walk mode or VANILLA / ASLEEP / IDLE, goal, purpose, in water) and a night check when the day time passes 13000 and 18000: a `night` line for
+each loaded hired villager that is not asleep (position, bed, current walk) and a `night_check` line with the counts. At the end
+`core.sim.WalkSummary` adds a **Walks** section to `.summary.md`: walks, outcomes, median and worst ticks, detour (walked / straight line, walks
+that arrived over at least 8 blocks), stalls, failed hops and far route ends per purpose; the same per villager; the stuck spots (failed hops,
+stalls, give-ups by block); villagers seen in water; the night checks. L1 `WalkLogTest`, `WalkSummaryTest`. A 2-day run of a 12-worker town writes
+about 5 MB.
 
 `days = 0` is a smoke run (boot, locate, claim, baseline, stop; ~35 s). A scenario may still list actions on later days; they are not run.
 `--reload-at D` stops the server cleanly after day D (tick order: record

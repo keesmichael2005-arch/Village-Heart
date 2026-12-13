@@ -63,14 +63,14 @@ public final class ShelterRuntime {
 				w.goal = chosen;
 				w.look = lookAt(level, choice.get());
 				w.begun = now;
-				w.walk.begin(chosen, Balance.SHELTER_ARRIVE, now);
+				w.walk.begin(chosen, Balance.SHELTER_ARRIVE, now).purpose("shelter");
 			}
 		}
 		if (w.goal == null) return;
 		BlockPos pos = w.goal;
 		if (w.begun != now && now - w.begun >= Balance.SHELTER_REPATH_TICKS && WalkTo.distance(v, pos) > Balance.SHELTER_ARRIVE) {
 			w.begun = now;
-			w.walk.begin(pos, Balance.SHELTER_ARRIVE, now);
+			w.walk.begin(pos, Balance.SHELTER_ARRIVE, now).purpose("shelter");
 		}
 		WalkTo.State state = w.walk.tick(v, now);
 		if (state == WalkTo.State.UNREACHABLE) {
@@ -82,7 +82,7 @@ public final class ShelterRuntime {
 		}
 		if (state == WalkTo.State.ARRIVED && WalkTo.distance(v, pos) > Balance.SHELTER_DRIFT) {
 			w.begun = now;
-			w.walk.begin(pos, Balance.SHELTER_ARRIVE, now);
+			w.walk.begin(pos, Balance.SHELTER_ARRIVE, now).purpose("shelter");
 			return;
 		}
 		if (state == WalkTo.State.ARRIVED) v.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(w.look));

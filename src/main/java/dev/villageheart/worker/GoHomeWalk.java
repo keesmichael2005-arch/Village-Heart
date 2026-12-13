@@ -58,7 +58,7 @@ public final class GoHomeWalk extends Behavior<Villager> {
 		// Drop the rain stand's path to the workplace before the long walk home.
 		villager.getNavigation().stop();
 		villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-		walk.begin(bed, REACH, gameTime).keepTrying();
+		walk.begin(bed, REACH, gameTime).keepTrying().purpose("home");
 	}
 
 	@Override
