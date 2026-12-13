@@ -77,12 +77,37 @@ public final class WalkMap implements MoveRules.Pieces {
 		refreshEdges(p.cx, p.cz);
 	}
 
+	/** Pieces whose cells changed since the last {@link #settle}: their regions and road kinds are worked out again there. */
+	private final java.util.Set<WalkPiece> unsettled = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
 	/**
-	 * Reads column (x, z) again (a block changed there, or the sweep came by). Does nothing for a column whose piece is not held.
+	 * Reads column (x, z) again (a block changed there, or the sweep came by) and settles the map at once. Does nothing for a column whose
+	 * piece is not held.
 	 *
 	 * @return true when the column's cells changed
 	 */
 	public boolean updateColumn(BlockView view, int x, int z) {
+		boolean changed = updateColumnLater(view, x, z);
+		settle();
+		return changed;
+	}
+
+	/**
+	 * Works out the regions and road kinds of the pieces changed by {@link #updateColumnLater} (once a piece, however many of its columns
+	 * changed). The glue calls it once a tick, after the changed columns are read.
+	 */
+	public void settle() {
+		if (unsettled.isEmpty()) return;
+		for (WalkPiece p : unsettled.toArray(new WalkPiece[0])) {
+			if (at(p.cx, p.cz) != p) continue; // dropped or replaced meanwhile
+			regions(p);
+			refreshEdges(p.cx, p.cz);
+		}
+		unsettled.clear();
+	}
+
+	/** Same as {@link #updateColumn}, but the piece's regions and road kinds wait for {@link #settle}. */
+	public boolean updateColumnLater(BlockView view, int x, int z) {
 		WalkPiece p = at(x >> 4, z >> 4);
 		if (p == null) return false;
 		int span = Math.max(0, p.maxY - p.minY + 1);
@@ -111,9 +136,9 @@ public final class WalkMap implements MoveRules.Pieces {
 		for (int i = c + 1; i <= 256; i++) p.colStart[i] += d;
 		p.version = ++versions;
 		for (int k = 0; k < nn; k++) p.kind[k] = (byte) baseKind(p.raw[k]).ordinal();
-		regions(p);
-		refreshArea(p.cx * 16, p.cz * 16, p.cx * 16 + 15, p.cz * 16 + 15);
-		refreshArea(x - GroundClass.AROUND, z - GroundClass.AROUND, x + GroundClass.AROUND, z + GroundClass.AROUND);
+		java.util.Arrays.fill(p.region, (short) 0); // a valid region until it is settled
+		p.regionCount = Math.max(1, p.regionCount);
+		unsettled.add(p);
 		return true;
 	}
 

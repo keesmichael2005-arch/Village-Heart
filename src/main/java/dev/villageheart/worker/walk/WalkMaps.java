@@ -215,5 +215,6 @@ public final class WalkMaps {
 				m.sweepColumn = 0;
 			}
 		}
+		m.map.settle();
 	}
 }

@@ -86,7 +86,7 @@ final class MapBlocks implements BlockView {
 		if (!map.known(x, z)) return;
 		LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
 		if (chunk == null) return;
-		map.updateColumn(new MapBlocks(chunk), x, z);
+		map.updateColumnLater(new MapBlocks(chunk), x, z);
 	}
 
 	/** Forgets the block descriptions (block tags may have changed). */
