@@ -139,6 +139,23 @@ class SurfaceFirstTest {
 		assertTrue(firstDry <= 12, "the near shore on the way, not a long swim: " + firstDry);
 	}
 
+	/**
+	 * A walker under a natural overhang on the bank of a stream 2 wide (a cave cell: stone two blocks over its head). The stream's bridge is
+	 * 30 blocks off. A walker that starts in a cave may walk on through the cave to get out, but never on into the water: the route takes
+	 * the bridge, though the swim is cheaper by the prices. (Kees's world: a shore under an overhang led a "dry" route into the lake.)
+	 */
+	@Test
+	void aWalkerUnderAnOverhangDoesNotGoOnIntoTheWater() {
+		FakeBlocks w = new FakeBlocks(0, 56, 0, 64, 24, 64).ground(G);
+		w.fill(20, G - 1, 0, 21, G, 63, FakeBlocks.WATER).fill(19, G, 60, 22, G, 60, FakeBlocks.PLANKS);
+		w.fill(14, F + 2, 26, 19, F + 2, 34, FakeBlocks.STONE).fill(14, F, 26, 14, F + 1, 34, FakeBlocks.STONE); // the overhang
+		WalkMap m = w.map();
+		assertEquals(Ground.CAVE, m.kind(18, F, 30), "under the overhang");
+		List<RoutePlanner.Step> r = route(m, 18, F, 30, 45, F, 30);
+		assertEquals(0, count(m, r, Ground.WATER), "never on from the overhang into the stream: " + r);
+		assertTrue(passes(r, 20, F, 60), "over the bridge: " + r);
+	}
+
 	/** A target in the water two blocks off the shore: the route ends dry on the shore beside it, not in the water. */
 	@Test
 	void aTargetInTheWaterIsReachedFromTheShore() {

@@ -550,18 +550,27 @@ public final class WalkTo {
 		if (!WalkMaps.takePlan(now)) return false;
 		BlockedSpots blocked = WalkMaps.blocked(level);
 		WalkCosts costs = preferPath ? WalkCosts.hired() : WalkCosts.guard();
+		RoutePlanner planner = RoutePlanner.shared();
 		RoutePlanner.Plan plan = wide
-				? RoutePlanner.shared().planWide(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blockedCell(c, now))
-				: RoutePlanner.shared().plan(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blockedCell(c, now));
+				? planner.planWide(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blockedCell(c, now))
+				: planner.plan(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blockedCell(c, now));
+		String how = planner.lastExpanded() + " cells" + (planner.lastCapped() ? ", node limit" : "");
+		if (!plan.found() && plan.status() == RoutePlanner.Status.NO_ROUTE && wide && blocked.size() > 0) {
+			// the spots blocked by failed hops leave no way at all: plan once more without them, rather than leave the walk to
+			// Minecraft's own walker (it walks to the nearest spot it can reach: under a floor, into the water)
+			RoutePlanner.Plan free = planner.planWide(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> false);
+			how += "; without the blocked spots " + planner.lastExpanded() + " cells" + (planner.lastCapped() ? ", node limit" : "");
+			if (free.found()) plan = free;
+		}
 		if (!plan.found() && plan.status() == RoutePlanner.Status.NO_ROUTE && !wide) {
 			// no way in the usual box round the two ends: the next plan searches the widest box (its map pieces are built first)
-			if (WalkLogger.ON) WalkLogger.plan(log, now, "NONE", plan.status().name(), 0, null, target, false, "wide next");
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "NONE", plan.status().name(), 0, null, target, false, "wide next; " + how);
 			wide = true;
 			return false;
 		}
 		if (plan.found() && !plan.surface() && !wide) {
 			// the route swims or goes through a cave: there may be a dry way on the surface beyond the usual box, so the widest box first
-			if (WalkLogger.ON) WalkLogger.plan(log, now, "NONE", "NO_DRY_WAY", 0, null, target, false, "wide next");
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "NONE", "NO_DRY_WAY", 0, null, target, false, "wide next; " + how);
 			wide = true;
 			return false;
 		}
@@ -572,7 +581,7 @@ public final class WalkTo {
 					: dev.villageheart.core.sim.WalkLog.ROUTE_DRY;
 			if (WalkLogger.ON) {
 				RoutePlanner.Step e = plan.steps().get(plan.steps().size() - 1);
-				WalkLogger.plan(log, now, "ROUTE", plan.status().name(), plan.steps().size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "plan", kind);
+				WalkLogger.plan(log, now, "ROUTE", plan.status().name(), plan.steps().size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "plan; " + how, kind);
 			}
 			lastRoute = plan.steps();
 			lastRouteTarget = target;
@@ -589,35 +598,34 @@ public final class WalkTo {
 		}
 		// no route forward, or underground: back up along the trail to the last spot on the map, once; else Minecraft's own walker
 		if (!backedUp && startBackUp(v, map, blocked, now)) {
-			if (WalkLogger.ON) WalkLogger.plan(log, now, "BACK", plan.status().name(), 0, null, target, wide, "no route: back up");
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "BACK", plan.status().name(), 0, null, target, wide, "no route: back up; " + how);
 			return true;
 		}
 		mode = Mode.DIRECT;
-		if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", plan.status().name(), 0, null, target, wide, backedUp ? "no route, backed up already" : "no route, no trail");
+		if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", plan.status().name(), 0, null, target, wide, (backedUp ? "no route, backed up already" : "no route, no trail") + "; " + how);
 		return true;
 	}
 
 	/**
 	 * Walks the last route planned again when this walk goes to the same place with the same prices, it was planned less than
-	 * {@link #REUSE_TICKS} ago, the villager stands beside one of its cells (at its level), and every cell from there on is still on the
-	 * map and not blocked. True when it does.
+	 * {@link #REUSE_TICKS} ago, the villager's own map cell is on it or one move of the map from one of its cells (never a cell on the far
+	 * side of a wall), and every cell from there on is still on the map and not blocked. True when it does.
 	 */
 	private boolean reuse(Villager v, ServerLevel level, long now) {
 		if (lastRoute == null || !target.equals(lastRouteTarget) || preferPath != lastRoutePreferPath || now - lastRouteAt > REUSE_TICKS) return false;
+		WalkMap map = WalkMaps.map(level);
+		BlockPos at = v.blockPosition();
+		long here = map.standCell(at.getX(), at.getY(), at.getZ());
+		if (here == WalkMap.NONE) return false;
+		java.util.Set<Long> near = new java.util.HashSet<>();
+		near.add(here);
+		map.moves(Trail.unpackX(here), Trail.unpackY(here), Trail.unpackZ(here), near::add);
 		int best = -1;
-		double bestD = ROUTE_BESIDE * ROUTE_BESIDE;
-		for (int i = 0; i < lastRoute.size(); i++) {
+		for (int i = lastRoute.size() - 1; i >= 0 && best < 0; i--) {
 			RoutePlanner.Step s = lastRoute.get(i);
-			double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5), dy = v.getY() - s.y();
-			if (Math.abs(dy) > 1.0) continue;
-			double d = dx * dx + dz * dz;
-			if (d <= bestD) {
-				bestD = d;
-				best = i;
-			}
+			if (near.contains(WalkMap.cell(s.x(), s.y(), s.z()))) best = i;
 		}
 		if (best < 0) return false;
-		WalkMap map = WalkMaps.map(level);
 		BlockedSpots blocked = WalkMaps.blocked(level);
 		for (int i = best; i < lastRoute.size(); i++) {
 			RoutePlanner.Step s = lastRoute.get(i);
@@ -778,9 +786,13 @@ public final class WalkTo {
 		double dx = v.getX() - (near.x() + 0.5), dz = v.getZ() - (near.z() + 0.5), dy = v.getY() - near.y();
 		if (dx * dx + dz * dz + dy * dy > ROUTE_BESIDE * ROUTE_BESIDE) return null;
 		List<net.minecraft.world.level.pathfinder.Node> nodes = new java.util.ArrayList<>(to - first + 1);
+		WalkMap map = v.level() instanceof ServerLevel level ? WalkMaps.map(level) : null;
 		for (int i = first; i <= to; i++) {
 			RoutePlanner.Step s = route.get(i);
-			net.minecraft.world.level.pathfinder.Node n = new net.minecraft.world.level.pathfinder.Node(s.x(), s.y(), s.z());
+			// A cell whose floor is inside its own block (a chest, a slab, a carpet) gets its node one block up: Minecraft's walker aims at
+			// the top of the block under a node, so the node in the cell itself aims at the block below and never jumps up onto a chest.
+			int ny = map != null && map.floor(s.x(), s.y(), s.z()) > 0 ? s.y() + 1 : s.y();
+			net.minecraft.world.level.pathfinder.Node n = new net.minecraft.world.level.pathfinder.Node(s.x(), ny, s.z());
 			n.type = PathType.WALKABLE;
 			nodes.add(n);
 		}

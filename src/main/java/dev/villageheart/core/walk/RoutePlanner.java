@@ -22,7 +22,8 @@ import java.util.function.LongPredicate;
  *
  * <p>A dry way on the surface is searched first: no move from a dry cell into water or a cave ({@link Ground#dear}). Only when there is
  * none is everything searched at its price (water dear, a cave dearer still), so a walker swims only when there is no dry way and never
- * takes a short cut through a cave (Kees). A walker that starts in the water or a cave may move on through it to get out.
+ * takes a short cut through a cave (Kees). A walker that starts in the water may swim on through water to get out, and one that starts
+ * in a cave may walk on through the cave; neither goes from one into the other on the dry way.
  *
  * <p>Planned coarse first: the cells connected within each chunk and priced alike (road, ground, water) form regions. When the regions do
  * not connect the two ends at all, there is no route and no detailed search is made. For a long route the cheapest way over the regions
@@ -69,8 +70,13 @@ public final class RoutePlanner {
 	private int gen;
 	/** Cells looked at by the last plan (tests read it). */
 	private int lastExpanded;
+	/** Whether a detailed search of the last plan stopped at {@link Balance#WALK_PLAN_MAX_NODES}. */
+	private boolean lastCapped;
 
 	public int lastExpanded() { return lastExpanded; }
+
+	/** True when a detailed search of the last plan stopped at the node limit (the walk log reports it). */
+	public boolean lastCapped() { return lastCapped; }
 
 	/**
 	 * @param from    where the walker stands (feet block)
@@ -131,6 +137,7 @@ public final class RoutePlanner {
 
 	private Plan plan(WalkMap map, int fx, int fy, int fz, int tx, int ty, int tz, WalkCosts costs, LongPredicate blocked, boolean wide) {
 		lastExpanded = 0;
+		lastCapped = false;
 		long start = map.standCell(fx, fy, fz);
 		if (start == WalkMap.NONE) return new Plan(Status.UNDERGROUND, List.of());
 		int sx = Trail.unpackX(start), sy = Trail.unpackY(start), sz = Trail.unpackZ(start);
@@ -301,6 +308,7 @@ public final class RoutePlanner {
 		// price of entering each region: a chunk of road, ground, water or cave
 		int[] price = new int[regions];
 		boolean[] dear = new boolean[regions];
+		byte[] cls = new byte[regions];
 		for (int sl = 0; sl < n; sl++) {
 			WalkPiece p = box.pieces[sl];
 			if (p == null) continue;
@@ -313,6 +321,7 @@ public final class RoutePlanner {
 				};
 				price[rbase[sl] + r] = 16 * 10 * unit;
 				dear[rbase[sl] + r] = WalkMap.dearClass(p.regionClass[r]);
+				cls[rbase[sl] + r] = p.regionClass[r];
 			}
 		}
 		// the cheapest way over the regions
@@ -334,7 +343,7 @@ public final class RoutePlanner {
 			}
 			for (int e = off[r]; e < off[r + 1]; e++) {
 				int t = adj[e];
-				if (surface && dear[t] && !dear[r]) continue; // the dry way on the surface never goes into water or a cave
+				if (surface && dear[t] && cls[t] != cls[r]) continue; // the dry way never goes into water or a cave, only on through it
 				long nd = dist[r] + price[t];
 				if (nd < dist[t]) {
 					dist[t] = nd;
@@ -453,8 +462,8 @@ public final class RoutePlanner {
 	// ---- detailed level
 
 	/**
-	 * @param surface the dry way on the surface: no move from a dry cell into water or a cave (a walker already in the water or a cave may
-	 *                move on through it, to get out)
+	 * @param surface the dry way on the surface: no move into water or a cave from anything else (a walker already in the water, or in a
+	 *                cave, may move on through more of the same, to get out)
 	 */
 	private Plan detail(Box box, int sx, int sy, int sz, int tx, int tz, List<int[]> goals, int goalRadius, WalkCosts costs, LongPredicate blocked,
 			boolean[] corridor, boolean surface, int minX, int minZ, int maxX, int maxZ) {
@@ -490,7 +499,10 @@ public final class RoutePlanner {
 			if (f >= bestCost) break;
 			if (closed[i] == gen) continue;
 			closed[i] = gen;
-			if (++expanded > Balance.WALK_PLAN_MAX_NODES) break;
+			if (++expanded > Balance.WALK_PLAN_MAX_NODES) {
+				lastCapped = true;
+				break;
+			}
 			if (goalStamp[i] == gen) {
 				long c = (long) g[i] + goalExtra[i];
 				if (c < bestCost) {
@@ -505,7 +517,7 @@ public final class RoutePlanner {
 			int ca = WalkMap.colOf(pa, ka);
 			int ax = pa.cx * 16 + (ca & 15), az = pa.cz * 16 + (ca >> 4);
 			int ay = pa.y[ka];
-			boolean aDear = KINDS[pa.kind[ka]].dear();
+			Ground ak = KINDS[pa.kind[ka]];
 			for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
 				int bx = ax + dx, bz = az + dz;
 				if (bx < minX || bx > maxX || bz < minZ || bz > maxZ) continue;
@@ -523,7 +535,8 @@ public final class RoutePlanner {
 					if (closed[ni] == gen) continue;
 					if (climb ? !MoveRules.climb(pa, ka, kb) : !MoveRules.step(box, pa, ka, ax, az, pb, kb, bx, bz)) continue;
 					Ground bk = KINDS[pb.kind[kb]];
-					if (surface && !aDear && bk.dear()) continue;
+					// the dry way: into water or a cave only on from more of the same (a walker that starts in it gets out)
+					if (surface && bk.dear() && bk != ak) continue;
 					if (blocked.test(WalkMap.cell(bx, by, bz))) continue;
 					int rise = pb.stand(kb) - pa.stand(ka);
 					int unit = costs.price(bk);

@@ -45,17 +45,18 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
  *   <li>a loft reached only by a ladder: Minecraft's own movement climbs the route's ladder cells;
  *   <li>a lake with a bridge: over the bridge, and with the bridge gone, swum straight across (no dry way);
  *   <li>a lumber camp on a shore, a creek in the way with its crossing far upstream: round by the crossing, never into the creek, and a
- *       walker that starts in the lake swims to the shore and stays out of the water.
+ *       walker that starts in the lake swims to the shore and stays out of the water;
+ *   <li>a corner of a room boxed in by two chests: out over a chest top.
  * </ul>
  */
 public class Walk3dGameTests {
 	/**
 	 * Measured bounds, in ticks from the walk's start to its arrival (#79). Measured on the 3D map (2026-12-13): deck 994, basement 423,
-	 * storeys 439, ladder 391, lake over the bridge 729, lake swum 1008, shore to the tree 713, back 696, out of the lake 333. Each bound is
+	 * storeys 439, ladder 391, lake over the bridge 729, lake swum 1008, shore to the tree 713, back 696, out of the lake 333, out of the chest corner 353. Each bound is
 	 * about half again, for a busy server.
 	 */
 	static final int DECK_BOUND = 1500, BASEMENT_BOUND = 650, STOREYS_BOUND = 650, LADDER_BOUND = 600, LAKE_BRIDGE_BOUND = 1100,
-			LAKE_SWIM_BOUND = 1500, SHORE_OUT_BOUND = 1100, SHORE_BACK_BOUND = 1100, SHORE_SWIM_OUT_BOUND = 500;
+			LAKE_SWIM_BOUND = 1500, SHORE_OUT_BOUND = 1100, SHORE_BACK_BOUND = 1100, SHORE_SWIM_OUT_BOUND = 500, CHESTS_BOUND = 550;
 
 	// ---- a Storage on a deck over a slope ----------------------------------------------------------------------------------------------
 
@@ -291,6 +292,37 @@ public class Walk3dGameTests {
 			for (int i = firstDry; i < fromTheLake.path.size(); i++) if (fromTheLake.path.get(i).getZ() >= 55) wetAfter++;
 			h.assertTrue(wetAfter == 0, "back in the lake after it got out: " + wetAfter + " ticks; " + fromTheLake.range());
 			bound(h, "out of the lake to the camp", tookSwim[0], SHORE_SWIM_OUT_BOUND);
+			finish(h);
+		});
+	}
+
+	// ---- a corner boxed in by chests ---------------------------------------------------------------------------------------------------
+
+	/**
+	 * A closed plank room (x 40..48, z 30..38, door at (44, 0, 30)) with a chest along each side of its south-east corner, (46, 0, 37) and
+	 * (47, 0, 36), so the corner cell (47, 0, 37) is boxed in: the way out is over a chest (a step up of 14/16 of a block). The walker
+	 * starts in the corner, as a deposit walker did in Kees's Storage, and walks out of the door to (10, 0, 34). Minecraft's own walker
+	 * jumps onto the chest only when the route's node aims at the chest's top.
+	 */
+	@GameTest(environment = "villageheart-gametest:walk3d_chests", structure = WALK_YARD, skyAccess = true, maxTicks = 2000)
+	public void outOfACornerBoxedInByChests(GameTestHelper h) {
+		Leg leg = new Leg();
+		WalkTo walk = new WalkTo();
+		Villager[] v = new Villager[1];
+		long[] took = {-1};
+		GameTestSequence seq = startScene(h, () -> {
+			floor(h, 1, 1, 94, 78);
+			ring(h, 0, 0, 95, 79, 1);
+			walls(h, 40, 30, 48, 38, 0, 2, Blocks.OAK_PLANKS);
+			fill(h, 40, 3, 30, 48, 3, 38, Blocks.OAK_PLANKS);
+			door(h, 44, 0, 30, Direction.NORTH);
+			set(h, new BlockPos(46, 0, 37), Blocks.CHEST.defaultBlockState());
+			set(h, new BlockPos(47, 0, 36), Blocks.CHEST.defaultBlockState());
+		});
+		seq = walk(h, seq, v, new BlockPos(47, 0, 37), walk, new BlockPos(10, 0, 34), leg, took, "chests");
+		seq.thenExecute(() -> {
+			h.assertTrue(leg.any(p -> p.getX() == 44 && p.getZ() == 30), "out at the door: " + leg.range());
+			bound(h, "chests", took[0], CHESTS_BOUND);
 			finish(h);
 		});
 	}

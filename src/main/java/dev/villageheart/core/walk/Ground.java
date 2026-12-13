@@ -29,7 +29,7 @@ public enum Ground {
 
 	public boolean passable() { return this != CLOSED; }
 
-	/** Water or a cave: only entered when there is no dry way on the surface ({@link RoutePlanner}). */
+	/** Water or a cave: never entered on the dry way on the surface, only gone on through from a start in it ({@link RoutePlanner}). */
 	public boolean dear() { return this == WATER || this == CAVE; }
 
 	/** A door, a gate or a ladder: only walked into and out of straight, never cut across diagonally. */
