@@ -297,6 +297,27 @@ class WalkCellsTest {
 	}
 
 	@Test
+	void differsCountsTheMostCommonBlockAndATieIsCommon() {
+		int grass = 1, gravel = 2;
+		assertTrue(GroundClass.differs(gravel, new int[] {grass, grass, grass, gravel}, 4));
+		assertFalse(GroundClass.differs(gravel, new int[] {gravel, gravel, gravel, grass}, 4));
+		assertFalse(GroundClass.differs(gravel, new int[] {gravel, gravel, grass, grass}, 4), "a tie counts as common");
+		assertFalse(GroundClass.differs(gravel, new int[] {gravel}, 1), "alone");
+	}
+
+	@Test
+	void aBridgeAndARoadAreBothRoadAndADoorIsStraightOnly() {
+		assertTrue(Ground.ROAD.isRoad());
+		assertTrue(Ground.BRIDGE.isRoad());
+		assertFalse(Ground.GROUND.isRoad());
+		assertFalse(Ground.WATER.isRoad());
+		assertFalse(Ground.CLOSED.passable());
+		assertTrue(Ground.WATER.passable());
+		assertTrue(Ground.DOOR.straightOnly() && Ground.GATE.straightOnly() && Ground.LADDER.straightOnly());
+		assertEquals(WalkCosts.hired().price(Ground.ROAD), WalkCosts.hired().price(Ground.DOOR), "a doorway is priced like road");
+	}
+
+	@Test
 	void anyBuiltBlockIsARoadAndGrassIsNot() {
 		FakeBlocks w = field().set(3, G, 3, FakeBlocks.COBBLE).set(4, G, 3, FakeBlocks.STAIRS).set(5, G, 3, FakeBlocks.PLANKS);
 		WalkMap m = w.map();
