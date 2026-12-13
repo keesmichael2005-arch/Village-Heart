@@ -43,7 +43,7 @@ public final class ToolErrand extends Behavior<Villager> {
 			return;
 		}
 		v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-		walk.begin(chest, ARRIVE, gameTime).keepTrying();
+		walk.begin(chest, ARRIVE, gameTime).keepTrying().purpose("tool chest");
 	}
 
 	@Override

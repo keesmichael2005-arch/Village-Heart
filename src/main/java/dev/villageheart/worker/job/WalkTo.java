@@ -9,6 +9,7 @@ import dev.villageheart.core.walk.WalkCosts;
 import dev.villageheart.core.walk.WalkGrid;
 import dev.villageheart.core.walk.WalkMap;
 import dev.villageheart.core.worker.WorkerStatus;
+import dev.villageheart.worker.walk.WalkLogger;
 import dev.villageheart.worker.walk.WalkMaps;
 import java.util.List;
 import java.util.Map;
@@ -102,6 +103,8 @@ public final class WalkTo {
 	private boolean stalled;
 	/** Whether {@link #showStall} put the status on the Villagers tab (kept across {@link #begin}: it still has to be taken down). */
 	private boolean stallShown;
+	/** The walk log's record of this walk (#77): null unless the simulation turned the log on ({@link WalkLogger#ON}). */
+	private WalkLogger.Session log;
 
 	public boolean active() { return target != null; }
 
@@ -134,6 +137,16 @@ public final class WalkTo {
 		this.failsInRow = 0;
 		this.backedUp = false;
 		this.wide = false;
+		if (WalkLogger.ON) log = WalkLogger.begin(log, target, reach, now);
+		return this;
+	}
+
+	/**
+	 * What the walk is for in the walk log (deposit, home, bell, ...). Without it the log names the class and method that began the walk.
+	 * Nothing else reads it.
+	 */
+	public WalkTo purpose(String purpose) {
+		if (log != null) log.setPurpose(purpose);
 		return this;
 	}
 
@@ -167,6 +180,7 @@ public final class WalkTo {
 	public void retarget(BlockPos newTarget) {
 		if (target == null || newTarget.distSqr(target) < 4) return;
 		target = newTarget;
+		if (WalkLogger.ON) WalkLogger.retarget(log, lastTickAt == Long.MIN_VALUE ? -1 : lastTickAt, newTarget);
 		settled = null;
 		nextPathAt = 0;
 		forgetRoute();
@@ -272,7 +286,10 @@ public final class WalkTo {
 		return false;
 	}
 
-	public void clear() { target = null; }
+	public void clear() {
+		if (WalkLogger.ON) WalkLogger.released(log, -1, "cleared");
+		target = null;
+	}
 
 	/**
 	 * Ends a walk for good: forgets the target, stops the navigation and erases the PATH memory. The vanilla {@code MoveToTargetSink} only
@@ -280,6 +297,7 @@ public final class WalkTo {
 	 * from ever walking to its bed again.
 	 */
 	public void release(Villager v) {
+		if (WalkLogger.ON) WalkLogger.released(log, v.level().getGameTime(), "released");
 		stalled = false;
 		showStall(v); // nobody is walking there any more, so the tab stops saying they cannot get there
 		target = null;
@@ -301,6 +319,14 @@ public final class WalkTo {
 	private long lastTickAt = Long.MIN_VALUE;
 
 	public State tick(Villager v, long now) {
+		if (!WalkLogger.ON || target == null) return walk(v, now);
+		WalkLogger.beforeTick(log, v, now, keepTrying, !preferPath);
+		State st = walk(v, now);
+		if (target != null) log = WalkLogger.afterTick(log, v, target, st.name(), mode.name(), keepTrying, !preferPath, reason, now);
+		return st;
+	}
+
+	private State walk(Villager v, long now) {
 		if (target == null) return State.ARRIVED;
 		// A walk that was not ticked for a while (the worker yielded to a deposit trip, or WORK was interrupted) must not count that
 		// time as standing still or as walking: the clocks start again.
@@ -347,6 +373,7 @@ public final class WalkTo {
 			reason = "no movement for " + clock.sinceMoved(now) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
 					+ ", at " + v.blockPosition();
 			dev.villageheart.worker.StuckWalkFeedback.tell(v);
+			if (WalkLogger.ON) WalkLogger.stall(log, now, v.blockPosition(), d);
 			nav.stop();
 			if (!keepTrying) return State.UNREACHABLE;
 			stalled = true;
@@ -461,6 +488,7 @@ public final class WalkTo {
 	private boolean choose(Villager v, long now, boolean hired) {
 		if (!hired || !(v.level() instanceof ServerLevel level)) {
 			mode = Mode.DIRECT;
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "not hired");
 			return true;
 		}
 		BlockPos at = v.blockPosition();
@@ -469,6 +497,7 @@ public final class WalkTo {
 		long flat2 = fdx * fdx + fdz * fdz;
 		if (flat2 <= (long) Balance.WALK_DIRECT_BLOCKS * Balance.WALK_DIRECT_BLOCKS && Math.abs(dy) <= 3) {
 			mode = Mode.DIRECT;
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "short");
 			return true;
 		}
 		// the map pieces of the box the route is searched in (each end may move up to WALK_END_RADIUS to the surface)
@@ -480,6 +509,7 @@ public final class WalkTo {
 		// both ends below the surface and near each other (a miner in its tunnels): Minecraft's own walker
 		if (underground(map, at) && underground(map, target) && flat2 <= (long) (RANGE - 8) * (RANGE - 8)) {
 			mode = Mode.DIRECT;
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "underground");
 			return true;
 		}
 		if (!WalkMaps.takePlan(now)) return false;
@@ -490,10 +520,15 @@ public final class WalkTo {
 				: RoutePlanner.shared().plan(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blocked(c, now));
 		if (!plan.found() && plan.status() == RoutePlanner.Status.NO_ROUTE && !wide) {
 			// no way in the usual box round the two ends: the next plan searches the widest box (its map pieces are built first)
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "NONE", plan.status().name(), 0, null, target, false, "wide next");
 			wide = true;
 			return false;
 		}
 		if (plan.found()) {
+			if (WalkLogger.ON) {
+				RoutePlanner.Step e = plan.steps().get(plan.steps().size() - 1);
+				WalkLogger.plan(log, now, "ROUTE", plan.status().name(), plan.steps().size(), new BlockPos(e.x(), e.y(), e.z()), target, wide, "plan");
+			}
 			route = plan.steps();
 			hops = RoutePlanner.hopIndices(route.size(), Balance.WALK_HOP_BLOCKS);
 			hopIdx = 0;
@@ -502,8 +537,12 @@ public final class WalkTo {
 			return true;
 		}
 		// no route forward, or underground: back up along the trail to the last spot on the map, once; else Minecraft's own walker
-		if (!backedUp && startBackUp(v, map, blocked, now)) return true;
+		if (!backedUp && startBackUp(v, map, blocked, now)) {
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "BACK", plan.status().name(), 0, null, target, wide, "no route: back up");
+			return true;
+		}
 		mode = Mode.DIRECT;
+		if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", plan.status().name(), 0, null, target, wide, backedUp ? "no route, backed up already" : "no route, no trail");
 		return true;
 	}
 
@@ -540,6 +579,7 @@ public final class WalkTo {
 		backedUp = true;
 		hopAt = now;
 		mode = Mode.BACK;
+		if (WalkLogger.ON) WalkLogger.backUp(log, now, v.blockPosition(), found);
 		return true;
 	}
 
@@ -551,8 +591,10 @@ public final class WalkTo {
 		hopAt = now;
 		if (mode == Mode.BACK) {
 			mode = Mode.DIRECT; // the way back is shut too: Minecraft's own walker, and the stall rule decides
+			if (WalkLogger.ON) WalkLogger.direct(log, now, v.blockPosition(), "back-up shut");
 			return;
 		}
+		List<int[]> logged = WalkLogger.ON ? new java.util.ArrayList<>() : null;
 		if (mode == Mode.ROUTE && route != null && hops != null && v.level() instanceof ServerLevel level) {
 			int to = hopIdx < hops.length ? hops[hopIdx] : route.size() - 1;
 			BlockedSpots blocked = WalkMaps.blocked(level);
@@ -563,9 +605,11 @@ public final class WalkTo {
 				RoutePlanner.Step s = route.get(i);
 				if (s.x() == at.getX() && s.z() == at.getZ()) continue; // never the spot it stands on
 				blocked.block(s.x(), s.z(), now, Balance.WALK_BLOCKED_TICKS);
+				if (logged != null) logged.add(new int[] {s.x(), s.z()});
 			}
 		}
 		failsInRow++;
+		if (WalkLogger.ON) WalkLogger.hopFailed(log, now, v.blockPosition(), logged, failsInRow);
 		route = null;
 		hops = null;
 		hopIdx = 0;
@@ -577,6 +621,7 @@ public final class WalkTo {
 				if (startBackUp(v, WalkMaps.map(level), WalkMaps.blocked(level), now)) return;
 			}
 			mode = Mode.DIRECT;
+			if (WalkLogger.ON) WalkLogger.direct(log, now, v.blockPosition(), Balance.WALK_REPLANS + " failed hops in a row");
 		}
 	}
 

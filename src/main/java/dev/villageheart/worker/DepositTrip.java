@@ -185,7 +185,7 @@ public final class DepositTrip extends Behavior<Villager> {
 		villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET); // a trip walks with WalkTo; a left-over vanilla target would pull elsewhere
 		Workers.setTripRunning(villager, true);
 		stuck = false;
-		walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, gameTime).keepTrying();
+		walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, gameTime).keepTrying().purpose("deposit");
 	}
 
 	@Override
@@ -261,7 +261,7 @@ public final class DepositTrip extends Behavior<Villager> {
 			stand = spot;
 			arrived = false;
 			started = level.getGameTime();
-			walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, started).keepTrying();
+			walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, started).keepTrying().purpose("deposit");
 			return false;
 		}
 		stack.shrink(1);

@@ -73,7 +73,7 @@ final class GoToJobBlock extends Behavior<Villager> {
 			jobBlockIn(level, villager).ifPresent(block -> {
 				villager.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
 				BlockPos spot = WorkstationStand.spot(level, block, villager.position());
-				walk.begin(spot, spot.equals(block) ? Balance.JOB_BLOCK_REACH : WorkstationStand.REACH, gameTime);
+				walk.begin(spot, spot.equals(block) ? Balance.JOB_BLOCK_REACH : WorkstationStand.REACH, gameTime).purpose("job block");
 			});
 		}
 	}
