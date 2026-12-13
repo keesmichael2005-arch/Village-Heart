@@ -536,6 +536,13 @@ public final class WalkTo {
 		}
 		if (reuse(v, level, now)) return true;
 		BlockPos at = v.blockPosition();
+		if (RoutePlanner.tooFar(at.getX(), at.getZ(), target.getX(), target.getZ())) {
+			// farther than any route is planned (a Storage of another village, a stale target): no map pieces are built for a box that
+			// size; Minecraft's own walker heads that way
+			mode = Mode.DIRECT;
+			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "too far to plan");
+			return true;
+		}
 		long fdx = target.getX() - at.getX(), fdz = target.getZ() - at.getZ();
 		long flat2 = fdx * fdx + fdz * fdz;
 		// the map pieces of the box the route is searched in (the route may end up to WALK_END_RADIUS from the target)

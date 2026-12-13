@@ -249,4 +249,16 @@ class RouteThroughBuildingsTest {
 		for (int y = 79; y >= 52; y--) if (w.block(x, y, z) != BlockInfo.AIR && w.block(x, y, z) != FakeBlocks.LEAVES) return y;
 		return 52;
 	}
+
+	/** Two ends farther apart than WALK_PLAN_MAX_SPAN: no route, at once, and no box of millions of chunks (a GameTest hung on one). */
+	@Test
+	void endsFartherApartThanTheWidestBoxHaveNoRoute() {
+		WalkMap m = WalkCellsTest.house().map();
+		long t0 = System.nanoTime();
+		RoutePlanner.Plan p = new RoutePlanner().planWide(m, 2, F, 2, 2 + 5_000_000, F, 2, WalkCosts.hired(), NONE);
+		assertEquals(RoutePlanner.Status.NO_ROUTE, p.status());
+		assertTrue(System.nanoTime() - t0 < 1_000_000_000L, "at once");
+		assertTrue(RoutePlanner.tooFar(0, 0, Balance.WALK_PLAN_MAX_SPAN + 1, 0));
+		assertFalse(RoutePlanner.tooFar(0, 0, Balance.WALK_PLAN_MAX_SPAN, -Balance.WALK_PLAN_MAX_SPAN));
+	}
 }

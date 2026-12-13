@@ -95,6 +95,11 @@ public final class RoutePlanner {
 		return plan(map, fx, fy, fz, tx, ty, tz, costs, blocked, true);
 	}
 
+	/** Two ends farther apart than {@link Balance#WALK_PLAN_MAX_SPAN} on either axis: no route is planned between them. */
+	public static boolean tooFar(int fx, int fz, int tx, int tz) {
+		return Math.abs((long) tx - fx) > Balance.WALK_PLAN_MAX_SPAN || Math.abs((long) tz - fz) > Balance.WALK_PLAN_MAX_SPAN;
+	}
+
 	/** The margin round the box of a route's two ends, {@code span} apart on one axis, that it is searched in. */
 	public static int margin(int span, boolean wide) {
 		int room = (Balance.WALK_PLAN_MAX_SIDE - span) / 2;
@@ -138,6 +143,7 @@ public final class RoutePlanner {
 	private Plan plan(WalkMap map, int fx, int fy, int fz, int tx, int ty, int tz, WalkCosts costs, LongPredicate blocked, boolean wide) {
 		lastExpanded = 0;
 		lastCapped = false;
+		if (tooFar(fx, fz, tx, tz)) return new Plan(Status.NO_ROUTE, List.of()); // never a box of millions of chunks
 		long start = map.standCell(fx, fy, fz);
 		if (start == WalkMap.NONE) return new Plan(Status.UNDERGROUND, List.of());
 		int sx = Trail.unpackX(start), sy = Trail.unpackY(start), sz = Trail.unpackZ(start);

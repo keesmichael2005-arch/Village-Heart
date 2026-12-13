@@ -195,6 +195,11 @@ public final class Balance {
 	public static final int WALK_PLAN_MARGIN = 48;
 	/** ...but the box is at most about this many blocks on a side (unless the two ends are farther apart). */
 	public static final int WALK_PLAN_MAX_SIDE = 400;
+	/**
+	 * Two ends farther apart than this on either axis are not planned between (a Storage of another village, a stale target): no map
+	 * pieces are built for a box that size. Well over the widest village walk (the planner's perf village is three claims across).
+	 */
+	public static final int WALK_PLAN_MAX_SPAN = 1000;
 	/** A route plan looks at no more cells than this. */
 	public static final int WALK_PLAN_MAX_NODES = 200_000;
 	/** A target that is no spot on the walk map, nor beside one (in a block, below the map), ends the route at the nearest spot this many blocks across. */
