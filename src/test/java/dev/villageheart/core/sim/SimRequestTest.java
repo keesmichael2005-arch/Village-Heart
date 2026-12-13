@@ -32,6 +32,23 @@ class SimRequestTest {
 	}
 
 	@Test
+	void savedWorldNeedsNoScenarioFile() {
+		SimRequest r = SimRequest.parse("{\"scenario\":\"world_x\",\"days\":2,\"out\":\"o\",\"extra_assertions\":[],"
+				+ "\"world\":\"/home/k/worlds/x\",\"walk_log\":\"/r/world_x.walk.jsonl\"}");
+		assertNull(r.scenarioFile());
+		assertEquals("/home/k/worlds/x", r.world());
+		assertTrue(r.savedWorld());
+		assertEquals("/r/world_x.walk.jsonl", r.walkLog());
+		// a seeded run: no world, no walk log unless asked
+		SimRequest s = SimRequest.parse("{\"scenario_file\":\"f\",\"scenario\":\"s\",\"days\":4,\"out\":\"o\",\"extra_assertions\":[]}");
+		assertNull(s.world());
+		assertFalse(s.savedWorld());
+		assertNull(s.walkLog());
+		// a seeded run still needs its scenario file
+		assertThrows(Json.JsonException.class, () -> SimRequest.parse("{\"scenario\":\"s\",\"days\":4,\"out\":\"o\",\"extra_assertions\":[]}"));
+	}
+
+	@Test
 	void rejectsBadRequests() {
 		assertThrows(Json.JsonException.class, () -> SimRequest.parse("{\"scenario\":\"s\"}"));
 		assertThrows(Json.JsonException.class, () -> SimRequest.parse("nope"));

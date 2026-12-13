@@ -41,12 +41,17 @@ import java.util.Map;
 import java.util.OptionalInt;
 
 /**
- * The long-simulation state machine: LOCATE (on server start) -> WAIT_BELL -> SETUP -> RUNNING -> DONE.
+ * The long-simulation state machine: LOCATE (on server start) -> WAIT_BELL -> SETUP -> RUNNING -> DONE. A saved world (#77,
+ * {@link SimRequest#savedWorld}) goes WAIT_WORLD -> RUNNING instead: its village is already claimed, so nothing is claimed, built or hired,
+ * and the clock is left where the save had it.
  * Every callback is guarded: a failure becomes status ERROR with the stack trace in the report, then the server halts.
  * The report on disk is the only channel back to scripts/simulate.sh.
  */
 public final class SimulationRun implements Host {
-	private enum State { PRE_START, WAIT_BELL, WAIT_RESUME, RUNNING, DONE }
+	private enum State { PRE_START, WAIT_BELL, WAIT_RESUME, WAIT_WORLD, RUNNING, DONE }
+
+	/** The assertion of a saved-world run: the village is still claimed every day. */
+	static final String SAVED_WORLD_ASSERTION = "claimed == 1 on every day";
 
 	private static final int BELL_POLL_TICKS = 20;
 	private static final int BELL_MAX_TICKS = 600;
@@ -88,6 +93,8 @@ public final class SimulationRun implements Host {
 	private long dayStartTick;
 	private boolean finishing;
 	private long resumeLogAt = -1;
+	/** Tracks and night checks for the walk log; null when the log is off. */
+	private SimWalkWatch walkWatch;
 
 	private SimulationRun() {}
 
@@ -134,6 +141,21 @@ public final class SimulationRun implements Host {
 			return r;
 		}
 		try {
+			if (r.request.walkLog() != null) {
+				// the walker reads this once, when it first walks (after the server has started)
+				System.setProperty(dev.villageheart.core.sim.WalkLog.PROPERTY, r.request.walkLog());
+				if (!dev.villageheart.worker.walk.WalkLogger.ON) throw new IllegalStateException("the walk log did not open: " + r.request.walkLog());
+			}
+			if (r.request.savedWorld()) {
+				if (r.request.resume()) throw new IllegalArgumentException("a saved world run cannot be resumed (--reload-at)");
+				r.scenario = new Scenario(r.request.scenario(), "saved world " + r.request.world(), r.request.days(), null, List.of(),
+						List.of(SAVED_WORLD_ASSERTION));
+				r.assertions = ScenarioEvaluator.parseAll(r.scenario, r.request.extraAssertions());
+				r.provenance = new MetricsJson.Provenance(null, null, System.getenv("SIM_GIT_COMMIT"));
+				r.schedule = new ActionSchedule(r.scenario.actions());
+				r.writeReport();
+				return r;
+			}
 			String file = Path.of(r.request.scenarioFile()).getFileName().toString();
 			r.scenario = ScenarioParser.parse(file.replaceAll("\\.json$", ""), Files.readString(Path.of(r.request.scenarioFile())));
 			r.assertions = ScenarioEvaluator.parseAll(r.scenario, r.request.extraAssertions());
@@ -208,7 +230,18 @@ public final class SimulationRun implements Host {
 			collector.register();
 			collector.setWallRing(this::wallRing);
 			tickets = new SimTickets(level);
-			if (request.resume()) {
+			if (request.savedWorld()) {
+				var village = VillageClaims.current(server).orElseThrow(() -> new IllegalStateException("the saved world has no claimed village"));
+				if (!village.heart().dimension().equals(level.dimension().identifier().toString())) {
+					throw new IllegalStateException("the saved village's Heart is in " + village.heart().dimension() + ", not the overworld");
+				}
+				heart = new BlockPos(village.heart().x(), village.heart().y(), village.heart().z());
+				collector.setCentre(Vec3.atCenterOf(heart));
+				SimWorld.forceLoad(level, heart);
+				state = State.WAIT_WORLD;
+				VillageHeart.LOG.info("[sim] saved world {}: Heart at {}, tier {}, {} workers, day time {}", request.world(), heart.toShortString(),
+						village.tier(), village.workers().size(), level.getDayTime() % SimClock.DAY_TICKS);
+			} else if (request.resume()) {
 				SimWorld.forceLoad(level, heart != null ? heart : structure);
 				state = State.WAIT_RESUME;
 				VillageHeart.LOG.info("[sim] resuming after day {} at {}", stoppedAfterDayOfResume(), heart.toShortString());
@@ -239,6 +272,7 @@ public final class SimulationRun implements Host {
 			switch (state) {
 				case WAIT_BELL -> waitBell();
 				case WAIT_RESUME -> waitResume();
+				case WAIT_WORLD -> waitWorld();
 				case RUNNING -> running();
 				default -> { }
 			}
@@ -290,6 +324,7 @@ public final class SimulationRun implements Host {
 		g0 = level.getGameTime();
 		clock = new SimClock(g0, request.days());
 		baseline = collector.collect(server, 0, g0, TickStats.EMPTY, 0, 0);
+		startWalkLog("scenario " + scenario.name());
 		resetTimers();
 		if (heart != null) VillageHeart.LOG.info("[sim] heart at {}", heart.toShortString());
 		if (request.days() == 0) {
@@ -299,6 +334,42 @@ public final class SimulationRun implements Host {
 		server.tickRateManager().requestGameToSprint((int) (request.days() * SimClock.DAY_TICKS + 200));
 		state = State.RUNNING;
 		writeReport();
+	}
+
+	/**
+	 * A saved world: once the forced square round the saved Heart is entity-ticking, the owner stand-in joins at the Heart and the run
+	 * starts. The world keeps its own clock, weather and gamerules; nothing is claimed, built or hired.
+	 */
+	private void waitWorld() {
+		stateTicks++;
+		if (!SimWorld.forcedChunksTicking(level, heart)) {
+			if (stateTicks >= 4 * BELL_MAX_TICKS) throw new IllegalStateException("the forced chunks around the Heart " + heart.toShortString() + " never became entity-ticking");
+			return;
+		}
+		RaidSim.rememberGolems(List.of());
+		StarterActions.resetStanding();
+		player = SimPlayer.join(server, level, heart.below());
+		schedule.markSetupDone();
+		g0 = level.getGameTime();
+		clock = new SimClock(g0, request.days());
+		baseline = collector.collect(server, 0, g0, TickStats.EMPTY, 0, 0);
+		startWalkLog("saved world " + request.world());
+		resetTimers();
+		logNeeds("start");
+		if (request.days() == 0) {
+			finish(SimStatus.PASS, false);
+			return;
+		}
+		server.tickRateManager().requestGameToSprint((int) (request.days() * SimClock.DAY_TICKS + 200));
+		state = State.RUNNING;
+		writeReport();
+	}
+
+	/** The walk log's first line of this process and its tracks / night checks (only when the request asked for the log). */
+	private void startWalkLog(String note) {
+		if (!dev.villageheart.worker.walk.WalkLogger.ON) return;
+		dev.villageheart.worker.walk.WalkLogger.note(level.getGameTime(), "run starts: " + note);
+		walkWatch = new SimWalkWatch(server, level, g0);
 	}
 
 	private void waitResume() {
@@ -328,6 +399,7 @@ public final class SimulationRun implements Host {
 			if (a.type().equals("hire") && a.fields().get("replace") instanceof Boolean b && b) StarterActions.registerStanding(a);
 		}
 		clock = new SimClock(g0, request.days(), done);
+		startWalkLog("resumed after day " + done);
 		resetTimers();
 		server.tickRateManager().requestGameToSprint((int) (clock.remainingTicks(level.getGameTime()) + 200));
 		state = State.RUNNING;
@@ -347,6 +419,7 @@ public final class SimulationRun implements Host {
 		long now = level.getGameTime();
 		if (now % 20 == 0) player.drain();
 		if (collector != null) collector.sample(server);
+		if (walkWatch != null) walkWatch.tick(now);
 		if (now % dev.villageheart.core.sim.SimArea.FOLLOW_INTERVAL_TICKS == 0) StarterActions.followWorkers(this, tickets);
 		if (now % 100 == 0) {
 			StarterActions.maintain(this);
@@ -447,6 +520,7 @@ public final class SimulationRun implements Host {
 				assertionResults = r.results();
 			}
 			state = State.DONE;
+			if (dev.villageheart.worker.walk.WalkLogger.ON) dev.villageheart.worker.walk.WalkLogger.finish(level.getGameTime());
 			writeReport();
 			writeSummary();
 		} finally {
@@ -525,8 +599,10 @@ public final class SimulationRun implements Host {
 			Path md = out.resolveSibling(out.getFileName().toString().replaceAll("\\.json$", ".summary.md"));
 			StringBuilder sb = new StringBuilder();
 			sb.append("# Simulation ").append(scenario.name()).append(": ").append(status).append("\n\n");
-			sb.append("Seed ").append(seed).append(", ").append(difficulty).append(", ").append(days.size()).append(" of ")
-					.append(request.days()).append(" days");
+			if (request.savedWorld()) sb.append("Saved world ").append(request.world()).append(" (seed ").append(seed).append("), Heart at ")
+					.append(heart == null ? "?" : heart.toShortString()).append(", ");
+			else sb.append("Seed ").append(seed).append(", ");
+			sb.append(difficulty).append(", ").append(days.size()).append(" of ").append(request.days()).append(" days");
 			if (!reloads.isEmpty()) sb.append(", reloaded after day ").append(reloads);
 			sb.append("\n\n");
 			for (AssertionResult a : assertionResults) {
@@ -535,6 +611,11 @@ public final class SimulationRun implements Host {
 			sb.append("\n").append(dev.villageheart.core.sim.SimSummary.table(days));
 			sb.append(dev.villageheart.core.sim.DeathLog.markdown(days));
 			if (collector != null) sb.append(collector.raidSection(days));
+			if (request.walkLog() != null) {
+				Path log = Path.of(request.walkLog());
+				List<String> lines = Files.exists(log) ? Files.readAllLines(log, StandardCharsets.UTF_8) : List.of();
+				sb.append(dev.villageheart.core.sim.WalkSummary.of(lines).markdown());
+			}
 			Files.writeString(md, sb.toString(), StandardCharsets.UTF_8);
 		} catch (Throwable t) {
 			VillageHeart.LOG.error("[sim] could not write summary", t);

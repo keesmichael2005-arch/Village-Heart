@@ -62,6 +62,8 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Scenario format, metrics, assertions (pure) | `core/sim/` (`ScenarioParser`, `ActionSpecs`, `MetricNames`, `AssertionFunctions`) |
 | Runner and scripted actions | `src/gametest/java/dev/villageheart/sim/` (`SimulationRun`, `StarterActions`, `FullActions`) |
 | Run one | `scripts/simulate.sh <scenario>`; the report goes to `reports/sim/<scenario>.json` |
+| Run a saved player world (#77) | `scripts/simulate.sh --world <dir> [days]` (a copy in `build/run/sim/world`); report `reports/sim/world_<folder>.json` |
+| Walk log (#77) | events and summary maths `core/sim/WalkLog`, `WalkSummary` (L1 `WalkLogTest`, `WalkSummaryTest`); writer `worker/walk/WalkLogger` (off unless `-Dvillageheart.walklog`), hooks in `WalkTo`; tracks and night checks `sim/SimWalkWatch` |
 | Balance results so far | `docs/M26-results.md`, safe ranges in `docs/M26-bounds.md` |
 
 ## Docs
