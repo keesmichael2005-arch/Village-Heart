@@ -1,33 +1,18 @@
 package dev.villageheart.core.walk;
 
 /**
- * Which {@link Ground} a column is. A built top is a road, or a bridge when water or a drop is under it. A road-like natural top (gravel,
- * sand, plain stone, dirt) is a road when it differs from the most common top block in the 9 x 9 columns around it, so a gravel strip
- * through grass is a road and a gravel beach is ground.
+ * The road rule for natural ground: a road-like natural block (gravel, sand, plain stone, dirt) is a road when it differs from the most
+ * common block stood on in the 9 x 9 columns around it, at about its height, so a gravel strip through grass is a road and a gravel beach is
+ * ground. A built block is always a road ({@link WalkMap}).
  */
 public final class GroundClass {
-	/** Half the side of the square the most common top block is counted in (4: a 9 x 9 square). */
+	/** Half the side of the square the most common block stood on is counted in (4: a 9 x 9 square). */
 	public static final int AROUND = 4;
 
 	private GroundClass() {}
 
 	/**
-	 * @param top               what the column's top is
-	 * @param hollow            water or a drop of two or more blocks right under the top block
-	 * @param differsFromAround the top block is not the most common top block of the 9 x 9 around it (only read for a road-like natural top)
-	 */
-	public static Ground classify(Top top, boolean hollow, boolean differsFromAround) {
-		return switch (top) {
-			case WATER -> Ground.WATER;
-			case CLOSED -> Ground.CLOSED;
-			case BUILT -> hollow ? Ground.BRIDGE : Ground.ROAD;
-			case NATURAL_ROADLIKE -> differsFromAround ? Ground.ROAD : Ground.GROUND;
-			case NATURAL_PLAIN -> Ground.GROUND;
-		};
-	}
-
-	/**
-	 * True when {@code id} is not the most common of {@code ids[0..n)} (the top blocks of the square around the column, the column itself
+	 * True when {@code id} is not the most common of {@code ids[0..n)} (the blocks stood on in the square around the cell, the cell itself
 	 * included). A tie with the most common counts as common. Sorts {@code ids[0..n)} in place (pass a scratch copy).
 	 */
 	public static boolean differs(int id, int[] ids, int n) {

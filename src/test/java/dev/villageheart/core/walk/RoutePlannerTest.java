@@ -13,30 +13,30 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Step 3 of the village-walking plan: the route planner. Hill, river and a bridge 40 blocks off the straight line: it crosses on the
+ * Step 3 of the village-walking plan, on the 3D map of #79 (landscapes built column by column): the route planner. Hill, river and a bridge 40 blocks off the straight line: it crosses on the
  * bridge. A road 5 times longer still wins. No road: the shortest dry way. Water only when nothing dry exists. A blocked spot is gone
- * round. The route ends at the door. Never underground. With the ground price turned down to 5, a road 10 times longer loses and one 3
+ * round. A goal below the map ends above it; a start below it is underground. With the ground price turned down to 5, a road 10 times longer loses and one 3
  * times longer wins. A full plan across a 300 x 300 map stays under a set time.
  */
 class RoutePlannerTest {
 	private static final int Y = 64;
 	private static final LongPredicate NONE = c -> false;
 
-	private static RoutePlanner.Plan plan(WalkGrid g, int fx, int fy, int fz, int tx, int ty, int tz, WalkCosts c, LongPredicate blocked) {
-		return new RoutePlanner().plan(g, fx, fy, fz, tx, ty, tz, c, blocked);
+	private static RoutePlanner.Plan plan(FakeGrid g, int fx, int fy, int fz, int tx, int ty, int tz, WalkCosts c, LongPredicate blocked) {
+		return new RoutePlanner().plan(g.map(), fx, fy, fz, tx, ty, tz, c, blocked);
 	}
 
-	private static List<RoutePlanner.Step> route(WalkGrid g, int fx, int fz, int tx, int tz, WalkCosts c) {
+	private static List<RoutePlanner.Step> route(FakeGrid g, int fx, int fz, int tx, int tz, WalkCosts c) {
 		RoutePlanner.Plan p = plan(g, fx, g.y(fx, fz), fz, tx, g.y(tx, tz), tz, c, NONE);
 		assertTrue(p.found(), "a route: " + p.status());
 		return p.steps();
 	}
 
-	private static long count(WalkGrid g, List<RoutePlanner.Step> r, Ground kind) {
+	private static long count(FakeGrid g, List<RoutePlanner.Step> r, Ground kind) {
 		return r.stream().filter(s -> g.kind(s.x(), s.z()) == kind).count();
 	}
 
-	/** Every step is one column on from the last (straight or diagonal) and at most one block up or down. */
+	/** Every step is one column on from the last (straight or diagonal) and at most one block up or down (these scenes have no slabs). */
 	private static void assertWalkable(List<RoutePlanner.Step> r) {
 		for (int i = 1; i < r.size(); i++) {
 			RoutePlanner.Step a = r.get(i - 1), b = r.get(i);
@@ -46,7 +46,7 @@ class RoutePlannerTest {
 	}
 
 	/** Every step is at the map's walk height: on the surface, never in a cave below it. */
-	private static void assertOnTheSurface(WalkGrid g, List<RoutePlanner.Step> r) {
+	private static void assertOnTheSurface(FakeGrid g, List<RoutePlanner.Step> r) {
 		for (RoutePlanner.Step s : r) assertEquals(g.y(s.x(), s.z()), s.y(), "on the surface at " + s);
 	}
 
@@ -171,13 +171,13 @@ class RoutePlannerTest {
 		List<RoutePlanner.Step> open = route(g, 0, 0, 40, 0, WalkCosts.hired());
 		assertTrue(open.contains(new RoutePlanner.Step(20, Y, 0)), "through the near gap");
 
-		long near = BlockedSpots.column(20, 0);
+		long near = WalkMap.cell(20, Y, 0);
 		RoutePlanner.Plan round = plan(g, 0, Y, 0, 40, Y, 0, WalkCosts.hired(), c -> c == near);
 		assertTrue(round.found(), round.status().toString());
 		assertTrue(round.steps().contains(new RoutePlanner.Step(20, Y, 20)), "through the far gap");
 		assertFalse(round.steps().stream().anyMatch(s -> s.x() == 20 && s.z() == 0), "never the blocked spot");
 
-		long far = BlockedSpots.column(20, 20);
+		long far = WalkMap.cell(20, Y, 20);
 		RoutePlanner.Plan none = plan(g, 0, Y, 0, 40, Y, 0, WalkCosts.hired(), c -> c == near || c == far);
 		assertEquals(RoutePlanner.Status.NO_ROUTE, none.status());
 	}
@@ -190,7 +190,7 @@ class RoutePlannerTest {
 	void aWayRoundFartherOffThanTheUsualBoxIsFoundByTheWidePlan() {
 		FakeGrid g = new FakeGrid(-60, -150, 160, 300, Y).fill(20, -150, 20, 149, Ground.CLOSED).set(20, 70, Ground.GROUND);
 		assertEquals(RoutePlanner.Status.NO_ROUTE, plan(g, 0, Y, 0, 40, Y, 0, WalkCosts.hired(), NONE).status(), "beyond the usual box");
-		RoutePlanner.Plan wide = new RoutePlanner().planWide(g, 0, Y, 0, 40, Y, 0, WalkCosts.hired(), NONE);
+		RoutePlanner.Plan wide = new RoutePlanner().planWide(g.map(), 0, Y, 0, 40, Y, 0, WalkCosts.hired(), NONE);
 		assertTrue(wide.found(), wide.status().toString());
 		assertTrue(wide.steps().contains(new RoutePlanner.Step(20, Y, 70)), "through the far gap");
 		assertWalkable(wide.steps());
@@ -199,7 +199,7 @@ class RoutePlannerTest {
 	@Test
 	void theSpotTheWalkerStandsOnNeverCountsAsBlocked() {
 		FakeGrid g = new FakeGrid(-20, -20, 60, 40, Y);
-		long start = BlockedSpots.column(0, 0);
+		long start = WalkMap.cell(0, Y, 0);
 		RoutePlanner.Plan p = plan(g, 0, Y, 0, 20, Y, 0, WalkCosts.hired(), c -> c == start);
 		assertTrue(p.found(), p.status().toString());
 		assertEquals(new RoutePlanner.Step(0, Y, 0), p.steps().get(0));
@@ -208,45 +208,17 @@ class RoutePlannerTest {
 	@Test
 	void blockedSpotsExpire() {
 		BlockedSpots b = new BlockedSpots();
-		b.block(3, 4, 100, Balance.WALK_BLOCKED_TICKS);
-		assertTrue(b.blocked(3, 4, 100));
-		assertTrue(b.blocked(BlockedSpots.column(3, 4), 100 + Balance.WALK_BLOCKED_TICKS - 1));
-		assertFalse(b.blocked(3, 4, 100 + Balance.WALK_BLOCKED_TICKS), "expired");
-		assertFalse(b.blocked(4, 3, 100));
+		b.block(3, 70, 4, 100, Balance.WALK_BLOCKED_TICKS);
+		assertTrue(b.blocked(3, 70, 4, 100));
+		assertFalse(b.blocked(3, 74, 4, 100), "another cell of the column (under a deck, on it)");
+		assertTrue(b.blocked(BlockedSpots.column(3, 4), 100 + Balance.WALK_BLOCKED_TICKS - 1), "the column holds a blocked cell");
+		assertFalse(b.blocked(3, 70, 4, 100 + Balance.WALK_BLOCKED_TICKS), "expired");
+		assertFalse(b.blocked(4, 70, 3, 100));
 		b.prune(100 + Balance.WALK_BLOCKED_TICKS);
 		assertEquals(0, b.size());
 	}
 
 	// ---- buildings and caves
-
-	/**
-	 * A house with its roof 5 blocks up over the whole of it (walls and door included) and its door in the west wall at (20, 0). The goal
-	 * is inside, just in from the door: the route ends just outside, in front of the door, on the ground (Minecraft's own walker does the
-	 * last few blocks).
-	 */
-	@Test
-	void theRouteEndsAtTheDoor() {
-		FakeGrid g = house();
-		RoutePlanner.Plan p = plan(g, 0, Y, 0, 22, Y, 0, WalkCosts.hired(), NONE);
-		assertTrue(p.found(), p.status().toString());
-		RoutePlanner.Step end = p.steps().get(p.steps().size() - 1);
-		assertEquals(new RoutePlanner.Step(19, Y, 0), end, "in front of the door");
-		for (RoutePlanner.Step s : p.steps()) assertEquals(Y, s.y(), "never on the roof at " + s);
-	}
-
-	/** From behind the house the route still ends just outside it, on the ground near the goal, never on the roof. */
-	@Test
-	void fromBehindTheHouseTheRouteEndsJustOutside() {
-		FakeGrid g = house();
-		RoutePlanner.Plan p = plan(g, 50, Y, 0, 22, Y, 0, WalkCosts.hired(), NONE);
-		assertTrue(p.found(), p.status().toString());
-		RoutePlanner.Step end = p.steps().get(p.steps().size() - 1);
-		assertEquals(Y, end.y(), "on the ground");
-		assertFalse(inHouse(end), "outside: " + end);
-		int dx = end.x() - 22, dz = end.z();
-		assertTrue(dx * dx + dz * dz <= Balance.WALK_END_RADIUS * Balance.WALK_END_RADIUS, "near the goal: " + end);
-		for (RoutePlanner.Step s : p.steps()) assertEquals(Y, s.y(), "never on the roof at " + s);
-	}
 
 	/** A goal below the surface (the mine): the route ends on the surface above it and never goes below the surface on the way. */
 	@Test
@@ -265,16 +237,6 @@ class RoutePlannerTest {
 		RoutePlanner.Plan p = plan(g, 0, Y - 20, 0, 50, Y, 0, WalkCosts.hired(), NONE);
 		assertEquals(RoutePlanner.Status.UNDERGROUND, p.status());
 		assertTrue(p.steps().isEmpty());
-	}
-
-	/** A walker inside a house (its column reads the roof) starts from the open ground at about its height near it: out through the door. */
-	@Test
-	void aStartInsideAHouseLeavesByTheDoor() {
-		FakeGrid g = house();
-		RoutePlanner.Plan p = plan(g, 22, Y, 0, 0, Y, 0, WalkCosts.hired(), NONE);
-		assertTrue(p.found(), p.status().toString());
-		assertEquals(new RoutePlanner.Step(19, Y, 0), p.steps().get(0), "from in front of the door");
-		for (RoutePlanner.Step s : p.steps()) assertEquals(Y, s.y(), "never on the roof at " + s);
 	}
 
 	// ---- speed
@@ -299,14 +261,14 @@ class RoutePlannerTest {
 		final long limitMs = 40;
 		FakeGrid g = bigVillage();
 		RoutePlanner planner = new RoutePlanner();
-		for (int i = 0; i < 5; i++) planner.plan(g, 0, g.y(0, 0), 0, 299, g.y(299, 299), 299, WalkCosts.hired(), NONE);
+		for (int i = 0; i < 5; i++) planner.plan(g.map(), 0, g.y(0, 0), 0, 299, g.y(299, 299), 299, WalkCosts.hired(), NONE);
 		long best = Long.MAX_VALUE;
 		List<Long> medians = new ArrayList<>();
 		for (int batch = 0; batch < 20 && best > limitMs * 1_000_000L; batch++) {
 			List<Long> times = new ArrayList<>();
 			for (int i = 0; i < 7; i++) {
 				long t0 = System.nanoTime();
-				RoutePlanner.Plan p = planner.plan(g, 0, g.y(0, 0), 0, 299, g.y(299, 299), 299, WalkCosts.hired(), NONE);
+				RoutePlanner.Plan p = planner.plan(g.map(), 0, g.y(0, 0), 0, 299, g.y(299, 299), 299, WalkCosts.hired(), NONE);
 				times.add(System.nanoTime() - t0);
 				assertTrue(p.found());
 			}
@@ -337,13 +299,6 @@ class RoutePlannerTest {
 	private static FakeGrid uRoad(int depth) {
 		return new FakeGrid(-30, -60, 70, 90, Y).fill(0, 0, 0, -depth, Ground.ROAD).fill(0, -depth, 10, -depth, Ground.ROAD).fill(10, -depth, 10, 0, Ground.ROAD);
 	}
-
-	/** A house: x 20 to 28, z -7 to 7, read as its roof 5 blocks up (the roof covers the walls and the door at (20, 0) too). */
-	private static FakeGrid house() {
-		return new FakeGrid(-20, -40, 100, 80, Y).fill(20, -7, 28, 7, Ground.ROAD).height(20, -7, 28, 7, Y + 5);
-	}
-
-	private static boolean inHouse(RoutePlanner.Step s) { return s.x() >= 20 && s.x() <= 28 && Math.abs(s.z()) <= 7; }
 
 	/**
 	 * x and z from -50 to 349 (the search box of a corner-to-corner plan across 0..299): gentle hills, a river 8 wide across the middle

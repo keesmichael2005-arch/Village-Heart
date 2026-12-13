@@ -5,7 +5,7 @@ import dev.villageheart.core.Balance;
 /**
  * The price of one straight step onto each kind of ground, and of each block climbed. A diagonal step costs 1.4 times as much.
  *
- * @param road   road, path, stairs and bridge
+ * @param road   road, path, stairs and bridge, a doorway, a gate and a ladder
  * @param ground natural terrain (and unknown columns)
  * @param water  a column of water
  * @param climb  extra for each block a step goes up
@@ -30,7 +30,7 @@ public record WalkCosts(int road, int ground, int water, int climb) {
 
 	int price(Ground kind) {
 		return switch (kind) {
-			case ROAD, BRIDGE -> road;
+			case ROAD, BRIDGE, DOOR, GATE, LADDER -> road;
 			case WATER -> water;
 			default -> ground;
 		};

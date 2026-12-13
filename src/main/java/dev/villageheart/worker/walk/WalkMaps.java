@@ -4,6 +4,7 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.walk.BlockedSpots;
 import dev.villageheart.core.walk.PlanBudget;
 import dev.villageheart.core.walk.WalkMap;
+import dev.villageheart.core.walk.WalkPiece;
 import dev.villageheart.world.VillageTicker;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -15,11 +16,14 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The live walk maps, one per level: {@link WalkMap} pieces built where villagers walk (around each village Heart, and along a walk about to
- * be planned), dropped when their chunk unloads. A block change re-reads that column (the {@code ServerLevelWalkMapMixin} hook); a slow
- * sweep reads every held column again in turn and catches anything the hook missed. Not saved, and writes no log lines.
+ * The live 3D walk maps, one per level: {@link WalkMap} pieces built where villagers walk (around each village Heart, and along a walk about
+ * to be planned) from the chunk's blocks ({@link MapBlocks}), a few each tick, and dropped when their chunk unloads. A block change that
+ * alters a block's shape or kind re-reads that column (the {@code ServerLevelWalkMapMixin} hook), or the whole piece when it is above the
+ * piece's band (a new storey); a slow sweep reads every held column again in turn and catches anything the hook missed. Not saved, and
+ * writes no log lines.
  */
 public final class WalkMaps {
 	private static final class LevelMap {
@@ -31,6 +35,8 @@ public final class WalkMaps {
 		final LongOpenHashSet wanted = new LongOpenHashSet();
 		/** Columns changed since the last tick (packed x, z). */
 		final LongLinkedOpenHashSet dirty = new LongLinkedOpenHashSet();
+		/** Pieces to build again whole (a block changed above their band). */
+		final LongLinkedOpenHashSet rebuild = new LongLinkedOpenHashSet();
 		long[] sweepKeys = new long[0];
 		int sweepPiece;
 		int sweepColumn;
@@ -51,6 +57,7 @@ public final class WalkMaps {
 			int cx = chunk.getPos().x, cz = chunk.getPos().z;
 			m.map.drop(cx, cz);
 			m.queue.remove(WalkMap.key(cx, cz));
+			m.rebuild.remove(WalkMap.key(cx, cz));
 		});
 		ServerChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
 			LevelMap m = MAPS.get(level);
@@ -59,12 +66,15 @@ public final class WalkMaps {
 			if (m.wanted.contains(k)) m.queue.add(k);
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(s -> resetForTests());
+		// block tags can change with a data pack reload: the blocks are described again
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((s, r, ok) -> resetForTests());
 	}
 
-	/** Forgets every map, blocked spot and plan budget. */
+	/** Forgets every map, blocked spot, plan budget and block description. */
 	public static void resetForTests() {
 		MAPS.clear();
 		PLANS.reset();
+		MapBlocks.clearCache();
 	}
 
 	private static LevelMap of(ServerLevel level) { return MAPS.computeIfAbsent(level, l -> new LevelMap()); }
@@ -78,11 +88,18 @@ public final class WalkMaps {
 	/** True when a route may be planned this tick ({@link Balance#WALK_PLANS_PER_TICK} over all villagers); each true counts. */
 	public static boolean takePlan(long now) { return PLANS.take(now); }
 
-	/** The block-change hook: the column is read again on the next tick, when its piece is held. */
-	public static void blockChanged(ServerLevel level, BlockPos pos) {
+	/**
+	 * The block-change hook: the column is read again on the next tick, when its piece is held and the block's shape or kind changed (a
+	 * crop growing does not count). A change above the piece's band builds the piece again.
+	 */
+	public static void blockChanged(ServerLevel level, BlockPos pos, BlockState oldState, BlockState newState) {
 		LevelMap m = MAPS.get(level);
-		if (m == null || !m.map.known(pos.getX(), pos.getZ())) return;
-		m.dirty.add(BlockedSpots.column(pos.getX(), pos.getZ()));
+		if (m == null) return;
+		WalkPiece p = m.map.at(pos.getX() >> 4, pos.getZ() >> 4);
+		if (p == null) return;
+		if (MapBlocks.describe(oldState) == MapBlocks.describe(newState)) return;
+		if (pos.getY() > p.maxY() && !newState.isAir()) m.rebuild.add(WalkMap.key(p.cx(), p.cz()));
+		else m.dirty.add(BlockedSpots.column(pos.getX(), pos.getZ()));
 	}
 
 	/** Keeps the map around a village Heart: loaded chunks within {@link Balance#WALK_MAP_HEART_CHUNKS} that have no piece are queued. */
@@ -123,9 +140,9 @@ public final class WalkMaps {
 	}
 
 	private static void build(ServerLevel level, LevelMap m, int cx, int cz) {
-		MapColumns.Piece p = MapColumns.readPiece(level, cx, cz);
-		if (p != null) m.map.putPiece(cx, cz, p.y(), p.top(), p.id());
+		MapBlocks.build(level, m.map, cx, cz);
 		m.queue.remove(WalkMap.key(cx, cz));
+		m.rebuild.remove(WalkMap.key(cx, cz));
 	}
 
 	private static void tick(MinecraftServer server) {
@@ -149,12 +166,22 @@ public final class WalkMaps {
 			if (!takePiece(m, now)) break;
 			build(level, m, cx, cz);
 		}
+		// pieces built again whole (a new storey above their band)
+		while (!m.rebuild.isEmpty()) {
+			long k = m.rebuild.firstLong();
+			int cx = WalkMap.keyX(k), cz = WalkMap.keyZ(k);
+			if (!m.map.has(cx, cz) || !level.hasChunk(cx, cz)) {
+				m.rebuild.removeFirstLong();
+				continue;
+			}
+			if (!takePiece(m, now)) break;
+			build(level, m, cx, cz);
+		}
 		// changed columns
-		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int n = 0; n < Balance.WALK_DIRTY_COLUMNS_PER_TICK && !m.dirty.isEmpty(); n++) {
 			long c = m.dirty.removeFirstLong();
 			int x = (int) (c >> 32), z = (int) c;
-			MapColumns.update(level, m.map, x, z, pos);
+			MapBlocks.update(level, m.map, x, z);
 		}
 		// the slow sweep
 		int budget = Balance.WALK_SWEEP_COLUMNS_PER_TICK;
@@ -180,7 +207,7 @@ public final class WalkMaps {
 			}
 			while (budget > 0 && m.sweepColumn < 256) {
 				int i = m.sweepColumn++;
-				MapColumns.update(level, m.map, (cx << 4) | (i & 15), (cz << 4) | (i >> 4), pos);
+				MapBlocks.update(level, m.map, (cx << 4) | (i & 15), (cz << 4) | (i >> 4));
 				budget--;
 			}
 			if (m.sweepColumn >= 256) {

@@ -153,12 +153,12 @@ public final class Balance {
 	public static final int WALK_STALL_TICKS = 200;
 	/** Hired pathfinding will not step down more than this many blocks (2 or more is banned). */
 	public static final int PATH_MAX_DROP = 1;
-	/** Minecraft's own walker plans each hop and the last few blocks at most this far. */
+	/** Minecraft's own walker plans the last few blocks from a route's end (and an unhired walk) at most this far. */
 	public static final int WALK_RANGE = 48;
 	/** Vanilla path cost of a water cell for a hired villager on a hop of its walk (vanilla's own is 8). */
 	public static final float WORKER_WATER_MALUS = 32.0F;
 
-	// ---- Village walking: a hired walk plans one route over a live map of the ground (core/walk) ----
+	// ---- Village walking: a hired walk plans one route over a live 3D map of every spot a villager can stand in (core/walk, #79) ----
 	/** Price of a step onto natural ground, where a road, path, stairs or bridge step costs 1: high enough that a road that connects always wins. */
 	public static final int WALK_GROUND_COST = 30;
 	/** Price of a step into water: far dearer than ground, so water is walked only when there is no dry way. */
@@ -167,17 +167,17 @@ public final class Balance {
 	public static final int WALK_CLIMB_COST = 1;
 	/** A route is walked in hops about this many blocks long, each by Minecraft's own walker. */
 	public static final int WALK_HOP_BLOCKS = 10;
-	/** A walk no farther than this (flat, and at most 3 blocks up or down) is Minecraft's own walker with no route. */
-	public static final int WALK_DIRECT_BLOCKS = 12;
 	/** A spot a hop failed on is gone round for this many ticks (3 minutes). */
 	public static final int WALK_BLOCKED_TICKS = 3600;
 	/** Failed hops in a row (each re-planned round the spot) before the walker backs up along its trail instead. */
 	public static final int WALK_REPLANS = 6;
 	/** The trail a walker can back up along: its last this many blocks. */
 	public static final int WALK_TRAIL_BLOCKS = 64;
+	/** A chunk's walk map holds the spots from this many blocks below its lowest top block (basements, cellars) to just above its highest. */
+	public static final int WALK_MAP_DEPTH = 20;
 	/** Map columns the slow sweep reads again each tick (it catches block changes the hook missed). */
 	public static final int WALK_SWEEP_COLUMNS_PER_TICK = 256;
-	/** Changed map columns read again each tick at most (the rest wait for the next tick). */
+	/** Changed map columns read again each tick at most (the rest wait for the next tick). A change that does not alter a block's shape or kind (a crop growing) is not counted. */
 	public static final int WALK_DIRTY_COLUMNS_PER_TICK = 1024;
 	/** Map pieces (16 x 16 columns) built each tick at most. */
 	public static final int WALK_MAP_PIECES_PER_TICK = 4;
@@ -189,9 +189,9 @@ public final class Balance {
 	public static final int WALK_PLAN_MARGIN = 48;
 	/** ...but the box is at most about this many blocks on a side (unless the two ends are farther apart). */
 	public static final int WALK_PLAN_MAX_SIDE = 400;
-	/** A route plan looks at no more columns than this. */
+	/** A route plan looks at no more cells than this. */
 	public static final int WALK_PLAN_MAX_NODES = 200_000;
-	/** A start or goal off the map surface (inside a building, below ground) uses the open surface columns within this many blocks. */
+	/** A target that is no spot on the walk map, nor beside one (in a block, below the map), ends the route at the nearest spot this many blocks across. */
 	public static final int WALK_END_RADIUS = 8;
 	/** The Guide's "lay a path" step: a road within this many blocks of two valid buildings links them. */
 	public static final int WALK_LINK_REACH = 6;
