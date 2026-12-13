@@ -121,6 +121,18 @@ class RouteThroughBuildingsTest {
 		assertTrue(Math.abs(end.x() - 14) <= 1 && Math.abs(end.z() - 14) <= 1, "beside the bed: " + end);
 	}
 
+	/** West and north of 0 a packed cell is a negative number: the walker there is still on the map (it was read as off the map). */
+	@Test
+	void aWalkWestAndNorthOfZeroIsPlanned() {
+		FakeBlocks w = new FakeBlocks(-64, 56, -64, 64, 20, 64).ground(G);
+		WalkMap m = w.map();
+		assertTrue(m.standCell(-60, F, -60) != WalkMap.NONE, "standing on the map");
+		List<RoutePlanner.Step> r = route(m, -60, F, -60, -20, F, -5);
+		assertEquals(new RoutePlanner.Step(-20, F, -5), r.get(r.size() - 1));
+		assertEquals(new RoutePlanner.Step(-60, F, -60), r.get(0));
+		assertTrue(w.map().standCell(-60, F - 30, -60) == WalkMap.NONE, "deep below the map");
+	}
+
 	@Test
 	void aWalledInTargetHasNoRoute() {
 		FakeBlocks w = WalkCellsTest.house();

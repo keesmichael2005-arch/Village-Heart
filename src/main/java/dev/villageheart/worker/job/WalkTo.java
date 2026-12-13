@@ -451,7 +451,7 @@ public final class WalkTo {
 			int reached = -1;
 			for (int k = hopIdx; k < Math.min(hops.length, hopIdx + 3); k++) {
 				RoutePlanner.Step s = route.get(hops[k]);
-				if (near(v, s.x(), s.y(), s.z())) reached = k;
+				if (k == hops.length - 1 ? atEnd(v, s) : near(v, s.x(), s.y(), s.z())) reached = k;
 			}
 			if (reached < 0) return false;
 			hopIdx = reached + 1;
@@ -501,7 +501,7 @@ public final class WalkTo {
 				Math.max(at.getX(), target.getX()) + mx, Math.max(at.getZ(), target.getZ()) + mz)) return false;
 		WalkMap map = WalkMaps.map(level);
 		// both ends off the map and near each other (a miner deep in its tunnels): Minecraft's own walker
-		if (map.standCell(at.getX(), at.getY(), at.getZ()) < 0 && map.standCell(target.getX(), target.getY(), target.getZ()) < 0
+		if (map.standCell(at.getX(), at.getY(), at.getZ()) == WalkMap.NONE && map.standCell(target.getX(), target.getY(), target.getZ()) == WalkMap.NONE
 				&& flat2 <= (long) (RANGE - 8) * (RANGE - 8)) {
 			mode = Mode.DIRECT;
 			if (WalkLogger.ON) WalkLogger.plan(log, now, "DIRECT", "-", 0, null, target, wide, "off the map");
@@ -549,7 +549,7 @@ public final class WalkTo {
 			long p = t.back(i);
 			int x = Trail.unpackX(p), y = Trail.unpackY(p), z = Trail.unpackZ(p);
 			long cell = map.standCell(x, y, z);
-			if (cell >= 0 && !blocked.blockedCell(cell, now)) {
+			if (cell != WalkMap.NONE && !blocked.blockedCell(cell, now)) {
 				found = i;
 				break;
 			}
@@ -709,9 +709,16 @@ public final class WalkTo {
 		return bestI;
 	}
 
+	/** Near a hop point: within {@link #HOP_REACH} across and at its level (not on the deck above it, nor under it). */
 	private static boolean near(Villager v, int x, int y, int z) {
 		double dx = v.getX() - (x + 0.5), dz = v.getZ() - (z + 0.5);
-		return dx * dx + dz * dz <= HOP_REACH * HOP_REACH && Math.abs(v.getY() - y) <= 3.0;
+		return dx * dx + dz * dz <= HOP_REACH * HOP_REACH && Math.abs(v.getY() - y) <= 1.5;
+	}
+
+	/** At the route's last cell: Minecraft's walker does the rest only from there (never from under a deck or a floor). */
+	private static boolean atEnd(Villager v, RoutePlanner.Step s) {
+		double dx = v.getX() - (s.x() + 0.5), dz = v.getZ() - (s.z() + 0.5);
+		return dx * dx + dz * dz <= 1.5 * 1.5 && Math.abs(v.getY() - s.y()) <= 1.0;
 	}
 
 	private static BlockPos waypoint(Villager v, BlockPos target) {

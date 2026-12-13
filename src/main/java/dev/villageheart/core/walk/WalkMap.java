@@ -26,6 +26,9 @@ public final class WalkMap implements MoveRules.Pieces {
 
 	public static int keyZ(long key) { return (int) key; }
 
+	/** No cell ({@link #standCell}). A packed cell west of x 0 is a negative number, so this is the only value that means none. */
+	public static final long NONE = Long.MIN_VALUE;
+
 	/** A cell packed in a {@code long} (the same packing as {@link Trail#pack}). */
 	public static long cell(int x, int y, int z) { return Trail.pack(x, y, z); }
 
@@ -200,14 +203,14 @@ public final class WalkMap implements MoveRules.Pieces {
 
 	/**
 	 * The cell a walker whose feet block is (x, y, z) stands in: that block, or the one above or below it (a farmland floor, a slab), else
-	 * one of the 8 around it at those heights. {@code -1} when there is none (the walker is off the map: below its band, or in a block).
+	 * one of the 8 around it at those heights. {@link #NONE} when there is none (the walker is off the map: below its band, or in a block).
 	 */
 	public long standCell(int x, int y, int z) {
 		for (int dy : new int[] {0, 1, -1}) if (isCell(x, y + dy, z)) return cell(x, y + dy, z);
 		for (int dy : new int[] {0, 1, -1}) {
 			for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (isCell(x + dx, y + dy, z + dz)) return cell(x + dx, y + dy, z + dz);
 		}
-		return -1;
+		return NONE;
 	}
 
 	/** Every move out of the cell at (x, y, z) (packed with {@link #cell}); nothing when there is no cell there. */

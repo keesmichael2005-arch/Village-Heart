@@ -120,7 +120,7 @@ public final class RoutePlanner {
 	private Plan plan(WalkMap map, int fx, int fy, int fz, int tx, int ty, int tz, WalkCosts costs, LongPredicate blocked, boolean wide) {
 		lastExpanded = 0;
 		long start = map.standCell(fx, fy, fz);
-		if (start < 0) return new Plan(Status.UNDERGROUND, List.of());
+		if (start == WalkMap.NONE) return new Plan(Status.UNDERGROUND, List.of());
 		int sx = Trail.unpackX(start), sy = Trail.unpackY(start), sz = Trail.unpackZ(start);
 		// ---- goal cells: x, y, z, extra
 		List<int[]> goals = goals(map, tx, ty, tz, costs, blocked);
