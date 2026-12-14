@@ -454,6 +454,19 @@ public final class WalkTo {
 			forgetRoute();
 			return State.ARRIVED;
 		}
+		// The walk owns the navigation (#60, #80): a path this walk did not start is stopped, and the walk plans its own at once. A walk
+		// waited for such a path to end before it planned, and while it waited the walker went wherever that path led:
+		// - a vanilla walk target left from before the walk (a stroll, the bell an unhired villager was heading for when its shelter began)
+		//   has the core MoveToTargetSink walk there, for good when it is never reached (the bell block itself);
+		// - Minecraft's navigation plans again to the last spot anything asked it the way to whenever a block near the walker changes (a
+		//   door shuts), even after it was stopped, and vanilla's look for a free bed asks the way to beds far off;
+		// - the same re-plan on a hop of this walk, with the villager's 16-block range, can lead away from the hop.
+		v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+		if (!nav.isDone() && nav.getPath() != mine) {
+			nav.stop();
+			mine = null;
+			nextPathAt = now;
+		}
 		if (clock.observe(v.getX(), v.getY(), v.getZ(), now)) stalled = false;
 		if ((mode == Mode.ROUTE || mode == Mode.BACK) && now - Math.max(clock.movedAt(), hopAt) > Balance.WALK_STALL_TICKS / 2) {
 			// the hop does not get on (a wall the map could not see): go round that stretch, or stop backing up
@@ -506,13 +519,6 @@ public final class WalkTo {
 				jamAnchor = null;
 				jamAt = now;
 			}
-		}
-		if (!nav.isDone() && mine != null && nav.getPath() != mine) {
-			// The navigation recomputes its path when a block on it changes (a door opens) and does so with the villager's 16-block range, which
-			// can lead away from the hop. Plan the hop again at once.
-			nav.stop();
-			mine = null;
-			nextPathAt = now;
 		}
 		if (mode == Mode.DIRECT && now >= directRecheckAt && v.level() instanceof ServerLevel level) {
 			directRecheckAt = now + DIRECT_RECHECK_TICKS;

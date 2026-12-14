@@ -221,6 +221,52 @@ public class VillageWalkGameTests {
 		});
 	}
 
+	/** Measured (#80, with the walk owning the navigation): 76 to 78 ticks for the 10 blocks, in 5 runs; about twice that for a busy server. */
+	static final int FOREIGN_PATH_BOUND = 140;
+
+	/**
+	 * #80: a walk owns the walker's navigation. Minecraft's navigation re-plans to the last spot anything asked it the way to whenever a
+	 * block near the walker changes (a door shuts behind it), even after it was stopped; vanilla's look for a free bed asks the way to beds
+	 * far off, so a worker that had just stopped found itself on a path to a bed 37 blocks away. A new walk waited for that path to end before
+	 * planning its own: in CI a lumberjack crossed the yard and back that way before crafting its axe, up to three times (the self-craft
+	 * test's 3080 ticks for a bound of 3000). Here the walker is put on such a path, 30 blocks east, and then walks 10 blocks west: it must
+	 * turn west at once.
+	 */
+	@GameTest(environment = "villageheart-gametest:walk_foreign_path", structure = WALK_YARD, skyAccess = true, maxTicks = 1000)
+	public void walkTakesTheNavigationBackFromAPathItDidNotStart(GameTestHelper h) {
+		BlockPos start = new BlockPos(20, 0, 20);
+		BlockPos far = new BlockPos(50, 0, 20);
+		BlockPos target = new BlockPos(10, 0, 20);
+		Leg leg = new Leg();
+		WalkTo walk = new WalkTo();
+		Villager[] v = new Villager[1];
+		long[] began = new long[1];
+		GameTestSequence seq = startScene(h, () -> {
+			floor(h, 1, 1, 58, 78);
+			ring(h, 0, 0, 59, 79, 1);
+		});
+		// on the ground first: Minecraft's navigation plans nothing for a villager still falling
+		seq = seq.thenExecute(() -> v[0] = walker(h, start)).thenIdle(5);
+		seq = seq.thenExecute(() -> {
+			BlockPos f = h.absolutePos(far);
+			h.assertTrue(v[0].getNavigation().moveTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5, 0.5), "the walker is on the path east");
+			began[0] = h.getLevel().getGameTime();
+			walk.begin(h.absolutePos(target), 1.5, began[0]);
+		});
+		seq = seq.thenWaitUntil(() -> {
+			WalkTo.State st = walk.tick(v[0], h.getLevel().getGameTime());
+			leg.observe(h, v[0], st, walk);
+			h.assertTrue(leg.gaveUp.isEmpty(), "gave up " + leg.gaveUp);
+			h.assertTrue(st == WalkTo.State.ARRIVED, "walking, at " + rel(h, v[0]));
+		});
+		seq.thenExecute(() -> {
+			long took = h.getLevel().getGameTime() - began[0];
+			h.assertTrue(leg.all(p -> p.getX() <= start.getX() + 1), "the walker followed the path east first: " + leg.where(p -> p.getX() > start.getX() + 1));
+			h.assertTrue(took <= FOREIGN_PATH_BOUND, "the walk took " + took + " ticks, bound " + FOREIGN_PATH_BOUND);
+			finish(h);
+		});
+	}
+
 	// ---- roads -----------------------------------------------------------------------------------------------------------------------
 
 	/**
