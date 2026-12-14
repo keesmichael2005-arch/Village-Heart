@@ -17,6 +17,7 @@ import java.util.Map;
  *   Minecraft's own walker), {@code retarget}, {@code stall}</li>
  *   <li>{@code end}: how (arrived, unreachable, released, cut_short, open), ticks, walked, route_len, straight, dist_left, plans, hop_fails, stalls, ticked</li>
  *   <li>{@code track}: a hired villager's position, walk mode, goal, purpose and whether it is in water (every 20 ticks)</li>
+ *   <li>{@code contact}: a blocking contact between two walkers ({@link BlockingContacts}): v, other, at</li>
  *   <li>{@code night}: a hired villager not in its bed at day time 13000 or 18000; {@code night_check}: the counts of one check</li>
  *   <li>{@code session}: the file was opened by a new process (walk ids start again); {@code note}: a remark of the harness</li>
  * </ul>
@@ -222,6 +223,14 @@ public final class WalkLog {
 	public static final String ROUTE_OUT = "out";
 	/** No dry way existed: the route swims or goes through a cave. */
 	public static final String ROUTE_WET = "wet";
+
+	/** A blocking contact ({@link BlockingContacts}): walkers {@code v} and {@code other} met at {@code at} and one of them stood still. */
+	public static String contact(long t, String v, String other, Pos at) {
+		Map<String, Object> m = head(t, "contact", null, v);
+		m.put("other", other);
+		m.put("at", pos(at));
+		return line(m);
+	}
 
 	/** A hired villager not in its bed at {@code dayTime} (13000 or 18000) of sim day {@code day}. */
 	public static String night(long t, int day, long dayTime, String v, String job, Pos at, Pos bed, Pos goal, String purpose) {

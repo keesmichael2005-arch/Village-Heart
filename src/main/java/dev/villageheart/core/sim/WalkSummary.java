@@ -66,7 +66,9 @@ public final class WalkSummary {
 	private final Map<String, String> jobs = new HashMap<>();
 	private final List<Night> nights = new ArrayList<>();
 	private final List<NightCheck> nightChecks = new ArrayList<>();
-	private int tracked, badLines;
+	private final Map<String, Integer> contactSpots = new HashMap<>();
+	private final Map<String, Pos> contactPos = new HashMap<>();
+	private int tracked, badLines, contacts;
 
 	private WalkSummary() {}
 
@@ -115,6 +117,15 @@ public final class WalkSummary {
 					Water w = water.get(v);
 					if (w == null) w = new Water(v, str(m.get("job")), 0, num(m.get("t")), Pos.of(m.get("at")), 0, 0, 0, 0);
 					water.put(v, w.add(str(m.get("route"))));
+				}
+				return;
+			}
+			case "contact" -> {
+				contacts++;
+				Pos at = Pos.of(m.get("at"));
+				if (at != null) {
+					contactSpots.merge(at.toString(), 1, Integer::sum);
+					contactPos.put(at.toString(), at);
 				}
 				return;
 			}
@@ -181,6 +192,9 @@ public final class WalkSummary {
 	public int badLines() { return badLines; }
 
 	public int tracked() { return tracked; }
+
+	/** Blocking contacts between walkers ({@link BlockingContacts}). */
+	public int blockingContacts() { return contacts; }
 
 	public List<Night> nights() { return List.copyOf(nights); }
 
@@ -327,6 +341,16 @@ public final class WalkSummary {
 				sb.append("| ").append(s.pos()).append(" | ").append(s.count()).append(" | ").append(s.hopFails()).append(" | ").append(s.stalls())
 						.append(" | ").append(s.gaveUp()).append(" | ").append(String.join(", ", s.purposes())).append(" | ").append(s.villagers().size()).append(" |\n");
 			}
+		}
+
+		sb.append("\n### Blocking contacts\n\n");
+		sb.append("Blocking contacts: ").append(contacts).append(" (two walkers within ").append(BlockingContacts.NEAR)
+				.append(" blocks, both walking, one of them not moving that tick; once per meeting).\n");
+		if (!contactSpots.isEmpty()) {
+			List<Map.Entry<String, Integer>> cs = new ArrayList<>(contactSpots.entrySet());
+			cs.sort(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry::getKey));
+			sb.append("\n| spot | contacts |\n|---|---|\n");
+			for (var e : cs.subList(0, Math.min(TOP_SPOTS, cs.size()))) sb.append("| ").append(e.getKey()).append(" | ").append(e.getValue()).append(" |\n");
 		}
 
 		sb.append("\n### In water\n\n");
