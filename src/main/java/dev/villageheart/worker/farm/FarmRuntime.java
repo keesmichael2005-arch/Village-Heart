@@ -64,12 +64,17 @@ public final class FarmRuntime {
 	/** Tests: forget every claim, index and log, as after a restart. */
 	public static void resetForTests() { current = null; }
 
-	/** One finished unit of work: the world changed at {@code cell} (HARVEST, PLANT, BONEMEAL, COMPOST, TAKE_BONE_MEAL, FETCH, COLLECT). */
-	public record Unit(long tick, UUID worker, String unit, BlockPos cell, double x, double z) {}
+	/**
+	 * One finished unit of work: the world changed at {@code cell} (HARVEST, PLANT, BONEMEAL, COMPOST, TAKE_BONE_MEAL, FETCH, COLLECT).
+	 *
+	 * @param walked the ticks the worker's job walk had walked so far ({@code WalkTo.walkingTicks}): two units with the same count have no
+	 *               walk between them, however short
+	 */
+	public record Unit(long tick, UUID worker, String unit, BlockPos cell, double x, double z, long walked) {}
 
-	void log(long tick, net.minecraft.world.entity.npc.villager.Villager worker, String unit, BlockPos cell) {
+	void log(long tick, net.minecraft.world.entity.npc.villager.Villager worker, String unit, BlockPos cell, long walked) {
 		if (log.size() >= LOG_CAP) log.remove(0);
-		log.add(new Unit(tick, worker.getUUID(), unit, cell.immutable(), worker.getX(), worker.getZ()));
+		log.add(new Unit(tick, worker.getUUID(), unit, cell.immutable(), worker.getX(), worker.getZ(), walked));
 	}
 
 	/** The finished units so far (a copy; at most the last 8192). */
@@ -158,8 +163,6 @@ public final class FarmRuntime {
 		long stallLoggedAt = Long.MIN_VALUE / 2;
 		/** What the last plan saw of the field, for the stall report: cells, mature cells, mature cells in entity-ticking chunks, cells skipped as claimed/blacklisted. */
 		int seenCells, seenMature, seenMatureTicking, seenUnavailable;
-		/** The point an idle worker is walking to: its job block, or the end of a leg of the way back when it is far from it. */
-		BlockPos idleGoal;
 		final WalkTo walk = new WalkTo();
 		WorkClock clock = new WorkClock(1);
 		@Nullable Pos clockKey;

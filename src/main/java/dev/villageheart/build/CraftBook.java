@@ -25,8 +25,9 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 /**
  * The game's vanilla crafting and smelting recipes, as the {@link CraftChain.Book} a builder crafts from (docs/plans/blueprint-book-only.md).
  * Only shaped and shapeless crafting recipes and furnace smelting; only recipes made of vanilla items that leave nothing behind (no bucket
- * or bottle comes back out of the grid); no stonecutter, smoker or other stations. Built from the recipe manager and kept for ten minutes of
- * game time, so a data pack reload shows up soon.
+ * or bottle comes back out of the grid); no stonecutter, smoker or other stations. Plus the builder's strip steps ({@link CraftChain#strips}:
+ * a log or wood stripped one for one at the crafting table). Built from the recipe manager and kept for ten minutes of game time, so a data
+ * pack reload shows up soon.
  */
 public final class CraftBook {
 	private CraftBook() {}
@@ -107,6 +108,10 @@ public final class CraftBook {
 			if (!from.startsWith("minecraft:") || !output.startsWith("minecraft:")) continue;
 			out.add(new CraftChain.Recipe("smelting/" + from, Kind.SMELT, List.of(Ingredient.of(from, 1)), output, 1));
 		}
+		// the builder strips logs and wood at the crafting table (#79): one for one, any wood type
+		List<String> items = new ArrayList<>();
+		for (Item item : BuiltInRegistries.ITEM) if (item != Items.AIR) items.add(id(item));
+		out.addAll(CraftChain.strips(items));
 		return new CraftChain.Book(out);
 	}
 }

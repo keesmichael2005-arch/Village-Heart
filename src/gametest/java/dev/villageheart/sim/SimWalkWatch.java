@@ -1,6 +1,7 @@
 package dev.villageheart.sim;
 
 import dev.villageheart.core.WorkerRecord;
+import dev.villageheart.core.sim.BlockingContacts;
 import dev.villageheart.core.sim.SimClock;
 import dev.villageheart.core.sim.WalkLog;
 import dev.villageheart.core.sim.WalkLog.Pos;
@@ -15,7 +16,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 /**
  * The walk log's sim-side lines (#77, {@link WalkLog}): every {@link #TRACK_TICKS} ticks each loaded hired villager's position, walk mode,
  * goal and whether it is in water; at day time 13000 and 18000 every hired villager not asleep in its bed. Also ends the walks nobody ticks
- * any more ({@link WalkLogger#sweep}) and flushes the file.
+ * any more ({@link WalkLogger#sweep}) and flushes the file. Every tick it also counts blocking contacts between hired walkers
+ * ({@link BlockingContacts}).
  */
 final class SimWalkWatch {
 	static final int TRACK_TICKS = 20;
@@ -25,6 +27,7 @@ final class SimWalkWatch {
 	private final ServerLevel level;
 	private final long g0;
 	private long lastDayTime = -1;
+	private final BlockingContacts contacts = new BlockingContacts();
 
 	SimWalkWatch(MinecraftServer server, ServerLevel level, long g0) {
 		this.server = server;
@@ -42,8 +45,9 @@ final class SimWalkWatch {
 			}
 		}
 		lastDayTime = dayTime;
-		if (now % TRACK_TICKS != 0) return;
 		var village = VillageClaims.current(server);
+		countContacts(now, village);
+		if (now % TRACK_TICKS != 0) return;
 		if (village.isPresent()) {
 			for (WorkerRecord w : village.get().workers()) {
 				Villager v = Workers.findLoaded(server, w.villager()).orElse(null);
@@ -52,6 +56,7 @@ final class SimWalkWatch {
 				String mode;
 				BlockPos goal;
 				String purpose;
+				String route = s == null ? null : s.route();
 				if (s != null) {
 					mode = s.mode();
 					goal = s.goal();
@@ -65,10 +70,25 @@ final class SimWalkWatch {
 					goal = null;
 					purpose = null;
 				}
-				WalkLogger.write(WalkLog.track(now, v.getUUID().toString(), w.jobId(), pos(v.blockPosition()), mode, pos(goal), purpose, v.isInWater()));
+				WalkLogger.write(WalkLog.track(now, v.getUUID().toString(), w.jobId(), pos(v.blockPosition()), mode, pos(goal), purpose, v.isInWater(), route));
 			}
 		}
 		WalkLogger.sweep(now);
+	}
+
+	/** Every loaded hired villager of this level this tick; walking means a walk of ours ticked it this tick or the one before. */
+	private void countContacts(long now, java.util.Optional<dev.villageheart.core.VillageState> village) {
+		if (village.isEmpty()) return;
+		java.util.List<BlockingContacts.Walker> ws = new java.util.ArrayList<>();
+		for (WorkerRecord w : village.get().workers()) {
+			Villager v = Workers.findLoaded(server, w.villager()).orElse(null);
+			if (v == null || v.level() != level) continue;
+			boolean walking = WalkLogger.current(v.getUUID(), now, 1) != null;
+			ws.add(new BlockingContacts.Walker(v.getUUID().toString(), v.getX(), v.getY(), v.getZ(), walking));
+		}
+		for (BlockingContacts.Contact c : contacts.tick(now, ws)) {
+			WalkLogger.write(WalkLog.contact(now, c.a(), c.b(), new Pos((int) Math.floor(c.x()), (int) Math.floor(c.y()), (int) Math.floor(c.z()))));
+		}
 	}
 
 	private void nightCheck(long now, long dayTime) {

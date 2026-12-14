@@ -528,22 +528,10 @@ public final class FarmJob {
 			ws.walk.release(v);
 			return;
 		}
-		BlockPos goal = jb;
-		if (ws.idleGoal != null && ws.walk.active() && ws.walk.target().equals(ws.idleGoal) && WalkTo.distance(v, ws.idleGoal) > 3.5) {
-			goal = ws.idleGoal; // finish the leg
-		} else {
-			double[] leg = dev.villageheart.core.worker.ReturnLeg.next(v.getX(), v.getZ(), jb.getX() + 0.5, jb.getZ() + 0.5);
-			if (leg[0] != jb.getX() + 0.5 || leg[1] != jb.getZ() + 0.5) {
-				BlockPos column = BlockPos.containing(leg[0], v.getY(), leg[1]);
-				if (level.hasChunkAt(column)) {
-					goal = new BlockPos(column.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-							column.getX(), column.getZ()), column.getZ());
-				}
-			}
-		}
-		ws.idleGoal = goal;
-		BlockPos aim = goal.equals(jb) ? dev.villageheart.worker.job.WorkstationStand.spot(level, jb, v.position()) : goal;
-		double reach = !goal.equals(jb) ? 3.0 : aim.equals(jb) ? Balance.JOB_BLOCK_REACH : dev.villageheart.worker.job.WorkstationStand.REACH;
+		// the walk plans its route all the way to the job block, however far the worker drifted (no legs: they aimed at the heightmap top,
+		// the surface of a lake or the top of a tree)
+		BlockPos aim = dev.villageheart.worker.job.WorkstationStand.spot(level, jb, v.position());
+		double reach = aim.equals(jb) ? Balance.JOB_BLOCK_REACH : dev.villageheart.worker.job.WorkstationStand.REACH;
 		if (!ws.walk.active() || !ws.walk.target().equals(aim)) ws.walk.begin(aim, reach, now);
 		if (ws.walk.tick(v, now) == WalkTo.State.UNREACHABLE) {
 			ws.walk.clear();
@@ -683,7 +671,7 @@ public final class FarmJob {
 		WorkStats.add(JOB, kind.productId().substring("minecraft:".length()), gainedProduct);
 		WorkStats.add(JOB, "seeds", gainedSeeds);
 		if (replanted) WorkStats.add(JOB, "replanted", 1);
-		rt.log(now, v, "HARVEST", bp);
+		rt.log(now, v, "HARVEST", bp, ws.walk.walkingTicks());
 		trace("{} harvests {} at {} (replanted {}, hoe {})", v.getId(), kind, cell, replanted, held != null);
 	}
 
@@ -699,7 +687,7 @@ public final class FarmJob {
 		level.playSound(null, bp, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
 		WorkStats.add(JOB, "planted", 1);
 		ws.lastProgress = now;
-		rt.log(now, v, "PLANT", bp);
+		rt.log(now, v, "PLANT", bp, ws.walk.walkingTicks());
 		trace("{} plants {} at {}", v.getId(), kind, cell);
 	}
 
@@ -710,7 +698,7 @@ public final class FarmJob {
 		v.getInventory().removeItemType(Items.BONE_MEAL, 1);
 		level.levelEvent(1505, bp, 15);
 		WorkStats.add(JOB, "bone_meal_used", 1);
-		rt.log(now, v, "BONEMEAL", bp);
+		rt.log(now, v, "BONEMEAL", bp, ws.walk.walkingTicks());
 		trace("{} bone meals {}", v.getId(), cell);
 	}
 
@@ -746,7 +734,7 @@ public final class FarmJob {
 				}
 			}
 		}
-		rt.log(now, v, "FETCH", chest);
+		rt.log(now, v, "FETCH", chest, ws.walk.walkingTicks());
 		ws.walk.clear();
 		ws.fetchItem = null;
 		ws.chest = null;
@@ -782,7 +770,7 @@ public final class FarmJob {
 				want -= stored;
 			}
 		}
-		rt.log(now, v, "STASH", chest);
+		rt.log(now, v, "STASH", chest, ws.walk.walkingTicks());
 		ws.walk.clear();
 		ws.chest = null;
 		ws.needsPlan = true;
@@ -854,7 +842,7 @@ public final class FarmJob {
 			ItemStack rest = dev.villageheart.worker.pocket.Pockets.insertGoods(v, new ItemStack(Items.BONE_MEAL));
 			if (!rest.isEmpty()) Block.popResource(level, jb.above(), rest);
 			WorkStats.add(JOB, "bone_meal_made", 1);
-			rt.log(now, v, "TAKE_BONE_MEAL", jb);
+			rt.log(now, v, "TAKE_BONE_MEAL", jb, ws.walk.walkingTicks());
 			return;
 		}
 		Item seed = carried(v, Items.WHEAT_SEEDS) > Balance.SEED_RESERVE ? Items.WHEAT_SEEDS : Items.BEETROOT_SEEDS;
@@ -869,7 +857,7 @@ public final class FarmJob {
 		level.levelEvent(1500, jb, res.level() != lvl ? 1 : 0);
 		if (res.level() == CompostRule.FULL) level.scheduleTick(jb, Blocks.COMPOSTER, 20);
 		WorkStats.add(JOB, "seeds_composted", 1);
-		rt.log(now, v, "COMPOST", jb);
+		rt.log(now, v, "COMPOST", jb, ws.walk.walkingTicks());
 		trace("{} composts a seed: level {} tenths {}", v.getId(), res.level(), res.tenths());
 	}
 
@@ -921,7 +909,7 @@ public final class FarmJob {
 		if (Math.sqrt(dx * dx + dz * dz) <= COLLECT_TAKE && Math.abs(e.getY() - v.getY()) < 2.5) {
 			ItemStack before = e.getItem().copy();
 			int got = ItemPickup.collect(v, e);
-			if (got > 0) rt.log(now, v, "COLLECT", itemCell(e));
+			if (got > 0) rt.log(now, v, "COLLECT", itemCell(e), ws.walk.walkingTicks());
 			trace("{} took {} of {}", v.getId(), got, before);
 			ws.item = null;
 			ws.walk.clear();

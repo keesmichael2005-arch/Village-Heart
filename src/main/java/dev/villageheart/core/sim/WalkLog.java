@@ -17,6 +17,8 @@ import java.util.Map;
  *   Minecraft's own walker), {@code retarget}, {@code stall}</li>
  *   <li>{@code end}: how (arrived, unreachable, released, cut_short, open), ticks, walked, route_len, straight, dist_left, plans, hop_fails, stalls, ticked</li>
  *   <li>{@code track}: a hired villager's position, walk mode, goal, purpose and whether it is in water (every 20 ticks)</li>
+ *   <li>{@code pass}: a walker steps aside for one coming the other way, or waits for it before a narrow stretch: at, how (aside, wait), other</li>
+ *   <li>{@code contact}: a blocking contact between two walkers ({@link BlockingContacts}): v, other, at</li>
  *   <li>{@code night}: a hired villager not in its bed at day time 13000 or 18000; {@code night_check}: the counts of one check</li>
  *   <li>{@code session}: the file was opened by a new process (walk ids start again); {@code note}: a remark of the harness</li>
  * </ul>
@@ -157,6 +159,15 @@ public final class WalkLog {
 		return line(m);
 	}
 
+	/** @param how {@code aside} or {@code wait}; @param other the entity id of the walker passed */
+	public static String pass(long t, long walk, String v, Pos at, String how, int other) {
+		Map<String, Object> m = head(t, "pass", walk, v);
+		m.put("at", pos(at));
+		m.put("how", how);
+		m.put("other", (long) other);
+		return line(m);
+	}
+
 	public static String retarget(long t, long walk, String v, Pos goal) {
 		Map<String, Object> m = head(t, "retarget", walk, v);
 		m.put("goal", pos(goal));
@@ -196,6 +207,15 @@ public final class WalkLog {
 
 	/** @param mode the current walk's mode, or IDLE; goal and purpose are null without a walk */
 	public static String track(long t, String v, String job, Pos at, String mode, Pos goal, String purpose, boolean water) {
+		return track(t, v, job, at, mode, goal, purpose, water, null);
+	}
+
+	/**
+	 * @param route the route the walk is on: {@link #ROUTE_DRY} (the dry way on the surface), {@link #ROUTE_OUT} (the same, from a start in
+	 *              the water: it swims out first), {@link #ROUTE_WET} (there was no dry way: it swims or goes through a cave), or null
+	 *              (no route: not walking one, or walked by Minecraft's own walker)
+	 */
+	public static String track(long t, String v, String job, Pos at, String mode, Pos goal, String purpose, boolean water, String route) {
 		Map<String, Object> m = head(t, "track", null, v);
 		m.put("job", job);
 		m.put("at", pos(at));
@@ -203,6 +223,22 @@ public final class WalkLog {
 		m.put("goal", pos(goal));
 		m.put("purpose", purpose);
 		m.put("water", water);
+		if (route != null) m.put("route", route);
+		return line(m);
+	}
+
+	/** A route that is the dry way on the surface. */
+	public static final String ROUTE_DRY = "dry";
+	/** The dry way on the surface from a start in the water: it swims out first. */
+	public static final String ROUTE_OUT = "out";
+	/** No dry way existed: the route swims or goes through a cave. */
+	public static final String ROUTE_WET = "wet";
+
+	/** A blocking contact ({@link BlockingContacts}): walkers {@code v} and {@code other} met at {@code at} and one of them stood still. */
+	public static String contact(long t, String v, String other, Pos at) {
+		Map<String, Object> m = head(t, "contact", null, v);
+		m.put("other", other);
+		m.put("at", pos(at));
 		return line(m);
 	}
 

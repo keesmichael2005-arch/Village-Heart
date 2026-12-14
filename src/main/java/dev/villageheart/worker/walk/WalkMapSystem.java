@@ -58,7 +58,7 @@ public final class WalkMapSystem implements VillageSystem {
 		List<int[]> pts = new ArrayList<>();
 		for (BuildingRecord b : village.buildings()) {
 			if (b.status() != BuildingStatus.VALID || !b.marker().dimension().equals(dim)) continue;
-			pts.add(new int[] {b.marker().x(), b.marker().z()});
+			pts.add(new int[] {b.marker().x(), b.marker().y(), b.marker().z()});
 		}
 		if (pts.size() < 2) return false;
 		return RoadLinks.anyLinked(WalkMaps.map(level), pts, Balance.WALK_LINK_REACH, 20_000);

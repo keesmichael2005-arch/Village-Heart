@@ -95,7 +95,7 @@ class WalkPriceTest {
 	}
 
 	private static List<RoutePlanner.Step> plan(FakeGrid g, int fx, int fz, int tx, int tz, WalkCosts c) {
-		RoutePlanner.Plan p = new RoutePlanner().plan(g, fx, Y, fz, tx, Y, tz, c, x -> false);
+		RoutePlanner.Plan p = new RoutePlanner().plan(g.map(), fx, Y, fz, tx, Y, tz, c, x -> false);
 		assertTrue(p.found(), "a route: " + p.status());
 		return p.steps();
 	}
