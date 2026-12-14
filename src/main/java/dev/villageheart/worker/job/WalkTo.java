@@ -2,6 +2,7 @@ package dev.villageheart.worker.job;
 
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.walk.BlockedSpots;
+import dev.villageheart.core.walk.Passing;
 import dev.villageheart.core.walk.RoutePlanner;
 import dev.villageheart.core.walk.Trail;
 import dev.villageheart.core.walk.WalkClock;
@@ -128,6 +129,29 @@ public final class WalkTo {
 	private String lastRouteKind;
 	/** A route is reused for this long after it was planned (a minute); then a walk plans afresh. */
 	private static final int REUSE_TICKS = 1200;
+	/** The walker's own small preference among roads it planned {@link #lastRoute} with ({@link WalkCosts#forWalker}). */
+	private long lastRouteSeed;
+
+	/**
+	 * Every walker on a route this tick (#79 phase 3): which way it is heading along its route, so walkers coming the other way can pass it
+	 * ({@link Passing}). Entries older than a tick are stale.
+	 */
+	private record Heading(long t, double hx, double hz) {}
+
+	private static final Map<Villager, Heading> HEADINGS = new WeakHashMap<>();
+	/** Passing an oncoming walker: what this walker is doing about it, for which walker, since when, and where it stands meanwhile. */
+	private Passing.Action passing = Passing.Action.GO;
+	private int passOther = -1;
+	private long passSince;
+	private long passSpot = WalkMap.NONE;
+	/** After a pass ran out of time, passing is left to the jam rules until then. */
+	private long passOffUntil = Long.MIN_VALUE;
+	/** A step aside lasts at most this long. */
+	private static final int ASIDE_MAX_TICKS = 60;
+	/** A wait before a narrow stretch lasts at most this long (a bridge of 40 blocks takes the other walker about that). */
+	private static final int WAIT_MAX_TICKS = 240;
+	/** Other walkers are looked for this far (flat) round the walker. */
+	private static final double PASS_AROUND = 6.0;
 
 	public boolean active() { return target != null; }
 
@@ -214,6 +238,9 @@ public final class WalkTo {
 	}
 
 	private void forgetRoute() {
+		passing = Passing.Action.GO;
+		passOther = -1;
+		passSpot = WalkMap.NONE;
 		mode = Mode.NONE;
 		route = null;
 		hops = null;
@@ -501,6 +528,8 @@ public final class WalkTo {
 			nav.stop();
 			mine = null;
 		}
+		// a walker coming the other way on the next cells: step aside, or wait before a narrow stretch (#79 phase 3)
+		if (mode == Mode.ROUTE && route != null && v.level() instanceof ServerLevel level && pass(v, level, now)) return State.WALKING;
 		if (nav.isDone() && now >= nextPathAt) {
 			nextPathAt = now + REPATH_TICKS;
 			boolean hired = routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v);
@@ -517,6 +546,115 @@ public final class WalkTo {
 			v.getBrain().setMemory(MemoryModuleType.PATH, nav.getPath());
 		}
 		return State.WALKING;
+	}
+
+	/**
+	 * Passing walkers that come the other way ({@link Passing}): publishes this walker's heading, then steps aside or waits when the rules say
+	 * so. True while it does (the walk stands, or steps to its spot, this tick: the stall, hop and jam clocks do not run).
+	 */
+	private boolean pass(Villager v, ServerLevel level, long now) {
+		double[] h = Passing.heading(route, Math.min(progress, route.size() - 1));
+		if (h != null) HEADINGS.put(v, new Heading(now, h[0], h[1]));
+		else HEADINGS.remove(v);
+		if (h == null || now < passOffUntil) return endPass(v, now);
+		List<Passing.Other> others = others(v, now);
+		if (passing == Passing.Action.ASIDE) {
+			Passing.Other o = null;
+			for (Passing.Other x : others) if (x.id() == passOther) o = x;
+			boolean timeUp = now - passSince > ASIDE_MAX_TICKS;
+			if (o != null && !timeUp && !Passing.passed(v.getX(), v.getZ(), h[0], h[1], o)) return hold(v, now);
+			if (timeUp) passOffUntil = now + 40;
+			return endPass(v, now);
+		}
+		if (others.isEmpty()) return endPass(v, now);
+		BlockedSpots blocked = WalkMaps.blocked(level);
+		Passing.Decision d = Passing.decide(WalkMaps.map(level), route, progress, v.getId(), v.getX(), v.getY(), v.getZ(), others,
+				c -> blocked.blockedCell(c, now));
+		switch (d.action()) {
+			case ASIDE -> {
+				passing = Passing.Action.ASIDE;
+				passOther = d.other();
+				passSince = now;
+				passSpot = d.spot();
+				if (WalkLogger.ON) WalkLogger.pass(log, now, v.blockPosition(), "aside", d.other());
+				return hold(v, now);
+			}
+			case WAIT -> {
+				if (passing != Passing.Action.WAIT) {
+					passing = Passing.Action.WAIT;
+					passSince = now;
+					if (WalkLogger.ON) WalkLogger.pass(log, now, v.blockPosition(), "wait", d.other());
+				} else if (now - passSince > WAIT_MAX_TICKS) {
+					passOffUntil = now + 100;
+					return endPass(v, now);
+				}
+				passOther = d.other();
+				passSpot = d.spot();
+				return hold(v, now);
+			}
+			default -> {
+				return endPass(v, now);
+			}
+		}
+	}
+
+	/** Stands at the pass spot (steps to it first), or where the walker is when there is none; the clocks stand still meanwhile. */
+	private boolean hold(Villager v, long now) {
+		PathNavigation nav = v.getNavigation();
+		if (passSpot != WalkMap.NONE) {
+			double x = Trail.unpackX(passSpot) + 0.5, y = Trail.unpackY(passSpot), z = Trail.unpackZ(passSpot) + 0.5;
+			double dx = v.getX() - x, dz = v.getZ() - z;
+			boolean there = dx * dx + dz * dz < 0.2 * 0.2 && Math.abs(v.getY() - y) < 1;
+			if (there) {
+				if (!nav.isDone()) nav.stop();
+			} else if (nav.isDone() || nav.getTargetPos() == null || !nav.getTargetPos().equals(BlockPos.containing(x, y, z))) {
+				nav.moveTo(x, y, z, SPEED);
+				mine = nav.getPath();
+				if (mine != null) v.getBrain().setMemory(MemoryModuleType.PATH, mine);
+			}
+		} else if (!nav.isDone()) {
+			nav.stop();
+			mine = null;
+		}
+		clock.restart(now);
+		hopAt = now;
+		jamAnchor = null;
+		nextPathAt = now;
+		return true;
+	}
+
+	/** The pass is over (or there is none): the route goes on from the cell nearest the walker. Always false. */
+	private boolean endPass(Villager v, long now) {
+		if (passing == Passing.Action.GO) return false;
+		passing = Passing.Action.GO;
+		passOther = -1;
+		passSpot = WalkMap.NONE;
+		v.getNavigation().stop();
+		mine = null;
+		nextPathAt = now;
+		return false;
+	}
+
+	/** The villagers within {@link #PASS_AROUND} of the walker, with the heading of each one walking a route; none when no walker is near. */
+	private static List<Passing.Other> others(Villager v, long now) {
+		boolean anyWalker = false;
+		for (Map.Entry<Villager, Heading> e : HEADINGS.entrySet()) {
+			Villager o = e.getKey();
+			if (o == v || e.getValue().t() < now - 1 || o.level() != v.level()) continue;
+			double dx = o.getX() - v.getX(), dz = o.getZ() - v.getZ();
+			if (dx * dx + dz * dz <= PASS_AROUND * PASS_AROUND) {
+				anyWalker = true;
+				break;
+			}
+		}
+		if (!anyWalker) return List.of();
+		List<Passing.Other> out = new java.util.ArrayList<>();
+		for (Villager o : v.level().getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(PASS_AROUND, 2, PASS_AROUND), x -> x != v && x.isAlive())) {
+			Heading hd = HEADINGS.get(o);
+			boolean walking = hd != null && hd.t() >= now - 1;
+			out.add(new Passing.Other(o.getId(), o.getX(), o.getY(), o.getZ(), walking ? hd.hx() : 0, walking ? hd.hz() : 0));
+		}
+		return out;
 	}
 
 	/** ROUTE: past the next hop points (they may be skipped). BACK: the trail point reached. True when the walker moved on to a new hop. */
@@ -601,7 +739,9 @@ public final class WalkTo {
 			return false;
 		}
 		BlockedSpots blocked = WalkMaps.blocked(level);
-		WalkCosts costs = preferPath ? WalkCosts.hired() : WalkCosts.guard();
+		// a hired walk keeps right on a road two or more wide, and has the villager's own small preference among roads of about the same length
+		long seed = WalkCosts.seedOf(v.getUUID());
+		WalkCosts costs = preferPath ? WalkCosts.hired().forWalker(seed) : WalkCosts.guard();
 		RoutePlanner planner = RoutePlanner.shared();
 		RoutePlanner.Plan plan = wide
 				? planner.planWide(map, at.getX(), at.getY(), at.getZ(), target.getX(), target.getY(), target.getZ(), costs, c -> blocked.blockedCell(c, now))
@@ -638,6 +778,7 @@ public final class WalkTo {
 			lastRoute = plan.steps();
 			lastRouteTarget = target;
 			lastRoutePreferPath = preferPath;
+			lastRouteSeed = seed;
 			lastRouteAt = now;
 			lastRouteKind = kind;
 			route = plan.steps();
@@ -665,7 +806,9 @@ public final class WalkTo {
 	 * side of a wall), and every cell from there on is still on the map and not blocked. True when it does.
 	 */
 	private boolean reuse(Villager v, ServerLevel level, long now) {
-		if (lastRoute == null || !target.equals(lastRouteTarget) || preferPath != lastRoutePreferPath || now - lastRouteAt > REUSE_TICKS) return false;
+		// the route is this villager's own (its preference among roads): never one planned for another villager
+		if (lastRoute == null || !target.equals(lastRouteTarget) || preferPath != lastRoutePreferPath || lastRouteSeed != WalkCosts.seedOf(v.getUUID())
+				|| now - lastRouteAt > REUSE_TICKS) return false;
 		WalkMap map = WalkMaps.map(level);
 		BlockPos at = v.blockPosition();
 		long here = map.standCell(at.getX(), at.getY(), at.getZ());

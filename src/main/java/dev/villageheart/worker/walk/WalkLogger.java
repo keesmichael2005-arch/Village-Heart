@@ -235,6 +235,12 @@ public final class WalkLogger {
 		write(WalkLog.direct(now, s.id, s.v, pos(at), reason));
 	}
 
+	public static void pass(Session s, long now, BlockPos at, String how, int other) {
+		if (s == null || !s.open) return;
+		ensureStarted(s);
+		write(WalkLog.pass(now, s.id, s.v, pos(at), how, other));
+	}
+
 	public static void stall(Session s, long now, BlockPos at, double dist) {
 		if (s == null || !s.open) return;
 		s.stalls++;
