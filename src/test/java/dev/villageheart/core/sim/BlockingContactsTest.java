@@ -84,15 +84,13 @@ class BlockingContactsTest {
 		String a = "aaaaaaaa-0000-0000-0000-000000000001", b = "bbbbbbbb-0000-0000-0000-000000000002";
 		WalkSummary s = WalkSummary.of(List.of(WalkLog.contact(100, a, b, new WalkLog.Pos(5, 64, 0)), WalkLog.contact(300, a, b, new WalkLog.Pos(5, 64, 0)),
 				WalkLog.contact(400, b, a, new WalkLog.Pos(-20, 70, 3)), WalkLog.pass(500, 1, a, new WalkLog.Pos(1, 64, 0), "aside", 7),
-				WalkLog.pass(520, 2, b, new WalkLog.Pos(9, 64, 0), "wait", 3), WalkLog.pass(530, 2, b, new WalkLog.Pos(9, 64, 0), "aside", 3),
-				WalkLog.pass(540, 2, b, new WalkLog.Pos(9, 64, 0), "follow", 3)));
+				WalkLog.pass(520, 2, b, new WalkLog.Pos(9, 64, 0), "wait", 3), WalkLog.pass(530, 2, b, new WalkLog.Pos(9, 64, 0), "aside", 3)));
 		assertEquals(3, s.blockingContacts());
 		assertEquals(2, s.stepsAside());
 		assertEquals(1, s.waitsBeforeNarrow());
-		assertEquals(1, s.follows());
 		String md = s.markdown();
 		assertTrue(md.contains("Blocking contacts: 3"), md);
 		assertTrue(md.contains("| 5 64 0 | 2 |"), md);
-		assertTrue(md.contains("Passing: 2 steps aside, 1 waits before a narrow stretch, 1 holds behind a walker just ahead."), md);
+		assertTrue(md.contains("Passing: 2 steps aside, 1 waits before a narrow stretch."), md);
 	}
 }

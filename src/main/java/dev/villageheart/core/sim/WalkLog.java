@@ -17,7 +17,7 @@ import java.util.Map;
  *   Minecraft's own walker), {@code retarget}, {@code stall}</li>
  *   <li>{@code end}: how (arrived, unreachable, released, cut_short, open), ticks, walked, route_len, straight, dist_left, plans, hop_fails, stalls, ticked</li>
  *   <li>{@code track}: a hired villager's position, walk mode, goal, purpose and whether it is in water (every 20 ticks)</li>
- *   <li>{@code pass}: a walker steps aside for one coming the other way, or waits for it before a narrow stretch: at, how (aside, wait, follow), other</li>
+ *   <li>{@code pass}: a walker steps aside for one coming the other way, or waits for it before a narrow stretch: at, how (aside, wait), other</li>
  *   <li>{@code contact}: a blocking contact between two walkers ({@link BlockingContacts}): v, other, at</li>
  *   <li>{@code night}: a hired villager not in its bed at day time 13000 or 18000; {@code night_check}: the counts of one check</li>
  *   <li>{@code session}: the file was opened by a new process (walk ids start again); {@code note}: a remark of the harness</li>
@@ -159,7 +159,7 @@ public final class WalkLog {
 		return line(m);
 	}
 
-	/** @param how {@code aside}, {@code wait} or {@code follow}; @param other the entity id of the walker passed */
+	/** @param how {@code aside} or {@code wait}; @param other the entity id of the walker passed */
 	public static String pass(long t, long walk, String v, Pos at, String how, int other) {
 		Map<String, Object> m = head(t, "pass", walk, v);
 		m.put("at", pos(at));

@@ -594,19 +594,6 @@ public final class WalkTo {
 				passSpot = d.spot();
 				return hold(v, now);
 			}
-			case FOLLOW -> {
-				if (passing != Passing.Action.FOLLOW) {
-					passing = Passing.Action.FOLLOW;
-					passSince = now;
-					if (WalkLogger.ON) WalkLogger.pass(log, now, v.blockPosition(), "follow", d.other());
-				} else if (now - passSince > WAIT_MAX_TICKS) {
-					passOffUntil = now + 100;
-					return endPass(v, now);
-				}
-				passOther = d.other();
-				passSpot = WalkMap.NONE;
-				return hold(v, now);
-			}
 			default -> {
 				return endPass(v, now);
 			}

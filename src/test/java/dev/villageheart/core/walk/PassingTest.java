@@ -155,18 +155,6 @@ class PassingTest {
 	}
 
 	@Test
-	void aWalkerJustAheadGoingTheSameWayIsFollowedAtADistance() {
-		FakeGrid g = new FakeGrid(-10, -10, 60, 30, Y).fill(-10, 0, 49, 2, Ground.ROAD);
-		List<RoutePlanner.Step> r = east(0, 30, 1);
-		Decision close = decide(g, r, 10, 5, List.of(new Other(7, 11.4, Y, 1.5, 1, 0)));
-		assertEquals(Action.FOLLOW, close.action(), "less than FOLLOW_GAP ahead in the same lane: hold back");
-		assertFalse(close.hasSpot());
-		assertEquals(Action.GO, decide(g, r, 10, 5, List.of(new Other(7, 12.5, Y, 1.5, 1, 0))).action(), "far enough ahead");
-		assertEquals(Action.GO, decide(g, r, 10, 5, List.of(new Other(7, 11.4, Y, 2.5, 1, 0))).action(), "in the next lane");
-		assertEquals(Action.GO, decide(g, r, 10, 5, List.of(new Other(7, 9.6, Y, 1.5, 1, 0))).action(), "behind");
-	}
-
-	@Test
 	void passedOnceBehind() {
 		assertFalse(Passing.passed(10.5, 1.5, 1, 0, west(7, 12, 1)), "still ahead");
 		assertTrue(Passing.passed(10.5, 1.5, 1, 0, west(7, 9, 1)), "behind");
