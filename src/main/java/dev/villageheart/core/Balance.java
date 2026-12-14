@@ -169,6 +169,17 @@ public final class Balance {
 	 * through a cave).
 	 */
 	public static final int WALK_CAVE_COST = 2000;
+	/**
+	 * Keep right (#79 phase 3): a level step onto a road or bridge cell that has another cell of its kind at its height to its right costs
+	 * this many tenths of a road step more, so a walker keeps to the right-hand lane of a road two or more wide and two walkers going
+	 * opposite ways pass in different lanes. Small beside {@link #WALK_GROUND_COST}: a road that connects still wins.
+	 */
+	public static final int WALK_LANE_COST = 2;
+	/**
+	 * Each hired villager's own small preference among roads (#79 phase 3): up to this many tenths of a road step more on the road cells of
+	 * each 8 x 8 square, fixed by the villager's id, so villagers spread over parallel roads of about the same length.
+	 */
+	public static final int WALK_VARY_COST = 1;
 	/** Extra price for each block a step climbs. */
 	public static final int WALK_CLIMB_COST = 1;
 	/** A route is walked in hops about this many blocks long, each by Minecraft's own walker. */

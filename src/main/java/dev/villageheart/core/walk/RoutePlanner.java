@@ -558,6 +558,10 @@ public final class RoutePlanner {
 					int rise = pb.stand(kb) - pa.stand(ka);
 					int unit = costs.price(bk);
 					int price = unit * (climb ? 10 : dx != 0 && dz != 0 ? 14 : 10) + (rise > 0 ? (rise * costs.climb() * 10 + 15) / 16 : 0);
+					if (!climb && bk.isRoad()) {
+						price += costs.preference(bx, bz);
+						if (costs.lane() > 0 && rise == 0 && roomOnTheRight(box, pb, kb, bx, bz, dx, dz, blocked)) price += costs.lane();
+					}
 					int ng = g[i] + price;
 					if (stamp[ni] == gen && g[ni] <= ng) continue;
 					stamp[ni] = gen;
@@ -579,6 +583,21 @@ public final class RoutePlanner {
 		}
 		Collections.reverse(steps);
 		return new Plan(Status.FOUND, steps, surface);
+	}
+
+	/**
+	 * Keep right: true when the cell one to the right of a step in direction (dx, dz) that lands in cell {@code kb} of {@code pb} at (bx, bz)
+	 * is of the same kind (road or bridge), at the same stand height, free, and stepped to from there (x east, z south: the right of east is
+	 * south). The walker could keep further right, so the step costs the lane price more.
+	 */
+	private static boolean roomOnTheRight(Box box, WalkPiece pb, int kb, int bx, int bz, int dx, int dz, LongPredicate blocked) {
+		int x = bx - dz, z = bz + dx;
+		WalkPiece q = box.at(x >> 4, z >> 4);
+		if (q == null) return false;
+		int k = q.find(x, pb.y[kb], z);
+		if (k < 0 || q.kind[k] != pb.kind[kb] || q.stand(k) != pb.stand(kb)) return false;
+		if (blocked.test(WalkMap.cell(x, pb.y[kb], z))) return false;
+		return MoveRules.step(box, pb, kb, bx, bz, q, k, x, z);
 	}
 
 	private static int index(Box box, int x, int y, int z) {
