@@ -327,6 +327,131 @@ public class Walk3dGameTests {
 		});
 	}
 
+	// ---- two walkers going opposite ways (#79 phase 3) ---------------------------------------------------------------------------------
+
+	/**
+	 * Measured bounds for the two-walker scenes, in ticks from the start until both have arrived (measured 2026-12-14): the road 525, the
+	 * bridge one wide 542 (one waits about 120 ticks). About half again, for a busy server.
+	 */
+	static final int ROAD_PAIR_BOUND = 800, BRIDGE_PAIR_BOUND = 820;
+	/** A walker that has not moved 0.3 blocks for this many ticks has stalled (head-on against the other one). */
+	static final int PAIR_STALL_TICKS = 30;
+
+	/**
+	 * A cobblestone road two wide (z 30 and 31) runs west to east across the ringed yard. One walker goes east along it from (10, 0, 30) to
+	 * (80, 0, 30), the other west from (80, 0, 30) to (10, 0, 30): the same cells the other way. Each keeps to the lane on its right, so they
+	 * pass a lane apart (never within {@code BlockingContacts.NEAR}, 0.8 blocks) without either stopping (never {@link #PAIR_STALL_TICKS}
+	 * without moving), and both arrive. Before keep right they walked down the same cells and through each other (0.05 blocks apart).
+	 */
+	@GameTest(environment = "villageheart-gametest:walk3d_road_pair", structure = WALK_YARD, skyAccess = true, maxTicks = 3000)
+	public void twoWalkersPassOnATwoWideRoad(GameTestHelper h) {
+		Pair pair = new Pair();
+		GameTestSequence seq = startScene(h, () -> {
+			floor(h, 1, 1, 94, 78);
+			ring(h, 0, 0, 95, 79, 1);
+			fill(h, 2, -1, 30, 93, -1, 31, Blocks.COBBLESTONE);
+		});
+		seq = pair.walk(h, seq, new BlockPos(10, 0, 30), new BlockPos(80, 0, 30), new BlockPos(80, 0, 30), new BlockPos(10, 0, 30), "road");
+		seq.thenExecute(() -> {
+			h.assertTrue(pair.a.wet == 0 && pair.b.wet == 0, "ticks in the water: " + pair.a.wet + ", " + pair.b.wet);
+			h.assertTrue(pair.stall[0] < PAIR_STALL_TICKS && pair.stall[1] < PAIR_STALL_TICKS,
+					"a walker stood still for " + pair.stall[0] + " and " + pair.stall[1] + " ticks (at " + pair.stallAt[0] + ", " + pair.stallAt[1] + ")");
+			pair.assertApart(h);
+			bound(h, "two walkers on a road two wide", pair.took, ROAD_PAIR_BOUND);
+			finish(h);
+		});
+	}
+
+	/**
+	 * A river 16 wide (x 40..55) crosses the ringed yard; its only crossing is a plank bridge one wide at z 30. One walker goes east over it
+	 * from (20, 0, 30) to (75, 0, 30), the other west from (75, 0, 30) to (20, 0, 30). There is no room to pass on the bridge: one waits
+	 * before it, beside the way, until the other is over, then crosses. They never come within 0.8 blocks of each other (before the
+	 * waiting rule they met on the bridge and squeezed through each other, 0.04 blocks apart). Both arrive, neither in the water.
+	 */
+	@GameTest(environment = "villageheart-gametest:walk3d_bridge_pair", structure = WALK_YARD, skyAccess = true, maxTicks = 4000)
+	public void twoWalkersMeetAtABridgeOneWide(GameTestHelper h) {
+		Pair pair = new Pair();
+		GameTestSequence seq = startScene(h, () -> {
+			floor(h, 1, 1, 94, 78);
+			ring(h, 0, 0, 95, 79, 1);
+			river(h, 40, 55, 1, 78);
+			bridge(h, 40, 55, 30, 30);
+		});
+		seq = pair.walk(h, seq, new BlockPos(20, 0, 30), new BlockPos(75, 0, 30), new BlockPos(75, 0, 30), new BlockPos(20, 0, 30), "bridge");
+		seq.thenExecute(() -> {
+			h.assertTrue(pair.a.wet == 0 && pair.b.wet == 0, "ticks in the water: " + pair.a.wet + ", " + pair.b.wet);
+			h.assertTrue(pair.a.any(p -> p.getX() >= 40 && p.getX() <= 55 && p.getZ() == 30), "the first over the bridge: " + pair.a.range());
+			h.assertTrue(pair.b.any(p -> p.getX() >= 40 && p.getX() <= 55 && p.getZ() == 30), "the second over the bridge: " + pair.b.range());
+			pair.assertApart(h);
+			bound(h, "two walkers at a bridge one wide", pair.took, BRIDGE_PAIR_BOUND);
+			finish(h);
+		});
+	}
+
+	/** Two walkers walked at once, each by its own {@link WalkTo}: their legs, the longest each stood still, and the ticks until both arrived. */
+	static final class Pair {
+		final Leg a = new Leg(), b = new Leg();
+		final WalkTo wa = new WalkTo(), wb = new WalkTo();
+		Villager va, vb;
+		long took = -1;
+		final long[] stall = new long[2];
+		final String[] stallAt = {"-", "-"};
+		private final net.minecraft.world.phys.Vec3[] anchor = new net.minecraft.world.phys.Vec3[2];
+		private final long[] anchorAt = new long[2];
+		private final boolean[] done = new boolean[2];
+		/** Blocking contacts between the two while both walk ({@link dev.villageheart.core.sim.BlockingContacts}), and the closest they came. */
+		final dev.villageheart.core.sim.BlockingContacts contacts = new dev.villageheart.core.sim.BlockingContacts();
+		double closest = Double.MAX_VALUE;
+
+		GameTestSequence walk(GameTestHelper h, GameTestSequence seq, BlockPos fromA, BlockPos toA, BlockPos fromB, BlockPos toB, String what) {
+			long[] t0 = {0};
+			seq = seq.thenExecute(() -> {
+				va = hiredLike(walker(h, fromA));
+				vb = hiredLike(walker(h, fromB));
+				t0[0] = h.getLevel().getGameTime();
+				wa.begin(h.absolutePos(toA), 1.5, t0[0]);
+				wb.begin(h.absolutePos(toB), 1.5, t0[0]);
+			});
+			return seq.thenWaitUntil(() -> {
+				long now = h.getLevel().getGameTime();
+				step(h, 0, va, wa, a, now, what);
+				step(h, 1, vb, wb, b, now, what);
+				if (!done[0] && !done[1]) closest = Math.min(closest, Math.hypot(va.getX() - vb.getX(), va.getZ() - vb.getZ()));
+				contacts.tick(now, java.util.List.of(new dev.villageheart.core.sim.BlockingContacts.Walker("a", va.getX(), va.getY(), va.getZ(), !done[0]),
+						new dev.villageheart.core.sim.BlockingContacts.Walker("b", vb.getX(), vb.getY(), vb.getZ(), !done[1])));
+				if (done[0] && done[1] && took < 0) dev.villageheart.VillageHeart.LOG.info("[walk3d] {}: closest {} blocks, {} blocking contacts, stood still {} and {} ticks",
+						what, Math.round(closest * 100) / 100.0, contacts.total(), stall[0], stall[1]);
+				if (done[0] && done[1] && took < 0) took = now - t0[0];
+				h.assertTrue(done[0] && done[1], what + ": walking, at " + rel(h, va) + " and " + rel(h, vb) + " after " + (now - t0[0]) + " ticks");
+			});
+		}
+
+		/** They never walked into each other: never closer than a blocking contact's distance while both walked, and no blocking contact. */
+		void assertApart(GameTestHelper h) {
+			h.assertTrue(closest >= dev.villageheart.core.sim.BlockingContacts.NEAR, "the two came within " + Math.round(closest * 100) / 100.0 + " blocks");
+			h.assertTrue(contacts.total() == 0, "blocking contacts: " + contacts.total());
+		}
+
+		private void step(GameTestHelper h, int i, Villager v, WalkTo walk, Leg leg, long now, String what) {
+			if (done[i]) return;
+			WalkTo.State st = walk.tick(v, now);
+			leg.observe(h, v, st, walk);
+			h.assertTrue(leg.gaveUp.isEmpty(), what + ": gave up " + leg.gaveUp);
+			if (st == WalkTo.State.ARRIVED) {
+				done[i] = true;
+				v.getNavigation().stop();
+				return;
+			}
+			if (anchor[i] == null || v.position().distanceTo(anchor[i]) >= 0.3) {
+				anchor[i] = v.position();
+				anchorAt[i] = now;
+			} else if (now - anchorAt[i] > stall[i]) {
+				stall[i] = now - anchorAt[i];
+				stallAt[i] = rel(h, v).toShortString();
+			}
+		}
+	}
+
 	// ---- walking ----------------------------------------------------------------------------------------------------------------------
 
 	/**

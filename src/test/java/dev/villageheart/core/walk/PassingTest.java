@@ -107,6 +107,26 @@ class PassingTest {
 	}
 
 	@Test
+	void aWalkerJustOnTheBridgeWhoseProgressRunsAheadIsOnIt() {
+		FakeGrid g = lake();
+		List<RoutePlanner.Step> r = east(0, 45, 0);
+		// the walker stands on the bridge's first cell (x 15) but its progress has run on to x 16; the other comes from the far end
+		Decision d = Passing.decide(g.map(), r, 16, 9, 15.4, Y, 0.5, List.of(west(1, 31, 0)), c -> false);
+		assertEquals(Action.GO, d.action(), "already on the bridge: it goes on, though the other has the lower id");
+	}
+
+	@Test
+	void theWaiterWaitsUntilTheOtherHasWalkedPastIt() {
+		FakeGrid g = lake();
+		List<RoutePlanner.Step> r = east(0, 45, 0);
+		// this walker (id 1) waits beside x 13 and 14; the other (id 9) has just come off the bridge at x 14, still ahead of it
+		Decision d = Passing.decide(g.map(), r, 13, 1, 13.6, Y, 1.5, List.of(west(9, 14, 0)), c -> false);
+		assertEquals(Action.WAIT, d.action(), "the other is off the bridge but not past yet");
+		// once the other is behind it, the way is clear
+		assertEquals(Action.GO, Passing.decide(g.map(), r, 13, 1, 13.6, Y, 1.5, List.of(west(9, 12, 0)), c -> false).action());
+	}
+
+	@Test
 	void twoAtEitherEndTheLowerIdGoesFirst() {
 		FakeGrid g = lake();
 		List<RoutePlanner.Step> r = east(0, 45, 0);

@@ -150,8 +150,10 @@ public final class WalkTo {
 	private static final int ASIDE_MAX_TICKS = 60;
 	/** A wait before a narrow stretch lasts at most this long (a bridge of 40 blocks takes the other walker about that). */
 	private static final int WAIT_MAX_TICKS = 240;
-	/** Other walkers are looked for this far (flat) round the walker. */
-	private static final double PASS_AROUND = 6.0;
+	/** Villagers standing about are looked for this far (flat) round the walker: they take up the cells beside the way. */
+	private static final double PASS_AROUND = 4.0;
+	/** Walkers on a route are looked for this far (flat): the far end of a narrow stretch ({@link Passing#NARROW_MAX}) and a bit. */
+	private static final double PASS_FAR = Passing.NARROW_MAX + 6.0;
 
 	public boolean active() { return target != null; }
 
@@ -604,14 +606,10 @@ public final class WalkTo {
 		if (passSpot != WalkMap.NONE) {
 			double x = Trail.unpackX(passSpot) + 0.5, y = Trail.unpackY(passSpot), z = Trail.unpackZ(passSpot) + 0.5;
 			double dx = v.getX() - x, dz = v.getZ() - z;
-			boolean there = dx * dx + dz * dz < 0.2 * 0.2 && Math.abs(v.getY() - y) < 1;
-			if (there) {
-				if (!nav.isDone()) nav.stop();
-			} else if (nav.isDone() || nav.getTargetPos() == null || !nav.getTargetPos().equals(BlockPos.containing(x, y, z))) {
-				nav.moveTo(x, y, z, SPEED);
-				mine = nav.getPath();
-				if (mine != null) v.getBrain().setMemory(MemoryModuleType.PATH, mine);
-			}
+			if (!nav.isDone()) nav.stop();
+			mine = null;
+			// the spot is the cell next to the way: steered straight to its centre (Minecraft's walker stops short of a path's end, in the way)
+			if (dx * dx + dz * dz >= 0.1 * 0.1 || Math.abs(v.getY() - y) >= 1) v.getMoveControl().setWantedPosition(x, y, z, SPEED);
 		} else if (!nav.isDone()) {
 			nav.stop();
 			mine = null;
@@ -635,24 +633,25 @@ public final class WalkTo {
 		return false;
 	}
 
-	/** The villagers within {@link #PASS_AROUND} of the walker, with the heading of each one walking a route; none when no walker is near. */
+	/**
+	 * The walkers on a route within {@link #PASS_FAR} of the walker (with their heading: a bridge's far end is that far), and the other
+	 * villagers within {@link #PASS_AROUND} (they only take up room); none when no walker is near.
+	 */
 	private static List<Passing.Other> others(Villager v, long now) {
-		boolean anyWalker = false;
+		List<Passing.Other> out = new java.util.ArrayList<>();
+		java.util.Set<Villager> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		for (Map.Entry<Villager, Heading> e : HEADINGS.entrySet()) {
 			Villager o = e.getKey();
-			if (o == v || e.getValue().t() < now - 1 || o.level() != v.level()) continue;
+			Heading hd = e.getValue();
+			if (o == v || hd.t() < now - 1 || o.level() != v.level() || !o.isAlive()) continue;
 			double dx = o.getX() - v.getX(), dz = o.getZ() - v.getZ();
-			if (dx * dx + dz * dz <= PASS_AROUND * PASS_AROUND) {
-				anyWalker = true;
-				break;
-			}
+			if (dx * dx + dz * dz > PASS_FAR * PASS_FAR) continue;
+			out.add(new Passing.Other(o.getId(), o.getX(), o.getY(), o.getZ(), hd.hx(), hd.hz()));
+			seen.add(o);
 		}
-		if (!anyWalker) return List.of();
-		List<Passing.Other> out = new java.util.ArrayList<>();
+		if (out.isEmpty()) return out;
 		for (Villager o : v.level().getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(PASS_AROUND, 2, PASS_AROUND), x -> x != v && x.isAlive())) {
-			Heading hd = HEADINGS.get(o);
-			boolean walking = hd != null && hd.t() >= now - 1;
-			out.add(new Passing.Other(o.getId(), o.getX(), o.getY(), o.getZ(), walking ? hd.hx() : 0, walking ? hd.hz() : 0));
+			if (!seen.contains(o)) out.add(new Passing.Other(o.getId(), o.getX(), o.getY(), o.getZ(), 0, 0));
 		}
 		return out;
 	}

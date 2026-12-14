@@ -584,7 +584,10 @@ again; each walk logs `[walk3d] <scene>: arrived after N ticks`). A scene meant 
 search too: the old walker planned to the nearest open ground and let vanilla's walker (48 blocks, 4 x its nodes) do the rest, which still
 finds a door 10 blocks round. The covered deck's only way on is more than 48 blocks from the room. On origin/main the deck, ladder and shore
 scenes fail; the basement, two-storey and lake scenes pass there too. `outOfACornerBoxedInByChests` fails without the path node one block up
-for a cell whose floor is inside its block (Minecraft's walker never jumps onto the chest). Turn the walk log on for a GameTest run with
+for a cell whose floor is inside its block (Minecraft's walker never jumps onto the chest). Two scenes walk two walkers at once, opposite
+ways (#79 phase 3, `Walk3dGameTests.Pair`): `twoWalkersPassOnATwoWideRoad` (neither may stand still for `PAIR_STALL_TICKS`, 30) and
+`twoWalkersMeetAtABridgeOneWide` (both get across dry); each logs `[walk3d] two walkers ...: arrived after N ticks` for both. The walk log of
+a simulation counts blocking contacts between walkers (`BlockingContacts`) and the passes (`pass` lines). Turn the walk log on for a GameTest run with
 `-Dvillageheart.walklog=<file>` in `JAVA_TOOL_OPTIONS` (the file is flushed only by the simulation's sweep, so the end of a short run may be
 missing).
 

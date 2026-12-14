@@ -18,8 +18,8 @@ public final class Passing {
 	public static final double ON_ROUTE = 0.75;
 	/** A narrow stretch that starts within this many route cells ahead is waited before. */
 	public static final int NARROW_AHEAD = 3;
-	/** A narrow stretch is followed along the route at most this many cells. */
-	public static final int NARROW_MAX = 48;
+	/** A narrow stretch is followed along the route at most this many cells (the glue looks for walkers at least this far round). */
+	public static final int NARROW_MAX = 24;
 	/** A cell beside the way with a villager this close (flat) to its centre is taken. */
 	public static final double TAKEN = 0.7;
 	/** Two headings with a dot product below this are opposite ways. */
@@ -80,6 +80,8 @@ public final class Passing {
 			}
 		}
 		if (ns >= 0) {
+			// the stretch may begin behind the progress cell (progress runs up to 1.5 blocks ahead of the walker)
+			while (ns > 0 && ns > progress - NARROW_AHEAD && narrow(map, route, ns - 1, blocked)) ns--;
 			int ne = ns;
 			while (ne + 1 < n && ne + 1 <= ns + NARROW_MAX && narrow(map, route, ne + 1, blocked)) ne++;
 			boolean meOnIt = onStretch(route, ns, ne, x, y, z);
@@ -87,10 +89,12 @@ public final class Passing {
 			for (Other o : others) {
 				if (!oncoming(o, h, y)) continue;
 				boolean oOnIt = onStretch(route, ns, ne, o.x(), o.y(), o.z());
-				boolean coming = oOnIt || (ne + 1 < n && flat(o.x(), o.z(), route.get(ne + 1)) <= LOOK);
+				// through it already, on this side, and not past this walker yet: it is about to walk by
+				boolean through = !oOnIt && flat(o.x(), o.z(), route.get(Math.max(0, ns - 1))) <= LOOK && (o.x() - x) * h[0] + (o.z() - z) * h[1] > 0;
+				boolean coming = oOnIt || through || (ne + 1 < n && flat(o.x(), o.z(), route.get(ne + 1)) <= LOOK);
 				if (!coming) continue;
 				if (first == null) first = o;
-				if (wait == null && (oOnIt || o.id() < me)) wait = o;
+				if (wait == null && (oOnIt || through || o.id() < me)) wait = o;
 			}
 			// already on it: through, the other waits; neither on it yet and this one has the lowest id: it goes first
 			if (first != null) {
