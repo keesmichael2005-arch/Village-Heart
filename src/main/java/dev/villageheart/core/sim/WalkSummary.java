@@ -68,7 +68,7 @@ public final class WalkSummary {
 	private final List<NightCheck> nightChecks = new ArrayList<>();
 	private final Map<String, Integer> contactSpots = new HashMap<>();
 	private final Map<String, Pos> contactPos = new HashMap<>();
-	private int tracked, badLines, contacts, asides, waits;
+	private int tracked, badLines, contacts, asides, waits, follows;
 
 	private WalkSummary() {}
 
@@ -161,6 +161,7 @@ public final class WalkSummary {
 			}
 			case "pass" -> {
 				if ("wait".equals(m.get("how"))) waits++;
+				else if ("follow".equals(m.get("how"))) follows++;
 				else asides++;
 			}
 			case "hop_failed" -> {
@@ -204,6 +205,9 @@ public final class WalkSummary {
 	public int stepsAside() { return asides; }
 
 	public int waitsBeforeNarrow() { return waits; }
+
+	/** Walkers that held back behind one going the same way just ahead. */
+	public int follows() { return follows; }
 
 	public List<Night> nights() { return List.copyOf(nights); }
 
@@ -355,7 +359,8 @@ public final class WalkSummary {
 		sb.append("\n### Blocking contacts\n\n");
 		sb.append("Blocking contacts: ").append(contacts).append(" (two walkers within ").append(BlockingContacts.NEAR)
 				.append(" blocks, both walking, one of them not moving that tick; once per meeting). Passing: ").append(asides)
-				.append(" steps aside, ").append(waits).append(" waits before a narrow stretch.\n");
+				.append(" steps aside, ").append(waits).append(" waits before a narrow stretch, ").append(follows)
+				.append(" holds behind a walker just ahead.\n");
 		if (!contactSpots.isEmpty()) {
 			List<Map.Entry<String, Integer>> cs = new ArrayList<>(contactSpots.entrySet());
 			cs.sort(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry::getKey));

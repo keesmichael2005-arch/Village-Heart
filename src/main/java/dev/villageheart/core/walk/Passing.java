@@ -8,7 +8,8 @@ import java.util.function.LongPredicate;
  * route cells. A walker heading the opposite way on those cells is passed by stepping to a free cell beside the route for a moment
  * ({@link Action#ASIDE}), then the route goes on. Where there is no room beside the way (a bridge or a path one wide over water, a doorway,
  * a gate, a ladder: a narrow stretch) one of the two waits just before it until the other is through ({@link Action#WAIT}): the one already
- * on the stretch goes on, and of two that are not on it yet the one with the lower id goes first. Pure rules: the glue ({@code WalkTo})
+ * on the stretch goes on, and of two that are not on it yet the one with the lower id goes first. A walker going the same way just ahead in
+ * the same lane is not walked into: the one behind holds back until there is a gap ({@link Action#FOLLOW}). Pure rules: the glue ({@code WalkTo})
  * gives it the walkers around and does what it says; the jam rules stay the fallback.
  */
 public final class Passing {
@@ -22,6 +23,8 @@ public final class Passing {
 	public static final int NARROW_MAX = 24;
 	/** A cell beside the way with a villager this close (flat) to its centre is taken. */
 	public static final double TAKEN = 0.7;
+	/** A walker going the same way less than this far ahead (along the heading, blocks) and in the same lane is not walked into. */
+	public static final double FOLLOW_GAP = 1.2;
 	/** Two headings with a dot product below this are opposite ways. */
 	private static final double OPPOSITE = -0.3;
 
@@ -41,7 +44,9 @@ public final class Passing {
 		/** Step to the cell given beside the route and stay there until the other walker has passed. */
 		ASIDE,
 		/** Wait for the other walker to come through a narrow stretch: at the cell given beside the way, or where the walker stands. */
-		WAIT
+		WAIT,
+		/** Hold back where the walker stands: another walker going the same way is less than {@link #FOLLOW_GAP} ahead of it. */
+		FOLLOW
 	}
 
 	/**
@@ -115,12 +120,23 @@ public final class Passing {
 				}
 			}
 		}
-		if (met == null) return Decision.GO;
+		if (met == null) return follow(h, x, y, z, others);
 		long side = WalkMap.NONE;
 		for (int j = progress; j <= Math.min(n - 1, progress + 1) && side == WalkMap.NONE; j++) side = sideCell(map, route, j, h, others, blocked);
 		if (side != WalkMap.NONE) return new Decision(Action.ASIDE, side, met.id());
 		// no room beside the way here: the lower id goes on, the other waits where it is
 		return met.id() < me ? new Decision(Action.WAIT, WalkMap.NONE, met.id()) : Decision.GO;
+	}
+
+	/** {@link Action#FOLLOW} when a walker going the same way is just ahead in the same lane, else GO. */
+	private static Decision follow(double[] h, double x, double y, double z, List<Other> others) {
+		for (Other o : others) {
+			if (!o.walking() || o.hx() * h[0] + o.hz() * h[1] < 0.5 || Math.abs(o.y() - y) > 1.5) continue;
+			double dx = o.x() - x, dz = o.z() - z;
+			double along = dx * h[0] + dz * h[1], across = Math.abs(dz * h[0] - dx * h[1]);
+			if (along > 0.2 && along < FOLLOW_GAP && across < 0.7) return new Decision(Action.FOLLOW, WalkMap.NONE, o.id());
+		}
+		return Decision.GO;
 	}
 
 	/** True when {@code o} has gone past a walker at (x, z) heading (hx, hz): behind it, or more than {@link #LOOK} and a bit away. */
