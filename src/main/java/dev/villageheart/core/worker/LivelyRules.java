@@ -58,7 +58,8 @@ public final class LivelyRules {
 	 */
 	public record Greeter(boolean hired, boolean guard, boolean alarmed, boolean onWalk, boolean passing, boolean backingUp, boolean stalled,
 			long lastGreetAt) {
-		boolean free(long now) {
+		/** Free to greet now: hired, no guard, calm, walking, not passing, backing up or stalled, and the cooldown is over. */
+		public boolean free(long now) {
 			return hired && !guard && !alarmed && onWalk && !passing && !backingUp && !stalled && cooledDown(lastGreetAt, now);
 		}
 	}
