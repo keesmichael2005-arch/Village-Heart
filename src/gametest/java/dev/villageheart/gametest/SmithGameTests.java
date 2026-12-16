@@ -58,6 +58,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -1313,6 +1314,108 @@ public class SmithGameTests {
 			log("repair after the fight, health " + golem[0].getHealth());
 			VillageTestSupport.done(h);
 		});
+	}
+
+	// ---- T-L2-46 (#20) ---------------------------------------------------------------------------------
+
+	/**
+	 * A wounded golem is not pulled out of a raid. A golem at 40 health, a working Smithy with iron in Storage, and a tracked raid
+	 * whose waves are held (no raider, so the golem has no target): for 600 ticks no repair offer, while the smith shelters. Once the
+	 * raid stops, the golem is offered the Smithy within 200 ticks. See {@link #startRaid} for where the raid is centred.
+	 */
+	@GameTest(environment = "villageheart-gametest:smith_golem_raid", structure = YARD, skyAccess = true, maxTicks = 2000)
+	public void golemNotPulledDuringRaid(GameTestHelper h) {
+		IronGolem[] golem = new IronGolem[1];
+		Villager[] smith = new Villager[1];
+		BlockPos[] spot = new BlockPos[1];
+		boolean[] offered = {false};
+		GameTestSequence seq = scene(h).thenExecute(() -> {
+			SmithTestSupport.sweepGolems(h.getLevel(), h.absolutePos(BlockPos.ZERO), Balance.CLAIM_RADIUS + 8);
+			putStore(h, Items.IRON_INGOT, 10);
+			setDayTime(h, 2000);
+			smith[0] = hire(h);
+			var scan = SmithyLayout.scan(h.getLevel().getServer(), BuildingTestSupport.loc(h, SmithTestSupport.smithyMarker())).orElseThrow();
+			spot[0] = SmithyLayout.waitSpot(h.getLevel(), scan).orElseThrow();
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the furnace is reserved", () -> h.assertTrue(furnaceReserved(h), "furnace not reserved yet"));
+		seq = seq.thenExecute(() -> {
+			golem[0] = summonHurt(h, spot[0].offset(16, 0, 0), 40f);
+			startRaid(h);
+			log("raid golem " + golem[0].blockPosition() + " spot " + spot[0]);
+		}).thenExecuteFor(600, () -> {
+			assertRaidOn(h);
+			if (repairRunning(golem[0]) || smithyHeld(h)) offered[0] = true;
+		}).thenExecute(() -> {
+			h.assertFalse(offered[0], "the golem was offered the Smithy during the raid");
+			h.assertTrue(smith[0].getBrain().isActive(dev.villageheart.worker.WorkerBrain.SHELTER),
+					"the smith shelters, activity " + smith[0].getBrain().getActiveNonCoreActivity().orElse(null));
+			h.assertTrue(golem[0].getHealth() <= 40.01f, "healed during the raid: " + golem[0].getHealth());
+			dev.villageheart.siege.TrackedRaids.stop(h.getLevel().getServer());
+			log("no offer for 600 ticks of raid");
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "a repair offer after the raid", () -> h.assertTrue(repairRunning(golem[0]), "no repair offer yet"));
+		seq.thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	/** A golem already walking to the Smithy turns back when a raid starts, and goes again once it is over. */
+	@GameTest(environment = "villageheart-gametest:smith_golem_raid_turn", structure = YARD, skyAccess = true, maxTicks = 2000)
+	public void golemTurnsBackWhenRaidStarts(GameTestHelper h) {
+		IronGolem[] golem = new IronGolem[1];
+		BlockPos[] spot = new BlockPos[1];
+		boolean[] offered = {false};
+		GameTestSequence seq = scene(h).thenExecute(() -> {
+			SmithTestSupport.sweepGolems(h.getLevel(), h.absolutePos(BlockPos.ZERO), Balance.CLAIM_RADIUS + 8);
+			putStore(h, Items.IRON_INGOT, 10);
+			setDayTime(h, 2000);
+			hire(h);
+			var scan = SmithyLayout.scan(h.getLevel().getServer(), BuildingTestSupport.loc(h, SmithTestSupport.smithyMarker())).orElseThrow();
+			spot[0] = SmithyLayout.waitSpot(h.getLevel(), scan).orElseThrow();
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the furnace is reserved", () -> h.assertTrue(furnaceReserved(h), "furnace not reserved yet"));
+		seq = seq.thenExecute(() -> golem[0] = summonHurt(h, spot[0].offset(16, 0, 0), 40f));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 100, "the golem sets off for the Smithy", () -> h.assertTrue(repairRunning(golem[0]), "not walking yet"));
+		seq = seq.thenExecute(() -> {
+			startRaid(h);
+			log("raid started while the golem walks, at " + golem[0].blockPosition());
+		}).thenIdle(2).thenExecuteFor(400, () -> {
+			assertRaidOn(h);
+			if (repairRunning(golem[0]) || smithyHeld(h)) offered[0] = true;
+		}).thenExecute(() -> {
+			h.assertFalse(offered[0], "the golem kept walking to the Smithy during the raid");
+			h.assertTrue(golem[0].getHealth() <= 40.01f, "healed during the raid: " + golem[0].getHealth());
+			dev.villageheart.siege.TrackedRaids.stop(h.getLevel().getServer());
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the golem goes again after the raid", () -> h.assertTrue(repairRunning(golem[0]), "no repair offer yet"));
+		seq.thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	/**
+	 * A tracked raid on the blast furnace with its waves held, so no raider gives the golem a target. {@code TrackedRaids.track} clears
+	 * every other occupied village point within 64, so the furnace (the smith's reserved job site) is the only one left, and the raid is
+	 * centred on it. Vanilla stops a raid with no occupied village point near its centre on its first ticks, which is why the tests wait
+	 * for {@link #furnaceReserved} first (the reservation is a periodic pass, not part of the hire).
+	 */
+	private static void startRaid(GameTestHelper h) {
+		var raid = dev.villageheart.siege.TrackedRaids.track(h.getLevel().getServer(), BuildingTestSupport.owner(), h.absolutePos(SmithTestSupport.furnace()));
+		dev.villageheart.siege.TrackedRaids.holdWaves(raid);
+	}
+
+	/** The blast furnace's POI ticket is taken (by the mod's job-site reservation). */
+	private static boolean furnaceReserved(GameTestHelper h) {
+		BlockPos furnace = h.absolutePos(SmithTestSupport.furnace());
+		return h.getLevel().getPoiManager().getInRange(t -> true, furnace, 0, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.IS_OCCUPIED)
+				.anyMatch(r -> r.getPos().equals(furnace));
+	}
+
+	/** The tracked raid is still on, so a quiet window means the rule held, not that the raid fell over. */
+	private static void assertRaidOn(GameTestHelper h) {
+		var village = VillageClaims.current(h.getLevel().getServer()).orElseThrow();
+		h.assertTrue(village.threats().raid().isPresent(), "the tracked raid ended on its own");
+	}
+
+	/** Some golem holds the Smithy's repair offer. */
+	private static boolean smithyHeld(GameTestHelper h) {
+		return dev.villageheart.golem.SmithyRepairs.heldByOther(BuildingTestSupport.loc(h, SmithTestSupport.smithyMarker()), new java.util.UUID(0L, 0L));
 	}
 
 	/**
