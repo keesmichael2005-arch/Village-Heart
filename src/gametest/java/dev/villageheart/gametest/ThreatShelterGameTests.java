@@ -234,6 +234,68 @@ public class ThreatShelterGameTests {
 		});
 	}
 
+	/** A vanilla walk target the shelter walk inherited is dropped within this many ticks of the shelter starting (measured: 1, in 15 runs). */
+	static final int STALE_TARGET_BOUND = 40;
+
+	/**
+	 * #60, #80: a villager can go into the shelter still holding a vanilla walk target from just before (a stroll, the Storage, the bell it
+	 * was walking to). Vanilla's core {@code MoveToTargetSink} kept walking to it while the shelter walk ({@code WalkTo}) walked the villager
+	 * to the house: each stopped the other's path, and with the bell block itself as the target (never reached) the tug lasted the whole raid.
+	 * In CI the villager drifted off the yard and was not in the house after 900 ticks. Here the unhired villager gets that left-over target
+	 * (the bell block) the tick its shelter starts: the walk must drop it at once and take the villager into the house.
+	 */
+	@GameTest(environment = "villageheart-gametest:threat_shelter_stale_target", structure = YARD, skyAccess = true, maxTicks = 5000)
+	public void shelterWalkDropsAStaleVanillaWalkTarget(GameTestHelper h) {
+		begin(h);
+		BlockPos house = new BlockPos(18, 0, 4);
+		Villager[] plain = new Villager[1];
+		RoomScan[] scan = new RoomScan[1];
+		Raid[] raid = new Raid[1];
+		long[] given = {-1}, dropped = {-1};
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			nearHeart(h);
+			floor(h);
+			apron(h);
+			atTime(h, 3000);
+			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
+			BuildingTestSupport.room(h, house, 5, 4);
+			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
+			h.setBlock(BuildingTestSupport.inside(house, 4, 0, 3), Blocks.TORCH);
+			BuildingTestSupport.placeMarker(h, BuildingType.HOUSE, BuildingTestSupport.markerPos(house, 5), Direction.NORTH);
+		});
+		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, BuildingTestSupport.markerPos(house, 5), dev.villageheart.block.MarkerStatus.VALID));
+		// before the village check: vanilla only counts a bell or bed somebody has claimed
+		seq = seq.thenExecute(() -> plain[0] = WorkerTestSupport.spawnVillager(h, new BlockPos(24, 1, 20)));
+		seq = village(h, seq).thenExecute(() -> scan[0] = Buildings.valid(h.getLevel().getServer(), BuildingType.HOUSE).get(0).latestScan().orElseThrow());
+		// the tick the shelter starts, the villager still has a vanilla walk target: the bell block (a target it can never stand in)
+		h.onEachTick(() -> {
+			Villager v = plain[0];
+			if (v == null || v.isRemoved()) return;
+			var brain = v.getBrain();
+			if (given[0] < 0 && brain.isActive(WorkerBrain.SHELTER)) {
+				brain.setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(h.absolutePos(BuildingTestSupport.BELL), 0.5F, 0));
+				given[0] = h.getTick();
+			} else if (given[0] >= 0 && dropped[0] < 0 && !brain.hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
+				dropped[0] = h.getTick();
+			}
+		});
+		seq = seq.thenExecute(() -> raid[0] = start(h));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the unhired villager is in the shelter activity with the old walk target", () -> {
+			RaidStart.holdWaves(raid[0]);
+			h.assertTrue(given[0] >= 0, "not sheltering yet: " + plain[0].getBrain().getActiveActivities());
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 900, "the unhired villager is in the house", () -> {
+			RaidStart.holdWaves(raid[0]);
+			inside(h, plain[0], scan[0], "unhired");
+		});
+		seq.thenExecute(() -> {
+			h.assertTrue(dropped[0] >= 0 && dropped[0] - given[0] <= STALE_TARGET_BOUND, "the old walk target was still there "
+					+ (dropped[0] < 0 ? "when the villager got in, " + (h.getTick() - given[0]) : String.valueOf(dropped[0] - given[0])) + " ticks after the shelter began");
+			raid[0].stop();
+			finish(h);
+		});
+	}
+
 	/**
 	 * A zombie siege starts: the bell rings, "The dead are coming!" is a red chat line (no title), and an unhired villager outside goes indoors.
 	 * The siege's one zombie has its AI off and is invulnerable, so it stays where it spawned and the siege keeps running for the test.

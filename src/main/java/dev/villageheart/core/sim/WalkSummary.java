@@ -31,7 +31,16 @@ public final class WalkSummary {
 
 	public record Spot(Pos pos, int count, int hopFails, int stalls, int gaveUp, Set<String> purposes, Set<String> villagers) {}
 
-	public record Water(String villager, String job, int samples, long firstT, Pos first) {}
+	/**
+	 * A villager seen in water. The samples are split by the route the walk was on: the dry way (so a dry way existed and the villager was
+	 * in the water anyway), the dry way from a start in the water (swimming out), no dry way (the route swims), or no route at all.
+	 */
+	public record Water(String villager, String job, int samples, long firstT, Pos first, int onDryRoute, int swimmingOut, int noDryWay, int noRoute) {
+		Water add(String route) {
+			return new Water(villager, job, samples + 1, firstT, first, onDryRoute + (WalkLog.ROUTE_DRY.equals(route) ? 1 : 0),
+					swimmingOut + (WalkLog.ROUTE_OUT.equals(route) ? 1 : 0), noDryWay + (WalkLog.ROUTE_WET.equals(route) ? 1 : 0), noRoute + (route == null ? 1 : 0));
+		}
+	}
 
 	public record Night(int day, long dayTime, String villager, String job, Pos at, Pos bed, Double bedDist, String purpose, Pos goal) {}
 
@@ -57,7 +66,9 @@ public final class WalkSummary {
 	private final Map<String, String> jobs = new HashMap<>();
 	private final List<Night> nights = new ArrayList<>();
 	private final List<NightCheck> nightChecks = new ArrayList<>();
-	private int tracked, badLines;
+	private final Map<String, Integer> contactSpots = new HashMap<>();
+	private final Map<String, Pos> contactPos = new HashMap<>();
+	private int tracked, badLines, contacts, asides, waits;
 
 	private WalkSummary() {}
 
@@ -104,8 +115,17 @@ public final class WalkSummary {
 				tracked++;
 				if (Boolean.TRUE.equals(m.get("water"))) {
 					Water w = water.get(v);
-					water.put(v, w == null ? new Water(v, str(m.get("job")), 1, num(m.get("t")), Pos.of(m.get("at")))
-							: new Water(v, w.job(), w.samples() + 1, w.firstT(), w.first()));
+					if (w == null) w = new Water(v, str(m.get("job")), 0, num(m.get("t")), Pos.of(m.get("at")), 0, 0, 0, 0);
+					water.put(v, w.add(str(m.get("route"))));
+				}
+				return;
+			}
+			case "contact" -> {
+				contacts++;
+				Pos at = Pos.of(m.get("at"));
+				if (at != null) {
+					contactSpots.merge(at.toString(), 1, Integer::sum);
+					contactPos.put(at.toString(), at);
 				}
 				return;
 			}
@@ -138,6 +158,10 @@ public final class WalkSummary {
 			}
 			case "plan" -> {
 				if (m.get("end") != null && (dbl(m.get("end_flat")) > FAR_END_FLAT || Math.abs(num(m.get("end_dy"))) > FAR_END_DY)) w.farEnds++;
+			}
+			case "pass" -> {
+				if ("wait".equals(m.get("how"))) waits++;
+				else asides++;
 			}
 			case "hop_failed" -> {
 				w.hopFails++;
@@ -172,6 +196,14 @@ public final class WalkSummary {
 	public int badLines() { return badLines; }
 
 	public int tracked() { return tracked; }
+
+	/** Blocking contacts between walkers ({@link BlockingContacts}). */
+	public int blockingContacts() { return contacts; }
+
+	/** Walkers that stepped aside for one coming the other way, and that waited before a narrow stretch ({@code pass} lines). */
+	public int stepsAside() { return asides; }
+
+	public int waitsBeforeNarrow() { return waits; }
 
 	public List<Night> nights() { return List.copyOf(nights); }
 
@@ -320,15 +352,33 @@ public final class WalkSummary {
 			}
 		}
 
+		sb.append("\n### Blocking contacts\n\n");
+		sb.append("Blocking contacts: ").append(contacts).append(" (two walkers within ").append(BlockingContacts.NEAR)
+				.append(" blocks, both walking, one of them not moving that tick; once per meeting). Passing: ").append(asides)
+				.append(" steps aside, ").append(waits).append(" waits before a narrow stretch.\n");
+		if (!contactSpots.isEmpty()) {
+			List<Map.Entry<String, Integer>> cs = new ArrayList<>(contactSpots.entrySet());
+			cs.sort(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry::getKey));
+			sb.append("\n| spot | contacts |\n|---|---|\n");
+			for (var e : cs.subList(0, Math.min(TOP_SPOTS, cs.size()))) sb.append("| ").append(e.getKey()).append(" | ").append(e.getValue()).append(" |\n");
+		}
+
 		sb.append("\n### In water\n\n");
 		List<Water> ws = inWater();
 		if (ws.isEmpty()) sb.append("No hired villager was seen in water.\n");
 		else {
-			sb.append("Hired villagers seen in water (track samples, one every 20 ticks).\n\n| villager | job | samples | first seen (t) | first at |\n|---|---|---|---|---|\n");
+			sb.append("Hired villagers seen in water (track samples, one every 20 ticks), by the route the walk was on: the dry way (a dry way existed),"
+					+ " the dry way from a start in the water (swimming out), no dry way (the route swims), or no route.\n\n"
+					+ "| villager | job | samples | on a dry route | swimming out | no dry way | no route | first seen (t) | first at |\n"
+					+ "|---|---|---|---|---|---|---|---|---|\n");
+			int dry = 0;
 			for (Water w : ws) {
+				dry += w.onDryRoute();
 				sb.append("| ").append(shortId(w.villager())).append(" | ").append(or(w.job())).append(" | ").append(w.samples()).append(" | ")
-						.append(w.firstT()).append(" | ").append(or(w.first())).append(" |\n");
+						.append(w.onDryRoute()).append(" | ").append(w.swimmingOut()).append(" | ").append(w.noDryWay()).append(" | ").append(w.noRoute())
+						.append(" | ").append(w.firstT()).append(" | ").append(or(w.first())).append(" |\n");
 			}
+			sb.append("\nWater samples during walks on a dry route: ").append(dry).append(".\n");
 		}
 
 		sb.append("\n### Night check\n\n");

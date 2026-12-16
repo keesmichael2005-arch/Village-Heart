@@ -15,7 +15,7 @@ class RoadRouteTest {
 	private static final int Y = 64;
 
 	private static List<RoutePlanner.Step> plan(FakeGrid g, int fx, int fz, int tx, int tz) {
-		RoutePlanner.Plan p = new RoutePlanner().plan(g, fx, Y, fz, tx, Y, tz, WalkCosts.hired(), c -> false);
+		RoutePlanner.Plan p = new RoutePlanner().plan(g.map(), fx, Y, fz, tx, Y, tz, WalkCosts.hired(), c -> false);
 		assertTrue(p.found(), "a route: " + p.status());
 		return p.steps();
 	}

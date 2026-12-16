@@ -158,17 +158,21 @@ script's arguments, the copy and the untouched original: `scripts/test-simulate.
 scenario. The file is `reports/sim/<name>.walk.jsonl`, one JSON object per line (`core.sim.WalkLog`): `session` (the file was opened; walk ids
 start again), `note`, and per walk `start` (villager, job, purpose, from, goal, reach, keep_trying, fastest, resumed, straight), `plan` (the mode
 chosen: ROUTE, DIRECT with the reason (`short`, `underground`, `not hired`), BACK, or NONE before the wide plan; the planner's status, route
-length, the route's end column against the goal: `end_flat`, `end_dy`, `wide`), `hop_failed` (where, the blocked stretch), `back`, `direct`
+length, the route's end column against the goal: `end_flat`, `end_dy`, `wide`, and the route kind `route`: `dry` (the dry way on the surface),
+`out` (the same, from a start in the water), `wet` (no dry way: it swims or goes through a cave); status `REUSED` with note `reused` is a walk
+begun again that walks its last route instead of planning, and status `NO_DRY_WAY` with note `wide next` a wet route planned again in the
+widest box), `hop_failed` (where, the blocked stretch), `back`, `direct`
 (a fall-back to Minecraft's walker), `retarget`, `stall`, `end` (`arrived`, `unreachable`, `released`, `cut_short` (begun again elsewhere, or
 not ticked for `WalkLogger.ABANDON_TICKS`), `open`; ticks, walked, route length, straight line, plans, failed hops, stalls). A walk is logged from
 its first tick that walks: one that is already there is not a walk, and one that walks again after it arrived is a new, `resumed` one. The
 purpose is what the call site set with `WalkTo.purpose` (deposit, home, bell, tool chest, job block, shelter, guard patrol, guard alarm), else the
 class and method that began it (`LumberJob.fell`). `SimWalkWatch` adds a `track` line for every loaded hired villager every 20 ticks (position,
-walk mode or VANILLA / ASLEEP / IDLE, goal, purpose, in water) and a night check when the day time passes 13000 and 18000: a `night` line for
+walk mode or VANILLA / ASLEEP / IDLE, goal, purpose, in water, and the kind of route it is on while it walks one) and a night check when the day time passes 13000 and 18000: a `night` line for
 each loaded hired villager that is not asleep (position, bed, current walk) and a `night_check` line with the counts. At the end
 `core.sim.WalkSummary` adds a **Walks** section to `.summary.md`: walks, outcomes, median and worst ticks, detour (walked / straight line, walks
 that arrived over at least 8 blocks), stalls, failed hops and far route ends per purpose; the same per villager; the stuck spots (failed hops,
-stalls, give-ups by block); villagers seen in water; the night checks. L1 `WalkLogTest`, `WalkSummaryTest`. A 2-day run of a 12-worker town writes
+stalls, give-ups by block); villagers seen in water, their samples split by the route the walk was on (on a dry route, swimming out, no dry
+way, no route) with the count of water samples during walks on a dry route; the night checks. L1 `WalkLogTest`, `WalkSummaryTest`. A 2-day run of a 12-worker town writes
 about 5 MB.
 
 `days = 0` is a smoke run (boot, locate, claim, baseline, stop; ~35 s). A scenario may still list actions on later days; they are not run.
@@ -310,6 +314,7 @@ with a wrapper that does not tick while a living player is inside `CLAIM_RADIUS`
 - **Stray trees:** `sweepStrayTrees(h, 48)` removes natural logs, leaves and saplings and item entities around the test before it builds (saplings the lumberjack planted in an earlier test grow into trees). Safe only because every lumber test has its own environment.
 - **Registering per-tick samplers (`h.onEachTick`) must happen from the test body**, never inside a callback (same hazard as `runAfterDelay`); gate them with a flag set later. `LumberTestSupport.Watcher` records the tick of every log removal.
 - **Never put a torch where a test block stands:** `lightYard` puts torches on the grass every 4 blocks outside the two rooms; call it before building anything else.
+- **Farmer "stationary" gaps** (`harvestReplantsAtomically`, `hoeSpeedAndWear`): two harvests count as without moving only when the farm's unit log shows no walk at all between them (`FarmRuntime.Unit.walked`, the job walk's `WalkTo.walkingTicks`) and the farmer moved under 0.3 blocks. A step-in of a tenth of a block to get within `FARM_REACH` is a walk; the old position-only rule counted it as standing still (#79).
 - **Measured bounds**, not guesses: `fellBound(logs, dist, tier) = logs * 80/multiplier + 10 * dist + 200`. Felling itself is deterministic (the gaps between logs are exactly 40 ticks with a stone axe, asserted); walking is not. Every roadmap test logs its tick counts (`[m9] ...`). Debug a stuck worker with `-Dvillageheart.lumber.trace=true` in `JAVA_TOOL_OPTIONS`: every plan, cut, path and jam is logged.
 - **Walking.** A lumberjack walks with `WalkTo` (its own long-range path, published in the PATH memory so doors open), not with a WALK_TARGET: the vanilla sink plans about 16 blocks and stops at the first dead end (a worker in a room whose tree is on the far side of a wall walks to the wall). Two workers leaving one door jam (they push each other off the doorway); `WalkTo` makes the one with the higher entity id step back and wait 30-60 ticks: up to 4 nodes back along its path, or, when that is less than 1.5 blocks from where it stands (both walkers on the first node of a path planned in front of the door) and the other one is walking too, a few blocks away from where its path was heading. Beside a neighbour that stands still (NoAI) it stays, and the stall rule decides (`wallWithABystanderNearTheMarkerIsStillUnreachable`). Stepping "back" onto its own cell put it in the middle of the doorway and kept two guards jammed for hundreds of ticks (#58, `GuardGameTests.twoGuardsJammedInTheDoorwayBothGetOut`). `DepositTrip` uses it too. The tree search also runs in the background each tick.
 - **Leaves block the ground up to the trunk**, so a tree is chopped from the nearest reachable spot within `CHOP_CLOSEST` (8 blocks); a tree inside a glass box with walls 9 blocks out is unreachable (T-L2-12).
@@ -567,3 +572,22 @@ Kees decides this. Each one has an open issue. Remove the quarantine in the same
 | `SelfCraftLifecycleGameTests.craftPausesOvernightAndSurvivesReload` | #59, #67 | A worker sometimes stays stuck at its workplace door after the night (also seen in play) |
 | `SmithGameTests.craftPausesOvernightAndSurvivesRestart` | #59, #67 | The same worker-never-resumes failure |
 | `GateGameTests.mobsStillCannotPassTheGate` | #65 | The unemployed villager finds a path, only inside the full suite |
+
+## Walking GameTests on the 3D walk map (#79)
+`VillageWalkGameTests` and `Walk3dGameTests` (one environment each, `walk_<name>` / `walk3d_<name>`, the empty `walk_yard` structure, 96 x 24 x
+80). Run them all with the wildcard filter `JAVA_TOOL_OPTIONS="-Dfabric-api.gametest.filter=villageheart-gametest:*walk*_game_tests_*"` (the
+filter is a vanilla resource selector: `*` and `?` wildcards work, a bare method name matches nothing). The walkers are plain villagers walked as
+hired ones by `WalkTo.setRouteAllForTest`, their vanilla behaviours removed so an idle stroll does not pull them off the walk;
+`Walk3dGameTests` gives back the two core behaviours a hired villager has, `InteractWithDoor` (without it a walker stands in a closed doorway
+for ever) and `Swim`. Each walk3d scene must arrive within a measured bound (`Walk3dGameTests.*_BOUND`, the measured ticks with about half
+again; each walk logs `[walk3d] <scene>: arrived after N ticks`). A scene meant to fail on the column map must defeat Minecraft's own path
+search too: the old walker planned to the nearest open ground and let vanilla's walker (48 blocks, 4 x its nodes) do the rest, which still
+finds a door 10 blocks round. The covered deck's only way on is more than 48 blocks from the room. On origin/main the deck, ladder and shore
+scenes fail; the basement, two-storey and lake scenes pass there too. `outOfACornerBoxedInByChests` fails without the path node one block up
+for a cell whose floor is inside its block (Minecraft's walker never jumps onto the chest). Two scenes walk two walkers at once, opposite
+ways (#79 phase 3, `Walk3dGameTests.Pair`): `twoWalkersPassOnATwoWideRoad` (neither may stand still for `PAIR_STALL_TICKS`, 30) and
+`twoWalkersMeetAtABridgeOneWide` (both get across dry); each logs `[walk3d] two walkers ...: arrived after N ticks` for both. The walk log of
+a simulation counts blocking contacts between walkers (`BlockingContacts`) and the passes (`pass` lines). Turn the walk log on for a GameTest run with
+`-Dvillageheart.walklog=<file>` in `JAVA_TOOL_OPTIONS` (the file is flushed only by the simulation's sweep, so the end of a short run may be
+missing).
+

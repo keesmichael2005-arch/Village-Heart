@@ -67,6 +67,29 @@ public final class CraftChain {
 		}
 	}
 
+	/**
+	 * The builder's strip steps (Kees, #79): for every item {@code ns:stripped_X} (a stripped log, wood, stem, hyphae or bamboo block) whose
+	 * unstripped {@code ns:X} is an item too, one {@code X} makes one stripped {@code X}. A craft at the crafting table (its work units, no
+	 * axe needed).
+	 *
+	 * @param items every item id there is
+	 */
+	public static List<Recipe> strips(Collection<String> items) {
+		Set<String> all = new HashSet<>(items);
+		List<Recipe> out = new ArrayList<>();
+		for (String id : new java.util.TreeSet<>(items)) {
+			int colon = id.indexOf(':');
+			String ns = id.substring(0, colon + 1), path = id.substring(colon + 1);
+			if (!path.startsWith(STRIPPED)) continue;
+			String from = ns + path.substring(STRIPPED.length());
+			if (!all.contains(from)) continue;
+			out.add(new Recipe("strip/" + from, Kind.CRAFT, List.of(Ingredient.of(from, 1)), id, 1));
+		}
+		return out;
+	}
+
+	private static final String STRIPPED = "stripped_";
+
 	/** {@code runs} runs of one recipe. */
 	public record Step(Recipe recipe, int runs) {}
 
