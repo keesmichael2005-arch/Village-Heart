@@ -481,7 +481,7 @@ public final class WalkTo {
 		if (!lively(v)) return;
 		if (v.getBrain().hasMemoryValue(MemoryModuleType.LOOK_TARGET)) return;
 		double r = Balance.WALK_LOOK_RANGE;
-		if (now - lookScanAt >= LOOK_SCAN_TICKS || now < lookScanAt) {
+		if (lookScanAt == Long.MIN_VALUE || now - lookScanAt >= LOOK_SCAN_TICKS || now < lookScanAt) {
 			lookScanAt = now;
 			lookAt = null;
 			double best = r * r;

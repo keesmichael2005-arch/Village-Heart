@@ -46,20 +46,29 @@ public final class MingleAtBell {
 
 	/** The milling-about behaviours of the MEET activity, with their priorities (vanilla's). */
 	static List<Pair<Integer, BehaviorControl<? super Villager>>> behaviours() {
+		Chat chat = new Chat();
 		return List.of(
-				WorkerBrain.p(2, when(new RunOne<>(ImmutableList.of(Pair.of(SocializeAtBell.create(), 2), Pair.of(new Stroll(), 2))))),
-				WorkerBrain.p(3, when(new Chat())));
+				WorkerBrain.p(2, when(new RunOne<>(ImmutableList.of(Pair.of(when(SocializeAtBell.create(), chat::ready), 2), Pair.of(new Stroll(), 2))))),
+				WorkerBrain.p(3, when(chat)));
 	}
 
 	/** {@code inner}, run only while the villager mills about ({@link MeetAtBell#mingling}); stopped as soon as it does not. */
-	static BehaviorControl<Villager> when(BehaviorControl<? super Villager> inner) {
+	static BehaviorControl<Villager> when(BehaviorControl<? super Villager> inner) { return when(inner, (level, v, now) -> true); }
+
+	/** A condition on a villager at a tick. */
+	interface Ready {
+		boolean test(ServerLevel level, Villager v, long now);
+	}
+
+	/** {@code inner}, run only while the villager mills about and {@code ready} holds when it would start. */
+	static BehaviorControl<Villager> when(BehaviorControl<? super Villager> inner, Ready ready) {
 		return new BehaviorControl<>() {
 			@Override
 			public Behavior.Status getStatus() { return inner.getStatus(); }
 
 			@Override
 			public boolean tryStart(ServerLevel level, Villager v, long now) {
-				return MeetAtBell.mingling(level, v) && inner.tryStart(level, v, now);
+				return MeetAtBell.mingling(level, v) && ready.test(level, v, now) && inner.tryStart(level, v, now);
 			}
 
 			@Override
@@ -117,7 +126,13 @@ public final class MingleAtBell {
 	 * forgotten, so the villager can socialise again.
 	 */
 	static final class Chat extends Behavior<Villager> {
+		/** After a chat the villager does not walk up to another for this long at least (it strolls in between). */
+		private static final int CHAT_REST_TICKS = 200;
 		private boolean spoke;
+		private long nextAt;
+
+		/** Free to socialise again: the last chat ended a while ago ({@link #CHAT_REST_TICKS} to twice that). */
+		boolean ready(ServerLevel level, Villager v, long now) { return now >= nextAt; }
 
 		Chat() {
 			super(ImmutableMap.of(MemoryModuleType.INTERACTION_TARGET, MemoryStatus.VALUE_PRESENT), 60, 100);
@@ -175,6 +190,8 @@ public final class MingleAtBell {
 		@Override
 		protected void stop(ServerLevel level, Villager v, long now) {
 			v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
+			v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET); // the chat is over: free to stroll
+			nextAt = now + CHAT_REST_TICKS + v.getRandom().nextInt(CHAT_REST_TICKS);
 		}
 	}
 }

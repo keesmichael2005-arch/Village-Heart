@@ -84,14 +84,19 @@ public final class MeetAtBell extends Behavior<Villager> {
 		return spot;
 	}
 
-	/** The villager's place in the order of the village's workers (by id): which spot round the bell is its own. */
+	/**
+	 * The villager's place in the order of the village's workers (by id): which spot round the bell is its own. A worker with no record in the
+	 * village (none in play) takes a spot by its id, so two of them do not share one.
+	 */
 	private static int index(ServerLevel level, Villager villager) {
+		int byId = Math.floorMod(villager.getUUID().hashCode(), 1 << 16);
 		return dev.villageheart.world.VillageClaims.current(level.getServer()).map(v -> {
 			java.util.List<java.util.UUID> ids = new java.util.ArrayList<>();
 			for (var w : v.workers()) ids.add(w.villager());
 			ids.sort(null);
-			return Math.max(0, ids.indexOf(villager.getUUID()));
-		}).orElse(0);
+			int i = ids.indexOf(villager.getUUID());
+			return i >= 0 ? i : byId;
+		}).orElse(byId);
 	}
 
 	/** At the spot: within {@link #ARRIVE_REACH} of it (beside the bell when the spot is a side of it). */
