@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /** A change a player asks for through the Heart screen. M18 adds SetGuardShift. */
 public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire, HeartAction.Recheck, HeartAction.SetRank,
-		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift {
+		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift, HeartAction.SetExportRule,
+		HeartAction.ToggleOrder, HeartAction.SetSendGuard {
 	Permission permission();
 
 	/** Checked by the gate after the village checks and before the permission: a value no honest client sends. */
@@ -102,5 +103,30 @@ public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire
 
 		/** Only valid after {@link #malformed()} passed. */
 		public dev.villageheart.core.market.Reserves reserves() { return new dev.villageheart.core.market.Reserves(foodDays, itemReserve); }
+	}
+
+	/** The caravan's rule for one item (#91): {@code kind} 0 back to the default, 1 Keep {@code keep} (0 = Sell all), 2 Never. */
+	record SetExportRule(String item, int kind, int keep) implements HeartAction {
+		public SetExportRule { Objects.requireNonNull(item, "item"); }
+
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() {
+			boolean ok = kind >= 0 && kind <= 2 && keep >= 0 && keep <= Balance.MAX_ITEM_RESERVE && !item.isEmpty() && item.length() <= HeartLimits.MAX_ID
+					&& item.indexOf(':') > 0;
+			return ok ? Optional.empty() : Optional.of(Rejection.BAD_RULE);
+		}
+	}
+
+	/** Put a town listing on the shopping list, or take it off (#91). */
+	record ToggleOrder(int listing) implements HeartAction {
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() { return listing >= 0 ? Optional.empty() : Optional.of(Rejection.NOT_LISTED); }
+	}
+
+	/** "Send a guard" with the caravan (#91). */
+	record SetSendGuard(boolean on) implements HeartAction {
+		@Override public Permission permission() { return Permission.SET_TRADE; }
 	}
 }

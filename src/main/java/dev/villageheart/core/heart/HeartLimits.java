@@ -13,6 +13,8 @@ public final class HeartLimits {
 	public static final int MAX_BUILDS = 8;
 	public static final int MAX_BUILD_MISSING = 2;
 	public static final int MAX_STOCK_KINDS = 256;
+	/** The Trade tab (#91): price rows, town listings, rumours. */
+	public static final int MAX_TRADE_PRICES = 200, MAX_TRADE_OFFERS = 128, MAX_TRADE_RUMOURS = 8;
 	public static final int MAX_JOB_CHOICES = 9;
 	public static final int MAX_ALERTS = 5;
 	/** Newest deaths drawn under the alerts on the Overview (M25). */

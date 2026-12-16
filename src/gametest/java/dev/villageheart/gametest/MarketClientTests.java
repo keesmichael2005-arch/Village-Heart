@@ -165,4 +165,104 @@ final class MarketClientTests {
 		}
 		dev.villageheart.worker.WorkerSystem.clearOrphanExemptionsForTest();
 	}
+
+	/**
+	 * The Trade tab (#91, step 7): a real Market and Storage, a hired merchant and a prep day (the caravan clock runs at the first tick after
+	 * work start), one export rule and one order set through the server; the screenshot {@code trade_tab}. Run alone with
+	 * {@code -Dvillageheart.l4.only=trade}.
+	 */
+	static void tradeTab(ClientGameTestContext context) {
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getClientWorld().waitForChunksRender();
+			var srv = sp.getServer();
+			int y = srv.computeOnServer(server -> server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
+			srv.runCommand("time set 500");
+			srv.runCommand("gamerule advance_time false");
+			srv.runCommand("weather clear");
+			srv.runCommand("difficulty peaceful");
+			srv.runCommand("gamemode creative @a");
+			srv.runCommand("effect give @a minecraft:night_vision infinite 0 true");
+			srv.runCommand("setblock 0 " + y + " 0 minecraft:bell");
+			srv.runCommand("setblock -2 " + y + " 0 villageheart:village_heart");
+			context.waitTicks(10);
+			final int fy = y;
+			String claim = srv.computeOnServer(server -> VillageClaims.claim(server.overworld(), new BlockPos(-2, fy, 0),
+					server.getPlayerList().getPlayers().get(0)).name());
+			if (!claim.equals("CLAIMED")) throw new AssertionError("the claim failed: " + claim);
+			srv.computeOnServer(server -> {
+				VillageClaims.data(server).update(v -> v.withTier(Tier.VILLAGE));
+				return null;
+			});
+			HeartScreenClientTests.room(srv, -9, y, 3, 3, "storage_marker");
+			srv.runCommand("setblock -8 " + y + " 7 minecraft:chest");
+			srv.runCommand("setblock -6 " + y + " 7 minecraft:chest");
+			HeartScreenClientTests.room(srv, -3, y, 5, 4, "market_marker");
+			srv.runCommand("setblock -2 " + y + " 7 villageheart:market_stall");
+			srv.runCommand("setblock 2 " + y + " 10 minecraft:chest");
+			srv.runCommand("setblock 0 " + y + " 10 minecraft:torch");
+			context.waitTicks(2);
+			String[] goods = {"cobblestone 64", "cobblestone 64", "cobblestone 64", "oak_log 64", "oak_log 40", "wheat 50", "sand 30", "iron_ingot 12",
+					"cooked_beef 40", "glass 20", "iron_sword 1"};
+			for (int i = 0; i < goods.length; i++) srv.runCommand("item replace block -8 " + y + " 7 container." + i + " with minecraft:" + goods[i]);
+			BlockPos[] markers = {new BlockPos(-7, y + 2, 11), new BlockPos(0, y + 2, 12)};
+			String state = "";
+			for (int i = 0; i < 250; i++) {
+				state = srv.computeOnServer(server -> HeartScreenClientTests.marker(server.overworld(), markers[0]) + ","
+						+ HeartScreenClientTests.marker(server.overworld(), markers[1]));
+				if (state.equals("VALID,VALID")) break;
+				context.waitTicks(1);
+			}
+			if (!state.equals("VALID,VALID")) throw new AssertionError("expected two green plaques, got " + state);
+			srv.runCommand("summon minecraft:villager -1 " + y + " 8 {PersistenceRequired:1b,UUID:" + HeartScreenClientTests.uuid(MERCHANT) + ",CustomName:\"Mara\"}");
+			String hired = srv.computeOnServer(server -> dev.villageheart.worker.Workers.hire(server.overworld(),
+					server.overworld().getEntity(MERCHANT), JobType.MERCHANT, Optional.empty()).toString());
+			if (!hired.startsWith("Hired")) throw new AssertionError("the hire failed: " + hired);
+			srv.computeOnServer(server -> dev.villageheart.economy.Treasury.set(server, 40));
+			// the start of work: the caravan has its prep day (the chest fills, the towns list their goods)
+			srv.runCommand("time set 1500");
+			boolean prep = false;
+			for (int i = 0; i < 100 && !prep; i++) {
+				context.waitTicks(1);
+				prep = srv.computeOnServer(server -> dev.villageheart.market.Caravans.state(server).clock().phase() == dev.villageheart.core.market.CaravanClock.Phase.PREP
+						&& !dev.villageheart.market.Caravans.state(server).listings().listings().isEmpty());
+			}
+			if (!prep) throw new AssertionError("no prep day");
+			srv.computeOnServer(server -> {
+				dev.villageheart.market.Caravans.setRule(server, "minecraft:sand", dev.villageheart.core.market.ExportRule.NEVER);
+				var first = dev.villageheart.market.Caravans.state(server).listings().listings().get(0);
+				dev.villageheart.market.Caravans.toggleListing(server, first.id());
+				return null;
+			});
+			srv.computeOnServer(server -> {
+				var s = dev.villageheart.market.Caravans.state(server);
+				VillageClaims.data(server).setCaravan(s.withLastResult(Optional.of(new dev.villageheart.core.market.TripResult(3, 136, 6, List.of(
+						new dev.villageheart.core.market.Listing(9, "Ashford", "minecraft:glass", 32, 2)), 2, false, true, List.of()))));
+				return null;
+			});
+			double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
+			float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));
+			srv.runCommand("tp @a -1.5 " + y + " " + pz + " 180 " + pitch);
+			context.waitTicks(10);
+			sp.getClientWorld().waitForChunksRender();
+			context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+			context.waitForScreen(HeartScreen.class);
+			HeartScreenClientTests.openTab(context, HeartScreen.TAB_TRADE);
+			HeartSnapshot s = null;
+			for (int i = 0; i < 100; i++) {
+				context.waitTicks(1);
+				s = HeartScreenClientTests.snapshot(context);
+				if (!s.trade().prices().isEmpty() && !s.trade().offers().isEmpty() && s.trade().last().trip() == 3) break;
+			}
+			if (s.trade().prices().isEmpty() || s.trade().offers().isEmpty()) throw new AssertionError("the Trade tab is empty: " + s.trade());
+			if (s.trade().phase() != 1) throw new AssertionError("prep day on the tab: " + s.trade().phase());
+			if (s.trade().offers().stream().noneMatch(o -> o.onList())) throw new AssertionError("the order is on the shopping list");
+			context.waitTicks(3);
+			context.takeScreenshot("trade_tab");
+			context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE);
+			context.waitTicks(3);
+			srv.runCommand("gamerule advance_time true");
+			srv.runCommand("kill @e[type=minecraft:villager]");
+		}
+		dev.villageheart.worker.WorkerSystem.clearOrphanExemptionsForTest();
+	}
 }

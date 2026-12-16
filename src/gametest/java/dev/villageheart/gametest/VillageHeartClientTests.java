@@ -35,6 +35,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			TreasuryClientTests.overviewStrike(context);
 			return;
 		}
+		if ("trade".equals(System.getProperty("villageheart.l4.only"))) {
+			MarketClientTests.tradeTab(context);
+			return;
+		}
 		if ("market".equals(System.getProperty("villageheart.l4.only"))) {
 			MarketClientTests.stockpileReserves(context);
 			return;
@@ -143,6 +147,7 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		GuardClientTests.villagersTabGuards(context);
 		SmithClientTests.smithyGolem(context);
 		MarketClientTests.stockpileReserves(context);
+		MarketClientTests.tradeTab(context);
 		NoWorkstationClientTests.noWorkstation(context);
 		RanksClientTests.ranksTab(context);
 		MultiplayerClientTests.ownerAndResident(context);

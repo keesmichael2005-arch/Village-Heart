@@ -1,0 +1,41 @@
+package dev.villageheart.core.heart;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * What the Heart's Trade tab shows (caravans #91): the caravan's state, the guard switch, the village's goods with their living price,
+ * arrow, tag and export rule, this cycle's town listings (with the shopping list), the rumours and the last trip. Records, lists, strings
+ * and primitives only, so {@code equals} is the refresh dedupe. Empty for a viewer who may not see details.
+ *
+ * @param phase 0 no caravan (no merchant), 1 prep day (leaves at the next start of work), 2 away
+ */
+public record TradeView(int phase, int daysLeft, long nextTrip, int merchants, boolean sendGuard, int guards, int feePerMille,
+		List<PriceRow> prices, int morePrices, List<OfferRow> offers, int slotsUsed, int slotsMax, int shoppingCost, List<RumourRow> rumours,
+		LastTrip last) {
+	public static final TradeView EMPTY = new TradeView(0, 0, 0, 0, true, 0, 0, List.of(), 0, List.of(), 0, 0, 0, List.of(), LastTrip.NONE);
+
+	public TradeView {
+		prices = List.copyOf(prices);
+		offers = List.copyOf(offers);
+		rumours = List.copyOf(rumours);
+		Objects.requireNonNull(last, "last");
+	}
+
+	/**
+	 * One item. {@code price} in emeralds per item; {@code arrow} 0 flat, 1 up, 2 down; {@code tag} 0 none, 1 Sale, 2 Flooded, 3 In demand;
+	 * {@code rule} 0 default keep, 1 the player's Keep N, 2 Never, 3 food days (default), 4 gear (default Never); {@code keep} N or days.
+	 */
+	public record PriceRow(String item, long stock, double price, int arrow, int tag, int rule, int keep) {}
+
+	/** One town listing; {@code onList} when it is on the shopping list. */
+	public record OfferRow(int id, String town, String item, int count, int price, boolean onList) {}
+
+	/** A rival town's event this cycle: a glut (Sale) or a shortage (In demand). */
+	public record RumourRow(String town, String item, boolean glut) {}
+
+	/** The last trip; {@code trip} 0 = none yet. */
+	public record LastTrip(long trip, long itemsSold, int emeralds, int imports, boolean robbed, boolean guarded, int dropped) {
+		public static final LastTrip NONE = new LastTrip(0, 0, 0, 0, false, false, 0);
+	}
+}

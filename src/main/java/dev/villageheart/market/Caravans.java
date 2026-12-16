@@ -103,6 +103,7 @@ public final class Caravans implements VillageSystem {
 	}
 
 	public static void clearRuntime() {
+		cachedView = null;
 		LEAVE_START.clear();
 		LOADED.clear();
 	}
@@ -705,6 +706,29 @@ public final class Caravans implements VillageSystem {
 		int n = 0;
 		for (int id : s.shopping()) n += s.listings().byId(id).map(Listing::price).orElse(0);
 		return n;
+	}
+
+	private record CachedView(MinecraftServer server, int tick, CaravanState state, dev.villageheart.core.heart.TradeView view) {}
+
+	@Nullable private static CachedView cachedView;
+
+	/** The Trade tab's view (#91, step 7), built at most once every 20 ticks unless the caravan changed. */
+	public static dev.villageheart.core.heart.TradeView tradeView(MinecraftServer server) {
+		VillageState village = VillageClaims.current(server).orElse(null);
+		if (village == null) return dev.villageheart.core.heart.TradeView.EMPTY;
+		CaravanState s = state(server);
+		int tick = server.getTickCount();
+		CachedView c = cachedView;
+		if (c != null && c.server() == server && c.state().equals(s) && tick >= c.tick() && tick - c.tick() < INTERVAL) return c.view();
+		List<dev.villageheart.core.market.TradeViewBuilder.OnHand> onHand = new ArrayList<>();
+		for (StockGood<StackKey> g : stockGoods(server)) onHand.add(new dev.villageheart.core.market.TradeViewBuilder.OnHand(g.id(), g.count(), g.nutritionEach() > 0, g.gear()));
+		int guards = 0;
+		for (WorkerRecord w : village.workers()) if (w.jobId().equals(JobType.GUARD.id())) guards++;
+		ItemValues values = values(server);
+		var view = dev.villageheart.core.market.TradeViewBuilder.build(s, values::value, onHand, VillageClaims.data(server).market().reserves(),
+				merchants(village).size(), guards, merchantLevel(server, village), Balance.CARAVAN_SLOTS_PER_MERCHANT, Caravans::slotsFor);
+		cachedView = new CachedView(server, tick, s, view);
+		return view;
 	}
 
 	static void tell(MinecraftServer server, Component line) {

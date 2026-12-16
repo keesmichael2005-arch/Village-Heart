@@ -289,10 +289,82 @@ public final class HeartCodecs {
 	private static final StreamCodec<ByteBuf, List<MemberRow>> MEMBERS = MEMBER_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_MEMBERS));
 	private static final StreamCodec<ByteBuf, List<String>> GUIDE_IDS = ID.apply(ByteBufCodecs.list(HeartLimits.MAX_GUIDE));
 
+	private static final StreamCodec<ByteBuf, Double> DOUBLE = ByteBufCodecs.DOUBLE;
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.PriceRow> PRICE_ROW = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.PriceRow(ID.decode(buf), LONG.decode(buf), DOUBLE.decode(buf), INT.decode(buf), INT.decode(buf),
+					INT.decode(buf), INT.decode(buf)),
+			(buf, r) -> {
+				ID.encode(buf, r.item());
+				LONG.encode(buf, r.stock());
+				DOUBLE.encode(buf, r.price());
+				INT.encode(buf, r.arrow());
+				INT.encode(buf, r.tag());
+				INT.encode(buf, r.rule());
+				INT.encode(buf, r.keep());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.OfferRow> OFFER_ROW = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.OfferRow(INT.decode(buf), NAME.decode(buf), ID.decode(buf), INT.decode(buf), INT.decode(buf),
+					BOOL.decode(buf)),
+			(buf, r) -> {
+				INT.encode(buf, r.id());
+				NAME.encode(buf, r.town());
+				ID.encode(buf, r.item());
+				INT.encode(buf, r.count());
+				INT.encode(buf, r.price());
+				BOOL.encode(buf, r.onList());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.RumourRow> RUMOUR_ROW = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.RumourRow(NAME.decode(buf), ID.decode(buf), BOOL.decode(buf)),
+			(buf, r) -> {
+				NAME.encode(buf, r.town());
+				ID.encode(buf, r.item());
+				BOOL.encode(buf, r.glut());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.LastTrip> LAST_TRIP = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.LastTrip(LONG.decode(buf), LONG.decode(buf), INT.decode(buf), INT.decode(buf), BOOL.decode(buf),
+					BOOL.decode(buf), INT.decode(buf)),
+			(buf, r) -> {
+				LONG.encode(buf, r.trip());
+				LONG.encode(buf, r.itemsSold());
+				INT.encode(buf, r.emeralds());
+				INT.encode(buf, r.imports());
+				BOOL.encode(buf, r.robbed());
+				BOOL.encode(buf, r.guarded());
+				INT.encode(buf, r.dropped());
+			});
+
+	/** The Trade tab (#91). */
+	public static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView> TRADE = codec(
+			buf -> new dev.villageheart.core.heart.TradeView(INT.decode(buf), INT.decode(buf), LONG.decode(buf), INT.decode(buf), BOOL.decode(buf),
+					INT.decode(buf), INT.decode(buf), PRICE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_PRICES)).decode(buf), INT.decode(buf),
+					OFFER_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_OFFERS)).decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf),
+					RUMOUR_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_RUMOURS)).decode(buf), LAST_TRIP.decode(buf)),
+			(buf, t) -> {
+				INT.encode(buf, t.phase());
+				INT.encode(buf, t.daysLeft());
+				LONG.encode(buf, t.nextTrip());
+				INT.encode(buf, t.merchants());
+				BOOL.encode(buf, t.sendGuard());
+				INT.encode(buf, t.guards());
+				INT.encode(buf, t.feePerMille());
+				PRICE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_PRICES)).encode(buf, t.prices());
+				INT.encode(buf, t.morePrices());
+				OFFER_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_OFFERS)).encode(buf, t.offers());
+				INT.encode(buf, t.slotsUsed());
+				INT.encode(buf, t.slotsMax());
+				INT.encode(buf, t.shoppingCost());
+				RUMOUR_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_RUMOURS)).encode(buf, t.rumours());
+				LAST_TRIP.encode(buf, t.last());
+			});
+
 	public static final StreamCodec<ByteBuf, HeartSnapshot> SNAPSHOT = codec(
 			buf -> new HeartSnapshot(RANK.decode(buf), OVERVIEW.decode(buf), VILLAGERS.decode(buf), INT.decode(buf),
 					JOB_CHOICES.decode(buf), BUILDINGS.decode(buf), INT.decode(buf), STOCK.decode(buf), MEMBERS.decode(buf),
-					INT.decode(buf), BUILDS.decode(buf), GUIDE_IDS.decode(buf), GUIDE_IDS.decode(buf)),
+					INT.decode(buf), BUILDS.decode(buf), GUIDE_IDS.decode(buf), GUIDE_IDS.decode(buf), TRADE.decode(buf)),
 			(buf, s) -> {
 				RANK.encode(buf, s.viewerRank());
 				OVERVIEW.encode(buf, s.overview());
@@ -307,5 +379,6 @@ public final class HeartCodecs {
 				BUILDS.encode(buf, s.builds());
 				GUIDE_IDS.encode(buf, s.guideDone());
 				GUIDE_IDS.encode(buf, s.guideNeeds());
+				TRADE.encode(buf, s.trade());
 			});
 }

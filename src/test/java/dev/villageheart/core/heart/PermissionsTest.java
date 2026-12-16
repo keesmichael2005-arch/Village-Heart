@@ -37,6 +37,7 @@ class PermissionsTest {
 		row(DEPOSIT_TREASURY, true, true, true, false);
 		row(WITHDRAW_TREASURY, true, null, false, false);
 		row(SET_RESERVES, true, true, false, false); // Owner and Steward set what the market keeps (M22, T-L1-8)
+		row(SET_TRADE, true, true, false, false); // Owner and Steward set export rules, orders and the guard switch (#91)
 	}
 
 	@Test void rankOrderIsPinned() {

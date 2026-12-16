@@ -6,7 +6,7 @@ import java.util.Locale;
 public enum Rejection {
 	NOT_OPEN, STALE, NO_VILLAGE, NO_PERMISSION, RATE_LIMITED, UNKNOWN_JOB, VILLAGER_NOT_FOUND, NOT_A_BUILDING,
 	BAD_RANK, UNKNOWN_PLAYER, OWNER_RANK_FIXED, TOO_MANY_MEMBERS, NOT_A_MEMBER, TARGET_CHANGED, BAD_AMOUNT, BAD_RESERVE, BAD_SHIFT, NOT_A_GUARD,
-	STEWARD_OWN_RANK, STEWARD_OVER_STEWARD, STEWARD_CANNOT_PROMOTE;
+	STEWARD_OWN_RANK, STEWARD_OVER_STEWARD, STEWARD_CANNOT_PROMOTE, BAD_RULE, NOT_LISTED;
 
 	public String id() { return name().toLowerCase(Locale.ROOT); }
 
@@ -37,6 +37,8 @@ public enum Rejection {
 			case STEWARD_OWN_RANK -> "You cannot change your own rank.";
 			case STEWARD_OVER_STEWARD -> "Only the Owner can change a Steward.";
 			case STEWARD_CANNOT_PROMOTE -> "Only the Owner can make someone a Steward.";
+			case BAD_RULE -> "That export rule cannot be set.";
+			case NOT_LISTED -> "That order is not on offer, or the caravan's chests are full.";
 		};
 	}
 }

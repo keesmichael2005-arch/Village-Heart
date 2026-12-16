@@ -24,7 +24,9 @@ public enum Permission {
 	/** Take emeralds out of the treasury (M12): the Owner and Stewards. */
 	WITHDRAW_TREASURY(STEWARD),
 	/** Change what the market keeps (M22): days of food and the stock of every other item. */
-	SET_RESERVES(STEWARD);
+	SET_RESERVES(STEWARD),
+	/** The caravan (#91): export rules, the shopping list and the guard switch. */
+	SET_TRADE(STEWARD);
 
 	private final Rank minimum;
 
