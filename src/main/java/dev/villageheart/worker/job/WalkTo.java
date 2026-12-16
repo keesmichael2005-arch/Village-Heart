@@ -744,7 +744,7 @@ public final class WalkTo {
 			return false;
 		}
 		BlockedSpots blocked = WalkMaps.blocked(level);
-		// a hired walk keeps right on a road two or more wide, and has the villager's own small preference among roads of about the same length
+		// a hired walk keeps to its own line across a road two or more wide, and has the villager's own small preference among roads of about the same length
 		long seed = WalkCosts.seedOf(v.getUUID());
 		WalkCosts costs = preferPath ? WalkCosts.hired().forWalker(seed) : WalkCosts.guard();
 		RoutePlanner planner = RoutePlanner.shared();
