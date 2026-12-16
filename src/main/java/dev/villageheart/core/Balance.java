@@ -598,6 +598,10 @@ public final class Balance {
 	/** Pressure at which an item is tagged Flooded or In demand; a price change under this share shows no arrow. */
 	public static final double CARAVAN_TAG_PRESSURE = 0.15, CARAVAN_ARROW_TOLERANCE = 0.02;
 
+	/** Rival towns per cycle, goods each (plus this many per merchant level above 1), and what one listing is worth in emeralds. */
+	public static final int CARAVAN_TOWNS_MIN = 4, CARAVAN_TOWNS_MAX = 6, CARAVAN_GOODS_MIN = 6, CARAVAN_GOODS_MAX = 12, CARAVAN_GOODS_PER_LEVEL = 1;
+	public static final double CARAVAN_LISTING_EMERALDS_MIN = 3, CARAVAN_LISTING_EMERALDS_MAX = 16;
+
 	public static double caravanFee(int level) { return CARAVAN_FEE[Math.max(1, Math.min(level, CARAVAN_FEE.length)) - 1]; }
 
 	// ---- M19: Blacksmith / Smithy (all tunable) ------------------------------------------------------
