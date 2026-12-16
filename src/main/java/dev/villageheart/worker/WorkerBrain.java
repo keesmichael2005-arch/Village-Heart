@@ -235,6 +235,7 @@ public final class WorkerBrain {
 				p(99, new UpdateWorkerActivity())));
 		brain.addActivity(RAIN, ImmutableList.of(
 				p(2, new GoToJobBlock()),
+				p(3, new FidgetAtJobBlock()),
 				look(),
 				p(99, new UpdateWorkerActivity())));
 		brain.setCoreActivities(ImmutableSet.of(Activity.CORE));

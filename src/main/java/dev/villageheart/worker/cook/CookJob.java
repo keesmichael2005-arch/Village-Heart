@@ -471,6 +471,7 @@ public final class CookJob {
 
 	private static void idleTick(ServerLevel level, Villager v, CookState st, BlockPos smoker, long now) {
 		unlight(level, st);
+		if (dev.villageheart.worker.job.IdleFidget.tick(level, v, smoker, now)) return; // a fidget step near the stand (#94)
 		if (dev.villageheart.worker.job.WorkstationStand.at(v, smoker)) st.walk.release(v);
 		else {
 			BlockPos spot = dev.villageheart.worker.job.WorkstationStand.spot(level, smoker, v.position());
