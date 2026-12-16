@@ -186,6 +186,7 @@
     "composter",
     "composter",
     "chest",
+    "chest",
     "light"
    ],
    "chest_items": {
@@ -333,6 +334,7 @@
     "bed",
     "grindstone",
     "grindstone",
+    "chest",
     "chest",
     "light"
    ]
