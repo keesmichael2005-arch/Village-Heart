@@ -171,7 +171,16 @@ final class MarketClientTests {
 	 * work start), one export rule and one order set through the server; the screenshot {@code trade_tab}. Run alone with
 	 * {@code -Dvillageheart.l4.only=trade}.
 	 */
-	static void tradeTab(ClientGameTestContext context) {
+	static void tradeTab(ClientGameTestContext context) { tradeTab(context, false); }
+
+	/**
+	 * The contracts on the Trade tab (#91, phase 2, step 10): the same scene, one town's contract accepted and one posted (wheat at today's
+	 * price) through the server, the right column switched to the contracts; the screenshot {@code trade_contracts}. Run alone with
+	 * {@code -Dvillageheart.l4.only=contracts}.
+	 */
+	static void tradeContracts(ClientGameTestContext context) { tradeTab(context, true); }
+
+	private static void tradeTab(ClientGameTestContext context, boolean contracts) {
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getClientWorld().waitForChunksRender();
 			var srv = sp.getServer();
@@ -236,9 +245,23 @@ final class MarketClientTests {
 			srv.computeOnServer(server -> {
 				var s = dev.villageheart.market.Caravans.state(server);
 				VillageClaims.data(server).setCaravan(s.withLastResult(Optional.of(new dev.villageheart.core.market.TripResult(3, 136, 6, List.of(
-						new dev.villageheart.core.market.Listing(9, "Ashford", "minecraft:glass", 32, 2)), 2, false, true, List.of()))));
+						new dev.villageheart.core.market.Listing(9, "Ashford", "minecraft:glass", 32, 2)), 2, false, true, List.of(), contracts ? 12 : 0, 0,
+						contracts ? 24 : 0))));
 				return null;
 			});
+			if (contracts) {
+				String done = srv.computeOnServer(server -> {
+					var offers = dev.villageheart.market.Caravans.state(server).contracts().offers();
+					if (offers.size() != 3) return "offers: " + offers.size();
+					if (!dev.villageheart.market.Caravans.acceptContract(server, offers.get(0).id())) return "accept failed";
+					double price = dev.villageheart.market.Caravans.priceNow(server, "minecraft:wheat");
+					int held = (int) Math.max(1, Math.ceil(32 * price));
+					if (!dev.villageheart.market.Caravans.postContract(server, "minecraft:wheat", 32, held, 2)) return "post wheat failed";
+					if (!dev.villageheart.market.Caravans.postContract(server, "minecraft:diamond", 3, 12, 3)) return "post diamonds failed";
+					return "ok";
+				});
+				if (!done.equals("ok")) throw new AssertionError("the contracts: " + done);
+			}
 			double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
 			float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));
 			srv.runCommand("tp @a -1.5 " + y + " " + pz + " 180 " + pitch);
@@ -256,8 +279,28 @@ final class MarketClientTests {
 			if (s.trade().prices().isEmpty() || s.trade().offers().isEmpty()) throw new AssertionError("the Trade tab is empty: " + s.trade());
 			if (s.trade().phase() != 1) throw new AssertionError("prep day on the tab: " + s.trade().phase());
 			if (s.trade().offers().stream().noneMatch(o -> o.onList())) throw new AssertionError("the order is on the shopping list");
-			context.waitTicks(3);
-			context.takeScreenshot("trade_tab");
+			if (contracts) {
+				for (int i = 0; i < 100; i++) {
+					s = HeartScreenClientTests.snapshot(context);
+					if (s.trade().contracts().size() == 3 && s.trade().posted().size() == 2) break;
+					context.waitTicks(1);
+				}
+				if (s.trade().contracts().stream().noneMatch(c -> c.accepted())) throw new AssertionError("an accepted contract on the tab: " + s.trade().contracts());
+				if (s.trade().contracts().stream().filter(c -> !c.accepted()).count() != 2) throw new AssertionError("two still on offer: " + s.trade().contracts());
+				if (s.trade().posted().size() != 2) throw new AssertionError("two posted contracts on the tab: " + s.trade().posted());
+				context.runOnClient(mc -> {
+					HeartScreen screen = (HeartScreen) mc.screen;
+					screen.showTradeContracts(true);
+					screen.selectTradeItem("minecraft:wheat");
+				});
+				context.waitTicks(3);
+				int rows = context.computeOnClient(mc -> ((HeartScreen) mc.screen).contractRowsShown());
+				if (rows != 5) throw new AssertionError("three town contracts and two posted ones in the column: " + rows);
+				context.takeScreenshot("trade_contracts");
+			} else {
+				context.waitTicks(3);
+				context.takeScreenshot("trade_tab");
+			}
 			context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE);
 			context.waitTicks(3);
 			srv.runCommand("gamerule advance_time true");

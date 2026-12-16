@@ -106,6 +106,23 @@ public final class HeartActions {
 			case HeartAction.SetReserves r -> setReserves(player, containerId, server, r);
 			case HeartAction.SetExportRule e -> setExportRule(player, containerId, server, e);
 			case HeartAction.ToggleOrder o -> toggleOrder(player, containerId, server, o);
+			case HeartAction.AcceptContract c -> {
+				if (!dev.villageheart.market.Caravans.acceptContract(server, c.contract())) yield reject(player, containerId, Rejection.NO_CONTRACT, server.getTickCount());
+				reply(player, containerId, true, "message.villageheart.caravan.contract_accepted", "Contract accepted", List.of());
+				yield true;
+			}
+			case HeartAction.PostContract p -> {
+				if (!dev.villageheart.market.Caravans.postContract(server, p.item(), p.count(), p.held(), p.ahead())) {
+					yield reject(player, containerId, Rejection.BAD_POST, server.getTickCount());
+				}
+				reply(player, containerId, true, "message.villageheart.caravan.contract_posted", "Contract posted: %s held", List.of(Plural.emeralds(p.held())));
+				yield true;
+			}
+			case HeartAction.CancelPosted c -> {
+				if (!dev.villageheart.market.Caravans.cancelPosted(server, c.posted())) yield reject(player, containerId, Rejection.CANNOT_CANCEL, server.getTickCount());
+				reply(player, containerId, true, "message.villageheart.caravan.contract_cancelled", "Contract cancelled: the money is back", List.of());
+				yield true;
+			}
 			case HeartAction.SetSendGuard g -> {
 				dev.villageheart.market.Caravans.setSendGuard(server, g.on());
 				reply(player, containerId, true, g.on() ? "message.villageheart.caravan.guard_on" : "message.villageheart.caravan.guard_off",

@@ -27,7 +27,13 @@ class TradeViewBuilderTest {
 		assertEquals(1, v.phase());
 		assertEquals(3, v.nextTrip());
 		assertEquals(List.of("minecraft:cobblestone", "minecraft:oak_log", "minecraft:bread", "minecraft:iron_sword", "minecraft:diamond"),
-				v.prices().stream().map(TradeView.PriceRow::item).toList(), "most stock first, then the ruled items; no valueless item");
+				v.prices().subList(0, 5).stream().map(TradeView.PriceRow::item).toList(), "most stock first, then the ruled items; no valueless item");
+		// then (phase 2) the other towns' trade goods at stock 0, so a contract can be posted for them; each item once
+		assertEquals(v.prices().size(), v.prices().stream().map(TradeView.PriceRow::item).distinct().count(), "no item twice");
+		for (var r : v.prices().subList(5, v.prices().size())) {
+			assertEquals(0, r.stock(), r.item());
+			assertTrue(TradePool.good(r.item()).isPresent(), r.item());
+		}
 		var log = v.prices().get(1);
 		assertEquals(1, log.rule());
 		assertEquals(10, log.keep());
@@ -45,7 +51,7 @@ class TradeViewBuilderTest {
 		assertEquals(27, v.slotsMax());
 		assertEquals(9, v.shoppingCost());
 		assertEquals(20, v.feePerMille());
-		assertEquals(new TradeView.LastTrip(2, 100, 7, 1, false, true, 1), v.last());
+		assertEquals(new TradeView.LastTrip(2, 100, 7, 1, false, true, 1, 0, 0, 0), v.last());
 		assertEquals(0, TradeViewBuilder.build(CaravanState.initial(), TradeViewBuilderTest::value, List.of(), Reserves.DEFAULT, 0, 0, 1, 27, l -> 1).phase());
 	}
 }

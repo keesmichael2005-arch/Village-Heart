@@ -627,6 +627,8 @@ public final class Balance {
 	private static final double[] CARAVAN_CONTRACT_GOOD_EMERALDS_MIN = {4, 8, 12}, CARAVAN_CONTRACT_GOOD_EMERALDS_MAX = {10, 16, 24};
 	/** One good of a contract is at most this many stacks. */
 	public static final int CARAVAN_CONTRACT_MAX_STACKS = 2;
+	/** The obscure blocks a Town's hard contracts ask for are worth at most this many emeralds each (so a contract asks a few of them). */
+	public static final double CARAVAN_CONTRACT_OBSCURE_VALUE_MAX = 4;
 	/** Part delivered: this share of the reward rate for the share delivered. Nothing delivered: a charge of this share of the reward. */
 	public static final double CARAVAN_CONTRACT_PART_RATE = 0.5, CARAVAN_CONTRACT_MISS_CHARGE = 0.25;
 	/** Posted contracts (the village asks the towns): at most this many at once, due at most this many caravans ahead. */

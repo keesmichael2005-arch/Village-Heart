@@ -326,7 +326,7 @@ public final class HeartCodecs {
 
 	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.LastTrip> LAST_TRIP = codec(
 			buf -> new dev.villageheart.core.heart.TradeView.LastTrip(LONG.decode(buf), LONG.decode(buf), INT.decode(buf), INT.decode(buf), BOOL.decode(buf),
-					BOOL.decode(buf), INT.decode(buf)),
+					BOOL.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), LONG.decode(buf)),
 			(buf, r) -> {
 				LONG.encode(buf, r.trip());
 				LONG.encode(buf, r.itemsSold());
@@ -335,6 +335,44 @@ public final class HeartCodecs {
 				BOOL.encode(buf, r.robbed());
 				BOOL.encode(buf, r.guarded());
 				INT.encode(buf, r.dropped());
+				INT.encode(buf, r.contractRewards());
+				INT.encode(buf, r.contractCharges());
+				LONG.encode(buf, r.postedItems());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.GoodRow> GOOD_ROW = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.GoodRow(ID.decode(buf), INT.decode(buf), INT.decode(buf)),
+			(buf, r) -> {
+				ID.encode(buf, r.item());
+				INT.encode(buf, r.count());
+				INT.encode(buf, r.delivered());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.ContractRow> CONTRACT_ROW = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.ContractRow(INT.decode(buf), BOOL.decode(buf), NAME.decode(buf), INT.decode(buf),
+					GOOD_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_CONTRACT_GOODS)).decode(buf), INT.decode(buf), LONG.decode(buf)),
+			(buf, r) -> {
+				INT.encode(buf, r.id());
+				BOOL.encode(buf, r.accepted());
+				NAME.encode(buf, r.town());
+				INT.encode(buf, r.difficulty());
+				GOOD_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_CONTRACT_GOODS)).encode(buf, r.goods());
+				INT.encode(buf, r.reward());
+				LONG.encode(buf, r.dueTrip());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.PostedRow> POSTED_ROW = codec(
+			buf -> new dev.villageheart.core.heart.TradeView.PostedRow(INT.decode(buf), ID.decode(buf), INT.decode(buf), INT.decode(buf), LONG.decode(buf),
+					INT.decode(buf), DOUBLE.decode(buf), BOOL.decode(buf)),
+			(buf, r) -> {
+				INT.encode(buf, r.id());
+				ID.encode(buf, r.item());
+				INT.encode(buf, r.count());
+				INT.encode(buf, r.held());
+				LONG.encode(buf, r.dueTrip());
+				INT.encode(buf, r.filled());
+				DOUBLE.encode(buf, r.priceNow());
+				BOOL.encode(buf, r.cancellable());
 			});
 
 	/** The Trade tab (#91). */
@@ -342,7 +380,9 @@ public final class HeartCodecs {
 			buf -> new dev.villageheart.core.heart.TradeView(INT.decode(buf), INT.decode(buf), LONG.decode(buf), INT.decode(buf), BOOL.decode(buf),
 					INT.decode(buf), INT.decode(buf), PRICE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_PRICES)).decode(buf), INT.decode(buf),
 					OFFER_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_OFFERS)).decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf),
-					RUMOUR_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_RUMOURS)).decode(buf), LAST_TRIP.decode(buf)),
+					RUMOUR_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_RUMOURS)).decode(buf), LAST_TRIP.decode(buf),
+					CONTRACT_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_CONTRACTS)).decode(buf),
+					POSTED_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_POSTED)).decode(buf)),
 			(buf, t) -> {
 				INT.encode(buf, t.phase());
 				INT.encode(buf, t.daysLeft());
@@ -359,6 +399,8 @@ public final class HeartCodecs {
 				INT.encode(buf, t.shoppingCost());
 				RUMOUR_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_RUMOURS)).encode(buf, t.rumours());
 				LAST_TRIP.encode(buf, t.last());
+				CONTRACT_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_CONTRACTS)).encode(buf, t.contracts());
+				POSTED_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_POSTED)).encode(buf, t.posted());
 			});
 
 	public static final StreamCodec<ByteBuf, HeartSnapshot> SNAPSHOT = codec(

@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.Blocks;
 public class MarketCaravanGameTests {
 	private static final String YARD = BuildingTestSupport.YARD;
 
-	private static void finish(GameTestHelper h) {
+	static void finish(GameTestHelper h) {
 		CaravanTestSwitch.reset();
 		VillageTestSupport.done(h);
 		end(h);
@@ -47,15 +47,15 @@ public class MarketCaravanGameTests {
 
 	private static void log(String s) { System.out.println("[caravan] " + s); }
 
-	private static long day(GameTestHelper h) { return Math.floorDiv(h.getLevel().getDayTime(), 24000L); }
+	static long day(GameTestHelper h) { return Math.floorDiv(h.getLevel().getDayTime(), 24000L); }
 
-	private static CaravanState cs(GameTestHelper h) { return Caravans.state(h.getLevel().getServer()); }
+	static CaravanState cs(GameTestHelper h) { return Caravans.state(h.getLevel().getServer()); }
 
-	private static WorkerRecord record(GameTestHelper h, Villager v) {
+	static WorkerRecord record(GameTestHelper h, Villager v) {
 		return VillageClaims.current(h.getLevel().getServer()).orElseThrow().worker(v.getUUID()).orElseThrow(() -> new AssertionError("no worker record for " + v.getUUID()));
 	}
 
-	private static List<Container> chest(GameTestHelper h, Villager v) {
+	static List<Container> chest(GameTestHelper h, Villager v) {
 		WorkerRecord r = record(h, v);
 		h.assertTrue(r.chest().isPresent(), "the merchant has its own chest");
 		BlockPos at = new BlockPos(r.chest().get().x(), r.chest().get().y(), r.chest().get().z());
@@ -63,31 +63,31 @@ public class MarketCaravanGameTests {
 		return List.of((Container) h.getLevel().getBlockEntity(at));
 	}
 
-	private static long inChest(GameTestHelper h, Villager v, Item item) {
+	static long inChest(GameTestHelper h, Villager v, Item item) {
 		long n = 0;
 		for (Container c : chest(h, v)) for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(item)) n += c.getItem(i).getCount();
 		return n;
 	}
 
-	private static boolean inWorld(GameTestHelper h, UUID id) { return Workers.findLoaded(h.getLevel().getServer(), id).isPresent(); }
+	static boolean inWorld(GameTestHelper h, UUID id) { return Workers.findLoaded(h.getLevel().getServer(), id).isPresent(); }
 
 	/** The next morning's start of work, a few ticks in. */
-	private static void morning(GameTestHelper h, long d) { h.getLevel().setDayTime(d * 24000L + 1005); }
+	static void morning(GameTestHelper h, long d) { h.getLevel().setDayTime(d * 24000L + 1005); }
 
 	/** Prep day tomorrow morning; returns the prep day's index in {@code out[0]}. */
-	private static GameTestSequence toPrep(GameTestSequence seq, GameTestHelper h, long[] prepDay) {
+	static GameTestSequence toPrep(GameTestSequence seq, GameTestHelper h, long[] prepDay) {
 		return seq.thenExecute(() -> {
 			prepDay[0] = day(h) + 1;
 			morning(h, prepDay[0]);
 		}).thenWaitUntil(() -> h.assertValueEqual(CaravanClock.Phase.PREP, cs(h).clock().phase(), "prep day"));
 	}
 
-	private static GameTestSequence toDepart(GameTestSequence seq, GameTestHelper h, long[] prepDay) {
+	static GameTestSequence toDepart(GameTestSequence seq, GameTestHelper h, long[] prepDay) {
 		return seq.thenExecute(() -> morning(h, prepDay[0] + 1))
 				.thenWaitUntil(() -> h.assertValueEqual(CaravanClock.Phase.AWAY, cs(h).clock().phase(), "the caravan left"));
 	}
 
-	private static GameTestSequence toReturn(GameTestSequence seq, GameTestHelper h, long[] prepDay) {
+	static GameTestSequence toReturn(GameTestSequence seq, GameTestHelper h, long[] prepDay) {
 		return seq.thenExecute(() -> morning(h, prepDay[0] + 2)).thenIdle(25).thenExecute(() -> morning(h, prepDay[0] + 3)).thenIdle(25)
 				.thenExecute(() -> {
 					h.assertValueEqual(CaravanClock.Phase.AWAY, cs(h).clock().phase(), "still away on the third day");
@@ -109,7 +109,7 @@ public class MarketCaravanGameTests {
 		return best;
 	}
 
-	private static Item item(String id) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id)); }
+	static Item item(String id) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id)); }
 
 	// ---------------------------------------------------------------------------------------------------------------------------------
 

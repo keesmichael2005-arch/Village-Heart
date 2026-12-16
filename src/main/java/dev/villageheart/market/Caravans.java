@@ -14,6 +14,11 @@ import dev.villageheart.core.market.CaravanClock;
 import dev.villageheart.core.market.CaravanState;
 import dev.villageheart.core.market.Cargo;
 import dev.villageheart.core.market.ChestLoad;
+import dev.villageheart.core.market.Contract;
+import dev.villageheart.core.market.ContractBook;
+import dev.villageheart.core.market.ContractCargo;
+import dev.villageheart.core.market.Contracts;
+import dev.villageheart.core.market.PostedContract;
 import dev.villageheart.core.market.ExportRules;
 import dev.villageheart.core.market.ItemValues;
 import dev.villageheart.core.market.Listing;
@@ -82,7 +87,9 @@ import org.jetbrains.annotations.Nullable;
  * most {@link Balance#CARAVAN_SLOTS_PER_MERCHANT} stacks each) and pays the shopping list from the treasury, settles the sale at today's
  * living prices, rolls the robbery, and sends the merchants (and one guard if the switch is on) walking out; each leaves the world when it
  * reaches the leaving spot, or after {@link Balance#CARAVAN_LEAVE_TICKS} wherever it is, saved whole with the claim (same UUID, never
- * killed). RETURN puts them back, pays the emeralds and puts the imports in the chests (nothing, if robbed). Server thread only.
+ * killed). RETURN puts them back, pays the emeralds and puts the imports in the chests (nothing, if robbed). Phase 2: the towns offer
+ * contracts on each prep day; an accepted contract's goods are loaded first at departure (from the caravan chests, then Storage), and a
+ * return settles the contracts and fills the posted ones (their goods come home like the imports). Server thread only.
  */
 public final class Caravans implements VillageSystem {
 	public static final Caravans INSTANCE = new Caravans();
@@ -166,7 +173,10 @@ public final class Caravans implements VillageSystem {
 			TownListings listings = TownListings.roll(server.overworld().getSeed(), trip, village.tier(), level,
 					(item, n) -> values.value(item).isPresent() ? java.util.OptionalDouble.of(prices.buy(item, values.value(item).getAsDouble(), n).emeralds())
 							: java.util.OptionalDouble.empty());
-			s = s.withPrices(prices).withListings(listings).withShopping(List.of());
+			List<Contract> offers = Contracts.offers(server.overworld().getSeed(), trip, village.tier(),
+					item -> values.value(item).isPresent() ? java.util.OptionalDouble.of(prices.price(item, values.value(item).getAsDouble()))
+							: java.util.OptionalDouble.empty(), obscure(server));
+			s = s.withPrices(prices).withListings(listings).withShopping(List.of()).withContracts(s.contracts().withOffers(offers));
 			set(server, s);
 		}
 		int moved = 0;
@@ -303,26 +313,35 @@ public final class Caravans implements VillageSystem {
 		}
 		if (going.isEmpty()) {
 			VillageHeart.LOG.info("[caravan] trip {}: no merchant is in the world; the caravan does not leave", trip);
-			set(server, s.withClock(s.clock().home()));
+			// the contracts due on this caravan close as if it came home with nothing
+			Contracts.Settlement st = Contracts.settle(s.contracts(), trip, Contracts.Arrival.NONE, List.of(), s.prices(), values::value);
+			set(server, s.withClock(s.clock().home()).withContracts(st.book()).withPrices(st.prices()));
+			payContracts(server, st, false);
 			return;
 		}
 		int level = 1;
 		for (Villager v : going) level = Math.max(level, Optional.ofNullable(v.getAttached(WorkerAttachments.WORKER)).map(WorkerData::level).orElse(1));
 
-		// load: (contract goods will go first here in phase 2), then every plain stack with a value, at most one chest's worth per merchant.
-		// Goods the last trip brought home are not sold back by accident: that many of each import stay in the chest.
+		// load: the accepted contracts' goods first (from the chests, then Storage), then every plain stack with a value, at most one chest's
+		// worth per merchant. Goods the last trip brought home are not sold back by accident: that many of each import stay in the chest.
+		int budget = Balance.CARAVAN_SLOTS_PER_MERCHANT * going.size();
+		List<WorkerRecord> goingRecords = new ArrayList<>();
+		for (Villager v : going) village.worker(v.getUUID()).filter(r -> r.chest().isPresent()).ifPresent(goingRecords::add);
+		List<ContractCargo> deliveries = loadContracts(server, goingRecords, s.contracts().needs(trip), budget);
+		int saleSlots = budget - contractSlots(deliveries);
 		Map<String, Long> keepBack = new HashMap<>();
 		s.lastResult().filter(r -> r.trip() == trip - 1 && !r.robbed()).ifPresent(r -> {
 			for (Listing l : r.imports()) keepBack.merge(l.item(), (long) l.count(), Long::sum);
 		});
 		List<Cargo> cargo = new ArrayList<>();
+		int loaded = 0;
 		for (Villager v : going) {
 			WorkerRecord rec = village.worker(v.getUUID()).orElse(null);
 			if (rec == null || rec.chest().isEmpty()) continue;
 			List<Container> chest = chestOf(server, rec);
 			int stacks = 0;
 			for (Container c : chest) {
-				for (int i = 0; i < c.getContainerSize() && stacks < Balance.CARAVAN_SLOTS_PER_MERCHANT; i++) {
+				for (int i = 0; i < c.getContainerSize() && stacks < Balance.CARAVAN_SLOTS_PER_MERCHANT && loaded < saleSlots; i++) {
 					ItemStack st = c.getItem(i);
 					if (st.isEmpty() || !st.getComponentsPatch().isEmpty()) continue;
 					String id = ItemValueBook.id(st.getItem());
@@ -335,6 +354,7 @@ public final class Caravans implements VillageSystem {
 					c.setChanged();
 					cargo.add(new Cargo(rec.chest().get(), id, take));
 					stacks++;
+					loaded++;
 				}
 			}
 		}
@@ -357,7 +377,7 @@ public final class Caravans implements VillageSystem {
 
 		// the shopping list, top first, while the treasury and the chests allow
 		int treasury = village.treasury();
-		int slots = Balance.CARAVAN_SLOTS_PER_MERCHANT * going.size();
+		int slots = budget - postedSlots(s, trip); // the posted contracts' goods come home in the chests too
 		List<Listing> bought = new ArrayList<>(), dropped = new ArrayList<>();
 		int paid = 0;
 		for (int id : s.shopping()) {
@@ -386,7 +406,7 @@ public final class Caravans implements VillageSystem {
 		for (Villager v : going) away.add(new AwayVillager(v.getUUID(), AwayVillager.Role.MERCHANT, Optional.empty()));
 		if (guard != null) away.add(new AwayVillager(guard.getUUID(), AwayVillager.Role.GUARD, Optional.empty()));
 		Trip t = new Trip(trip, new HeartLocation(overworld.dimension().identifier().toString(), spot.getX(), spot.getY(), spot.getZ()), cargo, sold, emeralds,
-				bought, paid, robbed, guards);
+				bought, paid, robbed, guards, deliveries);
 		List<Integer> boughtIds = bought.stream().map(Listing::id).toList();
 		s = s.withPrices(prices).withListings(s.listings().without(boughtIds)).withShopping(List.of()).withTrip(Optional.of(t)).withAway(away).withChange(change);
 		if (!dropped.isEmpty()) tell(server, Component.translatable("message.villageheart.caravan.dropped", Integer.toString(dropped.size())));
@@ -401,8 +421,9 @@ public final class Caravans implements VillageSystem {
 		WorkStats.add("merchant", "items_sold", sold);
 		tell(server, Component.translatable("message.villageheart.caravan.departed", Long.toString(sold), Integer.toString(bought.size()),
 				guards > 0 ? Component.translatable("message.villageheart.caravan.with_guard") : Component.translatable("message.villageheart.caravan.unguarded")));
-		VillageHeart.LOG.info("[caravan] trip {} left: {} merchants, {} guard, {} items sold for {} emeralds (gross {}, fee level {}), {} listings bought for {}, {} dropped, robbed {}",
-				trip, going.size(), guards, sold, emeralds, String.format(java.util.Locale.ROOT, "%.2f", gross), level, bought.size(), paid, dropped.size(), robbed);
+		VillageHeart.LOG.info("[caravan] trip {} left: {} merchants, {} guard, {} items sold for {} emeralds (gross {}, fee level {}), {} listings bought for {}, {} dropped, robbed {}, contract goods {}",
+				trip, going.size(), guards, sold, emeralds, String.format(java.util.Locale.ROOT, "%.2f", gross), level, bought.size(), paid, dropped.size(), robbed,
+				deliveries.stream().mapToLong(ContractCargo::count).sum());
 		if (CaravanTestSwitch.instantLeave) {
 			for (Villager v : going) takeOut(server, v);
 			if (guard != null) takeOut(server, guard);
@@ -416,6 +437,119 @@ public final class Caravans implements VillageSystem {
 		int max = TradePool.good(l.item()).map(TradePool.Good::maxStack).orElse(64);
 		return (l.count() + max - 1) / max;
 	}
+
+	/** The item's stack size (64 for an unknown id). */
+	static int maxStack(String id) {
+		Identifier key = Identifier.tryParse(id);
+		if (key == null) return 64;
+		return Math.max(1, BuiltInRegistries.ITEM.getValue(key).getDefaultMaxStackSize());
+	}
+
+	/** Chest slots {@code count} of an item take. */
+	public static int slotsFor(String item, long count) {
+		int max = maxStack(item);
+		return (int) Math.min(Integer.MAX_VALUE, (count + max - 1) / max);
+	}
+
+	/** Chest slots the goods of the posted contracts that the return of {@code trip} fills take (at most: all that is open). */
+	public static int postedSlots(CaravanState s, long trip) {
+		int n = 0;
+		for (PostedContract p : s.contracts().fillingOn(trip)) n += slotsFor(p.item(), p.open());
+		return n;
+	}
+
+	private static int contractSlots(List<ContractCargo> deliveries) {
+		Map<String, Long> byItem = new LinkedHashMap<>();
+		for (ContractCargo c : deliveries) byItem.merge(c.contract() + "|" + c.item(), c.count(), Long::sum);
+		int n = 0;
+		for (var e : byItem.entrySet()) n += slotsFor(e.getKey().substring(e.getKey().indexOf('|') + 1), e.getValue());
+		return n;
+	}
+
+	/**
+	 * Takes the accepted contracts' goods for this caravan: plain stacks from the merchants' chests first, then free goods from Storage (never
+	 * what builds and cooks have claimed), within the caravan's slots. Goods taken from Storage are filed under the first merchant's chest.
+	 */
+	static List<ContractCargo> loadContracts(MinecraftServer server, List<WorkerRecord> merchants, List<ContractBook.Need> needs, int budget) {
+		List<ContractCargo> out = new ArrayList<>();
+		if (merchants.isEmpty() || needs.isEmpty()) return out;
+		int used = 0;
+		HeartLocation first = merchants.get(0).chest().orElseThrow();
+		ServerLevel level = Workers.levelOf(server, first);
+		Map<String, Long> freeInStorage = new HashMap<>();
+		Map<String, StackKey> plainKey = new HashMap<>();
+		for (StockGood<StackKey> g : stockGoods(server)) {
+			if (!g.plain()) continue;
+			freeInStorage.merge(g.id(), g.free(), Long::sum);
+			plainKey.putIfAbsent(g.id(), g.key());
+		}
+		for (ContractBook.Need need : needs) {
+			int stack = maxStack(need.item());
+			long room = (long) Math.max(0, budget - used) * stack;
+			long left = Math.min(need.count(), room);
+			long taken = 0;
+			// the caravan chests
+			for (WorkerRecord m : merchants) {
+				if (left <= 0) break;
+				long fromHere = 0;
+				for (Container c : chestOf(server, m)) {
+					for (int i = 0; i < c.getContainerSize() && left > 0; i++) {
+						ItemStack st = c.getItem(i);
+						if (st.isEmpty() || !st.getComponentsPatch().isEmpty() || !ItemValueBook.id(st.getItem()).equals(need.item())) continue;
+						int take = (int) Math.min(left, st.getCount());
+						st.shrink(take);
+						c.setChanged();
+						left -= take;
+						fromHere += take;
+					}
+				}
+				if (fromHere > 0) out.add(new ContractCargo(need.contract(), m.chest().get(), need.item(), fromHere));
+				taken += fromHere;
+			}
+			// then Storage
+			StackKey key = plainKey.get(need.item());
+			long free = freeInStorage.getOrDefault(need.item(), 0L);
+			long fromStorage = 0;
+			if (key != null && level != null) {
+				BlockPos at = pos(first);
+				while (left > 0 && free > 0) {
+					ItemStack got = Stockpiles.withdraw(level, at, key, (int) Math.min(Math.min(left, free), key.maxStackSize()), merchants.get(0).villager());
+					if (got.isEmpty()) break;
+					left -= got.getCount();
+					free -= got.getCount();
+					fromStorage += got.getCount();
+				}
+				freeInStorage.put(need.item(), free);
+			}
+			if (fromStorage > 0) out.add(new ContractCargo(need.contract(), first, need.item(), fromStorage));
+			taken += fromStorage;
+			used += slotsFor(need.item(), taken);
+		}
+		return out;
+	}
+
+	/** The blocks a Town's hard contracts may ask for: valued, stackable to 64, not trade goods, sorted (cached per value table). */
+	static List<String> obscure(MinecraftServer server) {
+		ItemValues v = values(server);
+		if (v != obscureFor) {
+			List<String> out = new ArrayList<>();
+			for (var e : new java.util.TreeMap<>(v.all()).entrySet()) {
+				String id = e.getKey();
+				if (TradePool.good(id).isPresent() || !(e.getValue() > 0) || e.getValue() > Balance.CARAVAN_CONTRACT_OBSCURE_VALUE_MAX) continue;
+				Identifier key = Identifier.tryParse(id);
+				if (key == null) continue;
+				Item item = BuiltInRegistries.ITEM.getValue(key);
+				if (!(item instanceof net.minecraft.world.item.BlockItem) || item.getDefaultMaxStackSize() != 64) continue;
+				out.add(id);
+			}
+			obscureList = List.copyOf(out);
+			obscureFor = v;
+		}
+		return obscureList;
+	}
+
+	@Nullable private static ItemValues obscureFor;
+	private static List<String> obscureList = List.of();
 
 	/** The lowest-level day-shift guard in the world, else the lowest-level night-shift guard; null when there is none. */
 	@Nullable
@@ -569,6 +703,25 @@ public final class Caravans implements VillageSystem {
 			LEAVE_START.remove(a.villager());
 		}
 		s = state(server).withAway(List.of()).withTrip(Optional.empty());
+		if (broken) {
+			// contracts lapse without a charge; the money the posted contracts hold goes back to the treasury
+			int held = s.contracts().held();
+			s = s.withContracts(ContractBook.EMPTY);
+			set(server, trip.isPresent() ? s.withClock(s.clock().home()) : s);
+			trip.ifPresent(t -> {
+				pendingDropped.remove(t.number());
+				for (Cargo c : t.cargo()) giveBack(server, c.chest(), c.item(), c.count());
+				for (ContractCargo c : t.deliveries()) giveBack(server, c.chest(), c.item(), c.count());
+				if (t.paid() > 0) Treasury.deposit(server, t.paid(), null);
+				VillageHeart.LOG.info("[caravan] trip {} called home: {} cargo stacks and {} contract lots back, {} emeralds refunded", t.number(), t.cargo().size(),
+						t.deliveries().size(), t.paid());
+			});
+			if (held > 0) {
+				Treasury.deposit(server, held, null);
+				VillageHeart.LOG.info("[caravan] the Heart is broken: {} emeralds held for posted contracts back to the treasury", held);
+			}
+			return;
+		}
 		if (trip.isEmpty()) {
 			set(server, s);
 			return;
@@ -576,49 +729,88 @@ public final class Caravans implements VillageSystem {
 		Trip t = trip.get();
 		List<Listing> dropped = pendingDropped.getOrDefault(t.number(), List.of());
 		pendingDropped.remove(t.number());
-		if (broken) {
-			set(server, s.withClock(s.clock().home()));
-			for (Cargo c : t.cargo()) giveBack(server, c.chest(), c.item(), c.count());
-			if (t.paid() > 0) Treasury.deposit(server, t.paid(), null);
-			VillageHeart.LOG.info("[caravan] trip {} called home: {} cargo stacks back, {} emeralds refunded", t.number(), t.cargo().size(), t.paid());
-			return;
-		}
+		// the contracts: deliveries count (not if robbed), finished and due ones pay or charge, posted ones fill
+		List<Contracts.Delivery> delivered = new ArrayList<>();
+		for (ContractCargo c : t.deliveries()) delivered.add(new Contracts.Delivery(c.contract(), c.item(), c.count()));
+		Contracts.Settlement st = Contracts.settle(s.contracts(), t.number(), t.robbed() ? Contracts.Arrival.ROBBED : Contracts.Arrival.ARRIVED, delivered,
+				s.prices(), values(server)::value);
+		s = s.withContracts(st.book()).withPrices(st.prices());
+		long postedHome = 0;
+		if (!t.robbed()) for (Contracts.Fill f : st.fills()) postedHome += f.count();
 		if (t.robbed()) {
-			s = s.withLastResult(Optional.of(new TripResult(t.number(), t.itemsSold(), 0, List.of(), t.paid(), true, t.guards() > 0, dropped)));
+			s = s.withLastResult(Optional.of(new TripResult(t.number(), t.itemsSold(), 0, List.of(), t.paid(), true, t.guards() > 0, dropped, st.rewards(),
+					st.charges(), 0)));
 			set(server, s);
+			payContracts(server, st, true);
 			WorkStats.add("merchant", "robbed", 1);
 			tell(server, Component.translatable("message.villageheart.caravan.robbed"));
-			VillageHeart.LOG.info("[caravan] trip {} came home robbed: {} items and {} imports lost", t.number(), t.itemsSold(), t.imports().size());
+			VillageHeart.LOG.info("[caravan] trip {} came home robbed: {} items, {} imports and {} contract lots lost", t.number(), t.itemsSold(), t.imports().size(),
+					t.deliveries().size());
 			return;
 		}
-		s = s.withLastResult(Optional.of(new TripResult(t.number(), t.itemsSold(), t.emeralds(), t.imports(), t.paid(), false, t.guards() > 0, dropped)));
+		s = s.withLastResult(Optional.of(new TripResult(t.number(), t.itemsSold(), t.emeralds(), t.imports(), t.paid(), false, t.guards() > 0, dropped,
+				st.rewards(), st.charges(), postedHome)));
 		set(server, s);
 		if (t.emeralds() > 0) Treasury.deposit(server, t.emeralds(), null);
-		// imports into the chests of the merchants, in hiring order; what does not fit goes to Storage
-		List<WorkerRecord> ms = merchants(village);
-		for (Listing l : t.imports()) {
-			Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(l.item()));
-			int left = l.count();
-			while (left > 0) {
-				ItemStack stack = new ItemStack(item, Math.min(left, item.getDefaultMaxStackSize()));
-				left -= stack.getCount();
-				for (WorkerRecord m : ms) {
-					if (stack.isEmpty()) break;
-					stack = insert(chestOf(server, m), stack);
-				}
-				if (!stack.isEmpty()) {
-					BlockPos at = ms.isEmpty() || ms.get(0).chest().isEmpty() ? pos(village.heart()) : pos(ms.get(0).chest().get());
-					ServerLevel level = Workers.levelOf(server, village.heart());
-					if (level != null) {
-						Stockpiles.deposit(level, at, stack);
-						drop(level, at, stack);
-					}
-				}
-			}
-		}
+		// imports and the posted contracts' goods into the chests of the merchants, in hiring order; what does not fit goes to Storage
+		for (Listing l : t.imports()) bringHome(server, village, l.item(), l.count());
+		for (Contracts.Fill f : st.fills()) bringHome(server, village, f.item(), f.count());
+		payContracts(server, st, false);
 		WorkStats.add("merchant", "emeralds", t.emeralds());
 		tell(server, Component.translatable("message.villageheart.caravan.back", dev.villageheart.core.Plural.emeralds(t.emeralds()), Integer.toString(t.imports().size())));
 		VillageHeart.LOG.info("[caravan] trip {} came home: {} emeralds, {} imports", t.number(), t.emeralds(), t.imports().size());
+	}
+
+	/** Goods the caravan brought home: into the merchants' chests in hiring order, then Storage, then the ground. */
+	private static void bringHome(MinecraftServer server, VillageState village, String itemId, long count) {
+		Identifier key = Identifier.tryParse(itemId);
+		if (key == null) return;
+		Item item = BuiltInRegistries.ITEM.getValue(key);
+		List<WorkerRecord> ms = merchants(village);
+		long left = count;
+		while (left > 0) {
+			ItemStack stack = new ItemStack(item, (int) Math.min(left, item.getDefaultMaxStackSize()));
+			left -= stack.getCount();
+			for (WorkerRecord m : ms) {
+				if (stack.isEmpty()) break;
+				stack = insert(chestOf(server, m), stack);
+			}
+			if (!stack.isEmpty()) {
+				BlockPos at = ms.isEmpty() || ms.get(0).chest().isEmpty() ? pos(village.heart()) : pos(ms.get(0).chest().get());
+				ServerLevel level = Workers.levelOf(server, village.heart());
+				if (level != null) {
+					Stockpiles.deposit(level, at, stack);
+					drop(level, at, stack);
+				}
+			}
+		}
+	}
+
+	/** The contracts' money after a return: rewards and the posted contracts' unfilled money in, charges out; a line for each outcome. */
+	private static void payContracts(MinecraftServer server, Contracts.Settlement st, boolean robbed) {
+		int in = st.rewards() + st.refunds();
+		if (in > 0) Treasury.deposit(server, in, null);
+		if (st.charges() > 0) Treasury.spend(server, st.charges());
+		for (Contracts.Settled x : st.settled()) {
+			String key = switch (x.outcome()) {
+				case FULL -> "message.villageheart.caravan.contract_full";
+				case PART -> "message.villageheart.caravan.contract_part";
+				case MISSED -> "message.villageheart.caravan.contract_missed";
+			};
+			tell(server, Component.translatable(key, dev.villageheart.core.Plural.emeralds(x.emeralds())));
+		}
+		long filled = 0;
+		for (Contracts.Fill f : st.fills()) filled += f.count();
+		if (filled > 0 || st.refunds() > 0) {
+			tell(server, Component.translatable(robbed ? "message.villageheart.caravan.posted_robbed" : "message.villageheart.caravan.posted_back",
+					Long.toString(filled), dev.villageheart.core.Plural.emeralds(st.refunds())));
+		}
+		if (st.rewards() > 0) WorkStats.add("merchant", "contract_rewards", st.rewards());
+		if (st.charges() > 0) WorkStats.add("merchant", "contract_charges", st.charges());
+		if (!st.settled().isEmpty() || !st.fills().isEmpty() || st.refunds() > 0) {
+			VillageHeart.LOG.info("[caravan] contracts: {} settled {}, rewards {}, charges {}, posted filled {}, refunded {}", st.settled().size(), st.settled(),
+					st.rewards(), st.charges(), st.fills(), st.refunds());
+		}
 	}
 
 	/** Goods that did not travel go back into the chest they came from, else Storage, else the ground. */
@@ -690,10 +882,61 @@ public final class Caravans implements VillageSystem {
 		if (l == null) return false;
 		if (!s.shopping().contains(listingId)) {
 			int merchants = VillageClaims.current(server).map(v -> merchants(v).size()).orElse(0);
-			if (shoppingSlots(s) + slotsFor(l) > merchants * Balance.CARAVAN_SLOTS_PER_MERCHANT) return false;
+			if (shoppingSlots(s) + postedSlots(s, s.clock().trip() + 1) + slotsFor(l) > merchants * Balance.CARAVAN_SLOTS_PER_MERCHANT) return false;
 		}
 		set(server, s.toggleShopping(listingId));
 		return true;
+	}
+
+	// ---- contracts (phase 2) ------------------------------------------------------------------------
+
+	/** Accepts an offered contract. False when it is not on offer or the village has accepted all it may. */
+	public static boolean acceptContract(MinecraftServer server, int id) {
+		if (VillageClaims.current(server).isEmpty()) return false;
+		CaravanState s = state(server);
+		Optional<ContractBook> b = s.contracts().accept(id);
+		if (b.isEmpty()) return false;
+		set(server, s.withContracts(b.get()));
+		VillageHeart.LOG.info("[caravan] contract {} accepted", id);
+		return true;
+	}
+
+	/** Posts a contract to the towns; the money is taken from the treasury and held. False when it cannot be posted. */
+	public static boolean postContract(MinecraftServer server, String item, int count, int held, int ahead) {
+		VillageState village = VillageClaims.current(server).orElse(null);
+		if (village == null || values(server).value(item).isEmpty()) return false;
+		CaravanState s = state(server);
+		int merchants = merchants(village).size();
+		long next = s.clock().trip() + 1;
+		if (merchants == 0 || shoppingSlots(s) + postedSlots(s, next) + slotsFor(item, count) > merchants * Balance.CARAVAN_SLOTS_PER_MERCHANT) return false;
+		Optional<ContractBook> b = s.contracts().post(item, count, held, ahead, s.clock().trip(), village.treasury());
+		if (b.isEmpty()) return false;
+		int taken = Treasury.spend(server, held);
+		if (taken < held) {
+			if (taken > 0) Treasury.deposit(server, taken, null);
+			return false;
+		}
+		set(server, state(server).withContracts(b.get()));
+		VillageHeart.LOG.info("[caravan] posted a contract: {} x {} for {} emeralds, due trip {}", count, item, held, next + ahead - 1);
+		return true;
+	}
+
+	/** Cancels a posted contract before the caravan leaves; the held money goes back to the treasury. */
+	public static boolean cancelPosted(MinecraftServer server, int id) {
+		if (VillageClaims.current(server).isEmpty()) return false;
+		CaravanState s = state(server);
+		Optional<ContractBook.Cancelled> c = s.contracts().cancel(id, s.clock().trip());
+		if (c.isEmpty()) return false;
+		set(server, s.withContracts(c.get().book()));
+		if (c.get().refund() > 0) Treasury.deposit(server, c.get().refund(), null);
+		VillageHeart.LOG.info("[caravan] posted contract {} cancelled: {} emeralds back", id, c.get().refund());
+		return true;
+	}
+
+	/** Today's living price of one item (0 when it has no value). */
+	public static double priceNow(MinecraftServer server, String item) {
+		var v = values(server).value(item);
+		return v.isPresent() ? state(server).prices().price(item, v.getAsDouble()) : 0;
 	}
 
 	public static int shoppingSlots(CaravanState s) {
@@ -726,7 +969,8 @@ public final class Caravans implements VillageSystem {
 		for (WorkerRecord w : village.workers()) if (w.jobId().equals(JobType.GUARD.id())) guards++;
 		ItemValues values = values(server);
 		var view = dev.villageheart.core.market.TradeViewBuilder.build(s, values::value, onHand, VillageClaims.data(server).market().reserves(),
-				merchants(village).size(), guards, merchantLevel(server, village), Balance.CARAVAN_SLOTS_PER_MERCHANT, Caravans::slotsFor);
+				merchants(village).size(), guards, merchantLevel(server, village), Balance.CARAVAN_SLOTS_PER_MERCHANT, Caravans::slotsFor,
+				(item, count) -> slotsFor(item, count));
 		cachedView = new CachedView(server, tick, s, view);
 		return view;
 	}
