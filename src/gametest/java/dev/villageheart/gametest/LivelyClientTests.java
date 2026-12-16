@@ -68,6 +68,15 @@ final class LivelyClientTests {
 
 	/** Takes a shot from (x, y, z) looking (yaw, pitch), with the GUI hidden and the field of view at {@code fov}. */
 	private static void shot(ClientGameTestContext context, TestSingleplayerContext sp, String name, double x, double y, double z, float yaw, float pitch, int fov) {
+		// hover where the camera is put: a creative player who is not flying drops to the grass before the shot and frames only the ground
+		sp.getServer().computeOnServer(server -> {
+			for (net.minecraft.server.level.ServerPlayer p : server.getPlayerList().getPlayers()) {
+				p.getAbilities().mayfly = true;
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			}
+			return null;
+		});
 		sp.getServer().runCommand("tp @a " + x + " " + y + " " + z + " " + yaw + " " + pitch);
 		boolean hideGui = context.computeOnClient(mc -> mc.options.hideGui);
 		int oldFov = context.computeOnClient(mc -> mc.options.fov().get());
