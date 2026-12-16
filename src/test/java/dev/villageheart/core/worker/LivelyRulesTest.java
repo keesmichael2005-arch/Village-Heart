@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.villageheart.core.Balance;
+import dev.villageheart.core.walk.FakeBlocks;
 import dev.villageheart.core.walk.FakeGrid;
 import dev.villageheart.core.walk.Ground;
 import dev.villageheart.core.walk.Trail;
@@ -157,5 +158,28 @@ class LivelyRulesTest {
 		// boxed in: nowhere to step
 		FakeGrid box = new FakeGrid(-10, -10, 20, 20, Y).fill(-1, -1, 1, 1, Ground.CLOSED).set(0, 0, Ground.GROUND);
 		assertEquals(WalkMap.NONE, LivelyRules.fidgetStep(box.map(), 0, Y, 0, x -> false, 0.5));
+	}
+	/**
+	 * A fidget step never stands in a doorway, an open gap in a wall, or right in front of either (a cook idling in the Kitchen doorway blocks
+	 * the other cook): a wall along z 0 with a door at x 0 and a one-wide gap at x 2; the stand is inside at (1, 1).
+	 */
+	@Test
+	void aFidgetStepNeverStandsInOrBeforeADoorwayOrAGap() {
+		int f = Y; // feet height: grass at Y - 1
+		FakeBlocks w = new FakeBlocks(-10, f - 4, -10, 20, 10, 20).ground(f - 1).fill(-6, f, 0, 6, f + 2, 0, FakeBlocks.PLANKS)
+				.set(0, f, 0, FakeBlocks.DOOR).set(0, f + 1, 0, FakeBlocks.DOOR).set(2, f, 0, 0L).set(2, f + 1, 0, 0L);
+		WalkMap m = w.map();
+		assertEquals(Ground.DOOR, m.kind(0, f, 0), "the door is a door cell");
+		assertTrue(m.isCell(2, f, 0), "the gap is open");
+		Set<Long> never = Set.of(WalkMap.cell(0, f, 0), WalkMap.cell(0, f, 1), WalkMap.cell(0, f, -1), WalkMap.cell(2, f, 0), WalkMap.cell(2, f, 1),
+				WalkMap.cell(2, f, -1));
+		Set<Long> picked = new HashSet<>();
+		for (int i = 0; i < 200; i++) {
+			long c = LivelyRules.fidgetStep(m, 1, f, 1, x -> false, i / 200.0);
+			assertNotEquals(WalkMap.NONE, c, "somewhere to step");
+			assertFalse(never.contains(c), "in or before a doorway: " + Trail.unpackX(c) + " " + Trail.unpackZ(c));
+			picked.add(c);
+		}
+		assertTrue(picked.size() >= 3, "still several steps: " + picked.size());
 	}
 }

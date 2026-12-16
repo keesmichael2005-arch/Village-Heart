@@ -129,7 +129,8 @@ public final class LivelyRules {
 	/**
 	 * Where a fidget step from the stand (sx, sy, sz) goes, packed with {@link WalkMap#cell}: a road, bridge or ground cell at most
 	 * {@link Balance#FIDGET_STEP} blocks from the stand each way, reached from it by moves that stay that near, that is not the stand and
-	 * not {@code taken} (another villager stands there), chosen by {@code roll} in [0, 1). {@link WalkMap#NONE} when there is none.
+	 * not {@code taken} (another villager stands there) and not in the way ({@link #inTheWay}: a doorway, a gap in a wall, or right before
+	 * one), chosen by {@code roll} in [0, 1). {@link WalkMap#NONE} when there is none.
 	 */
 	public static long fidgetStep(WalkMap map, int sx, int sy, int sz, LongPredicate taken, double roll) {
 		long stand = map.standCell(sx, sy, sz);
@@ -143,7 +144,7 @@ public final class LivelyRules {
 		int r = Balance.FIDGET_STEP;
 		while (!open.isEmpty()) {
 			long c = open.poll();
-			if (c != stand && !taken.test(c)) out.add(c);
+			if (c != stand && !taken.test(c) && !inTheWay(map, Trail.unpackX(c), Trail.unpackY(c), Trail.unpackZ(c))) out.add(c);
 			map.moves(Trail.unpackX(c), Trail.unpackY(c), Trail.unpackZ(c), n -> {
 				if (seen.contains(n)) return;
 				int nx = Trail.unpackX(n), nz = Trail.unpackZ(n);
@@ -157,5 +158,25 @@ public final class LivelyRules {
 		if (out.isEmpty()) return WalkMap.NONE;
 		out.sort(null);
 		return out.get((int) Math.floor(Math.max(0, Math.min(0.999999, roll)) * out.size()));
+	}
+
+	/**
+	 * A cell a villager standing about would block: a door, a gate, a passage one wide (a gap in a wall: walls on two opposite sides, open on
+	 * the other two), or a cell right beside one of those (a cook idling in the Kitchen doorway, or in front of it, blocks the other cook).
+	 */
+	static boolean inTheWay(WalkMap map, int x, int y, int z) {
+		if (passage(map, x, y, z)) return true;
+		for (int[] d : SIDES) if (passage(map, x + d[0], y, z + d[1])) return true;
+		return false;
+	}
+
+	private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+	private static boolean passage(WalkMap map, int x, int y, int z) {
+		if (!map.isCell(x, y, z)) return false;
+		Ground k = map.kind(x, y, z);
+		if (k == Ground.DOOR || k == Ground.GATE) return true;
+		boolean e = map.isCell(x + 1, y, z), w = map.isCell(x - 1, y, z), s = map.isCell(x, y, z + 1), n = map.isCell(x, y, z - 1);
+		return (!e && !w && (s || n)) || (!s && !n && (e || w));
 	}
 }
