@@ -125,10 +125,15 @@ public final class MingleAtBell {
 
 		private static Optional<LivingEntity> target(Villager v) { return v.getBrain().getMemory(MemoryModuleType.INTERACTION_TARGET); }
 
-		private static boolean valid(Villager v) {
+		/**
+		 * A villager to chat with: alive, within 8 blocks, and either unhired or milling about at the meeting itself (a guard on duty or a
+		 * worker on its way is never pulled off its walk).
+		 */
+		private static boolean valid(ServerLevel level, Villager v) {
 			Optional<LivingEntity> t = target(v);
-			return t.isPresent() && t.get().isAlive() && t.get() != v && t.get().getType() == EntityType.VILLAGER && t.get().distanceTo(v) <= 8
-					&& BehaviorUtils.targetIsValid(v.getBrain(), MemoryModuleType.INTERACTION_TARGET, EntityType.VILLAGER);
+			if (t.isEmpty() || !(t.get() instanceof Villager o) || o == v || !o.isAlive() || o.distanceTo(v) > 8) return false;
+			if (WorkerAttachments.isWorker(o) && !MeetAtBell.mingling(level, o)) return false;
+			return BehaviorUtils.targetIsValid(v.getBrain(), MemoryModuleType.INTERACTION_TARGET, EntityType.VILLAGER);
 		}
 
 		@Override
@@ -138,11 +143,16 @@ public final class MingleAtBell {
 				v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 				return false;
 			}
-			return valid(v);
+			if (!valid(level, v)) {
+				// someone it cannot chat with (a worker busy elsewhere): forgotten, so it can socialise again
+				if (t.isPresent() && t.get().getType() == EntityType.VILLAGER) v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
+				return false;
+			}
+			return true;
 		}
 
 		@Override
-		protected boolean canStillUse(ServerLevel level, Villager v, long now) { return valid(v); }
+		protected boolean canStillUse(ServerLevel level, Villager v, long now) { return valid(level, v); }
 
 		@Override
 		protected void start(ServerLevel level, Villager v, long now) {
