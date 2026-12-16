@@ -20,8 +20,8 @@ import java.util.Set;
 public final class MeetingMingle {
 	/** Cells this close (across, from the bell's centre to the cell's centre) are the bell's own and beside it: never strolled to. */
 	public static final double BESIDE_BELL = 1.5;
-	/** A stroll goes at least this far (across) from where the villager stands. */
-	public static final double STROLL_MIN = 2.0;
+	/** A stroll goes at least this far (across) from where the villager stands: a real stroll, not a shuffle on the spot. */
+	public static final double STROLL_MIN = 4.0;
 	/** Within this many blocks up or down of the bell counts as at the meeting (not a cellar under it, nor a roof over it). */
 	public static final int MEET_HEIGHT = 4;
 	/** Stroll cells are at most this many blocks above or below the bell. */

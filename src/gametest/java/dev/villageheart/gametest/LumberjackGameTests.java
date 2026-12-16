@@ -406,6 +406,9 @@ public class LumberjackGameTests {
 			});
 			h.getLevel().setDayTime(1000);
 			v[0] = hire(h, spawnSpot());
+			// at the base pace (#94): a lumberjack with a faster pace of its own can shove past the held idler, and the scene is the walker
+			// held in the doorway (the rule under test is the step-aside request, not who wins the push)
+			dev.villageheart.worker.job.WalkTo.setLivelyForTest(v[0], 1.0, 0.0);
 			t0[0] = h.getTick();
 		});
 		seq = seq.thenWaitUntil(() -> h.assertTrue(standing(h, logs[0]) < logs[0].size(), "the first log falls; idler asked " + asked[0] + "; "

@@ -48,8 +48,13 @@ public final class MingleAtBell {
 	static List<Pair<Integer, BehaviorControl<? super Villager>>> behaviours() {
 		Chat chat = new Chat();
 		return List.of(
-				WorkerBrain.p(2, when(new RunOne<>(ImmutableList.of(Pair.of(when(SocializeAtBell.create(), chat::ready), 2), Pair.of(new Stroll(), 2))))),
+				WorkerBrain.p(2, when(new RunOne<>(ImmutableList.of(Pair.of(when(SocializeAtBell.create(), MingleAtBell::mayWalkUp), 2), Pair.of(new Stroll(), 2))))),
 				WorkerBrain.p(3, when(chat)));
+	}
+
+	/** It may walk up to another villager: not resting from a chat, and not on a stroll (a stroll is walked to its end first). */
+	static boolean mayWalkUp(ServerLevel level, Villager v, long now) {
+		return Chat.ready(level, v, now) && !v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET);
 	}
 
 	/** {@code inner}, run only while the villager mills about ({@link MeetAtBell#mingling}); stopped as soon as it does not. */
@@ -115,7 +120,7 @@ public final class MingleAtBell {
 				to = LandRandomPos.getPos(v, 8, 6);
 				if (to == null || !MeetingMingle.near(to.x - (b.getX() + 0.5), to.y - b.getY(), to.z - (b.getZ() + 0.5))) return;
 			}
-			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(to, STROLL_SPEED, 1));
+			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(to, STROLL_SPEED, 0)); // to the cell itself
 		}
 	}
 
@@ -126,13 +131,20 @@ public final class MingleAtBell {
 	 * forgotten, so the villager can socialise again.
 	 */
 	static final class Chat extends Behavior<Villager> {
-		/** After a chat the villager does not walk up to another for this long at least (it strolls in between). */
+		/**
+		 * After a chat neither villager is drawn into another for this long at least (to twice that): both stroll in between, and the one
+		 * standing nearest the bell is not talked to by everyone in turn.
+		 */
 		private static final int CHAT_REST_TICKS = 200;
+		/** Until when each villager rests from chatting. Runtime only. */
+		private static final java.util.Map<Villager, Long> REST_UNTIL = new java.util.WeakHashMap<>();
 		private boolean spoke;
-		private long nextAt;
 
-		/** Free to socialise again: the last chat ended a while ago ({@link #CHAT_REST_TICKS} to twice that). */
-		boolean ready(ServerLevel level, Villager v, long now) { return now >= nextAt; }
+		/** Free to chat again: its last chat, either side of it, ended a while ago. */
+		static boolean ready(ServerLevel level, Villager v, long now) {
+			Long until = REST_UNTIL.get(v);
+			return until == null || now >= until || until - now > 2 * CHAT_REST_TICKS;
+		}
 
 		Chat() {
 			super(ImmutableMap.of(MemoryModuleType.INTERACTION_TARGET, MemoryStatus.VALUE_PRESENT), 60, 100);
@@ -158,8 +170,8 @@ public final class MingleAtBell {
 				v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 				return false;
 			}
-			if (!valid(level, v)) {
-				// someone it cannot chat with (a worker busy elsewhere): forgotten, so it can socialise again
+			if (!valid(level, v) || !(t.get() instanceof Villager o && ready(level, o, level.getGameTime()))) {
+				// someone it cannot chat with (a worker busy elsewhere, or one that just chatted): forgotten, so it can socialise again
 				if (t.isPresent() && t.get().getType() == EntityType.VILLAGER) v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 				return false;
 			}
@@ -189,9 +201,17 @@ public final class MingleAtBell {
 
 		@Override
 		protected void stop(ServerLevel level, Villager v, long now) {
+			Optional<LivingEntity> other = target(v);
 			v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 			v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET); // the chat is over: free to stroll
-			nextAt = now + CHAT_REST_TICKS + v.getRandom().nextInt(CHAT_REST_TICKS);
+			long until = now + CHAT_REST_TICKS + v.getRandom().nextInt(CHAT_REST_TICKS);
+			REST_UNTIL.put(v, until);
+			if (other.isPresent() && other.get() instanceof Villager o) {
+				REST_UNTIL.put(o, until);
+				// the other one stops walking up to this one (a walk of its own elsewhere goes on)
+				if (o.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(w -> w.getTarget() instanceof net.minecraft.world.entity.ai.behavior.EntityTracker et
+						&& et.getEntity() == v).orElse(false)) o.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+			}
 		}
 	}
 }
