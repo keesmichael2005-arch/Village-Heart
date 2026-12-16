@@ -245,7 +245,15 @@ public final class BuildingTestSupport {
 	public static GameTestSequence awaitWithin(GameTestHelper h, GameTestSequence seq, int bound, String what, Runnable check) {
 		long[] t0 = new long[1];
 		return seq.thenExecute(() -> t0[0] = h.getTick())
-				.thenWaitUntil(check)
+				.thenWaitUntil(() -> {
+					try {
+						check.run();
+					} catch (NullPointerException e) {
+						// A setup step that failed leaves its values unset. An NPE escapes the sequence and crashes the whole GameTest
+						// server (every later test goes unreported, #85); as a failed check it fails only this test.
+						h.fail(what + ": setup did not finish (" + e.getMessage() + ")");
+					}
+				})
 				.thenExecute(() -> {
 					h.assertTrue(h.getTick() - t0[0] <= bound, what + " took " + (h.getTick() - t0[0]) + " ticks, bound " + bound);
 				});
