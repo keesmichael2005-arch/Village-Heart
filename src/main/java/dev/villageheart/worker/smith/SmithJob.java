@@ -103,6 +103,7 @@ public final class SmithJob {
 			return;
 		}
 		if (st.mode != SmithRuntime.Mode.IDLE) {
+			refreshCannotMake(level, v, data, st, now);
 			run(level, v, data, st, now);
 			return;
 		}
@@ -205,6 +206,8 @@ public final class SmithJob {
 		village = VillageClaims.current(server);
 		if (village.isEmpty()) return;
 		SmithFacts f = facts(level, v, data, st, village.get(), now);
+		st.cannotMake = cannotMake(f.demands, f.materials, f.smeltableUnits, f.gear, f.settings);
+		st.lastMakeCheck = now;
 		HeartLocation furnace = data.jobBlock();
 		Optional<SmithCraft> saved = village.get().smithCraft(furnace);
 		if (saved.isPresent() && !saved.get().refundPending() && GearOrders.of(saved.get().craft().key()).isEmpty())
@@ -316,7 +319,7 @@ public final class SmithJob {
 		for (var e : carried(v).entrySet()) if (SmithCatalog.heatOrZero(e.getKey()) > 0) f.fuelCount.merge(e.getKey(), e.getValue(), Integer::sum);
 		f.furnaceBank = village.smokerHeat(data.jobBlock());
 		f.cookHired = view.cookHired();
-		f.smeltableUnits = (SmithBatch.availableHeat(f.fuelCount, f.fuelHeat, f.cookHired) + Math.max(0, f.furnaceBank)) / FuelTable.HEAT_PER_ITEM;
+		f.smeltableUnits = smeltableUnits(f.fuelCount, f.fuelHeat, f.cookHired, f.furnaceBank);
 		f.gear = view.gear();
 		f.freeSlots = freeSlots(v);
 		BlockPos furnace = SmithyLayout.block(data.jobBlock());
@@ -343,6 +346,36 @@ public final class SmithJob {
 		for (RepairScan.Hit h : RepairScan.fetchable(server, village)) if (RepairScan.affordable(h, f.stock)) fetch.add(h.job());
 		f.fetchRepairs = fetch;
 		return f;
+	}
+
+	private static int smeltableUnits(Map<String, Integer> fuelCount, Map<String, Integer> fuelHeat, boolean cookHired, int furnaceBank) {
+		return (SmithBatch.availableHeat(fuelCount, fuelHeat, cookHired) + Math.max(0, furnaceBank)) / FuelTable.HEAT_PER_ITEM;
+	}
+
+	/** The tools nothing in the stockpile can make, smelting included (#82: a worker's fallback clock runs for these). */
+	private static Set<dev.villageheart.core.gear.GearNeed> cannotMake(List<dev.villageheart.core.gear.GearDemand> demands,
+			dev.villageheart.core.gear.Materials materials, int smeltable, dev.villageheart.core.gear.VillageGear gear,
+			dev.villageheart.core.smith.SmithSettings settings) {
+		Set<dev.villageheart.core.gear.GearNeed> out = new HashSet<>();
+		for (var d : GearDemandPlanner.deficits(demands, materials, smeltable, gear, settings)) out.add(d.need());
+		return Set.copyOf(out);
+	}
+
+	/**
+	 * A smith on a long job does not plan, so the list of tools the stockpile cannot make is refreshed here every {@code PLAN_INTERVAL}
+	 * ticks. Otherwise a tool that broke during a diamond craft would count as makeable until the craft ends.
+	 */
+	private static void refreshCannotMake(ServerLevel level, Villager v, WorkerData data, SmithRuntime.State st, long now) {
+		if (now - st.lastMakeCheck < PLAN_INTERVAL) return;
+		st.lastMakeCheck = now;
+		MinecraftServer server = level.getServer();
+		Optional<VillageState> village = VillageClaims.current(server);
+		if (village.isEmpty()) return;
+		DemandCensus.View view = DemandCensus.of(server, village.get());
+		Map<String, Integer> fuel = new HashMap<>(view.fuelCount());
+		for (var e : carried(v).entrySet()) if (SmithCatalog.heatOrZero(e.getKey()) > 0) fuel.merge(e.getKey(), e.getValue(), Integer::sum);
+		int smeltable = smeltableUnits(fuel, view.fuelHeat(), view.cookHired(), village.get().smokerHeat(data.jobBlock()));
+		st.cannotMake = cannotMake(view.demands(), view.materials(), smeltable, view.gear(), dev.villageheart.core.smith.SmithSettings.defaults());
 	}
 
 	private static void golemFacts(ServerLevel level, Villager v, WorkerData data, SmithRuntime.State st, VillageState village, SmithFacts f) {
