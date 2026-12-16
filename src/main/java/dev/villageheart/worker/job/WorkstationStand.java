@@ -1,10 +1,12 @@
 package dev.villageheart.worker.job;
 
+import dev.villageheart.core.Balance;
 import dev.villageheart.core.room.Pos;
 import dev.villageheart.core.worker.StandChoice;
 import dev.villageheart.room.RoomScans;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -44,6 +46,25 @@ public final class WorkstationStand {
 			if (standable(level, n)) open.add(RoomScans.pos(n));
 		}
 		return StandChoice.nearest(open, RoomScans.pos(block)).map(RoomScans::blockPos).orElse(block);
+	}
+
+	/**
+	 * Where a worker stands to put goods in the chest at {@code box}: an open side at the chest's height, or failing that an open cell
+	 * beside it up to {@link Balance#CHEST_REACH_BELOW} blocks lower (the floor beside a stack of chests, #76). Empty when there is none.
+	 */
+	public static Optional<BlockPos> chestSpot(ServerLevel level, BlockPos box) {
+		Pos at = RoomScans.pos(box);
+		List<Pos> open = new ArrayList<>();
+		for (Pos p : StandChoice.chestSides(at, Balance.CHEST_REACH_BELOW)) {
+			if (!standable(level, RoomScans.blockPos(p))) continue;
+			boolean clear = true;
+			for (Pos o : StandChoice.reachOver(p, at)) {
+				BlockPos c = RoomScans.blockPos(o);
+				if (!level.getBlockState(c).getCollisionShape(level, c).isEmpty()) clear = false;
+			}
+			if (clear) open.add(p);
+		}
+		return StandChoice.nearest(open, at).map(RoomScans::blockPos);
 	}
 
 	private static boolean standable(ServerLevel level, BlockPos c) {

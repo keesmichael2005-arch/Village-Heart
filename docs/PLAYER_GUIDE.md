@@ -181,7 +181,7 @@ Hired villagers walk until they get there, including a fetch from Storage, walki
 
 On a server, one player in bed is enough to skip the night or a thunderstorm for everyone. The others do not have to sleep.
 
-A lumberjack, miner, rancher, or farmer keeps the first slot for the tool. The other slots carry goods. When those are full, or when work ends, they walk up to the chest in the nearest Storage with room and put the goods in, one item every quarter of a second, then go on. The tool stays in the pocket. Tools, seeds, raw food, and ore are fetched the same way. At a workstation they stand beside the block, not on top of it.
+A lumberjack, miner, rancher, or farmer keeps the first slot for the tool. The other slots carry goods. When those are full, or when work ends, they walk up to the chest in the nearest Storage with room and put the goods in, one item every quarter of a second, then go on. Chests stacked two high are fine: they fill the top one standing on the floor beside the stack. A chest with nowhere to stand next to it is skipped. The tool stays in the pocket. Tools, seeds, raw food, and ore are fetched the same way. At a workstation they stand beside the block, not on top of it.
 
 While it is raining, snowing, or thundering, workers stop during work time and wait inside their workplace, beside the workstation. They do not keep working there. A drop-off that has already started is finished; anything still in their hands stays until the usual deposit. The moment the sky clears, if it is still work time, they go straight back to work. Dinner, the walk home, and sleep happen on time even in the rain. The Villagers tab says "Out of the rain".
 

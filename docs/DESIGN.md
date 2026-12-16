@@ -621,8 +621,11 @@ Rules as built (M22, `docs/plans/M22.md`):
   - Items are the same only with equal components (a renamed paper, an enchanted book or a damaged sword is a separate item).
   - *Nearest* Storage = nearest door (straight line) among those with space for that item; a deposit spills into the next
     nearest. Fill order inside a Storage: partial stacks first, then empty slots, in container then slot order. The worker
-    walks to a spot beside the container that order would write first, and puts one item in every 5 ticks. What does not
-    fit is returned to the caller. Withdraw takes from the nearest Storage that has the item.
+    walks to a spot beside the container that order would write first, and puts one item in every 5 ticks. The spot is an
+    open side at the container's height, or else the floor beside it one block lower (`Balance.CHEST_REACH_BELOW`): the top
+    chest of a two-high stack is filled from the floor in front of the stack. A container with neither is skipped for the
+    next one in fill order, then the next Storage; with room only in such containers the worker shows "Storage unreachable"
+    (#76). What does not fit is returned to the caller. Withdraw takes from the nearest Storage that has the item.
   - **Storage full** alert = no empty slot in any readable Storage, or a deposit that found no room within the last 10 s
     after it saw every Storage (an unread or unknown chest does not count as proof of full).
     It means "no empty slot", not per item: a partial stack can still take more of its item. *No Storage* alert when the

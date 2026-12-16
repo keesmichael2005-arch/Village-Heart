@@ -152,17 +152,40 @@ public final class Stockpile<K> {
 	 * Empty when the site cannot take the key.
 	 */
 	public Optional<Pos> containerFor(StorageSite<K> site, K key) {
+		return containerFor(site, key, p -> true);
+	}
+
+	/** Same, among the containers {@code reachable} accepts only. It is asked only about containers with room, once each. */
+	public Optional<Pos> containerFor(StorageSite<K> site, K key, Predicate<Pos> reachable) {
+		Set<Pos> unreachable = new LinkedHashSet<>();
 		for (int pass = 0; pass < 2; pass++) {
 			for (ContainerRef<K> c : site.containers()) {
+				if (unreachable.contains(c.pos())) continue;
 				Inventory<K> inv = c.inventory();
 				for (int i = 0, n = inv.size(); i < n; i++) {
 					K k = inv.key(i);
 					boolean fits = pass == 0
 							? k != null && k.equals(key) && inv.count(i) < inv.limit(i, key)
 							: k == null && inv.limit(i, key) > 0;
-					if (fits) return Optional.of(c.pos());
+					if (!fits) continue;
+					if (reachable.test(c.pos())) return Optional.of(c.pos());
+					unreachable.add(c.pos());
+					break;
 				}
 			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * The container a worker carrying {@code key} walks to: in the nearest site (by anchor) that has room for it in a container
+	 * {@code reachable} accepts, the one {@link #containerFor} picks among those. A chest nobody can stand beside is skipped for one that can
+	 * be reached, in the same Storage or the next (#76). Empty when no reachable container has room.
+	 */
+	public Optional<Pos> receivingContainer(Pos from, K key, Predicate<Pos> reachable) {
+		for (StorageSite<K> s : byDistance(from)) {
+			Optional<Pos> c = containerFor(s, key, reachable);
+			if (c.isPresent()) return c;
 		}
 		return Optional.empty();
 	}
