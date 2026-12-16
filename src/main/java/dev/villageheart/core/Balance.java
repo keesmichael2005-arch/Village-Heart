@@ -602,6 +602,11 @@ public final class Balance {
 	public static final int CARAVAN_TOWNS_MIN = 4, CARAVAN_TOWNS_MAX = 6, CARAVAN_GOODS_MIN = 6, CARAVAN_GOODS_MAX = 12, CARAVAN_GOODS_PER_LEVEL = 1;
 	public static final double CARAVAN_LISTING_EMERALDS_MIN = 3, CARAVAN_LISTING_EMERALDS_MAX = 16;
 
+	/** Days the caravan is away; it is back on the morning of the next day, which is the next prep day (a 4-day cycle). */
+	public static final int CARAVAN_TRIP_DAYS = 3;
+	/** The share of unguarded trips that are robbed. */
+	public static final double CARAVAN_ROB_CHANCE = 0.25;
+
 	public static double caravanFee(int level) { return CARAVAN_FEE[Math.max(1, Math.min(level, CARAVAN_FEE.length)) - 1]; }
 
 	// ---- M19: Blacksmith / Smithy (all tunable) ------------------------------------------------------
