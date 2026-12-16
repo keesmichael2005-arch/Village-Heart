@@ -604,6 +604,11 @@ public final class Balance {
 
 	/** Days the caravan is away; it is back on the morning of the next day, which is the next prep day (a 4-day cycle). */
 	public static final int CARAVAN_TRIP_DAYS = 3;
+	/** Stacks one merchant's caravan chest carries per trip (one chest). */
+	public static final int CARAVAN_SLOTS_PER_MERCHANT = 27;
+	/** The leaving spot is this many blocks past the claim edge; a walker within the reach of it leaves; one that cannot get there leaves after the ticks. */
+	public static final int CARAVAN_LEAVE_DISTANCE = 50, CARAVAN_LEAVE_TICKS = 2400;
+	public static final double CARAVAN_LEAVE_REACH = 4;
 	/** The share of unguarded trips that are robbed. */
 	public static final double CARAVAN_ROB_CHANCE = 0.25;
 

@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Layer 4 for the market (M22, T-L4-1): the Stockpile tab with a merchant that has really sold. A real claim at the VILLAGE tier, a real Market
+ * Layer 4 for the market (M22, T-L4-1; #91): the Stockpile tab with a merchant and the last caravan's emeralds. A real claim at the VILLAGE tier, a real Market
  * with a stall and a Storage with cobblestone, cooked beef and wheat, a real hire; the shot is taken after the first sale. The reserve
  * buttons are used through the UI.
  */
@@ -27,8 +27,13 @@ final class MarketClientTests {
 
 	private static final UUID MERCHANT = new UUID(0, 22);
 
-	private static long soldToday(TestServerContext srv) {
-		return srv.computeOnServer(server -> (long) Markets.state(server).ledger().soldToday());
+	/** The last caravan's result, as a return would leave it (#91: the merchant sells on caravan trips, not at the stall). */
+	static void lastTrip(TestServerContext srv, int emeralds) {
+		srv.computeOnServer(server -> {
+			var s = dev.villageheart.market.Caravans.state(server);
+			VillageClaims.data(server).setCaravan(s.withLastResult(Optional.of(new dev.villageheart.core.market.TripResult(1, 64, emeralds, List.of(), 0, false, true, List.of()))));
+			return null;
+		});
 	}
 
 	private static StockLine line(HeartSnapshot s, String id) {
@@ -95,13 +100,8 @@ final class MarketClientTests {
 				if (!hired.startsWith("Hired")) throw new AssertionError("the hire failed: " + hired);
 				srv.computeOnServer(server -> dev.villageheart.economy.Treasury.set(server, 5));
 
-				// the merchant walks to its stall and sells its first lot (600 ticks of work after the walk)
-				boolean sold = false;
-				for (int i = 0; i < 150 && !sold; i++) {
-					context.waitTicks(20);
-					sold = soldToday(srv) >= 1;
-				}
-				if (!sold) throw new AssertionError("the merchant made no sale in 3000 ticks");
+				lastTrip(srv, 7);
+				context.waitTicks(20);
 
 				double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
 				float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));

@@ -10,19 +10,20 @@ public final class MarketTexts {
 	private MarketTexts() {}
 
 	public static final String STATUS = "message.villageheart.market.status";
-	public static final String STATUS_FALLBACK = "Market: sold %s today, %s, keeps %s days of food and %s of every other item";
+	public static final String STATUS_FALLBACK = "Caravan: %s, last trip %s, %s, keeps %s days of food and %s of every other item";
 
-	/** The Stockpile tab line (one format arg, so it fits a Heart {@link TextLine}). */
-	public static TextLine soldToday(int emeralds) {
+	/** The Stockpile tab line (one format arg, so it fits a Heart {@link TextLine}): what the last caravan brought home (#91). */
+	public static TextLine lastTrip(int emeralds) {
 		return new TextLine(HeartTexts.key("stock.market_sold"), HeartTexts.english("stock.market_sold"), List.of(Plural.emeralds(emeralds)));
 	}
 
 	/**
 	 * {@code /villageheart market status}. Not a {@link TextLine}: that record keeps two args for the Heart wire, and this
-	 * sentence names the emerald count plus the merchants and both reserves.
+	 * sentence names the caravan's state, the last trip's emeralds, the merchants and both reserves.
 	 */
-	public static Line status(int sold, long merchants, int foodDays, int itemReserve) {
-		return new Line(STATUS, STATUS_FALLBACK, List.of(Plural.emeralds(sold), Plural.merchants(merchants), Integer.toString(foodDays), Integer.toString(itemReserve)));
+	public static Line status(String caravan, int lastTrip, long merchants, int foodDays, int itemReserve) {
+		return new Line(STATUS, STATUS_FALLBACK, List.of(caravan, Plural.emeralds(lastTrip), Plural.merchants(merchants), Integer.toString(foodDays),
+				Integer.toString(itemReserve)));
 	}
 
 	/** A chat line: lang key, English fallback, format args. */

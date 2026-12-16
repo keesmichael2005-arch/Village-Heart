@@ -287,13 +287,9 @@ public final class HeartFacts {
 		StockSnapshot<StackKey> snap = Stockpiles.snapshot(server);
 		// what the market may sell, per item id: the sum over the plain variants (M22 plan 3.5); the population is the one counted above
 		var market = dev.villageheart.market.Markets.state(server);
-		var marketStock = dev.villageheart.market.Markets.stockItems(server);
 		long demand = new VillageCensus.Headcount(adults, babies).demand();
-		Map<String, Long> forSale = new HashMap<>();
-		for (var it : marketStock) {
-			long n = dev.villageheart.core.market.Surplus.of(it, marketStock, market.reserves(), demand);
-			if (n > 0) forSale.merge(it.id(), n, Long::sum);
-		}
+		// #91: what the next caravan would take of each item
+		Map<String, Long> forSale = dev.villageheart.market.Markets.forSale(server, demand);
 		List<StockItemFact> items = new ArrayList<>();
 		for (Map.Entry<String, Long> e : snap.totalsBy(StackKey::id).entrySet()) {
 			Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(e.getKey()));
@@ -301,10 +297,10 @@ public final class HeartFacts {
 			boolean village = !item.builtInRegistryHolder().is(NOT_VILLAGE_FOOD);
 			items.add(new StockItemFact(e.getKey(), e.getValue(), food == null ? 0 : food.nutrition(), village, forSale.getOrDefault(e.getKey(), 0L)));
 		}
-		long today = dev.villageheart.core.time.DailyClock.dayIndex(server.overworld().getDayTime());
+		int lastTrip = dev.villageheart.market.Caravans.state(server).lastResult().map(r -> r.emeralds()).orElse(0);
 		int merchants = (int) state.workers().stream().filter(w -> w.jobId().equals(JobType.MERCHANT.id())).count();
 		return new StockFacts(items, snap.sites(), snap.unknownSites(), snap.containers(), snap.slots(), snap.freeSlots(),
-				Stockpiles.alert(server), market.reserves(), market.ledger().forDay(today).soldToday(), merchants);
+				Stockpiles.alert(server), market.reserves(), lastTrip, merchants);
 	}
 
 	private static String name(Villager v) {

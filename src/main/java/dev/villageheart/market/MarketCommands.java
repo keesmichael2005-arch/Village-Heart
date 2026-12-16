@@ -53,10 +53,16 @@ public final class MarketCommands {
 			return 0;
 		}
 		var state = Markets.state(source.getServer());
+		var caravan = Caravans.state(source.getServer());
 		long merchants = village.get().workers().stream().filter(w -> w.jobId().equals("merchant")).count();
-		int sold = state.ledger().forDay(Markets.today(source.getServer().overworld())).soldToday();
-		var line = dev.villageheart.core.market.MarketTexts.status(sold, merchants, state.reserves().foodDays(), state.reserves().itemReserve());
-		source.sendSuccess(() -> Component.translatable(line.key(), line.args().toArray(String[]::new)), false);
-		return sold;
+		int last = caravan.lastResult().map(r -> r.emeralds()).orElse(0);
+		String phase = switch (caravan.clock().phase()) {
+			case IDLE -> "waiting for a merchant";
+			case PREP -> "prep day, trip " + caravan.clock().nextTrip();
+			case AWAY -> "away, back in " + caravan.clock().daysLeft() + " days";
+		};
+		var line = dev.villageheart.core.market.MarketTexts.status(phase, last, merchants, state.reserves().foodDays(), state.reserves().itemReserve());
+		source.sendSuccess(() -> Component.translatable(line.key(), (Object[]) line.args().toArray(String[]::new)), false);
+		return last;
 	}
 }

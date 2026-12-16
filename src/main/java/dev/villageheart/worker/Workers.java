@@ -164,6 +164,9 @@ public final class Workers {
 	/** A trip flag with no trip behind it, as a dropped behaviour leaves it (tests). */
 	public static void markTripRunningForTest(Villager v) { setTripRunning(v, true); }
 
+	/** The caravan owns this villager's walk while it leaves (#91): its job block does not call it back. Refreshed every tick it walks. */
+	public static void holdForCaravan(Villager v, boolean hold) { setTripRunning(v, hold); }
+
 	static void setTripRunning(Villager v, boolean running) {
 		if (running) TRIPS.put(v, v.level().getGameTime()); else TRIPS.remove(v);
 	}
