@@ -43,7 +43,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Miner (Mine and Mineshaft) | `mine/` (`HaulTable`) | `worker/mine/` | Miner |
 | Rancher (Barn, Feed Trough, Pens) | `ranch/` (`RancherPlanner`, `PenRules`, `PenScanner`, `AnimalKind`) | `worker/ranch/` (`RancherJob`, `PenAnimals`, `RanchGear`) | Rancher |
 | Self-made wood and stone tools, tool wear | `gear/` | `worker/gear/` | SelfCraft* |
-| Merchant (Market) | `market/` (`PriceTable`) | `market/` | Market |
+| Merchant caravans (#91): values, living prices, town listings, the cycle, export rules, robbery, the Trade tab | `market/` (`RawValues`, `ItemValues`, `LivingPrices`, `TownListings`, `TradePool`, `CaravanClock`, `ExportRules`, `Robbery`, `CaravanState`, `TradeViewBuilder`) | `market/` (`Caravans`, `MerchantJob`, `ItemValueBook`, `CaravanTestSwitch`), `world/CaravanCodecs`, `heart/net/TradeActionPayload`, client `heart/HeartScreen` (Trade tab) | MarketCaravan, ItemValue, Market; L1 `ItemValuesTest`, `LivingPricesTest`, `TownListingsTest`, `CaravanCycleTest`, `ExportRulesTest`, `RobberyTest`, `CaravanCodecTest`, `TradeViewBuilderTest`; L4 `MarketClientTests.tradeTab` |
 | Builder and blueprints, the Blueprint Book, walls, gates | `blueprint/` (`BlueprintCatalog`, `CraftChain`, `PendingBuilds`), `defence/` | `build/` (`BlueprintBookItem`, `CraftBook`, `CraftOrders`, `LegacyBlueprints`, `PendingBuildsSync`), `build/net/`, `worker/build/` (`BuildCrafting`), `defence/` | Build, Defence, Gate |
 | Guards (shifts, alarm, rations, training) | `guard/` | `worker/guard/` | Guard |
 | Blacksmith, guard gear, iron golems | `smith/`, `gear/` | `worker/smith/`, `golem/` | Smith |

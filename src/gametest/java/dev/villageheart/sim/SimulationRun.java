@@ -609,6 +609,7 @@ public final class SimulationRun implements Host {
 				sb.append(a.passed() ? "- PASS " : "- FAIL ").append(a.text()).append(" (").append(a.detail()).append(")\n");
 			}
 			sb.append("\n").append(dev.villageheart.core.sim.SimSummary.table(days));
+			sb.append(dev.villageheart.core.sim.SimSummary.money(days));
 			sb.append(dev.villageheart.core.sim.DeathLog.markdown(days));
 			if (collector != null) sb.append(collector.raidSection(days));
 			if (request.walkLog() != null) {

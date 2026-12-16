@@ -232,7 +232,7 @@ building behaves exactly as in vanilla.
   onto the waiting list: in hiring order, each takes the first free job block of their own job, the same order a new hire would.
   One free block and two waiting: the earlier hire gets it. The other stays paid and wandering, and keeps the old building
   location on the record. A House is a home. A guard wanders only while already off duty and awake; a raid still calls them up;
-  they still sleep. A merchant never wage-strikes. With no Market they wander, stay paid, and sell again when a stall is free.
+  they still sleep. A merchant never wage-strikes. With no Market they wander, stay paid, and go with the caravan again when a stall is free.
   A tool craft in progress still refunds to Storage when its building is unregistered. The worker stays hired.
 - **Work speed** = tool × level × needs multipliers. All of this rate math is in `core/` and unit-tested.
 
@@ -573,35 +573,68 @@ already built (and a build already running) keeps these rules:
 - **Watchtower** (Town): a 3x3 cobblestone shaft 5 high with a ladder inside, an entrance 2 high on the front, a 5x5 plank platform with the ladder's hole and a fence rail round it: 38 cobblestone, 24 planks, 16 fences, 6 ladders. The centre cell above the ladder hole is left as it is (out of the builder's reach from the ring).
 - **Patrol points.** A finished defence is saved with the village (`VillageState.defences`, at most 128, in finish order). A Lamp Post or Watchtower has a patrol point: the first walkable cell next to it (lamp: in front of the post; tower: in front of the entrance), found again at every query. A Wall or a Gate is recorded too, with its length and the cells the build placed, but it has no patrol point and no key block, so a missing block does not drop it (M25). A ravager or a vindicator that belongs to the village's tracked raid breaks the defence cells between it and where it is going (stone in two hits of 6, a gate in two hits of 4) and walks through the opening. At night, or during a siege, a zombie with no target is walked toward the nearest villager with no line-of-sight test and breaks the wall in its way (stone 1 a hit, 12 hits; a gate 2 a hit, 4 hits). When the wall blocks its path it walks that path to the end, the outside spot nearest the villager, and breaks in there, not wherever it first touched the wall (`core.siege.Lure.handOff`). A mob hits only the wall block one ahead of it at its feet or head height (`BreachChoice`), measured from the ground it stands over, not from where it is in a jump or a fall, and it stops when it leaves that spot. So a trench two deep in front of the wall protects it, even though the wall's bottom block is in reach from the trench floor. A creeper with no target walks to the nearest wall or gate and lights beside it. The blast is spent on the defence cells (the target and the one above or below, neighbours cracked) and still hurts entities; houses and other blocks stay. A creeper chasing a player keeps the vanilla crater. Guards and iron golems do not hunt it. At most 24 zombies and creepers are lured, and at most 2 siege paths run in one tick. A hired builder repairs a breached gate, then breached stone, then a crack at half the block's health or more, then a lighter crack, before starting a new build. The material comes from Storage (cobblestone, or any fence gate). A heavy crack costs one cobblestone and the block stays; a light crack is free. A missing watchtower ladder is repaired the same way. Nothing is repaired during a raid or a siege: a hired worker other than a guard stands in the shelter activity until that threat record is cleared. The Heart lists a raid, then a siege, then damaged walls. The first breach says "The wall of %s was breached" at most once a minute, and the last repair says "The walls of %s are repaired" (M25, track B; beds, doors and the death log are track A). A lamp or tower record goes when its lantern or one of its two ladders is gone (checked every 200 ticks in loaded chunks). `dev.villageheart.defence.Defences.patrolPoints(server)` lists the lamp and tower points for the guards (M18).
 
-### 5.9 Merchant (Market, Market Stall)
-It sells stockpile **surplus** for emeralds that go into the treasury. Surplus means stock above a reserve:
-3 days of food, and 64 of everything else *(tunable, adjustable on the Stockpile tab)*. It sells at fixed prices
-(e.g. 8 logs, 20 wheat, 16 cobblestone, 4 iron ingots or 10 cooked meat = 1 emerald). The daily cap is 16 / 20 / 24
-emeralds by level. Unemployed villagers keep their vanilla trades.
+### 5.9 Merchant (Market, Market Stall): caravans
+The merchant is the village's import and export agent (#91, plan `docs/plans/caravans.md`, approved by Kees on 2026-12-17; it replaces the
+M22 stall sales). Every 4 days the merchants load a caravan with the goods the player chose, walk out of the village and come back 3 days
+later with emeralds and the goods the player bought from the listings of made-up rival towns. There are no real trade partners. Unemployed
+villagers keep their vanilla trades; a hired merchant has none. A village with no merchant sells nothing.
 
-Rules as built (M22, `docs/plans/M22.md`):
-- **At the stall, in work hours.** The merchant walks to its Market Stall like any worker and sells while it stands within 1.5 blocks of it in the WORK phase
-  (day time 1000-9000). About every 30 seconds (600 work units at level 1; 480 at level 2, 400 at level 3) it sells **one lot** for 1 emerald, which goes
-  straight into the treasury (`Treasury.deposit`: it pays strikers at once). The goods are taken from the stockpile in the same tick as the sale (nearest
-  Storage first); nothing is carried. A stall that is not reached for 600 WORK ticks shows "Can't reach its stall". An invalid Market, a strike or
-  hunger stops it (the work clock is `needs.speed()`, and `WorkGate.mayWork` is checked too).
-- **Surplus.** Only plain stacks of priced items are ever sold (a renamed, enchanted or damaged item is the player's). Non-food: the count above the
-  claims of other systems (builds, cooks) and the **item reserve** (64). Food (any item with village nutrition; crops and cooked meat are priced,
-  bread and raw meat are not): the whole village keeps **3 days** of nutrition (`days x (adults x 10 + babies x 5)`, the Overview's numbers), and what is
-  above that is for sale, whichever food it is; food is not held to the item reserve. With nobody to feed the food reserve is 0.
-- **Prices** (one lot = 1 emerald; `core.market.PriceTable`): 8 of any natural log, 20 wheat, 22 carrots, 26 potatoes, 15 beetroot, 16 cobblestone or
-  cobbled deepslate, 10 coal, 6 raw iron, 14 raw copper, 4 iron ingots, 4 leather, 10 of any cooked meat or fish. Not bought: bread, raw meat and fish,
-  gold, diamonds, redstone, lapis, saplings, seeds, tools, anything with components.
-- **What is sold next**: the item with the most whole lots of surplus (ties: price-table order). Stop reasons, in this order: daily limit, treasury full,
-  nothing above the reserves; they show as "Sold today's limit", "Treasury full", "Nothing to sell (all stock is within the reserve)".
-- **Caps per day** (day index of the overworld clock, `!=` so `/time set` back also starts a new day; with `advance_time` off the cap never resets):
-  a merchant sells at most 16 / 20 / 24 emeralds at level 1 / 2 / 3 (the current level, so a level-up raises the cap at once), a stall at most the same
-  (so firing and re-hiring, or swapping villagers, does not reset it), and the **whole village at most 32 emeralds** (`Balance.MARKET_VILLAGE_DAILY_CAP`),
-  so many stalls and a cobblestone generator are not an unbounded emerald farm. Each sale gives 2 XP (`WorkUnit.TRADE_MADE`) and counts in
-  `work.merchant.sales` / `work.merchant.emeralds`.
-- **Settings and saved state**: the two reserves (food days 0..30, items 0..1024) and today's ledger are saved on the claim (`WorldClaim.market`, key `market`,
-  clamped on read, a broken entry drops that entry only) and reset when the village is released. The Owner and Stewards change the reserves on the Stockpile
-  tab (`SetReserves`, `Permission.SET_RESERVES`); `/villageheart market reserves <days> <items>` and `market status` (op) do the same.
+Rules as built (phase 1; contracts are phase 2):
+- **The cycle** (`core.market.CaravanClock`), at the start of work (day time 1000) on a new overworld day index. A village with a merchant
+  and no caravan has a **prep day**: each merchant moves its share of the surplus from Storage into its own Market chest (the Market needs a
+  chest per merchant, #88), and the village is told "The caravan leaves tomorrow: check its chest." The player can add or take out goods
+  all day. The next morning the caravan **departs**; it is **away 3 days** and is **back on the morning of the 4th day**, which is the next
+  prep day. A day change counts the days that passed going forward and one day going back (`/time set` back cannot break it); with
+  `advance_time` off nothing moves. With no merchant left a prep day ends without a trip.
+- **Export rules** per item (`ExportRules`): Keep N (Sell all = keep 0) or Never. Without a rule of its own: tools, weapons and armour (anything
+  with durability) are never sold; food keeps the village's food days of nutrition, shared by all food (the Overview's adults x 10 + children
+  x 5); everything else keeps the item reserve. The two old M22 reserves on the claim (3 days, 64 items; Stockpile tab, `market reserves`) are
+  these defaults. Only plain stacks with a value move (renamed, enchanted or damaged items stay), never what builds and cooks have claimed.
+  When the surplus is bigger than the chest, the most valuable goods per slot (value x stack size) go first. What does not fit goes back to
+  Storage.
+- **Departure**. Each merchant in the world loads its own chest: every plain stack with a value, at most one chest (27 stacks); goods the
+  last trip brought home are left in the chest up to their count, so uncollected imports are not sold back by accident. (Contract goods will
+  load first here in phase 2.) The sale is settled at that moment at the living prices, lot by lot, minus the exchange fee of the best
+  merchant level (2% / 1.5% / 1%); the fraction of an emerald is carried to the next trip. The shopping list is paid from the treasury, top
+  first; a listing the treasury cannot pay or the chests cannot carry is dropped (message). Merchants get XP per emerald traded
+  (`WorkUnit.TRADE_MADE`, shared). The robbery is rolled now (seeded) and told at the return.
+- **Leaving the world.** The merchants walk out: through the gate nearest the Market when the village has gates (the village walker), then in
+  hops toward a spot 50 blocks past the claim edge, out from the Heart toward that gate (or the Market). A merchant leaves the world at the
+  spot, or after 2400 ticks (about 2 minutes) wherever it is, so a caravan never gets stuck. The guard leaves when the merchants are gone.
+  Each traveller's whole entity is saved with the claim (SNBT in `CaravanState.away`) and the entity is discarded, never killed. While away
+  it keeps its worker record, is paid, counts toward population and tier, and is not a dinner eater. A copy that loads in the world while
+  its saved copy is away (a crash between saves) is removed; one still walking out when its chunk loads leaves.
+- **The return.** The travellers come back with the same UUID, name, level, inventory and memories, at the spot they left from when that
+  chunk is ticking, else above their job block. The emeralds go to the treasury (paying strikers at once), the imports go into the
+  merchants' chests (then Storage, then the ground). Robbed: the goods sold and bought are lost and the merchants come home safely with
+  nothing.
+- **Guards.** "Send a guard" is a switch on the Trade tab (on by default). With one guard the caravan is never robbed; with none, 1 trip in 4
+  is robbed (`Balance.CARAVAN_ROB_CHANCE`, seeded from the world seed and the trip). The guard taken is the lowest-level day-shift guard in
+  the world, else a night-shift guard; it is away for the 3 days. With no guard hired the tab says "Unguarded".
+- **Values** (`ItemValues`). Every item obtainable in survival has a value in emeralds. Raw items (every natural block and drop) come from a
+  hand-made table (`RawValues`, on the M22 scale: 8 logs, 20 cobblestone or wheat to an emerald); made items are worth their cheapest
+  recipe: the ingredients plus a 10% craft bonus (none for packing 2x2 or 3x3 of one item), smelting adds an eighth of a coal, a stonecutter
+  divides the block. The server's recipes are read once per load. Recipe loops end (values only go down, at most 32 passes); creative-only
+  items, component-only items (potions, enchanted books, maps) and the emerald itself have no value and never travel.
+- **Living prices** (`LivingPrices`). One price per item for buying and selling: value x town factor x e^pressure. The village's selling
+  floods an item (pressure down) and its buying pushes it up, by one step per item, where a step moves the price by e for every 32 emeralds'
+  worth (clamped per item); a lot is paid the integral of the price, so later lots in one trip sell lower and the same goods bought and sold
+  back lose only the fee. The pressure keeps 70% a day and is clamped to +-1.5. Each cycle 2-4 rival towns roll an event on a common or
+  uncommon good: a glut (x0.6-0.8, tag **Sale**, rumour "A caravan from Ashford flooded the market with wheat.") or a shortage (x1.3-1.6,
+  **In demand**). **Flooded** is the village's own selling; arrows show up or down since the last caravan.
+- **Listings** (`TownListings`), rolled on each prep day: 4-6 made-up towns list 6-12 goods each (one more per merchant level above 1), one
+  stack at most, priced at what buying them costs at the living price. Half of the common raws are always listed (alternating halves), so any
+  common raw can be bought within two cycles. Rare goods (diamonds, name tags, saddles ...) only for a Town or a level 3 merchant. Buying a
+  listing removes it.
+- **Breaking the Heart mid-trip** brings the caravan home at once: the travellers come back, unsold goods go back into their chests and the
+  shopping money back to the treasury, which then drops as items as before.
+- **Saved state**: claim key `caravan` (`CaravanState`: the clock, rules, shopping list, guard switch, prices, listings, the trip, the away
+  villagers, the last result, the carried fraction), flat and optional, written only when it differs from a fresh caravan; a broken entry
+  drops only itself. The old `market` key keeps the reserves (its sales ledger is read and no longer used).
+- **Trade tab** (Heart): the caravan's state, the guard switch, orders and their chest slots and cost, the last trip and a rumour; the
+  village's goods (stock on hand first, then ruled items) with price, arrow, tag colour and rule, and a search box; the town listings with
+  the shopping list marked. The Owner and Stewards change rules, orders and the guard switch (`Permission.SET_TRADE`); Residents view it.
+- Every number is in `Balance` (`CARAVAN_*`) and is a first guess for playtest. `/villageheart market status` shows the caravan's state.
 
 ## 6. Economy
 
@@ -665,7 +698,7 @@ Rules as built (M22, `docs/plans/M22.md`):
   - **Pay rule.** Every registered worker, loaded or not (its level is mirrored in `WorkerRecord.level`), in hiring order; a worker whose wage fits what
     is left is paid, one that does not strikes **and the walk goes on** (a cheaper later worker can still be paid). Owed wages are never carried over.
   - **Strike** = on today's unpaid list. A striker's work speed is 0 (all jobs, via `needs.paid`). During the work day they wander inside the claim and do not deliver; they still go home and sleep. The row says "On strike"
-    and it outranks hunger. **Every treasury increase** (deposit, the `treasury add` and `set` commands, a merchant's sale in M22) pays the strikers at
+    and it outranks hunger. **Every treasury increase** (deposit, the `treasury add` and `set` commands, a caravan's return) pays the strikers at
     their wage as charged at dawn, in hiring order, at once. **A hire is charged at once** (a fresh hire strikes when the treasury cannot pay), so
     firing at dusk and hiring again at dawn is no free day; a worker already paid today costs nothing to hire again the same day.
   - **Overview.** Treasury, "Wages tomorrow: N emeralds" (red when the treasury is short), a danger line "N workers are on strike" and a warning "Treasury
@@ -776,10 +809,11 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
   As built in M20: a "Builds" section under the buildings lists each build in progress (blueprint, where, "Building: 50%", what it is short of, the builder's name); Residents and above see it (at most 8 rows).
   The Builder's Table has its own screen (village plans with their material list and what Storage could still give, Take, the builds with Cancel, and the sandbox buttons).
 - **Stockpile**: item totals across Storage, food nutrition total, and surplus reserve settings.
-  As built in M22: a third header line shows "Market: sold N emeralds today" (or "No merchant: nothing is sold" while the storage alert is not showing); an item
-  count is green when a merchant is hired and the market may sell some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
+  As built in M22: a third header line shows the market (since #91 "Last caravan brought N emeralds", or "No merchant: nothing is sold" while the storage alert is not showing); an item
+  count is green when a merchant is hired and the next caravan would take some of it (tooltip "Up to N for sale above the reserve"; for food the numbers share one spare, so it is not a
   sum); the bar at the bottom reads `Keep: food [-] 3 days [+]   other items [-16] 64 each [+16]` (buttons for a Steward or Owner, the values for
-  Residents). The buttons send the absolute new pair, so a double click cannot drift.
+  Residents); these are the caravan's default export rules. The buttons send the absolute new pair, so a double click cannot drift.
+- **Trade** (#91): the merchants' caravan, prices, export rules, town listings and the shopping list (section 5.9).
 - **Ranks** (Owner and Stewards): players and their ranks.
 - **Guide**: the path from a new claim to a Town, one small step at a time. A building is craft the marker, then make the
   building count. The field comes after the Farmhouse. The wall, gate, lamp post and watchtower steps are hidden unless

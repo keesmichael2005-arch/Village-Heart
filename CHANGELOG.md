@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Merchant caravans** replace the stall sales. Every 4 days the merchants load a caravan: on the prep day each one moves the village's surplus into its own Market chest ("The caravan leaves tomorrow: check its chest"), you add or take out goods, and the next morning they walk out of the village with it and leave. Three days later they come back with emeralds for the treasury and the goods you ordered in their chests. One chest per merchant per trip; hire more merchants to trade more.
+- Anything you can get in survival can be sold: raw goods have a price, made goods are worth their recipe plus a little for the work. Each item has one living price for buying and selling: selling a lot floods it, buying pushes it up, rival towns cause sales and shortages, and an exchange fee (2%, less at higher merchant levels) is taken on sales.
+- Per-item export rules (Keep N, Sell all, Never): by default 64 of everything is kept, 3 days of food, and tools, weapons and armour never go. The Stockpile tab's reserves are these defaults.
+- Rival towns list goods each cycle; put listings on the shopping list and they are paid from the treasury when the caravan leaves.
+- A caravan with a guard is never robbed; with none, 1 trip in 4 is robbed and its goods are lost. "Send a guard" is a switch on the Trade tab.
+- New **Trade** tab on the Heart: the caravan, prices with arrows and tags, export rules, the towns' listings and your orders, the last trip and the rumours.
+- While away with the caravan, merchants and the guard stay hired and paid, count toward population and the tier, and do not eat. Breaking the Heart while the caravan is away calls it home with its goods and order money.
+- The first emeralds now come about 4 days after you hire a merchant, not within minutes.
+
 - Villagers plan every walk on a map of every spot they can stand in: inside rooms, on decks and under them, through doors, up stairs and ladders, over bridges. A walk is planned all the way to where they are going, so a worker no longer stops outside the back wall of Storage or under its deck, and goes to bed at night. Ladders, vines and scaffolding are climbed. Roads still win, water is still only for when there is no dry way, and wooden doors and fence gates are still opened (iron doors and trapdoors are not).
 - Villagers still never take a short cut through a cave, and only swim when there is no dry way at all, even when the dry way is a long way round (a stream two blocks wide with its bridge far upstream is walked round, not swum). A natural cave is used only when there is no other way; a tunnel or basement you built is walked like any building. A villager who starts in the water swims to the nearest shore and stays out, and a job spot in the water is reached from the shore beside it.
 - Villagers at the bell meeting no longer plan a fresh route every time someone jostles them off their spot.
