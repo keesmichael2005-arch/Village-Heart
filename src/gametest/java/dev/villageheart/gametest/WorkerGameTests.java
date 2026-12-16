@@ -549,6 +549,28 @@ public class WorkerGameTests {
 		});
 	}
 
+	/** #88: two composters but one chest. The second hire is refused for the missing chest, not for a missing job block. */
+	@GameTest(environment = "villageheart-gametest:workers_refusal_chest", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void secondHireRefusedForMissingChest(GameTestHelper h) {
+		begin(h);
+		BlockPos marker = BuildingTestSupport.markerPos(ORIGIN_A, 5);
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			farmhouse(h, ORIGIN_A, 2);
+			h.setBlock(BuildingTestSupport.inside(ORIGIN_A, 0, 0, 2), Blocks.AIR); // only one chest for two composters
+			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, marker, Direction.NORTH);
+		});
+		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, marker, MarkerStatus.VALID));
+		seq.thenExecute(() -> {
+			BlockPos spot = BuildingTestSupport.inside(ORIGIN_A, 2, 0, 1);
+			Villager a = spawnVillager(h, spot), b = spawnVillager(h, spot);
+			h.assertTrue(hire(h, a, JobType.FARMER) instanceof HireResult.Hired, "A hired");
+			assertRefused(h, hire(h, b, JobType.FARMER), HireRefusal.NO_FREE_CHEST, "B: the second composter has no chest of its own");
+			h.assertTrue(isUnemployed(b) && record(h, b).isEmpty(), "B unchanged");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
 	/** T-L2-6: refusals, through the API and through the command. */
 	@GameTest(environment = "villageheart-gametest:workers_refusals", structure = YARD, skyAccess = true, maxTicks = 600)
 	public void hireRefusedWithoutFreeSlot(GameTestHelper h) {
