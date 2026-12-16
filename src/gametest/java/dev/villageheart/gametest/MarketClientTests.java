@@ -189,6 +189,37 @@ final class MarketClientTests {
 	 */
 	static void tradeContracts(ClientGameTestContext context) { tradeTab(context, true); }
 
+	/**
+	 * This cycle's town events, set after the prep day rolled its own: a glut of cobblestone (in Storage: Sale, ▼), a shortage of oak logs
+	 * (In demand, ▲) and a glut of one listed good, whose listing is priced at the sale the way the prep day prices a listing (the cost at the
+	 * living price), so both shots show the living-price signs whatever the seed rolled.
+	 */
+	private static void livingPriceSigns(TestServerContext srv) {
+		String done = srv.computeOnServer(server -> {
+			var s = dev.villageheart.market.Caravans.state(server);
+			var listings = s.listings().listings();
+			dev.villageheart.core.market.Listing pick = null;
+			for (int i = 1; i < Math.min(5, listings.size()) && pick == null; i++) {
+				if (!listings.get(i).item().equals("minecraft:oak_log")) pick = listings.get(i);
+			}
+			if (pick == null) return "no listing to put on sale: " + listings;
+			double glut = dev.villageheart.core.Balance.CARAVAN_GLUT_MIN, shortage = dev.villageheart.core.Balance.CARAVAN_SHORTAGE_MIN;
+			var glutKind = dev.villageheart.core.market.TownEvent.Kind.GLUT;
+			List<dev.villageheart.core.market.TownEvent> events = new java.util.ArrayList<>(List.of(
+					new dev.villageheart.core.market.TownEvent("Saltmere", "minecraft:cobblestone", glutKind, glut),
+					new dev.villageheart.core.market.TownEvent("Ironvale", "minecraft:oak_log", dev.villageheart.core.market.TownEvent.Kind.SHORTAGE, shortage)));
+			if (!pick.item().equals("minecraft:cobblestone")) events.add(new dev.villageheart.core.market.TownEvent(pick.town(), pick.item(), glutKind, glut));
+			var before = s.prices();
+			var sale = new dev.villageheart.core.market.LivingPrices(before.cycle(), before.pressure(), before.pressureThen(), events, List.of());
+			final var target = pick;
+			int price = (int) Math.max(1, Math.ceil(target.price() * sale.townFactor(target.item()) / before.townFactor(target.item()) - 1e-9));
+			var relisted = listings.stream().map(l -> l.id() == target.id() ? new dev.villageheart.core.market.Listing(l.id(), l.town(), l.item(), l.count(), price) : l).toList();
+			VillageClaims.data(server).setCaravan(s.withPrices(sale).withListings(new dev.villageheart.core.market.TownListings(s.listings().cycle(), relisted)));
+			return "ok";
+		});
+		if (!done.equals("ok")) throw new AssertionError(done);
+	}
+
 	private static void tradeTab(ClientGameTestContext context, boolean contracts) {
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getClientWorld().waitForChunksRender();
@@ -245,6 +276,7 @@ final class MarketClientTests {
 						&& !dev.villageheart.market.Caravans.state(server).listings().listings().isEmpty());
 			}
 			if (!prep) throw new AssertionError("no prep day");
+			livingPriceSigns(srv);
 			srv.computeOnServer(server -> {
 				dev.villageheart.market.Caravans.setRule(server, "minecraft:sand", dev.villageheart.core.market.ExportRule.NEVER);
 				var first = dev.villageheart.market.Caravans.state(server).listings().listings().get(0);
@@ -288,6 +320,10 @@ final class MarketClientTests {
 			if (s.trade().prices().isEmpty() || s.trade().offers().isEmpty()) throw new AssertionError("the Trade tab is empty: " + s.trade());
 			if (s.trade().phase() != 1) throw new AssertionError("prep day on the tab: " + s.trade().phase());
 			if (s.trade().offers().stream().noneMatch(o -> o.onList())) throw new AssertionError("the order is on the shopping list");
+			// the living-price signs the shots show: a Sale with its down arrow, In demand with its up arrow, a listing on Sale
+			if (s.trade().prices().stream().noneMatch(p -> p.tag() == 1 && p.arrow() == 2)) throw new AssertionError("a Sale row with ▼: " + s.trade().prices());
+			if (s.trade().prices().stream().noneMatch(p -> p.tag() == 3 && p.arrow() == 1)) throw new AssertionError("an In demand row with ▲: " + s.trade().prices());
+			if (s.trade().offers().stream().noneMatch(o -> o.tag() == 1)) throw new AssertionError("a listing on Sale: " + s.trade().offers());
 			if (contracts) {
 				for (int i = 0; i < 100; i++) {
 					s = HeartScreenClientTests.snapshot(context);
@@ -305,6 +341,11 @@ final class MarketClientTests {
 				context.waitTicks(3);
 				int rows = context.computeOnClient(mc -> ((HeartScreen) mc.screen).contractRowsShown());
 				if (rows != 5) throw new AssertionError("three town contracts and two posted ones in the column: " + rows);
+				// the column scrolls: show its end, so the posted rows are whole in the shot
+				context.runOnClient(mc -> ((HeartScreen) mc.screen).scrollTradeColumnToEnd());
+				context.waitTicks(2);
+				int[] col = context.computeOnClient(mc -> ((HeartScreen) mc.screen).tradeColumnScroll());
+				if (col[0] != col[1]) throw new AssertionError("the contracts column scrolled to its end: " + col[0] + " of " + col[1]);
 				context.takeScreenshot("trade_contracts");
 			} else {
 				context.waitTicks(3);

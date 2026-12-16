@@ -723,8 +723,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
 		if (tab() == 0) return super.mouseScrolled(mx, my, sx, sy);
 		if (tab() == TAB_TRADE && mx >= tradeOffersX()) {
-			int rows = tradeContracts ? contractEntries().size() : snap().trade().offers().size();
-			offerScroll = Math.max(0, Math.min(offerScroll - (int) Math.round(sy * STOCK_ROW_H), Math.max(0, rows * STOCK_ROW_H - listRect()[3])));
+			offerScroll = Math.max(0, Math.min(offerScroll - (int) Math.round(sy * STOCK_ROW_H), offerMaxScroll()));
 			return true;
 		}
 		scroll[tab] -= (int) Math.round(sy * (tab == 3 ? STOCK_ROW_H : tab == TAB_RANKS ? MEMBER_ROW_H : ROW_H));
@@ -898,14 +897,16 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return true;
 	}
 
-	private void scrollbar(GuiGraphics g, int[] r, int contentH) {
+	private void scrollbar(GuiGraphics g, int[] r, int contentH) { scrollbar(g, r, contentH, scroll[tab]); }
+
+	private void scrollbar(GuiGraphics g, int[] r, int contentH, int scrolled) {
 		if (contentH <= r[3]) return;
 		int x = r[0] + r[2] - SCROLLBAR_W - 2;
 		g.fill(x, r[1], x + SCROLLBAR_W, r[1] + r[3], 0xFF101010);
 		int thumbH = Math.max(12, r[3] * r[3] / contentH);
 		int range = r[3] - thumbH;
 		int ms = Math.max(1, contentH - r[3]);
-		int ty = r[1] + range * scroll[tab] / ms;
+		int ty = r[1] + range * Math.min(scrolled, ms) / ms;
 		g.fill(x, ty, x + SCROLLBAR_W, ty + thumbH, 0xFFA0A0A0);
 		scrollbarRight = Math.max(scrollbarRight, x + SCROLLBAR_W);
 	}
@@ -1409,14 +1410,21 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	// ---- the Trade tab (caravans #91) -------------------------------------------------------------------
 
-	static final int TRADE_HEADER_H = 52;
+	/** Five header lines 10 apart (status, guard, orders, last trip, rumour), then the column labels. */
+	static final int TRADE_HEADER_H = 60;
+	static final int TRADE_LINE_H = 10;
+	/** A heading row of the contracts column (shorter than a goods row). */
+	static final int CONTRACT_HEADING_H = 12;
 	private String selectedPrice;
 	private int selectedOffer = -1;
 	private int offerScroll;
 	private net.minecraft.client.gui.components.EditBox tradeSearch;
 	private String tradeFilter = "";
 
-	private int tradePricesW() { return (width - 2 * MARGIN) * 3 / 5; }
+	/** The rule column of the price list, left out while the right column shows the contracts (their bar has no rule buttons). */
+	private static final int TRADE_RULE_W = 44;
+
+	private int tradePricesW() { return (width - 2 * MARGIN) * 3 / 5 - (tradeContracts ? TRADE_RULE_W : 0); }
 
 	private int tradeOffersX() { return MARGIN + tradePricesW() + 6; }
 
@@ -1519,12 +1527,17 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 		int ox = tradeOffersX();
 		if (tradeContracts && mx >= ox && mx < ox + tradeOffersW()) {
-			int idx = (int) ((my - r[1] + offerScroll) / STOCK_ROW_H);
-			var rows = contractEntries();
-			if (idx >= 0 && idx < rows.size() && rows.get(idx).kind() != 0) {
-				selectedEntry = rows.get(idx).key();
-				actionsDirty = true;
-				return true;
+			int at = (int) (my - r[1] + offerScroll);
+			int top = 0;
+			for (var e : contractEntries()) {
+				int eh = entryH(e);
+				if (at >= top && at < top + eh) {
+					if (e.kind() == 0) return false;
+					selectedEntry = e.key();
+					actionsDirty = true;
+					return true;
+				}
+				top += eh;
 			}
 			return false;
 		}
@@ -1540,10 +1553,31 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return false;
 	}
 
-	private static String emeraldsOf(double price) {
-		if (price >= 10) return String.format(java.util.Locale.ROOT, "%.0f", price);
-		if (price >= 1) return String.format(java.util.Locale.ROOT, "%.1f", price);
-		return String.format(java.util.Locale.ROOT, "%.2f", price);
+	/** The exact price of one item, for tooltips ("0.04"). */
+	private static String emeraldsOf(double price) { return dev.villageheart.core.market.PriceFormat.exact(price); }
+
+	/** A tooltip wrapped to a readable width. */
+	private void tip(GuiGraphics g, Component c, int mx, int my) { g.setTooltipForNextFrame(font, font.split(c, 240), mx, my); }
+
+	private static boolean inside(int mx, int my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+
+	/** The colour of a price by its tag: Sale green, Flooded blue, In demand gold, none {@code plain}. */
+	private static int tagColor(int tag, int plain) {
+		return switch (tag) {
+			case 1 -> GREEN;
+			case 2 -> 0xFF5599FF;
+			case 3 -> GOLD;
+			default -> plain;
+		};
+	}
+
+	private Component tagName(int tag) {
+		return switch (tag) {
+			case 1 -> t("trade.tag.sale");
+			case 2 -> t("trade.tag.flooded");
+			case 3 -> t("trade.tag.demand");
+			default -> Component.literal("-");
+		};
 	}
 
 	private void drawTrade(GuiGraphics g, int mx, int my) {
@@ -1559,32 +1593,57 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		};
 		text(g, status, MARGIN, y, w, tv.phase() == 1 ? GOLD : WHITE, AREA_BODY, grp);
 		Component guard = tv.guards() == 0 ? t("trade.no_guard") : t(tv.sendGuard() ? "trade.guard_on" : "trade.guard_off");
-		text(g, guard, MARGIN, y + 11, w, tv.guards() == 0 || !tv.sendGuard() ? RED : GREEN, AREA_BODY, grp);
+		text(g, guard, MARGIN, y + TRADE_LINE_H, w, tv.guards() == 0 || !tv.sendGuard() ? RED : GREEN, AREA_BODY, grp);
 		String fee = (tv.feePerMille() / 10) + "." + (tv.feePerMille() % 10) + "%";
-		text(g, t("trade.orders", tv.slotsUsed(), tv.slotsMax(), dev.villageheart.core.Plural.emeralds(tv.shoppingCost()), fee), MARGIN, y + 22, w, GREY, AREA_BODY, grp);
+		text(g, t("trade.orders", tv.slotsUsed(), tv.slotsMax(), dev.villageheart.core.Plural.emeralds(tv.shoppingCost()), fee), MARGIN, y + 2 * TRADE_LINE_H, w,
+				GREY, AREA_BODY, grp);
+		// the last trip: a short line, the whole story in its tooltip
 		var last = tv.last();
 		Component lastLine;
+		Component lastTip = null;
 		if (last.trip() == 0) lastLine = t("trade.last_none");
-		else if (last.robbed()) lastLine = t("trade.last_robbed", last.trip());
-		else {
-			lastLine = t("trade.last", last.trip(), dev.villageheart.core.Plural.count(last.itemsSold(), "item", "items"), dev.villageheart.core.Plural.emeralds(last.emeralds()),
-					last.imports());
-			if (last.dropped() > 0) lastLine = Component.empty().append(lastLine).append(t("trade.last_dropped", last.dropped()));
+		else if (last.robbed()) {
+			lastLine = t("trade.last_robbed", last.trip());
+			lastTip = lastLine;
+		} else {
+			String sold = dev.villageheart.core.Plural.count(last.itemsSold(), "item", "items");
+			String emeralds = dev.villageheart.core.Plural.emeralds(last.emeralds());
+			String orders = dev.villageheart.core.Plural.count(last.imports(), "order", "orders");
+			lastLine = t("trade.last", last.trip(), sold, emeralds, orders);
+			lastTip = t("trade.last_tip", last.trip(), sold, emeralds, orders);
+			if (last.dropped() > 0) {
+				lastLine = Component.empty().append(lastLine).append(t("trade.last_dropped", last.dropped()));
+				lastTip = Component.empty().append(lastTip).append(" ").append(t("trade.last_dropped_tip", dev.villageheart.core.Plural.count(last.dropped(), "order", "orders")));
+			}
 		}
 		if (last.trip() != 0 && (last.contractRewards() > 0 || last.contractCharges() > 0 || last.postedItems() > 0)) {
-			lastLine = Component.empty().append(lastLine).append(t("trade.last_contracts", last.contractRewards(), last.contractCharges(), last.postedItems()));
+			lastLine = Component.empty().append(lastLine).append(t("trade.last_contracts", last.contractRewards(), last.contractCharges()));
+			lastTip = Component.empty().append(lastTip).append(" ").append(t("trade.last_contracts_tip", dev.villageheart.core.Plural.emeralds(last.contractRewards()),
+					dev.villageheart.core.Plural.emeralds(last.contractCharges()), last.postedItems()));
 		}
-		Component rumour = null;
-		if (!tv.rumours().isEmpty()) {
-			var r0 = tv.rumours().get(0);
-			rumour = t(r0.glut() ? "trade.rumour_glut" : "trade.rumour_short", r0.town(), stack(r0.item()).getHoverName());
+		int lastY = y + 3 * TRADE_LINE_H;
+		int lastW = text(g, lastLine, MARGIN, lastY, w, last.robbed() ? RED : GREY, AREA_BODY, grp);
+		if (lastTip != null && inside(mx, my, MARGIN, lastY - 1, lastW, TRADE_LINE_H)) tip(g, lastTip, mx, my);
+		// the rumour: its own line; every rumour of this cycle in its tooltip
+		int rumourY = y + 4 * TRADE_LINE_H;
+		if (tv.rumours().isEmpty()) {
+			text(g, t("trade.rumour_none"), MARGIN, rumourY, w, DARK_GREY, AREA_BODY, grp);
+		} else {
+			Component rumour = rumour(tv.rumours().get(0));
+			if (tv.rumours().size() > 1) rumour = Component.empty().append(rumour).append(t("trade.rumour_more", tv.rumours().size() - 1));
+			int rw = text(g, rumour, MARGIN, rumourY, w, YELLOW, AREA_BODY, grp);
+			if (inside(mx, my, MARGIN, rumourY - 1, rw, TRADE_LINE_H)) {
+				net.minecraft.network.chat.MutableComponent all = Component.empty();
+				for (int i = 0; i < tv.rumours().size(); i++) {
+					if (i > 0) all.append("\n");
+					all.append(rumour(tv.rumours().get(i)));
+				}
+				tip(g, all, mx, my);
+			}
 		}
-		int half = (w - 6) / 2;
-		text(g, lastLine, MARGIN, y + 33, rumour == null ? w : half, last.robbed() ? RED : GREY, AREA_BODY, grp);
-		if (rumour != null) text(g, rumour, MARGIN + half + 6, y + 33, half, YELLOW, AREA_BODY, grp);
 
 		int[] r = listRect();
-		text(g, t("trade.prices"), r[0], r[1] - 10, r[2], DARK_GREY, AREA_BODY, groupCounter++);
+		text(g, t(tradeContracts ? "trade.prices_contracts" : "trade.prices"), r[0], r[1] - 10, r[2], DARK_GREY, AREA_BODY, groupCounter++);
 		int half2 = tradeOffersW() / 2;
 		int labelGrp = groupCounter++;
 		text(g, t("trade.view.goods"), tradeOffersX(), r[1] - 10, half2 - 4, tradeContracts ? DARK_GREY : WHITE, AREA_BODY, labelGrp);
@@ -1611,20 +1670,25 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int ox = tradeOffersX(), ow = tradeOffersW();
 		clip = new int[] {ox, r[1], ox + ow, r[1] + r[3]};
 		g.enableScissor(ox, r[1], ox + ow, r[1] + r[3]);
+		offerScroll = Math.max(0, Math.min(offerScroll, offerMaxScroll()));
 		int oy = r[1] - offerScroll;
+		int offersH = offerContentH();
+		int ew = offersH > r[3] ? ow - SCROLLBAR_W - 4 : ow;
 		if (tradeContracts) {
 			for (var e : contractEntries()) {
-				if (oy + STOCK_ROW_H > r[1] && oy < r[1] + r[3]) drawContractEntry(g, e, ox, oy, ow, mx, my, r);
-				oy += STOCK_ROW_H;
+				int eh = entryH(e);
+				if (oy + eh > r[1] && oy < r[1] + r[3]) drawContractEntry(g, e, ox, oy, ew, mx, my, r);
+				oy += eh;
 			}
 		} else {
 			if (tv.offers().isEmpty()) text(g, t("trade.no_offers"), ox + 4, r[1] + 4, ow - 8, GREY, AREA_BODY, -1);
 			for (var o : tv.offers()) {
-				if (oy + STOCK_ROW_H > r[1] && oy < r[1] + r[3]) drawOfferRow(g, o, ox, oy, ow, mx, my, r);
+				if (oy + STOCK_ROW_H > r[1] && oy < r[1] + r[3]) drawOfferRow(g, o, ox, oy, ew, mx, my, r);
 				oy += STOCK_ROW_H;
 			}
 		}
 		g.disableScissor();
+		scrollbar(g, new int[] {ox, r[1], ow, r[3]}, offersH, offerScroll);
 		clip = new int[] {0, bodyTop(), width, bodyBottom()};
 	}
 
@@ -1639,28 +1703,23 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case 3 -> t("trade.rule.food", row.keep());
 			default -> t("trade.rule.keep", row.keep());
 		};
-		int ruleW = 44, priceW = 34, stockW = 30;
+		// the rule column is left out while the right column shows the contracts
+		int ruleW = tradeContracts ? 0 : TRADE_RULE_W, priceW = 34, stockW = 30;
 		int nameW = w - 22 - ruleW - priceW - stockW - 16;
 		Component name = stack.isEmpty() ? Component.literal(row.item()) : stack.getHoverName();
 		text(g, name, x + 22, y + 5, nameW, WHITE, AREA_BODY, grp);
 		textRight(g, Component.literal(Long.toString(row.stock())), x + 22 + nameW + stockW, y + 5, stockW, GREY, AREA_BODY, grp);
-		int tagColor = switch (row.tag()) {
-			case 1 -> GREEN;
-			case 2 -> 0xFF5599FF;
-			case 3 -> GOLD;
-			default -> WHITE;
-		};
+		// a full stack's price (one item for what does not stack): "0.04" each is unreadable, "2.6e" a stack is not
+		int maxStack = stack.isEmpty() ? 1 : stack.getMaxStackSize();
+		double perStack = dev.villageheart.core.market.PriceFormat.stackTotal(row.price(), maxStack);
 		String arrow = row.arrow() == 1 ? "▲" : row.arrow() == 2 ? "▼" : "";
-		textRight(g, Component.literal(emeraldsOf(row.price()) + arrow), x + 22 + nameW + stockW + 6 + priceW, y + 5, priceW + 6, tagColor, AREA_BODY, grp);
-		textRight(g, rule, x + w - 2, y + 5, ruleW, row.rule() == 1 || row.rule() == 2 ? YELLOW : GREY, AREA_BODY, grp);
-		if (mx >= x && mx < x + w && my >= y && my < y + STOCK_ROW_H && my >= r[1] && my < r[1] + r[3]) {
-			Component tag = switch (row.tag()) {
-				case 1 -> t("trade.tag.sale");
-				case 2 -> t("trade.tag.flooded");
-				case 3 -> t("trade.tag.demand");
-				default -> Component.literal("-");
-			};
-			g.setTooltipForNextFrame(font, t("trade.price_tip", name, emeraldsOf(row.price()) + (row.price() == 1.0 ? " emerald" : " emeralds"), tag, row.stock()), mx, my);
+		textRight(g, Component.literal(dev.villageheart.core.market.PriceFormat.brief(perStack) + "e" + arrow), x + 22 + nameW + stockW + 6 + priceW, y + 5,
+				priceW + 6, tagColor(row.tag(), WHITE), AREA_BODY, grp);
+		if (!tradeContracts) textRight(g, rule, x + w - 2, y + 5, ruleW, row.rule() == 1 || row.rule() == 2 ? YELLOW : GREY, AREA_BODY, grp);
+		if (inside(mx, my, x, y, w, STOCK_ROW_H) && my >= r[1] && my < r[1] + r[3]) {
+			String each = emeraldsOf(row.price()) + (row.price() == 1.0 ? " emerald" : " emeralds");
+			tip(g, maxStack > 1 ? t("trade.price_tip", name, each, dev.villageheart.core.market.PriceFormat.brief(perStack), maxStack, tagName(row.tag()), row.stock())
+					: t("trade.price_tip_single", name, each, tagName(row.tag()), row.stock()), mx, my);
 		}
 	}
 
@@ -1671,12 +1730,17 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		ItemStack stack = stack(o.item());
 		if (!stack.isEmpty()) g.renderItem(stack, x + 3, y + 1);
 		note(AREA_BODY, grp, x + 3, y + 1, 16, 16);
-		Component price = Component.literal(o.price() + "e");
+		// the price in its tag's colour, with the tag's arrow: a listing on Sale was listed cheap
+		String arrow = o.tag() == 1 || o.tag() == 2 ? "▼" : o.tag() == 3 ? "▲" : "";
+		Component price = Component.literal(o.price() + "e" + arrow);
 		int pw = font.width(price.getString());
-		text(g, Component.literal(o.count() + " " + o.town()), x + 22, y + 5, w - 22 - pw - 8, o.onList() ? GREEN : WHITE, AREA_BODY, grp);
-		textRight(g, price, x + w - 4, y + 5, pw + 2, GOLD, AREA_BODY, grp);
-		if (mx >= x && mx < x + w && my >= y && my < y + STOCK_ROW_H && my >= r[1] && my < r[1] + r[3]) {
-			g.setTooltipForNextFrame(font, t("trade.offer_tip", o.town(), o.count(), stack.getHoverName(), dev.villageheart.core.Plural.emeralds(o.price())), mx, my);
+		Component name = stack.isEmpty() ? Component.literal(o.item()) : stack.getHoverName();
+		text(g, Component.literal(o.count() + " ").append(name), x + 22, y + 5, w - 22 - pw - 8, o.onList() ? GREEN : WHITE, AREA_BODY, grp);
+		textRight(g, price, x + w - 4, y + 5, pw + 2, tagColor(o.tag(), GOLD), AREA_BODY, grp);
+		if (inside(mx, my, x, y, w, STOCK_ROW_H) && my >= r[1] && my < r[1] + r[3]) {
+			Component offer = t("trade.offer_tip", o.town(), o.count(), name, dev.villageheart.core.Plural.emeralds(o.price()));
+			if (o.tag() != 0) offer = Component.empty().append(offer).append(" (").append(tagName(o.tag())).append(")");
+			tip(g, offer, mx, my);
 		}
 	}
 
@@ -1695,6 +1759,29 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** One row of the contracts column: kind 0 a heading, 1 a town's contract, 2 a posted contract. */
 	private record ContractEntry(int kind, String key, Component heading, dev.villageheart.core.heart.TradeView.ContractRow contract,
 			dev.villageheart.core.heart.TradeView.PostedRow posted) {}
+
+	private Component rumour(dev.villageheart.core.heart.TradeView.RumourRow r) {
+		return t(r.glut() ? "trade.rumour_glut" : "trade.rumour_short", r.town(), stack(r.item()).getHoverName());
+	}
+
+	/** A heading of the contracts column is shorter than a row of goods. */
+	private static int entryH(ContractEntry e) { return e.kind() == 0 ? CONTRACT_HEADING_H : STOCK_ROW_H; }
+
+	/** The height of the right column's content: the towns' goods or the contracts. */
+	private int offerContentH() {
+		if (!tradeContracts) return snap().trade().offers().size() * STOCK_ROW_H;
+		int h = 0;
+		for (var e : contractEntries()) h += entryH(e);
+		return h;
+	}
+
+	private int offerMaxScroll() { return Math.max(0, offerContentH() - listRect()[3]); }
+
+	/** For tests: scroll the right column of the Trade tab to its end. */
+	public void scrollTradeColumnToEnd() { offerScroll = offerMaxScroll(); }
+
+	/** For tests: how far the right column of the Trade tab is scrolled, and its most. */
+	public int[] tradeColumnScroll() { return new int[] {offerScroll, offerMaxScroll()}; }
 
 	private List<ContractEntry> contractEntries() {
 		var tv = snap().trade();
@@ -1803,10 +1890,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void drawContractEntry(GuiGraphics g, ContractEntry e, int x, int y, int w, int mx, int my, int[] r) {
 		int grp = groupCounter++;
 		if (e.kind() == 0) {
-			text(g, e.heading(), x + 4, y + 6, w - 8, GREY, AREA_BODY, grp);
+			text(g, e.heading(), x + 4, y + 2, w - 8, GREY, AREA_BODY, grp);
 			return;
 		}
-		boolean hover = mx >= x && mx < x + w && my >= y && my < y + STOCK_ROW_H && my >= r[1] && my < r[1] + r[3];
+		boolean hover = inside(mx, my, x, y, w, STOCK_ROW_H) && my >= r[1] && my < r[1] + r[3];
 		if (e.key().equals(selectedEntry)) g.fill(x, y, x + w, y + STOCK_ROW_H, 0x40FFFFFF);
 		if (e.kind() == 1) {
 			var c = e.contract();
@@ -1815,22 +1902,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			int rw = font.width(reward.getString());
 			Component due = t("trade.contract.due", c.dueTrip());
 			int dw = font.width(due.getString());
-			int ix = x + 3;
-			for (var gr : c.goods()) {
-				if (ix + 16 > x + w - rw - dw - 12) break;
-				ItemStack st = stack(gr.item());
-				if (!st.isEmpty()) {
-					g.renderItem(st, ix, y + 1);
-					g.renderItemDecorations(font, st, ix, y + 1, Integer.toString(gr.count()));
-				}
-				note(AREA_BODY, grp, ix, y + 1, 16, 16);
-				ix += 17;
-			}
 			textRight(g, reward, x + w - 4, y + 5, rw + 2, GOLD, AREA_BODY, grp);
 			textRight(g, due, x + w - 8 - rw, y + 5, dw + 2, c.accepted() ? GREEN : GREY, AREA_BODY, grp);
+			drawGoods(g, c.goods(), x + 4, y, x + w - 8 - rw - dw - 6, grp);
 			if (hover) {
 				Component diff = t(c.difficulty() == 0 ? "trade.difficulty.easy" : c.difficulty() == 1 ? "trade.difficulty.medium" : "trade.difficulty.hard");
-				g.setTooltipForNextFrame(font, t(c.accepted() ? "trade.contract_tip_accepted" : "trade.contract_tip", c.town(), goodsList(c.goods()),
+				tip(g, t(c.accepted() ? "trade.contract_tip_accepted" : "trade.contract_tip", c.town(), goodsList(c.goods()),
 						dev.villageheart.core.Plural.emeralds(c.reward()), c.dueTrip(), diff), mx, my);
 			}
 			return;
@@ -1838,17 +1915,58 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		var p = e.posted();
 		g.fill(x, y, x + 2, y + STOCK_ROW_H, 0xFF5599FF);
 		ItemStack st = stack(p.item());
-		if (!st.isEmpty()) g.renderItem(st, x + 3, y + 1);
-		note(AREA_BODY, grp, x + 3, y + 1, 16, 16);
+		if (!st.isEmpty()) g.renderItem(st, x + 4, y + 1);
+		note(AREA_BODY, grp, x + 4, y + 1, 16, 16);
 		double each = p.held() / (double) p.count();
-		Component left = t("trade.posted_row", p.filled(), p.count(), emeraldsOf(each));
+		// filled of asked, and the whole price held for it ("0/32 for 2e"); the price of one item is in the tooltip
+		Component left = t("trade.posted_row", p.filled(), p.count(), p.held());
 		Component due = t("trade.contract.due", p.dueTrip());
 		int dw = font.width(due.getString());
-		text(g, left, x + 22, y + 5, w - 22 - dw - 8, each >= p.priceNow() ? WHITE : YELLOW, AREA_BODY, grp);
+		text(g, left, x + 23, y + 5, w - 23 - dw - 8, each >= p.priceNow() ? WHITE : YELLOW, AREA_BODY, grp);
 		textRight(g, due, x + w - 4, y + 5, dw + 2, GREY, AREA_BODY, grp);
 		if (hover) {
-			g.setTooltipForNextFrame(font, t(p.cancellable() ? "trade.posted_tip_cancel" : "trade.posted_tip", p.count(), st.getHoverName(), emeraldsOf(each),
+			tip(g, t(p.cancellable() ? "trade.posted_tip_cancel" : "trade.posted_tip", p.count(), st.getHoverName(), emeraldsOf(each),
 					emeraldsOf(p.priceNow()), dev.villageheart.core.Plural.emeralds(p.held()), p.filled(), p.dueTrip()), mx, my);
 		}
+	}
+
+	/** Gap between one good's count and the next good's icon. */
+	private static final int GOOD_GAP = 6;
+
+	/**
+	 * A contract's goods in a row, each an icon with its count beside it ("[icon] 128"), so no count runs into the next. What does not fit
+	 * before {@code right} is counted as "+N" (the tooltip has the whole list).
+	 */
+	private void drawGoods(GuiGraphics g, List<dev.villageheart.core.heart.TradeView.GoodRow> goods, int x, int y, int right, int grp) {
+		int[] widths = new int[goods.size()];
+		int all = 0;
+		for (int i = 0; i < goods.size(); i++) {
+			widths[i] = 16 + 2 + font.width(Integer.toString(goods.get(i).count()));
+			all += widths[i] + (i > 0 ? GOOD_GAP : 0);
+		}
+		int shown = goods.size();
+		if (x + all > right) {
+			// leave room for "+N"
+			int used = 0;
+			shown = 0;
+			while (shown < goods.size()) {
+				int more = font.width("+" + (goods.size() - shown - 1));
+				int next = used + (shown > 0 ? GOOD_GAP : 0) + widths[shown];
+				if (x + next + GOOD_GAP + more > right) break;
+				used = next;
+				shown++;
+			}
+		}
+		int ix = x;
+		for (int i = 0; i < shown; i++) {
+			var gr = goods.get(i);
+			ItemStack st = stack(gr.item());
+			if (!st.isEmpty()) g.renderItem(st, ix, y + 1);
+			note(AREA_BODY, grp, ix, y + 1, 16, 16);
+			boolean done = gr.delivered() >= gr.count();
+			text(g, Component.literal(Integer.toString(gr.count())), ix + 18, y + 5, widths[i] - 18, done ? GREEN : WHITE, AREA_BODY, grp);
+			ix += widths[i] + GOOD_GAP;
+		}
+		if (shown < goods.size()) text(g, Component.literal("+" + (goods.size() - shown)), ix, y + 5, Math.max(0, right - ix), GREY, AREA_BODY, grp);
 	}
 }

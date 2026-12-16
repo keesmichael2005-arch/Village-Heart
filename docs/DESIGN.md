@@ -632,9 +632,12 @@ Rules as built (phase 1, the caravan; phase 2, contracts, at the end of this sec
 - **Saved state**: claim key `caravan` (`CaravanState`: the clock, rules, shopping list, guard switch, prices, listings, the trip, the away
   villagers, the last result, the carried fraction), flat and optional, written only when it differs from a fresh caravan; a broken entry
   drops only itself. The old `market` key keeps the reserves (its sales ledger is read and no longer used).
-- **Trade tab** (Heart): the caravan's state, the guard switch, orders and their chest slots and cost, the last trip and a rumour; the
-  village's goods (stock on hand first, then ruled items) with price, arrow, tag colour and rule, and a search box; the town listings with
-  the shopping list marked. The Owner and Stewards change rules, orders and the guard switch (`Permission.SET_TRADE`); Residents view it.
+- **Trade tab** (Heart): the caravan's state, the guard switch, orders and their chest slots and cost, the last trip (a short line, the
+  whole result in its tooltip) and the rumour on its own line (every rumour of the cycle in its tooltip); the village's goods (stock on
+  hand first, then ruled items) with the price of a full stack (the item's max stack size, one item for what does not stack; at most one
+  decimal under 10, whole numbers from 10; `core.market.PriceFormat`; the exact price of one item in the tooltip), arrow, tag colour and
+  rule, and a search box; the town listings as count and item with the price in its tag's colour (the listing carries its item's tag,
+  display only) and the town in the tooltip, the shopping list marked. The Owner and Stewards change rules, orders and the guard switch (`Permission.SET_TRADE`); Residents view it.
 - Every number is in `Balance` (`CARAVAN_*`) and is a first guess for playtest. `/villageheart market status` shows the caravan's state.
 
 Contracts (phase 2, steps 9 and 10; `core.market.Contracts`, `ContractBook`, `Contract`, `PostedContract`):
@@ -668,7 +671,9 @@ Contracts (phase 2, steps 9 and 10; `core.market.Contracts`, `ContractBook`, `Co
   `deliveries` and the result's `contract_rewards`, `contract_charges`, `posted_items`. A phase-1 caravan reads with no contracts; a broken
   contract drops only itself.
 - **Trade tab**: the right column switches between the towns' goods and the contracts (the towns' offers and the accepted ones with their
-  goods, reward and due caravan; the posted ones with filled / count, price each and due caravan; tooltips explain each). The price list
+  goods, each icon with its count beside it, reward and due caravan; the posted ones with filled / count, the emeralds held and due
+  caravan; tooltips explain each, with the price of one item; the column scrolls). While it shows the contracts, the price list leaves out
+  its rule column and the contracts column takes the room. The price list
   also carries the towns' trade goods at stock 0, shown only while searching, so a contract can be posted for goods the village has none
   of. Buttons: Qty, price share, Due and Post for the selected goods; Accept for a selected offer; Cancel for a posted one while it can be
   cancelled. The last trip line adds the contracts' rewards, charges and posted goods. Same permissions (`SET_TRADE`).

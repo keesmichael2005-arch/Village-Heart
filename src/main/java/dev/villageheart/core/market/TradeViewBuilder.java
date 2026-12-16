@@ -58,12 +58,7 @@ public final class TradeViewBuilder {
 				case UP -> 1;
 				case DOWN -> 2;
 			};
-			int tag = switch (p.tag(o.id())) {
-				case NONE -> 0;
-				case SALE -> 1;
-				case FLOODED -> 2;
-				case IN_DEMAND -> 3;
-			};
+			int tag = tagCode(p.tag(o.id()));
 			ExportRule own = s.rules().byItem().get(o.id());
 			int rule;
 			int keep;
@@ -86,7 +81,7 @@ public final class TradeViewBuilder {
 		for (Listing l : s.listings().listings()) {
 			if (offers.size() >= HeartLimits.MAX_TRADE_OFFERS) break;
 			offers.add(new TradeView.OfferRow(l.id(), HeartLimits.cut(l.town(), HeartLimits.MAX_NAME), HeartLimits.cut(l.item(), HeartLimits.MAX_ID), l.count(),
-					l.price(), s.shopping().contains(l.id())));
+					l.price(), s.shopping().contains(l.id()), tagCode(s.prices().tag(l.item()))));
 		}
 		int used = 0, cost = 0;
 		for (int id : s.shopping()) {
@@ -120,6 +115,16 @@ public final class TradeViewBuilder {
 		return new TradeView(phase, s.clock().daysLeft(), s.clock().nextTrip(), merchants, s.sendGuard(), guards,
 				(int) Math.round(LivingPrices.fee(merchantLevel) * 1000), prices, more, offers, used, merchants * slotsPerMerchant, cost, rumours, last,
 				contracts, posted);
+	}
+
+	/** The tag as the view carries it: 0 none, 1 Sale, 2 Flooded, 3 In demand. */
+	private static int tagCode(LivingPrices.Tag t) {
+		return switch (t) {
+			case NONE -> 0;
+			case SALE -> 1;
+			case FLOODED -> 2;
+			case IN_DEMAND -> 3;
+		};
 	}
 
 	private static TradeView.ContractRow row(Contract c, boolean accepted) {

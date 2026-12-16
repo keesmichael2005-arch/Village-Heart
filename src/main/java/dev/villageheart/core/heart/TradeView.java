@@ -32,8 +32,11 @@ public record TradeView(int phase, int daysLeft, long nextTrip, int merchants, b
 	 */
 	public record PriceRow(String item, long stock, double price, int arrow, int tag, int rule, int keep) {}
 
-	/** One town listing; {@code onList} when it is on the shopping list. */
-	public record OfferRow(int id, String town, String item, int count, int price, boolean onList) {}
+	/**
+	 * One town listing; {@code onList} when it is on the shopping list; {@code tag} the item's price tag this cycle, as in {@link PriceRow}
+	 * (display only: a listing on Sale was listed cheap).
+	 */
+	public record OfferRow(int id, String town, String item, int count, int price, boolean onList, int tag) {}
 
 	/** A rival town's event this cycle: a glut (Sale) or a shortage (In demand). */
 	public record RumourRow(String town, String item, boolean glut) {}

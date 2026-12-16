@@ -18,7 +18,8 @@ class TradeCodecsTest {
 	@Test
 	void tradeViewRoundTrips() {
 		TradeView v = new TradeView(2, 1, 4, 2, false, 1, 15, List.of(new TradeView.PriceRow("minecraft:oak_log", 40, 0.11, 2, 2, 1, 10)), 3,
-				List.of(new TradeView.OfferRow(5, "Ashford", "minecraft:glass", 32, 2, true)), 1, 54, 2,
+				List.of(new TradeView.OfferRow(5, "Ashford", "minecraft:glass", 32, 2, true, 1),
+						new TradeView.OfferRow(6, "Ironvale", "minecraft:coal", 16, 3, false, 3)), 1, 54, 2,
 				List.of(new TradeView.RumourRow("Ironvale", "minecraft:coal", false)), new TradeView.LastTrip(3, 100, 7, 1, true, false, 2, 12, 5, 40),
 				List.of(new TradeView.ContractRow(9, true, "Ashford", 1, List.of(new TradeView.GoodRow("minecraft:wheat", 64, 20),
 						new TradeView.GoodRow("minecraft:glass", 16, 0)), 20, 5)),

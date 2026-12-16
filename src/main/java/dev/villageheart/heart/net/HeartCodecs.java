@@ -306,7 +306,7 @@ public final class HeartCodecs {
 
 	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.OfferRow> OFFER_ROW = codec(
 			buf -> new dev.villageheart.core.heart.TradeView.OfferRow(INT.decode(buf), NAME.decode(buf), ID.decode(buf), INT.decode(buf), INT.decode(buf),
-					BOOL.decode(buf)),
+					BOOL.decode(buf), INT.decode(buf)),
 			(buf, r) -> {
 				INT.encode(buf, r.id());
 				NAME.encode(buf, r.town());
@@ -314,6 +314,7 @@ public final class HeartCodecs {
 				INT.encode(buf, r.count());
 				INT.encode(buf, r.price());
 				BOOL.encode(buf, r.onList());
+				INT.encode(buf, r.tag());
 			});
 
 	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.TradeView.RumourRow> RUMOUR_ROW = codec(
