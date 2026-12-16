@@ -307,6 +307,7 @@ Town tier. Needs a valid Smithy (blast furnace, anvil, chest). The blacksmith wo
 - **Repairs.** Put worn gear in the Smithy chest. One ingot (or one leather) restores a quarter of the item's durability. Wood and stone tools are replaced, not repaired.
 - **Iron golems.** 36 iron ingots and 1 carved pumpkin, one day of work at the anvil. At most one golem per 5 villagers. Vanilla villagers no longer spawn golems inside the claim, so these are the village's golems. A golem below half health walks to the Smithy, and the smith heals it, 25 health per ingot. During a raid it stays and fights instead, and goes for repair once the raid is over. Golems never go after creepers.
 - With no smith hired, workers keep making their own wooden and stone tools.
+- A worker who is missing a needed tool waits for the smith while the smith is busy and has the materials for it. They make their own wooden or stone tool only if the smith has not got to it after about 3000 ticks of the smith standing idle, being stuck, being too hungry to work, or having nothing to make it from.
 
 ## Food, needs, and dinner
 

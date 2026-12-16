@@ -216,7 +216,9 @@ public final class SelfCraftJob {
 		boolean boundary = (saved.isPresent() || freeSlot.isPresent() || fetching.isPresent()) && atBoundary(level, v, job);
 		boolean idle = !bonus || !dev.villageheart.worker.farm.FarmJob.hasWork(level, v);
 		boolean smith = SmithService.servesNow(server, village);
-		if (freeSlot.isPresent() && !hasOrder) st.slotOpenTicks += PLAN_INTERVAL; else st.slotOpenTicks = 0;
+		boolean slotOpen = freeSlot.isPresent() && !hasOrder;
+		boolean smithWorking = smith && slotOpen && SmithService.busyNow(server, village, need);
+		st.slotOpenTicks = dev.villageheart.core.gear.SupplyRule.nextOpenTicks(st.slotOpenTicks, slotOpen, smithWorking, PLAN_INTERVAL);
 
 		boolean wantsStart = !hasOrder && freeSlot.isPresent() && (own == WorkerToolState.MISSING || own == WorkerToolState.WORN) && boundary && idle;
 		boolean space = true;

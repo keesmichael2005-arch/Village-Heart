@@ -1,6 +1,7 @@
 package dev.villageheart.worker.gear;
 
 import dev.villageheart.core.VillageState;
+import dev.villageheart.core.gear.GearNeed;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 
@@ -25,8 +26,19 @@ public interface SmithService {
 
 	boolean serves(MinecraftServer server, VillageState village);
 
+	/**
+	 * Is a smith working towards {@code need} now: on a job, not stuck, able to work, and the stockpile can make it (#82)? While it is, a
+	 * worker's fallback clock for that tool waits. False by default.
+	 */
+	default boolean busyWith(MinecraftServer server, VillageState village, GearNeed need) { return false; }
+
 	/** Is a smith serving this village now? */
 	static boolean servesNow(MinecraftServer server, VillageState village) {
 		return CURRENT.get().map(s -> s.serves(server, village)).orElse(false);
+	}
+
+	/** Is a smith working towards {@code need} now? */
+	static boolean busyNow(MinecraftServer server, VillageState village, GearNeed need) {
+		return CURRENT.get().map(s -> s.busyWith(server, village, need)).orElse(false);
 	}
 }
