@@ -388,7 +388,8 @@ meat except what the player brings in; nothing else changes for it.
   an arm swing every `RANCHER_HIT_TICKS` (20) for the damage a player would deal with that weapon (1 + its attack damage), vanilla death,
   and vanilla drops (raw meat, leather, wool, feathers).
 - **Any time of the day**: with shears in the Barn chest (worn 1 per sheep, they wear out) it shears every sheep with wool; without
-  shears the sheep keep their wool. It picks up what lies in its pens (the drops of a cull, wool, eggs). No milking.
+  shears the sheep keep their wool. It picks up what lies in its pens (the drops of a cull, wool, eggs), on the floor or on the pen's own fence (#87: about half the wool of a
+  sheep sheared by the fence pops onto or against the fence). No milking.
 - **Hand-in**: everything it picked up goes to Storage (a deposit trip once it has nothing to do at its pens); it keeps only feed. The
   Cook cooks the meat (§5.5). Raw meat is the rancher's product, so it is not kept as food.
 - **Statuses**: "Needs axe or sword", "Needs feed", "No valid Pen" (no linked, valid pen), "Can't reach a Pen".
