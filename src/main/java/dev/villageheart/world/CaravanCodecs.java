@@ -11,10 +11,14 @@ import dev.villageheart.core.market.AwayVillager;
 import dev.villageheart.core.market.CaravanClock;
 import dev.villageheart.core.market.CaravanState;
 import dev.villageheart.core.market.Cargo;
+import dev.villageheart.core.market.Contract;
+import dev.villageheart.core.market.ContractBook;
+import dev.villageheart.core.market.ContractCargo;
 import dev.villageheart.core.market.ExportRule;
 import dev.villageheart.core.market.ExportRules;
 import dev.villageheart.core.market.Listing;
 import dev.villageheart.core.market.LivingPrices;
+import dev.villageheart.core.market.PostedContract;
 import dev.villageheart.core.market.TownEvent;
 import dev.villageheart.core.market.TownListings;
 import dev.villageheart.core.market.Trip;
@@ -29,7 +33,9 @@ import java.util.function.Supplier;
 
 /**
  * The claim's {@code caravan} key (caravans #91, step 5). Every field is optional with the fresh caravan's value as default; every list drops
- * an unreadable entry (one WARN) and keeps the rest; a broken trip, clock or result reads as absent. Enums are saved by name.
+ * an unreadable entry (one WARN) and keeps the rest; a broken trip, clock or result reads as absent. Enums are saved by name. Phase 2 adds
+ * the contracts as flat optional keys ({@code contract_offers}, {@code contracts}, {@code posted}, {@code next_posted_id}), the trip's
+ * {@code deliveries} and the result's contract counts: a phase-1 caravan reads with no contracts.
  */
 public final class CaravanCodecs {
 	private CaravanCodecs() {}
@@ -141,6 +147,52 @@ public final class CaravanCodecs {
 			Codec.LONG.fieldOf("count").forGetter(RawCargo::count)
 	).apply(i, RawCargo::new)).comapFlatMap(r -> safe(() -> new Cargo(r.chest(), r.item(), r.count())), c -> new RawCargo(c.chest(), c.item(), c.count()));
 
+	private record RawCargoC(int contract, dev.villageheart.core.HeartLocation chest, String item, long count) {}
+
+	public static final Codec<ContractCargo> CONTRACT_CARGO = RecordCodecBuilder.<RawCargoC>create(i -> i.group(
+			Codec.INT.fieldOf("contract").forGetter(RawCargoC::contract),
+			HEART_LOCATION.fieldOf("chest").forGetter(RawCargoC::chest),
+			Codec.STRING.fieldOf("item").forGetter(RawCargoC::item),
+			Codec.LONG.fieldOf("count").forGetter(RawCargoC::count)
+	).apply(i, RawCargoC::new)).comapFlatMap(r -> safe(() -> new ContractCargo(r.contract(), r.chest(), r.item(), r.count())),
+			c -> new RawCargoC(c.contract(), c.chest(), c.item(), c.count()));
+
+	private record RawGood(String item, int count, double worth, int delivered) {}
+
+	private static final Codec<Contract.Good> CONTRACT_GOOD = RecordCodecBuilder.<RawGood>create(i -> i.group(
+			Codec.STRING.fieldOf("item").forGetter(RawGood::item),
+			Codec.INT.fieldOf("count").forGetter(RawGood::count),
+			Codec.DOUBLE.optionalFieldOf("worth", 0.0).forGetter(RawGood::worth),
+			Codec.INT.optionalFieldOf("delivered", 0).forGetter(RawGood::delivered)
+	).apply(i, RawGood::new)).comapFlatMap(r -> safe(() -> new Contract.Good(r.item(), r.count(), r.worth(), r.delivered())),
+			g -> new RawGood(g.item(), g.count(), g.worth(), g.delivered()));
+
+	private record RawContract(int id, String town, Contract.Difficulty difficulty, List<Contract.Good> goods, int reward, long due) {}
+
+	/** An offered or accepted contract; one with no readable good drops whole. */
+	public static final Codec<Contract> CONTRACT = RecordCodecBuilder.<RawContract>create(i -> i.group(
+			Codec.INT.fieldOf("id").forGetter(RawContract::id),
+			Codec.STRING.fieldOf("town").forGetter(RawContract::town),
+			byName(Contract.Difficulty.class).fieldOf("difficulty").forGetter(RawContract::difficulty),
+			lenientList(CONTRACT_GOOD).fieldOf("goods").forGetter(RawContract::goods),
+			Codec.INT.fieldOf("reward").forGetter(RawContract::reward),
+			Codec.LONG.fieldOf("due_trip").forGetter(RawContract::due)
+	).apply(i, RawContract::new)).comapFlatMap(r -> safe(() -> new Contract(r.id(), r.town(), r.difficulty(), r.goods(), r.reward(), r.due())),
+			c -> new RawContract(c.id(), c.town(), c.difficulty(), c.goods(), c.reward(), c.dueTrip()));
+
+	private record RawPosted(int id, String item, int count, int held, long first, long due, int filled) {}
+
+	public static final Codec<PostedContract> POSTED = RecordCodecBuilder.<RawPosted>create(i -> i.group(
+			Codec.INT.fieldOf("id").forGetter(RawPosted::id),
+			Codec.STRING.fieldOf("item").forGetter(RawPosted::item),
+			Codec.INT.fieldOf("count").forGetter(RawPosted::count),
+			Codec.INT.fieldOf("held").forGetter(RawPosted::held),
+			Codec.LONG.fieldOf("first_trip").forGetter(RawPosted::first),
+			Codec.LONG.fieldOf("due_trip").forGetter(RawPosted::due),
+			Codec.INT.optionalFieldOf("filled", 0).forGetter(RawPosted::filled)
+	).apply(i, RawPosted::new)).comapFlatMap(r -> safe(() -> new PostedContract(r.id(), r.item(), r.count(), r.held(), r.first(), r.due(), r.filled())),
+			p -> new RawPosted(p.id(), p.item(), p.count(), p.held(), p.firstTrip(), p.dueTrip(), p.filled()));
+
 	public static final Codec<Trip> TRIP = RecordCodecBuilder.<Trip>create(i -> i.group(
 			Codec.LONG.fieldOf("number").forGetter(Trip::number),
 			HEART_LOCATION.fieldOf("spot").forGetter(Trip::spot),
@@ -150,9 +202,10 @@ public final class CaravanCodecs {
 			lenientList(LISTING).optionalFieldOf("imports", List.of()).forGetter(Trip::imports),
 			Codec.INT.optionalFieldOf("paid", 0).forGetter(Trip::paid),
 			Codec.BOOL.optionalFieldOf("robbed", false).forGetter(Trip::robbed),
-			Codec.INT.optionalFieldOf("guards", 0).forGetter(Trip::guards)
-	).apply(i, (n, spot, cargo, sold, em, imports, paid, robbed, guards) -> new Trip(n, spot, cargo, Math.max(0, sold), Math.max(0, em), imports,
-			Math.max(0, paid), robbed, Math.max(0, guards))));
+			Codec.INT.optionalFieldOf("guards", 0).forGetter(Trip::guards),
+			lenientList(CONTRACT_CARGO).optionalFieldOf("deliveries", List.of()).forGetter(Trip::deliveries)
+	).apply(i, (n, spot, cargo, sold, em, imports, paid, robbed, guards, deliveries) -> new Trip(n, spot, cargo, Math.max(0, sold), Math.max(0, em), imports,
+			Math.max(0, paid), robbed, Math.max(0, guards), deliveries)));
 
 	private record RawAway(java.util.UUID villager, AwayVillager.Role role, Optional<String> data) {}
 
@@ -170,8 +223,12 @@ public final class CaravanCodecs {
 			Codec.INT.optionalFieldOf("paid", 0).forGetter(TripResult::paid),
 			Codec.BOOL.optionalFieldOf("robbed", false).forGetter(TripResult::robbed),
 			Codec.BOOL.optionalFieldOf("guarded", false).forGetter(TripResult::guarded),
-			lenientList(LISTING).optionalFieldOf("dropped", List.of()).forGetter(TripResult::dropped)
-	).apply(i, TripResult::new));
+			lenientList(LISTING).optionalFieldOf("dropped", List.of()).forGetter(TripResult::dropped),
+			Codec.INT.optionalFieldOf("contract_rewards", 0).forGetter(TripResult::contractRewards),
+			Codec.INT.optionalFieldOf("contract_charges", 0).forGetter(TripResult::contractCharges),
+			Codec.LONG.optionalFieldOf("posted_items", 0L).forGetter(TripResult::postedItems)
+	).apply(i, (trip, sold, em, imports, paid, robbed, guarded, dropped, rewards, charges, posted) -> new TripResult(trip, sold, em, imports, paid, robbed,
+			guarded, dropped, Math.max(0, rewards), Math.max(0, charges), Math.max(0L, posted))));
 
 	/** The whole caravan. A repeated away villager keeps its first entry. */
 	public static final Codec<CaravanState> CARAVAN = RecordCodecBuilder.create(i -> i.group(
@@ -184,10 +241,17 @@ public final class CaravanCodecs {
 			TRIP.lenientOptionalFieldOf("trip").forGetter(CaravanState::trip),
 			lenientList(AWAY).optionalFieldOf("away", List.of()).forGetter(CaravanState::away),
 			RESULT.lenientOptionalFieldOf("last_result").forGetter(CaravanState::lastResult),
-			Codec.DOUBLE.optionalFieldOf("change", 0.0).forGetter(CaravanState::change)
-	).apply(i, (clock, rules, shopping, guard, prices, listings, trip, away, last, change) -> {
+			Codec.DOUBLE.optionalFieldOf("change", 0.0).forGetter(CaravanState::change),
+			lenientList(CONTRACT).optionalFieldOf("contract_offers", List.of()).forGetter(c -> c.contracts().offers()),
+			lenientList(CONTRACT).optionalFieldOf("contracts", List.of()).forGetter(c -> c.contracts().accepted()),
+			lenientList(POSTED).optionalFieldOf("posted", List.of()).forGetter(c -> c.contracts().posted()),
+			Codec.INT.optionalFieldOf("next_posted_id", 1).forGetter(c -> c.contracts().nextPostId())
+	).apply(i, (clock, rules, shopping, guard, prices, listings, trip, away, last, change, offers, accepted, posted, nextPosted) -> {
 		Map<java.util.UUID, AwayVillager> unique = new LinkedHashMap<>();
 		for (AwayVillager a : away) unique.putIfAbsent(a.villager(), a);
-		return new CaravanState(clock, rules, shopping, guard, prices, listings, trip, new ArrayList<>(unique.values()), last, change);
+		int next = nextPosted;
+		for (PostedContract p : posted) next = Math.max(next, p.id() + 1); // a damaged counter never reuses an id
+		return new CaravanState(clock, rules, shopping, guard, prices, listings, trip, new ArrayList<>(unique.values()), last, change,
+				new ContractBook(offers, accepted, posted, next));
 	}));
 }

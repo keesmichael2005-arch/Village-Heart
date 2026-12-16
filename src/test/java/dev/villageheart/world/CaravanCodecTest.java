@@ -13,10 +13,14 @@ import dev.villageheart.core.market.AwayVillager;
 import dev.villageheart.core.market.CaravanClock;
 import dev.villageheart.core.market.CaravanState;
 import dev.villageheart.core.market.Cargo;
+import dev.villageheart.core.market.Contract;
+import dev.villageheart.core.market.ContractBook;
+import dev.villageheart.core.market.ContractCargo;
 import dev.villageheart.core.market.ExportRule;
 import dev.villageheart.core.market.ExportRules;
 import dev.villageheart.core.market.Listing;
 import dev.villageheart.core.market.LivingPrices;
+import dev.villageheart.core.market.PostedContract;
 import dev.villageheart.core.market.Reserves;
 import dev.villageheart.core.market.TownEvent;
 import dev.villageheart.core.market.TownListings;
@@ -116,6 +120,66 @@ class CaravanCodecTest {
 		JsonObject o = enc(full()).getAsJsonObject();
 		o.getAsJsonObject("rules").getAsJsonArray("items").get(2).getAsJsonObject().addProperty("keep", 1_000_000);
 		assertEquals(ExportRule.keep(dev.villageheart.core.Balance.MAX_ITEM_RESERVE), dec(o).rules().byItem().get("minecraft:oak_log"));
+	}
+
+	/** Phase 2: offered, accepted and posted contracts, the contract goods on the road and the contract result. */
+	static CaravanState withContracts() {
+		Contract offered = new Contract(40, "Ironvale", Contract.Difficulty.HARD, List.of(new Contract.Good("minecraft:chiseled_tuff_bricks", 32, 12.5, 0),
+				new Contract.Good("minecraft:diamond", 3, 15, 0)), 69, 6);
+		Contract accepted = new Contract(37, "Ashford", Contract.Difficulty.MEDIUM, List.of(new Contract.Good("minecraft:wheat", 64, 6.4, 20),
+				new Contract.Good("minecraft:glass", 16, 3.2, 0)), 20, 5);
+		PostedContract posted = new PostedContract(3, "minecraft:iron_ingot", 24, 30, 5, 6, 8);
+		ContractBook book = new ContractBook(List.of(offered), List.of(accepted), List.of(posted), 4);
+		CaravanState c = full();
+		Trip t = c.trip().orElseThrow();
+		Trip withGoods = new Trip(t.number(), t.spot(), t.cargo(), t.itemsSold(), t.emeralds(), t.imports(), t.paid(), t.robbed(), t.guards(),
+				List.of(new ContractCargo(37, CHEST, "minecraft:wheat", 44)));
+		TripResult r = c.lastResult().orElseThrow();
+		TripResult result = new TripResult(r.trip(), r.itemsSold(), r.emeralds(), r.imports(), r.paid(), r.robbed(), r.guarded(), r.dropped(), 30, 5, 16);
+		return c.withContracts(book).withTrip(Optional.of(withGoods)).withLastResult(Optional.of(result));
+	}
+
+	@Test
+	void contractsRoundTrip() {
+		CaravanState c = withContracts();
+		assertEquals(c, dec(enc(c)));
+		var nbt = CaravanCodecs.CARAVAN.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, c).getOrThrow();
+		assertEquals(c, CaravanCodecs.CARAVAN.parse(net.minecraft.nbt.NbtOps.INSTANCE, nbt).getOrThrow());
+		JsonObject o = enc(c).getAsJsonObject();
+		assertTrue(o.has("contract_offers") && o.has("contracts") && o.has("posted"), "flat keys in the caravan: " + o.keySet());
+		// no contracts: no contract keys, so a phase-1 caravan writes what it always wrote
+		JsonObject plain = enc(full()).getAsJsonObject();
+		assertFalse(plain.has("contract_offers") || plain.has("contracts") || plain.has("posted") || plain.has("next_posted_id"), plain.keySet().toString());
+		assertFalse(plain.getAsJsonObject("trip").has("deliveries"));
+	}
+
+	@Test
+	void aPhaseOneCaravanLoadsWithNoContracts() {
+		String phaseOne = "{\"clock\":{\"phase\":\"AWAY\",\"last_day\":41,\"days_away\":1,\"trip\":4},\"send_guard\":false,"
+				+ "\"trip\":{\"number\":4,\"spot\":{\"dim\":\"minecraft:overworld\",\"x\":140,\"y\":70,\"z\":12},"
+				+ "\"cargo\":[{\"chest\":{\"dim\":\"minecraft:overworld\",\"x\":10,\"y\":64,\"z\":12},\"item\":\"minecraft:oak_log\",\"count\":90}],"
+				+ "\"items_sold\":90,\"emeralds\":10},\"last_result\":{\"trip\":3,\"items_sold\":120,\"emeralds\":14}}";
+		CaravanState c = dec(JsonParser.parseString(phaseOne));
+		assertEquals(ContractBook.EMPTY, c.contracts());
+		assertTrue(c.trip().orElseThrow().deliveries().isEmpty());
+		assertEquals(90, c.trip().orElseThrow().cargo().get(0).count());
+		TripResult r = c.lastResult().orElseThrow();
+		assertEquals(14, r.emeralds());
+		assertEquals(0, r.contractRewards());
+		assertEquals(0, r.contractCharges());
+		assertEquals(0, r.postedItems());
+	}
+
+	@Test
+	void aBrokenContractDropsOnlyItself() {
+		JsonObject o = enc(withContracts()).getAsJsonObject();
+		o.getAsJsonArray("contract_offers").get(0).getAsJsonObject().addProperty("difficulty", "IMPOSSIBLE");
+		o.getAsJsonArray("posted").get(0).getAsJsonObject().addProperty("filled", 99);
+		CaravanState c = dec(o);
+		assertTrue(c.contracts().offers().isEmpty());
+		assertTrue(c.contracts().posted().isEmpty());
+		assertEquals(withContracts().contracts().accepted(), c.contracts().accepted(), "the accepted contract is kept");
+		assertEquals(withContracts().trip(), c.trip());
 	}
 
 	@Test

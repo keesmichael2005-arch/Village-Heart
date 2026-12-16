@@ -614,6 +614,45 @@ public final class Balance {
 
 	public static double caravanFee(int level) { return CARAVAN_FEE[Math.max(1, Math.min(level, CARAVAN_FEE.length)) - 1]; }
 
+	// ---- Caravan contracts (#91 phase 2, first guesses for playtest) -----------------------------------
+
+	/** Contracts the towns offer at each return, and how many the village may have accepted at once. */
+	public static final int CARAVAN_CONTRACT_OFFERS = 3, CARAVAN_CONTRACTS_ACCEPTED_MAX = 2;
+	/** An offered contract is due on the caravan this many trips ahead (the next caravan is 1 ahead). */
+	public static final int CARAVAN_CONTRACT_AHEAD_MIN = 2, CARAVAN_CONTRACT_AHEAD_MAX = 3;
+	/** Reward = the goods' value at today's price x this, by difficulty: easy (Hamlet), medium (Village), hard (Town). */
+	private static final double[] CARAVAN_CONTRACT_REWARD = {1.5, 2.0, 2.5};
+	/** Goods per contract, and what each good is worth in emeralds, by difficulty. */
+	private static final int[] CARAVAN_CONTRACT_GOODS_MIN = {1, 2, 2}, CARAVAN_CONTRACT_GOODS_MAX = {2, 3, 4};
+	private static final double[] CARAVAN_CONTRACT_GOOD_EMERALDS_MIN = {4, 8, 12}, CARAVAN_CONTRACT_GOOD_EMERALDS_MAX = {10, 16, 24};
+	/** One good of a contract is at most this many stacks. */
+	public static final int CARAVAN_CONTRACT_MAX_STACKS = 2;
+	/** Part delivered: this share of the reward rate for the share delivered. Nothing delivered: a charge of this share of the reward. */
+	public static final double CARAVAN_CONTRACT_PART_RATE = 0.5, CARAVAN_CONTRACT_MISS_CHARGE = 0.25;
+	/** Posted contracts (the village asks the towns): at most this many at once, due at most this many caravans ahead. */
+	public static final int CARAVAN_POSTED_MAX = 3, CARAVAN_POSTED_AHEAD_MAX = 3;
+	/**
+	 * A posted contract below today's price fills (offer / price)^this of what is open per caravan (half price: a quarter). Rare goods (the
+	 * Town-tier trade goods) need this times today's price to fill in full.
+	 */
+	public static final double CARAVAN_POSTED_FILL_EXPONENT = 2, CARAVAN_POSTED_RARE_PREMIUM = 1.5;
+
+	private static int tierIndex(int difficulty, int len) { return Math.max(0, Math.min(difficulty, len - 1)); }
+
+	public static double contractReward(int difficulty) { return CARAVAN_CONTRACT_REWARD[tierIndex(difficulty, CARAVAN_CONTRACT_REWARD.length)]; }
+
+	public static int contractGoodsMin(int difficulty) { return CARAVAN_CONTRACT_GOODS_MIN[tierIndex(difficulty, CARAVAN_CONTRACT_GOODS_MIN.length)]; }
+
+	public static int contractGoodsMax(int difficulty) { return CARAVAN_CONTRACT_GOODS_MAX[tierIndex(difficulty, CARAVAN_CONTRACT_GOODS_MAX.length)]; }
+
+	public static double contractGoodEmeraldsMin(int difficulty) {
+		return CARAVAN_CONTRACT_GOOD_EMERALDS_MIN[tierIndex(difficulty, CARAVAN_CONTRACT_GOOD_EMERALDS_MIN.length)];
+	}
+
+	public static double contractGoodEmeraldsMax(int difficulty) {
+		return CARAVAN_CONTRACT_GOOD_EMERALDS_MAX[tierIndex(difficulty, CARAVAN_CONTRACT_GOOD_EMERALDS_MAX.length)];
+	}
+
 	// ---- M19: Blacksmith / Smithy (all tunable) ------------------------------------------------------
 
 	/** Blast-furnace ticks per ingot at level 1 (vanilla blasting cooking time). */
