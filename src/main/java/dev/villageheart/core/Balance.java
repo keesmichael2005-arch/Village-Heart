@@ -170,11 +170,12 @@ public final class Balance {
 	 */
 	public static final int WALK_CAVE_COST = 2000;
 	/**
-	 * Keep right (#79 phase 3): a level step onto a road or bridge cell that has another cell of its kind at its height to its right costs
-	 * this many tenths of a road step more, so a walker keeps to the right-hand lane of a road two or more wide and two walkers going
-	 * opposite ways pass in different lanes. Small beside {@link #WALK_GROUND_COST}: a road that connects still wins.
+	 * Each walker's own line (#93, replacing keep right): a level step onto a road or bridge cell of a way two or more wide costs up to this
+	 * many tenths of a road step more, the farther the cell is from the walker's own line across the way (a share of its width, fixed by the
+	 * villager's id and drifting gently square by square: {@code WalkCosts#offLine}). So walkers going the same way spread over the width
+	 * instead of walking nose to tail. Small beside {@link #WALK_GROUND_COST}: a road that connects still wins.
 	 */
-	public static final int WALK_LANE_COST = 2;
+	public static final int WALK_LANE_COST = 4;
 	/**
 	 * Each hired villager's own small preference among roads (#79 phase 3): up to this many tenths of a road step more on the road cells of
 	 * each 8 x 8 square, fixed by the villager's id, so villagers spread over parallel roads of about the same length.
