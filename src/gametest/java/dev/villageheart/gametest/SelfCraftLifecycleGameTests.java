@@ -532,6 +532,69 @@ public class SelfCraftLifecycleGameTests {
 		});
 	}
 
+	/**
+	 * #25: the axe is finished while the worker's chest, Storage and the 8-slot pocket are all full. Nothing disappears: the axe and
+	 * the two leftover sticks end up on the ground at the worker's feet (or anywhere else they can be counted).
+	 */
+	@GameTest(environment = "villageheart-gametest:selfcraft_full_pocket", structure = YARD, skyAccess = true, maxTicks = 4500)
+	public void fullPocketKeepsTheFinishedTool(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		Sampler s = new Sampler();
+		boolean[] full = {false};
+		h.onEachTick(() -> {
+			s.sample(h);
+			if (v[0] == null || s.finished(v[0].getUUID())) return;
+			SelfCraftRuntime.State st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(v[0].getUUID());
+			if (!full[0] && (st == null || st.progress < dev.villageheart.core.Balance.SELF_WOODEN_TICKS - 40)) return;
+			if (!full[0]) {
+				full[0] = true;
+				fillWithDirt(h, LumberTestSupport.chest());
+				fillWithDirt(h, LumberTestSupport.storeChest1());
+				fillWithDirt(h, LumberTestSupport.storeChest2());
+			}
+			fillPocketWithDirt(v[0]);
+		});
+		GameTestSequence seq = lumberScene(h, false, items(new ItemStack(Items.OAK_PLANKS, 5))).thenExecute(() -> v[0] = lumberjack(h));
+		seq = seq.thenWaitUntil(() -> h.assertTrue(s.committed(v[0].getUUID()), "no commit yet"));
+		seq = seq.thenWaitUntil(() -> h.assertTrue(s.finished(v[0].getUUID()), "not finished: " + s.log));
+		seq.thenExecute(() -> {
+			h.assertTrue(full[0], "the chests and the pocket were full before the axe was done: " + s.log);
+			String where = "chest " + countIn(h, LumberTestSupport.chest(), Items.WOODEN_AXE) + ", storage " + stored(h, Items.WOODEN_AXE)
+					+ ", pocket " + pocketCount(v[0], Items.WOODEN_AXE) + ", ground " + groundCount(h, Items.WOODEN_AXE);
+			h.assertValueEqual(1L, everywhere(h, v[0], Items.WOODEN_AXE), "the finished axe is somewhere (" + where + ")");
+			h.assertValueEqual(2L, everywhere(h, v[0], Items.STICK), "the two leftover sticks are somewhere");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** Every empty slot of the 8-slot pocket gets 64 dirt and every dirt stack is topped up, so nothing else fits. */
+	private static void fillPocketWithDirt(Villager v) {
+		var inv = v.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack have = inv.getItem(i);
+			if (have.isEmpty() || have.is(Items.DIRT)) inv.setItem(i, new ItemStack(Items.DIRT, 64));
+		}
+	}
+
+	private static long pocketCount(Villager v, net.minecraft.world.item.Item item) {
+		long n = 0;
+		var inv = v.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(item)) n += inv.getItem(i).getCount();
+		return n;
+	}
+
+	private static long groundCount(GameTestHelper h, net.minecraft.world.item.Item item) {
+		return h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, h.getBounds().inflate(8), e -> e.getItem().is(item))
+				.stream().mapToLong(e -> e.getItem().getCount()).sum();
+	}
+
+	/** The worker's chest, Storage, the pocket and the ground around the yard. */
+	private static long everywhere(GameTestHelper h, Villager v, net.minecraft.world.item.Item item) {
+		return countIn(h, LumberTestSupport.chest(), item) + stored(h, item) + pocketCount(v, item) + groundCount(h, item);
+	}
+
 	// ---- T-L2-12 ---------------------------------------------------------------------------------
 
 	/** The worn tool is used up first; no craft starts while a fresh one lies in the chest. */
