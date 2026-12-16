@@ -43,6 +43,7 @@ import net.minecraft.world.entity.ai.behavior.SetClosestHomeAsWalkTarget;
 import net.minecraft.world.entity.ai.behavior.SetEntityLookTarget;
 import net.minecraft.world.entity.ai.behavior.SetLookAndInteract;
 import net.minecraft.world.entity.ai.behavior.SetWalkTargetFromLookTarget;
+import net.minecraft.world.entity.ai.behavior.ShowTradesToPlayer;
 import net.minecraft.world.entity.ai.behavior.SleepInBed;
 import net.minecraft.world.entity.ai.behavior.Swim;
 import net.minecraft.world.entity.ai.behavior.ValidateNearbyPoi;
@@ -196,11 +197,16 @@ public final class WorkerBrain {
 				.add(p(99, new UpdateWorkerActivity()))
 				.build());
 
-		brain.addActivity(Activity.MEET, ImmutableList.of(
-				p(1, new DepositTrip()),
-				p(2, new MeetAtBell()),
-				look(),
-				p(99, new UpdateWorkerActivity())));
+		// the meeting (#92): arrive at the own spot on the route planner, then Minecraft's own meeting behaviour near the bell
+		brain.addActivity(Activity.MEET, ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super Villager>>>builder()
+				.add(p(1, new DepositTrip()))
+				.add(p(2, new MeetAtBell()))
+				.addAll(MingleAtBell.behaviours())
+				.add(p(10, new ShowTradesToPlayer(400, 1600)))
+				.add(p(10, SetLookAndInteract.create(EntityType.PLAYER, 4)))
+				.add(look())
+				.add(p(99, new UpdateWorkerActivity()))
+				.build());
 
 		brain.addActivity(GO_HOME, ImmutableList.<Pair<Integer, ? extends BehaviorControl<? super Villager>>>builder()
 				.add(p(0, new dev.villageheart.worker.pocket.ToolErrand()))

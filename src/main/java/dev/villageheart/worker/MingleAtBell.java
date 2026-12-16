@@ -1,0 +1,170 @@
+package dev.villageheart.worker;
+
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.mojang.datafixers.util.Pair;
+import dev.villageheart.core.walk.Trail;
+import dev.villageheart.core.walk.WalkMap;
+import dev.villageheart.core.worker.MeetingMingle;
+import dev.villageheart.worker.walk.WalkMaps;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.behavior.Behavior;
+import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
+import net.minecraft.world.entity.ai.behavior.RunOne;
+import net.minecraft.world.entity.ai.behavior.SocializeAtBell;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.util.LandRandomPos;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Milling about at the bell meeting (#92): Minecraft's own meeting behaviour ({@code VillagerGoalPackages.getMeetPackage}) for a hired
+ * villager that has arrived at its spot and stays within {@code MEET_RADIUS} of the bell ({@link MeetAtBell#mingling}). It socialises
+ * (vanilla's {@link SocializeAtBell}: walks up to a villager nearby), strolls to open cells near the bell ({@link Stroll}, in place of
+ * vanilla's 40-block {@code StrollAroundPoi}), and chats face to face with the villager it walked up to ({@link Chat}, in place of
+ * vanilla's {@code TradeWithVillager}, which throws food from one villager to the other and would move goods out of a worker's cargo
+ * before the deposit). Vanilla's {@code GiveGiftToHero} and {@code SetWalkTargetFromBlockMemory} are left out: the route planner walks a
+ * villager back to the bell ({@link MeetAtBell}). Looking at and showing trades to a player stay in the MEET activity as in vanilla.
+ */
+public final class MingleAtBell {
+	/** Vanilla's stroll speed at the meeting. */
+	private static final float STROLL_SPEED = 0.4F;
+	/** Vanilla's speed when two villagers walk up to each other to chat. */
+	private static final float CHAT_SPEED = 0.5F;
+	/** Two chatting villagers stop this many blocks apart (vanilla's). */
+	private static final int CHAT_CLOSE = 2;
+
+	private MingleAtBell() {}
+
+	/** The milling-about behaviours of the MEET activity, with their priorities (vanilla's). */
+	static List<Pair<Integer, BehaviorControl<? super Villager>>> behaviours() {
+		return List.of(
+				WorkerBrain.p(2, when(new RunOne<>(ImmutableList.of(Pair.of(SocializeAtBell.create(), 2), Pair.of(new Stroll(), 2))))),
+				WorkerBrain.p(3, when(new Chat())));
+	}
+
+	/** {@code inner}, run only while the villager mills about ({@link MeetAtBell#mingling}); stopped as soon as it does not. */
+	static BehaviorControl<Villager> when(BehaviorControl<? super Villager> inner) {
+		return new BehaviorControl<>() {
+			@Override
+			public Behavior.Status getStatus() { return inner.getStatus(); }
+
+			@Override
+			public boolean tryStart(ServerLevel level, Villager v, long now) {
+				return MeetAtBell.mingling(level, v) && inner.tryStart(level, v, now);
+			}
+
+			@Override
+			public void tickOrStop(ServerLevel level, Villager v, long now) {
+				if (inner.getStatus() == Behavior.Status.RUNNING && !MeetAtBell.mingling(level, v)) inner.doStop(level, v, now);
+				else inner.tickOrStop(level, v, now);
+			}
+
+			@Override
+			public void doStop(ServerLevel level, Villager v, long now) { inner.doStop(level, v, now); }
+
+			@Override
+			public String debugString() { return "MingleAtBell(" + inner.debugString() + ")"; }
+		};
+	}
+
+	/**
+	 * A stroll near the bell: to an open cell within the meeting radius ({@link MeetingMingle#strollCells}), else to a spot Minecraft picks
+	 * nearby when it is within the radius. Walked by Minecraft's own walker (the WALK_TARGET memory, as vanilla's stroll). Every 6 to 15
+	 * seconds at most.
+	 */
+	static final class Stroll extends Behavior<Villager> {
+		private long nextAt;
+
+		Stroll() {
+			super(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryStatus.VALUE_ABSENT));
+		}
+
+		@Override
+		protected boolean checkExtraStartConditions(ServerLevel level, Villager v) { return level.getGameTime() >= nextAt; }
+
+		@Override
+		protected void start(ServerLevel level, Villager v, long now) {
+			nextAt = now + 120 + v.getRandom().nextInt(180);
+			Optional<BlockPos> bell = MeetAtBell.bell(level, v);
+			if (bell.isEmpty()) return;
+			BlockPos b = bell.get();
+			List<Long> cells = MeetingMingle.strollCells(WalkMaps.map(level), b.getX(), b.getY(), b.getZ());
+			long c = MeetingMingle.pickStroll(cells, v.getX(), v.getZ(), v.getRandom().nextDouble());
+			Vec3 to;
+			if (c != WalkMap.NONE) to = new Vec3(Trail.unpackX(c) + 0.5, Trail.unpackY(c), Trail.unpackZ(c) + 0.5);
+			else {
+				// no map round the bell yet: a spot Minecraft picks, when it is near the bell
+				to = LandRandomPos.getPos(v, 8, 6);
+				if (to == null || !MeetingMingle.near(to.x - (b.getX() + 0.5), to.y - b.getY(), to.z - (b.getZ() + 0.5))) return;
+			}
+			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(to, STROLL_SPEED, 1));
+		}
+	}
+
+	/**
+	 * Two villagers chat: the one it walked up to ({@code INTERACTION_TARGET}, set by {@link SocializeAtBell}) and it walk up to each other,
+	 * face each other ({@link BehaviorUtils#lockGazeAndWalkToEachOther}, as vanilla's {@code TradeWithVillager}) and say something (the
+	 * villager's own ambient sound), 3 to 5 seconds; nothing changes hands. A player left as the interaction target after walking off is
+	 * forgotten, so the villager can socialise again.
+	 */
+	static final class Chat extends Behavior<Villager> {
+		private boolean spoke;
+
+		Chat() {
+			super(ImmutableMap.of(MemoryModuleType.INTERACTION_TARGET, MemoryStatus.VALUE_PRESENT), 60, 100);
+		}
+
+		private static Optional<LivingEntity> target(Villager v) { return v.getBrain().getMemory(MemoryModuleType.INTERACTION_TARGET); }
+
+		private static boolean valid(Villager v) {
+			Optional<LivingEntity> t = target(v);
+			return t.isPresent() && t.get().isAlive() && t.get() != v && t.get().getType() == EntityType.VILLAGER && t.get().distanceTo(v) <= 8
+					&& BehaviorUtils.targetIsValid(v.getBrain(), MemoryModuleType.INTERACTION_TARGET, EntityType.VILLAGER);
+		}
+
+		@Override
+		protected boolean checkExtraStartConditions(ServerLevel level, Villager v) {
+			Optional<LivingEntity> t = target(v);
+			if (t.isPresent() && t.get().getType() != EntityType.VILLAGER && (!t.get().isAlive() || t.get().distanceTo(v) > 8)) {
+				v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
+				return false;
+			}
+			return valid(v);
+		}
+
+		@Override
+		protected boolean canStillUse(ServerLevel level, Villager v, long now) { return valid(v); }
+
+		@Override
+		protected void start(ServerLevel level, Villager v, long now) {
+			spoke = false;
+			target(v).ifPresent(t -> BehaviorUtils.lockGazeAndWalkToEachOther(v, t, CHAT_SPEED, CHAT_CLOSE));
+		}
+
+		@Override
+		protected void tick(ServerLevel level, Villager v, long now) {
+			Optional<LivingEntity> t = target(v);
+			if (t.isEmpty()) return;
+			double d = t.get().distanceTo(v);
+			if (d <= 5) BehaviorUtils.lockGazeAndWalkToEachOther(v, t.get(), CHAT_SPEED, CHAT_CLOSE);
+			if (!spoke && d <= CHAT_CLOSE + 0.5) {
+				spoke = true;
+				v.playAmbientSound();
+			}
+		}
+
+		@Override
+		protected void stop(ServerLevel level, Villager v, long now) {
+			v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
+		}
+	}
+}
