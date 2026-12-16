@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A worker whose workstation you broke and put back somewhere else in the same building goes back to work at it. Before, they stayed on "No workstation" for good.
 - Villagers plan every walk on a map of every spot they can stand in: inside rooms, on decks and under them, through doors, up stairs and ladders, over bridges. A walk is planned all the way to where they are going, so a worker no longer stops outside the back wall of Storage or under its deck, and goes to bed at night. Ladders, vines and scaffolding are climbed. Roads still win, water is still only for when there is no dry way, and wooden doors and fence gates are still opened (iron doors and trapdoors are not).
 - Villagers still never take a short cut through a cave, and only swim when there is no dry way at all, even when the dry way is a long way round (a stream two blocks wide with its bridge far upstream is walked round, not swum). A natural cave is used only when there is no other way; a tunnel or basement you built is walked like any building. A villager who starts in the water swims to the nearest shore and stays out, and a job spot in the water is reached from the shore beside it.
 - Villagers at the bell meeting no longer plan a fresh route every time someone jostles them off their spot.

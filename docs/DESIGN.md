@@ -228,7 +228,9 @@ building behaves exactly as in vanilla.
   They keep the job, the level, and their pay. During the work day (ticks 1000–9000) they wander inside the claim: no walk to
   the job block, no deposit trip. They still go home, eat dinner, and sleep. The row says "No workstation". The Overview danger
   line says "1 worker has no workstation" or "N workers have no workstation", and it counts paid workers only. A building that
-  is still registered, including a red one, keeps its workers until it is valid again. A building that is gone releases them
+  is still registered, including a red one, keeps its workers until it is valid again. When it is valid again but a worker's own
+  job block is no longer one of its slots (the workstation was broken and placed again elsewhere in the building), that worker
+  takes a free slot of the same building, earliest hire first (#81). A building that is gone releases them
   onto the waiting list: in hiring order, each takes the first free job block of their own job, the same order a new hire would.
   One free block and two waiting: the earlier hire gets it. The other stays paid and wandering, and keeps the old building
   location on the record. A House is a home. A guard wanders only while already off duty and awake; a raid still calls them up;
