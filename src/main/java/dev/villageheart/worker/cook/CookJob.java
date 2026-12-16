@@ -417,6 +417,7 @@ public final class CookJob {
 			ItemStack rest = v.getInventory().addItem(got);
 			if (!rest.isEmpty()) Stockpiles.depositHere(level, st.stop, rest);
 			need -= n - rest.getCount();
+			dev.villageheart.worker.pocket.Pockets.keepOrDrop(v, rest); // #25: what that Storage could not take back is never lost
 			if (!rest.isEmpty()) break;
 		}
 		v.getInventory().setChanged();
@@ -618,10 +619,12 @@ public final class CookJob {
 		// the output must fit once the inputs are out: nothing is ever dropped into the world
 		for (Ingredient i : r.inputs()) remove(v, i.itemId(), i.count());
 		if (!v.getInventory().canAddItem(out)) {
-			for (Ingredient i : r.inputs()) v.getInventory().addItem(new ItemStack(CookCatalog.item(i.itemId()), i.count()));
+			for (Ingredient i : r.inputs()) {
+				dev.villageheart.worker.pocket.Pockets.keepOrStore(level, v.blockPosition(), v, new ItemStack(CookCatalog.item(i.itemId()), i.count()));
+			}
 			return false;
 		}
-		v.getInventory().addItem(out);
+		dev.villageheart.worker.pocket.Pockets.keepOrStore(level, v.blockPosition(), v, out);
 		v.getInventory().setChanged();
 		setBank(server, data.jobBlock(), bank - FuelTable.HEAT_PER_ITEM);
 		v.swing(InteractionHand.MAIN_HAND);

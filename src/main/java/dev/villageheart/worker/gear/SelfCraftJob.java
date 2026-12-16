@@ -376,8 +376,7 @@ public final class SelfCraftJob {
 		if (short_) {
 			// the player took items meanwhile: everything goes back, nothing is committed
 			for (ItemStack s : got) {
-				Stockpiles.deposit(level, at, s);
-				if (!s.isEmpty()) v.getInventory().addItem(s);
+				dev.villageheart.worker.pocket.Pockets.storeOrKeep(level, at, v, s);
 			}
 			abortFetch(server, me, st);
 			st.retryAt = now + 40;
@@ -409,8 +408,7 @@ public final class SelfCraftJob {
 		if (!tool.isEmpty()) {
 			placed = placeInCamp(server, v, data.building(), tool);
 			if (!placed) {
-				Stockpiles.deposit(level, at, tool); // the chest filled up meanwhile: back to Storage, once
-				if (!tool.isEmpty()) v.getInventory().addItem(tool);
+				dev.villageheart.worker.pocket.Pockets.storeOrKeep(level, at, v, tool); // the chest filled up meanwhile: back to Storage, once
 			} else {
 				WorkStats.add(job.id(), "tools_fetched", 1);
 			}
@@ -506,8 +504,7 @@ public final class SelfCraftJob {
 		BlockPos at = v.blockPosition();
 		ItemStack tool = new ItemStack(item(recipe.outputId()));
 		if (!placeInCamp(server, v, data.building(), tool)) {
-			Stockpiles.deposit(level, at, tool);
-			if (!tool.isEmpty()) v.getInventory().addItem(tool);
+			dev.villageheart.worker.pocket.Pockets.storeOrKeep(level, at, v, tool);
 			WorkStats.add(job.id(), "tools_to_storage", 1);
 			st.block = dev.villageheart.core.gear.BlockReason.NO_SPACE;
 		}
@@ -518,8 +515,7 @@ public final class SelfCraftJob {
 			while (left > 0) {
 				ItemStack s = new ItemStack(it, Math.min(left, it.getDefaultMaxStackSize()));
 				left -= s.getCount();
-				Stockpiles.deposit(level, at, s);
-				if (!s.isEmpty()) v.getInventory().addItem(s);
+				dev.villageheart.worker.pocket.Pockets.storeOrKeep(level, at, v, s);
 			}
 		}
 		WorkStats.add(job.id(), "tools_made." + recipe.tier().id(), 1);

@@ -121,6 +121,50 @@ public final class Stockpile<K> {
 		return false;
 	}
 
+	/**
+	 * A dry run of depositing every entry, one after another: true when all of it would fit. Nothing changes. Two keys that would
+	 * both need the last empty slot do not both fit.
+	 */
+	public boolean canTakeAll(Map<K, Integer> items) {
+		List<Inventory<K>> invs = new ArrayList<>();
+		for (StorageSite<K> s : sites) for (ContainerRef<K> c : s.containers()) invs.add(c.inventory());
+		List<Object[]> keys = new ArrayList<>();
+		List<int[]> counts = new ArrayList<>();
+		for (Inventory<K> inv : invs) {
+			Object[] k = new Object[inv.size()];
+			int[] n = new int[inv.size()];
+			for (int i = 0; i < k.length; i++) {
+				k[i] = inv.key(i);
+				n[i] = inv.count(i);
+			}
+			keys.add(k);
+			counts.add(n);
+		}
+		for (Map.Entry<K, Integer> e : items.entrySet()) {
+			K key = e.getKey();
+			int left = e.getValue();
+			checkAmount(left);
+			for (int pass = 0; pass < 2 && left > 0; pass++) {
+				for (int c = 0; c < invs.size() && left > 0; c++) {
+					Object[] k = keys.get(c);
+					int[] n = counts.get(c);
+					for (int i = 0; i < k.length && left > 0; i++) {
+						boolean fits = pass == 0 ? k[i] != null && k[i].equals(key) : k[i] == null;
+						if (!fits) continue;
+						int room = invs.get(c).limit(i, key) - n[i];
+						if (room <= 0) continue;
+						int put = Math.min(room, left);
+						k[i] = key;
+						n[i] += put;
+						left -= put;
+					}
+				}
+			}
+			if (left > 0) return false;
+		}
+		return true;
+	}
+
 	// ---- deposit ---------------------------------------------------------------------------------
 
 	/** Stores up to {@code n}, nearest site first, spilling into the next. Returns how many were stored. */

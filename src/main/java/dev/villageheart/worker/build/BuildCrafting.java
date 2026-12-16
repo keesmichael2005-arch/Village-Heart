@@ -280,7 +280,7 @@ public final class BuildCrafting {
 				ItemStack rest = inv.addItem(got.copy());
 				if (!rest.isEmpty()) {
 					n -= rest.getCount();
-					Stockpiles.deposit(level, v.blockPosition(), rest);
+					BuildJobs.store(level, new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ()), rest);
 					complete = false;
 					left = 0;
 				}

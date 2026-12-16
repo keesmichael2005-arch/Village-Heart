@@ -416,7 +416,7 @@ public final class BuilderJob {
 					ItemStack rest = inv.addItem(got.copy());
 					if (!rest.isEmpty()) {
 						n -= rest.getCount();
-						Stockpiles.deposit(level, v.blockPosition(), rest);
+						BuildJobs.store(level, new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ()), rest);
 						left = 0;
 					}
 					if (n > 0) {

@@ -199,6 +199,33 @@ public final class Pockets {
 		return stack;
 	}
 
+	/**
+	 * Nothing a worker makes or carries disappears (#25): into the pocket, and what does not fit is dropped at the worker's feet.
+	 * {@code SimpleContainer.addItem} adds a copy and returns the leftover without shrinking its argument, so only the returned stack
+	 * says what is still unplaced.
+	 */
+	public static void keepOrDrop(Villager v, ItemStack stack) {
+		if (stack.isEmpty()) return;
+		ItemStack rest = v.getInventory().addItem(stack);
+		if (!rest.isEmpty() && v.level() instanceof ServerLevel level) {
+			net.minecraft.world.Containers.dropItemStack(level, v.getX(), v.getY(), v.getZ(), rest);
+		}
+	}
+
+	/** Into the pocket; what does not fit goes to Storage (nearest to {@code at}); what Storage cannot take drops at the worker's feet. */
+	public static void keepOrStore(ServerLevel level, BlockPos at, Villager v, ItemStack stack) {
+		if (stack.isEmpty()) return;
+		ItemStack rest = v.getInventory().addItem(stack);
+		storeOrKeep(level, at, v, rest);
+	}
+
+	/** To Storage (nearest to {@code at}); what Storage cannot take goes into the pocket; what does not fit there drops at the worker's feet. */
+	public static void storeOrKeep(ServerLevel level, BlockPos at, Villager v, ItemStack stack) {
+		if (stack.isEmpty()) return;
+		dev.villageheart.stock.Stockpiles.deposit(level, at, stack);
+		keepOrDrop(v, stack);
+	}
+
 	public static boolean cargoFull(Villager v) {
 		WorkerData data = v.getAttached(WorkerAttachments.WORKER);
 		if (data == null) return false;

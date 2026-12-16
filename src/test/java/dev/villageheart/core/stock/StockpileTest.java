@@ -278,4 +278,24 @@ class StockpileTest {
 		assertEquals(5, a.total("x"));
 		assertEquals(2, b.total("x"));
 	}
+
+	// ---- #25: a dry run before a refund ----------------------------------------------------------
+
+	@Test void canTakeAllIsADryRunThatCountsSharedSlots() {
+		FakeInventory a = new FakeInventory(3, Set.of()).set(0, "dirt", 64).set(1, "iron", 40);
+		Stockpile<String> s = one(a);
+		java.util.Map<String, Integer> golem = new java.util.LinkedHashMap<>();
+		golem.put("iron", 36);
+		golem.put("pumpkin", 1);
+		assertFalse(s.canTakeAll(golem), "24 ingots top up slot 1, the other 12 and the pumpkin both need the one empty slot");
+		assertEquals(40, a.count(1), "nothing changed");
+		assertNull(a.key(2), "nothing changed");
+		assertEquals(0, a.adds + a.changes, "a dry run does not touch the chest");
+		assertTrue(s.canTakeAll(java.util.Map.of("iron", 36)));
+		assertTrue(s.canTakeAll(java.util.Map.of("pumpkin", 1)));
+		Stockpile<String> two = new Stockpile<>(List.of(site(1, 1, a), site(2, 2, new FakeInventory(1, Set.of()))));
+		assertTrue(two.canTakeAll(golem), "a second site has the slot");
+		assertFalse(new Stockpile<String>(List.of()).canTakeAll(golem), "no Storage takes nothing");
+		assertTrue(new Stockpile<String>(List.of()).canTakeAll(java.util.Map.of()), "nothing always fits");
+	}
 }

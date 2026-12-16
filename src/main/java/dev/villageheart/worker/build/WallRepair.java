@@ -336,8 +336,10 @@ public final class WallRepair {
 	private static boolean withdraw(ServerLevel level, Villager v, String materialId) {
 		ItemStack got = Stockpiles.withdrawFirst(level, v.blockPosition(), key -> serves(key.toStack(1), materialId), 1, RESERVATION);
 		if (got.isEmpty()) return false;
-		v.getInventory().addItem(got);
-		return true;
+		ItemStack rest = v.getInventory().addItem(got);
+		if (rest.isEmpty()) return true;
+		dev.villageheart.worker.pocket.Pockets.storeOrKeep(level, v.blockPosition(), v, rest); // #25: a full pocket sends it back, never lost
+		return false;
 	}
 
 	@Nullable
