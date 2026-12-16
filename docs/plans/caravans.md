@@ -55,6 +55,8 @@ bigger reward, with a penalty for failing them.
 - **Contracts** (phase 2). The village *accepts* a contract: goods by a given caravan, for an emerald reward. Delivered in full:
   the reward. Delivered in part: a bad payment. Not delivered: a charge from the treasury. Rewards are emeralds only. Harder
   contracts come as the village grows, up to obscure blocks.
+- **The village posts its own contracts** (phase 2, Kees 2026-12-17): "we need 512 andesite for a build", "we need 64 iron
+  ingots". Rival towns fill them. Any item with a value can be asked for, so this is also how to get something no town has listed.
 - **No trade partners**, ever.
 
 ## Parent's calls (Kees saw them, did not change them)
@@ -70,6 +72,16 @@ bigger reward, with a penalty for failing them.
 - Contracts: 3 on offer, refreshed when the caravan returns; at most 2 accepted at once. Each is due on a caravan 2 or 3 trips
   ahead. Reward = the goods' value x 1.5 (easy), 2 (medium), 2.5 (hard). Part delivered: half the reward rate for the share
   delivered. Nothing delivered: a charge of 25% of the reward. Hamlet gets easy, Village medium, Town hard.
+- Posted contracts (the village's own requests):
+  - The player picks an item, a quantity, the price offered per item (starts at today's price), and a due caravan (1 to 3 trips
+    ahead). The full amount is taken from the treasury when the contract is posted and held until it ends.
+  - Each returning caravan, towns fill some or all of what is still open. Offering at least today's price fills it in full on the
+    next caravan; less fills in part, with a smaller share the lower the offer (half the price: about a quarter of it); more fills
+    it for sure and pushes the item's price up like any buying. Rare goods (Town tier) fill slower unless the offer is well above
+    the price.
+  - The goods come home in the caravan chests (they take chest space like the shopping list; what does not fit goes to Storage).
+    The emeralds for what was not delivered by the due caravan go back to the treasury.
+  - At most 3 posted contracts at once. The player can cancel one before the caravan leaves and gets the money back.
 - Owner and Stewards change export rules, orders, the guard switch and contracts. Residents view the Trade tab.
 
 ## Out of scope
@@ -113,9 +125,12 @@ Each step: the failing test first, then the code. Rules in `core/` with no Minec
 
 ### Phase 2: contracts
 
-9. **Contract rules.** Offers by tier, accept, due caravan, full / part / missed outcomes. Test: `ContractsTest`.
-10. **Contracts in the world and on the tab.** Tests: `ContractGameTests` (`deliveredInFull`, `partDelivered`, `missedCharges`).
-    Screenshot stem `trade_contracts`, `-Dvillageheart.l4.only=contracts`.
+9. **Contract rules.** Offers by tier, accept, due caravan, full / part / missed outcomes. Posted contracts: money held at
+   posting, fill share by offered price, rare goods slower, refund of the unfilled part, cancel. Tests: `ContractsTest`,
+   `PostedContractsTest`.
+10. **Contracts in the world and on the tab.** Tests: `ContractGameTests` (`deliveredInFull`, `partDelivered`, `missedCharges`,
+    `postedContractFilled`, `postedContractRefundsTheRest`, `postedContractCancelled`). Screenshot stem `trade_contracts`,
+    `-Dvillageheart.l4.only=contracts` (both kinds of contract on the tab).
 
 ## Risks
 
