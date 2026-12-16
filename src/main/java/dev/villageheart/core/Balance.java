@@ -576,6 +576,15 @@ public final class Balance {
 
 	public static int merchantDailyCap(int level) { return MERCHANT_DAILY_CAP[Math.max(1, Math.min(level, MERCHANT_DAILY_CAP.length)) - 1]; }
 
+	// ---- Caravans (#91, all first guesses for playtest) ----------------------------------------------
+
+	/** A made item is worth its ingredients times (1 + this). Packing 2x2 or 3x3 of one item gets no bonus. */
+	public static final double CARAVAN_CRAFT_BONUS = 0.10;
+	/** Smelting adds the value of one coal divided by this (a coal smelts 8 items). */
+	public static final double CARAVAN_SMELTS_PER_COAL = 8;
+	/** Most relaxation passes of the recipe valuer (recipe chains are never this deep). */
+	public static final int CARAVAN_VALUE_PASSES = 32;
+
 	// ---- M19: Blacksmith / Smithy (all tunable) ------------------------------------------------------
 
 	/** Blast-furnace ticks per ingot at level 1 (vanilla blasting cooking time). */
