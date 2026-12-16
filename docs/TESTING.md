@@ -179,6 +179,9 @@ about 5 MB.
 `--reload-at D` stops the server cleanly after day D (tick order: record
 the day, run due actions, write, halt), restarts on the same world and finishes the run; `reloads` in the report is `[D]`.
 
+## Lively villagers GameTests (#92, #93, #94)
+`LivelyGameTests` (listed under `fabric-gametest`; environments `villageheart-gametest:lively_<name>`, structure `walk_yard`, the walking scene helpers of `VillageWalkGameTests`). The meeting test hires four workers with `hireDirect` and sets their `MEETING_POINT`; the walking tests walk plain villagers with the test seam and make them lively with `WalkTo.setLivelyForTest(villager, speedFactor, greetChance)` (per villager, so parallel tests never share it): a factor of 1 for timing, a chance of 1 to force a greeting, 0 for none. A walker's own line across a road comes from its id: a test that needs walkers on known lines spawns them with fixed ids (`VillageWalkGameTests.walker(h, rel, id)`, ids from `idWithLine`). Several tests at once: the filter takes a `*` wildcard (`-Dfabric-api.gametest.filter=villageheart-gametest:lively_game_tests_*`); a comma list runs only the first. Layer 4: `LivelyClientTests` (`meeting_mingle`, `walk_lanes`, `greet_pass`; `-Dvillageheart.l4.only=meeting`, `lanes`, `greet`).
+
 ## Raid and siege GameTests (M25)
 GameTests share one overworld clock. A test that sets the time of day stays inside the current day (`atTime` in `ZombieSiegeGameTests` and `RaidLayoutGameTests`). `setDayTime` across a 24000 boundary looks like missed dawns to `WageGameTests.frozenWhileHeartUnloaded`. A filter that matches nothing exits 0 with zero tests; `scripts/check-gametest-log.sh` fails that. Pass the filter with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter=...`, not `./gradlew -D...`.
 
