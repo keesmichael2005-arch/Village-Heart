@@ -1328,6 +1328,57 @@ public class WorkerGameTests {
 	}
 
 	/**
+	 * #76: Kees's Storage has its chests stacked two high against the back wall, a ladder on one side and a block on the other. Once the
+	 * bottom chest is full the top one is the only chest with room. Nothing stands beside it at its own height (the cell in front of it is
+	 * over the floor where the villager stands), and the whole village showed "Storage unreachable". A worker on the floor in front of the
+	 * stack reaches the top chest.
+	 */
+	@GameTest(environment = "villageheart-gametest:workers_deposit_stacked", structure = YARD, skyAccess = true, maxTicks = 1600)
+	public void depositTripReachesTheTopChestOfAStack(GameTestHelper h) {
+		begin(h);
+		BlockPos farmMarker = BuildingTestSupport.markerPos(ORIGIN_A, 5);
+		BlockPos storeMarker = BuildingTestSupport.markerPos(ORIGIN_B, 5);
+		BlockPos bottom = BuildingTestSupport.inside(ORIGIN_B, 2, 0, 3), top = bottom.above();
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			farmhouse(h, ORIGIN_A, 1);
+			BuildingTestSupport.room(h, ORIGIN_B, 5, 4);
+			h.setBlock(bottom, Blocks.CHEST);
+			h.setBlock(top, Blocks.CHEST);
+			BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.NORTH);
+			h.setBlock(bottom.west(), ladder);
+			h.setBlock(top.west(), ladder);
+			h.setBlock(bottom.east(), Blocks.OAK_PLANKS);
+			h.setBlock(top.east(), Blocks.OAK_PLANKS);
+			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, farmMarker, Direction.NORTH);
+			BuildingTestSupport.placeMarker(h, BuildingType.STORAGE, storeMarker, Direction.NORTH);
+		});
+		seq = seq.thenWaitUntil(() -> {
+			BuildingTestSupport.assertStatus(h, farmMarker, MarkerStatus.VALID);
+			BuildingTestSupport.assertStatus(h, storeMarker, MarkerStatus.VALID);
+			h.assertTrue(isHeld(h, BuildingTestSupport.inside(ORIGIN_A, 0, 0, 0)), "composter reserved");
+		});
+		seq = seq.thenExecute(() -> {
+			StockpileTestSupport.fillAll(h, bottom, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+			h.getLevel().setDayTime(10900);
+			v[0] = spawnVillager(h, BuildingTestSupport.inside(ORIGIN_A, 2, 0, 1));
+			h.assertTrue(hire(h, v[0], JobType.FARMER) instanceof HireResult.Hired, "hired");
+			v[0].getInventory().addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT, 20));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the 20 wheat reach the top chest", () -> {
+			var status = Workers.status(h.getLevel().getServer(), record(h, v[0]).orElseThrow());
+			long inTop = StockpileTestSupport.slots(h, top).stream()
+					.filter(s -> s.is(net.minecraft.world.item.Items.WHEAT)).mapToLong(net.minecraft.world.item.ItemStack::getCount).sum();
+			h.assertValueEqual(20L, inTop, "wheat in the top chest (worker status " + status + ")");
+			h.assertValueEqual(0, v[0].getInventory().countItem(net.minecraft.world.item.Items.WHEAT), "wheat still carried");
+		});
+		seq.thenExecute(() -> {
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
 	 * Review of M11 round 3: a trip flag whose behaviour was dropped without its stop (it never ticks again) must expire. Every job returns early
 	 * while a trip "runs", so a flag that stayed set would leave the worker idle at status OK for good.
 	 */
