@@ -24,14 +24,21 @@ public final class LivelyRules {
 	// ---- walk speed
 
 	/**
-	 * The villager's walk speed factor, from 1 - {@link Balance#WALK_SPEED_SPREAD} to 1 + it, fixed by its seed (a villager's id,
-	 * {@code WalkCosts.seedOf}): the base walk speed times this.
+	 * The villager's walk pace factor, from 1 - {@link Balance#WALK_SPEED_SPREAD} to 1 + it, fixed by its seed (a villager's id,
+	 * {@code WalkCosts.seedOf}): it walks at the base pace times this ({@link #speedSetting} turns it into Minecraft's speed setting).
 	 */
 	public static double speedFactor(long seed) {
 		long h = mix(seed ^ 0x6A09E667F3BCC909L);
 		double u = (h >>> 11) * 0x1.0p-53; // [0, 1)
 		return 1 + Balance.WALK_SPEED_SPREAD * (2 * u - 1);
 	}
+
+	/**
+	 * The speed setting that walks a villager at {@code pace} times the base pace: its square root. Minecraft moves a mob at about the square
+	 * of its speed setting (the setting scales both the push and its length), so a setting of the factor itself would spread the paces twice
+	 * as wide and slow the average walker down.
+	 */
+	public static double speedSetting(double pace) { return Math.sqrt(pace); }
 
 	private static long mix(long h) {
 		h ^= h >>> 33;

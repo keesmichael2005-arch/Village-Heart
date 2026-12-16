@@ -129,7 +129,7 @@ public final class IdleFidget {
 		double dx = v.getX() - x, dz = v.getZ() - z;
 		if (dx * dx + dz * dz <= STEP_NEAR * STEP_NEAR && Math.abs(v.getY() - y) < 1.0) return true;
 		if (!v.getNavigation().isDone()) v.getNavigation().stop();
-		v.getMoveControl().setWantedPosition(x, y, z, STEP_SPEED * WalkTo.speedFactor(v));
+		v.getMoveControl().setWantedPosition(x, y, z, WalkTo.speedFor(v, STEP_SPEED));
 		return false;
 	}
 

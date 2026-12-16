@@ -464,14 +464,20 @@ public final class WalkTo {
 				|| dev.villageheart.worker.WorkerAttachments.isWorker(v) && !dev.villageheart.worker.guard.Guards.isGuard(v);
 	}
 
-	/** The villager's walk speed factor: the test's, else its own for a hired non-guard ({@link LivelyRules#speedFactor}), else 1. */
+	/**
+	 * The villager's walk pace factor (its pace over the base pace): the test's, else its own for a hired non-guard
+	 * ({@link LivelyRules#speedFactor}), else 1. The speed setting is {@link #speedFor}.
+	 */
 	public static double speedFactor(Villager v) {
 		LivelyForTest t = LIVELY_FOR_TEST.get(v);
 		if (t != null) return t.speed();
 		return lively(v) ? LivelyRules.speedFactor(WalkCosts.seedOf(v.getUUID())) : 1.0;
 	}
 
-	private static float speed(Villager v) { return (float) (SPEED * speedFactor(v)); }
+	private static float speed(Villager v) { return speedFor(v, SPEED); }
+
+	/** The speed setting that walks {@code v} at its own pace ({@link #speedFactor}) where {@code base} walks the base pace. */
+	public static float speedFor(Villager v, float base) { return (float) (base * LivelyRules.speedSetting(speedFactor(v))); }
 
 	/**
 	 * On a walk the head turns to the nearest villager or player within {@link Balance#WALK_LOOK_RANGE} (the body keeps following the

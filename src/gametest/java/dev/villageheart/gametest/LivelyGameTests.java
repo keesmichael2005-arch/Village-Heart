@@ -241,7 +241,7 @@ public class LivelyGameTests {
 	/**
 	 * The same 30-block cobblestone road, (10, 20) to (40, 20), walked first by a walker at speed factor 1 - {@link Balance#WALK_SPEED_SPREAD}
 	 * and then by one at 1 + the spread ({@code WalkTo.setLivelyForTest}, no greeting). The faster one arrives in clearly fewer ticks: at
-	 * least 8 % fewer (the factors differ by 17 %).
+	 * least 8 % fewer (the paces differ by 17 %; measured 244 against 193 ticks).
 	 */
 	@GameTest(environment = "villageheart-gametest:lively_speed_pair", structure = WALK_YARD, skyAccess = true, maxTicks = 1500)
 	public void walkersWithTheirOwnSpeedArriveAtDifferentTicks(GameTestHelper h) {

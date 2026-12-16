@@ -44,6 +44,19 @@ class LivelyRulesTest {
 		assertTrue(lo < 1 - Balance.WALK_SPEED_SPREAD / 2 && hi > 1 + Balance.WALK_SPEED_SPREAD / 2, "over the whole spread: " + lo + " .. " + hi);
 	}
 
+	/**
+	 * Minecraft moves a mob at about the square of its speed setting (the setting scales both the push and its length), so the setting is the
+	 * square root of the pace factor: a villager at factor 0.92 walks 8% slower, not 15% (measured in the GameTest: 0.92 took 263 ticks and
+	 * 1.08 took 179 on one road when the factor went straight into the setting).
+	 */
+	@Test
+	void theSpeedSettingIsTheSquareRootOfThePace() {
+		for (double f : new double[] {1 - Balance.WALK_SPEED_SPREAD, 0.97, 1.0, 1.05, 1 + Balance.WALK_SPEED_SPREAD}) {
+			double s = LivelyRules.speedSetting(f);
+			assertEquals(f, s * s, 1e-12, "pace " + f);
+		}
+	}
+
 	// ---- greeting
 
 	/** A hired walker, calm, on its walk, not passing, backing up or stalled, never greeted. */
