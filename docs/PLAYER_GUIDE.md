@@ -396,6 +396,20 @@ The two defaults (3 days of food, 64 of other items) are set at the bottom of th
 
 **Breaking the Heart** while the caravan is away calls it home at once: the merchants come back, the unsold goods go back into the chests, and the order money goes back into the treasury (which then drops as emeralds, as always).
 
+### Contracts
+
+Click **Contracts** above the right column of the Trade tab.
+
+**The towns ask.** Every prep day three towns offer a contract: some goods by a given caravan (2 or 3 trips ahead) for a reward in emeralds. A Hamlet gets easy ones (common raws, reward 1.5x the goods' value), a Village medium ones (2x), a Town hard ones (2.5x) with rarer goods and an obscure block or two. Select one and **Accept**; you can hold 2 at once, and an accepted contract cannot be dropped. When a caravan leaves, the contract goods go first: from the caravan chests, then from Storage (export rules do not hold them back, but goods a build or the cook has claimed stay). They may go early, on any caravan up to the due one.
+- Everything arrived: the full reward, when that caravan comes home.
+- Part of it by the due caravan: half the reward rate for the share that arrived.
+- Nothing by the due caravan: a quarter of the reward is taken from the treasury.
+- A robbed caravan delivers nothing.
+
+**You ask.** Select goods in the price list on the left (type in the search box to find goods you have none of), then set **Qty**, your price as a share of today's price (**100%** = today's price) and **Due** (the caravan it is due on: 1 is the next), and **Post**. The whole price is held from the treasury. At or above today's price it fills on the next caravan; below it fills slower, about a quarter per caravan at half price. Rare goods (diamonds and the like) need about 1.5x the price to fill at once. The goods come home in the caravan chests. After the due caravan, the money for what did not fill comes back. **Cancel** before the caravan leaves gives it all back. Up to 3 posted at once. A robbed caravan loses that trip's goods, but the money for what did not fill still comes back.
+
+Breaking the Heart gives back the money your posted contracts hold; the towns' contracts lapse with no charge.
+
 Merchants earn XP for every emerald they trade. Unemployed villagers keep their vanilla trades; a hired merchant has none.
 
 ## The builder and blueprints
@@ -559,7 +573,7 @@ Right-click the claimed Heart, or press J from anywhere, in any dimension. Every
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. An invalid workplace with someone still hired reads "No slots" instead of "Slots 1/0". Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
 - **Stockpile.** Totals across Storage, food nutrition, what the last caravan brought, and the default export rules. An item count is green when the next caravan would take some of it (only while a merchant is hired).
-- **Trade.** The caravan: prep day or away (and for how long), the guard switch, your orders and their cost, the last trip, and a rumour. Left: your goods with their price, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand) and its rule; search with the box at the bottom, then -16 / +16, Sell all, Never or Reset. Right: the towns' listings; Order or Cancel. The Owner and Stewards change it; Residents can look.
+- **Trade.** The caravan: prep day or away (and for how long), the guard switch, your orders and their cost, the last trip, and a rumour. Left: your goods with their price, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand) and its rule; search with the box at the bottom, then -16 / +16, Sell all, Never or Reset. Right: the towns' listings; Order or Cancel. Click **Contracts** over the right column for the contracts: the towns' offers (Accept) and yours (Qty, price, Due, Post for the goods selected on the left; Cancel). The Owner and Stewards change it; Residents can look.
 - **Ranks.** Owner and Stewards. Others see the tab greyed out ("Only the Owner and Stewards can manage ranks").
 - **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (cobble or similar, unbroken from one to the other). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 

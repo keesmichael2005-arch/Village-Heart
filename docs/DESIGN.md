@@ -579,7 +579,7 @@ M22 stall sales). Every 4 days the merchants load a caravan with the goods the p
 later with emeralds and the goods the player bought from the listings of made-up rival towns. There are no real trade partners. Unemployed
 villagers keep their vanilla trades; a hired merchant has none. A village with no merchant sells nothing.
 
-Rules as built (phase 1; contracts are phase 2):
+Rules as built (phase 1, the caravan; phase 2, contracts, at the end of this section):
 - **The cycle** (`core.market.CaravanClock`), at the start of work (day time 1000) on a new overworld day index. A village with a merchant
   and no caravan has a **prep day**: each merchant moves its share of the surplus from Storage into its own Market chest (the Market needs a
   chest per merchant, #88), and the village is told "The caravan leaves tomorrow: check its chest." The player can add or take out goods
@@ -593,10 +593,11 @@ Rules as built (phase 1; contracts are phase 2):
   When the surplus is bigger than the chest, the most valuable goods per slot (value x stack size) go first. What does not fit goes back to
   Storage.
 - **Departure**. Each merchant in the world loads its own chest: every plain stack with a value, at most one chest (27 stacks); goods the
-  last trip brought home are left in the chest up to their count, so uncollected imports are not sold back by accident. (Contract goods will
-  load first here in phase 2.) The sale is settled at that moment at the living prices, lot by lot, minus the exchange fee of the best
+  last trip brought home are left in the chest up to their count, so uncollected imports are not sold back by accident. Accepted contracts'
+  goods load first (below) and take the caravan's slots before the sale goods. The sale is settled at that moment at the living prices, lot by lot, minus the exchange fee of the best
   merchant level (2% / 1.5% / 1%); the fraction of an emerald is carried to the next trip. The shopping list is paid from the treasury, top
-  first; a listing the treasury cannot pay or the chests cannot carry is dropped (message). Merchants get XP per emerald traded
+  first; a listing the treasury cannot pay or the chests cannot carry is dropped (message). The chests' room for imports leaves space for
+  what the posted contracts may bring home on this caravan. Merchants get XP per emerald traded
   (`WorkUnit.TRADE_MADE`, shared). The robbery is rolled now (seeded) and told at the return.
 - **Leaving the world.** The merchants walk out: through the gate nearest the Market when the village has gates (the village walker), then in
   hops toward a spot 50 blocks past the claim edge, out from the Heart toward that gate (or the Market). A merchant leaves the world at the
@@ -635,6 +636,43 @@ Rules as built (phase 1; contracts are phase 2):
   village's goods (stock on hand first, then ruled items) with price, arrow, tag colour and rule, and a search box; the town listings with
   the shopping list marked. The Owner and Stewards change rules, orders and the guard switch (`Permission.SET_TRADE`); Residents view it.
 - Every number is in `Balance` (`CARAVAN_*`) and is a first guess for playtest. `/villageheart market status` shows the caravan's state.
+
+Contracts (phase 2, steps 9 and 10; `core.market.Contracts`, `ContractBook`, `Contract`, `PostedContract`):
+- **Offered contracts** (the towns ask the village). On each prep day, with the listings, 3 made-up towns offer a contract (seeded from the
+  world seed and the cycle): a mix of goods by caravan N, for a reward in emeralds. Difficulty by tier: a Hamlet gets easy ones (1-2 common
+  raws, 4-10 emeralds' worth each, reward x1.5), a Village medium (2-3 common or uncommon goods, 8-16 each, x2), a Town hard (2-4 goods,
+  12-24 each, x2.5: uncommon and rare trade goods, and always one obscure block, a valued 64-stack block that is not a trade good and is
+  worth at most 4 emeralds). A good is at most 2 stacks. The reward is the goods' value at today's living price x the multiplier, rounded
+  up. Each offer is due on the caravan 2 or 3 trips ahead (the next caravan is 1 ahead). Offers are replaced on each prep day; the village
+  may hold at most 2 accepted contracts at once. Accepted contracts cannot be dropped.
+- **Delivery.** At departure the accepted contracts' goods (soonest due first) are taken from the merchants' chests first, then from Storage
+  (free goods only, never what builds and cooks have claimed, whatever the export rules), inside the caravan's slots. Any caravan up to the
+  due one may carry them. At its return what arrived counts. In full: the reward, paid at the return of the caravan that completed it. At
+  the due caravan's return, in part: half the reward rate for the share delivered (share by each good's value). Nothing: a charge of 25% of
+  the reward from the treasury. Rewards are emeralds only, paid like sales (striker pay included). A robbed caravan delivers nothing; if it
+  was the due caravan the contract settles on what arrived before (missed if nothing). A caravan that does not leave (no merchant in the
+  world) closes the contracts due on it with nothing delivered.
+- **Posted contracts** (the village asks the towns). Any item with a value, a count, a total price in emeralds (the tab offers a share of
+  today's price: 50% to 200%) and the caravan it is due on, 1 to 3 ahead. The whole price is taken from the treasury at posting and held.
+  The returns of every caravan from the next one to the due one fill part or all of what is open, in posting order: an offer at or above
+  today's price fills in full; below it fills (offer / price)^2 of what is open (half price: a quarter). Rare goods (the Town-tier trade
+  goods) need 1.5x today's price to fill in full. Filled goods are paid from the held money at the offered price and push the price up like
+  buying. They come home in the caravan chests like the imports (then Storage); the open goods take import room in the chests on each
+  caravan that may fill them, and posting is refused when they would not fit beside the shopping list. After the due caravan's return (or
+  once everything is filled) the money for the unfilled part comes back. Cancelling before the next caravan leaves gives back everything;
+  after that a posted contract cannot be cancelled. At most 3 at once. A robbed caravan loses that trip's filled goods (they were paid for),
+  but the money for the unfilled part still comes back after the due caravan.
+- **Breaking the Heart**: contract goods on the road go back into the chests, the posted contracts' held money goes back to the treasury
+  (which then drops), and offered and accepted contracts lapse with no charge.
+- **Saved** in the `caravan` key as flat optional keys: `contract_offers`, `contracts` (accepted), `posted`, `next_posted_id`; the trip's
+  `deliveries` and the result's `contract_rewards`, `contract_charges`, `posted_items`. A phase-1 caravan reads with no contracts; a broken
+  contract drops only itself.
+- **Trade tab**: the right column switches between the towns' goods and the contracts (the towns' offers and the accepted ones with their
+  goods, reward and due caravan; the posted ones with filled / count, price each and due caravan; tooltips explain each). The price list
+  also carries the towns' trade goods at stock 0, shown only while searching, so a contract can be posted for goods the village has none
+  of. Buttons: Qty, price share, Due and Post for the selected goods; Accept for a selected offer; Cancel for a posted one while it can be
+  cancelled. The last trip line adds the contracts' rewards, charges and posted goods. Same permissions (`SET_TRADE`).
+- Every number is in `Balance` (`CARAVAN_CONTRACT_*`, `CARAVAN_POSTED_*`).
 
 ## 6. Economy
 
