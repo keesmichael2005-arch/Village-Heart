@@ -584,6 +584,21 @@ public final class Balance {
 	public static final double CARAVAN_SMELTS_PER_COAL = 8;
 	/** Most relaxation passes of the recipe valuer (recipe chains are never this deep). */
 	public static final int CARAVAN_VALUE_PASSES = 32;
+	/** Exchange fee on sales by merchant level 1, 2, 3 (the best level in the caravan). Read through {@link #caravanFee}. */
+	private static final double[] CARAVAN_FEE = {0.02, 0.015, 0.01};
+	/**
+	 * Market depth: trading this many emeralds' worth of one item moves its price by a factor e (per-item steps clamped to 1/16 .. 1/2048).
+	 * The village's pressure is clamped to +-{@link #CARAVAN_PRESSURE_MAX} (0.22x .. 4.5x) and keeps this share each day.
+	 */
+	public static final double CARAVAN_MARKET_DEPTH_EMERALDS = 32, CARAVAN_MARKET_DEPTH_MIN = 16, CARAVAN_MARKET_DEPTH_MAX = 2048;
+	public static final double CARAVAN_PRESSURE_MAX = 1.5, CARAVAN_PRESSURE_FADE = 0.7, CARAVAN_PRESSURE_FORGET = 0.001;
+	/** Rival-town events per cycle, and the price factor of a glut (a sale) or a shortage. */
+	public static final int CARAVAN_EVENTS_MIN = 2, CARAVAN_EVENTS_MAX = 4;
+	public static final double CARAVAN_GLUT_MIN = 0.6, CARAVAN_GLUT_MAX = 0.8, CARAVAN_SHORTAGE_MIN = 1.3, CARAVAN_SHORTAGE_MAX = 1.6;
+	/** Pressure at which an item is tagged Flooded or In demand; a price change under this share shows no arrow. */
+	public static final double CARAVAN_TAG_PRESSURE = 0.15, CARAVAN_ARROW_TOLERANCE = 0.02;
+
+	public static double caravanFee(int level) { return CARAVAN_FEE[Math.max(1, Math.min(level, CARAVAN_FEE.length)) - 1]; }
 
 	// ---- M19: Blacksmith / Smithy (all tunable) ------------------------------------------------------
 
