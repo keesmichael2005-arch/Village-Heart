@@ -112,6 +112,15 @@ public class VillageSavedData extends SavedData {
 		setDirty();
 	}
 
+	/** The merchants' caravan (#91). */
+	public dev.villageheart.core.market.CaravanState caravan() { return claim.caravan(); }
+
+	public void setCaravan(dev.villageheart.core.market.CaravanState c) {
+		if (c.equals(claim.caravan())) return;
+		claim.setCaravan(c);
+		setDirty();
+	}
+
 	/** Population growth: today's licence, the last birth, the pairs that could not meet (M23). */
 	public dev.villageheart.core.growth.GrowthState growth() { return claim.growth(); }
 

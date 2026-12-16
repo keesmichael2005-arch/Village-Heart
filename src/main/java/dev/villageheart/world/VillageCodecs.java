@@ -696,9 +696,16 @@ public final class VillageCodecs {
 			MARKET.lenientOptionalFieldOf("market").forGetter(w -> w.market().equals(dev.villageheart.core.market.MarketState.initial()) ? Optional.empty() : Optional.of(w.market())),
 			// M23: nested on the world claim (not in RAW); written only when there is something to remember
 			GrowthCodecs.GROWTH.lenientOptionalFieldOf("growth").forGetter(w -> w.growth().equals(dev.villageheart.core.growth.GrowthState.EMPTY) ? Optional.empty() : Optional.of(w.growth())),
-			GUIDE.lenientOptionalFieldOf("guide").forGetter(w -> w.guide().isEmpty() ? Optional.empty() : Optional.of(w.guide()))
-	).apply(i, (schema, village, reserved, pending, dinner, payroll, market, growth, guide) -> new WorldClaim(village, new java.util.LinkedHashSet<>(reserved),
-			new java.util.LinkedHashSet<>(pending), dinner.isPresent() ? java.util.OptionalLong.of(dinner.get()) : java.util.OptionalLong.empty(), payroll,
-			market.orElse(dev.villageheart.core.market.MarketState.initial()), growth.orElse(dev.villageheart.core.growth.GrowthState.EMPTY),
-			guide.orElse(dev.villageheart.core.guide.GuideProgress.EMPTY))));
+			GUIDE.lenientOptionalFieldOf("guide").forGetter(w -> w.guide().isEmpty() ? Optional.empty() : Optional.of(w.guide())),
+			// #91: flat and optional; a fresh caravan is not written, so an old save's key set stays
+			CaravanCodecs.CARAVAN.lenientOptionalFieldOf("caravan").forGetter(w -> w.caravan().equals(dev.villageheart.core.market.CaravanState.initial())
+					? Optional.empty() : Optional.of(w.caravan()))
+	).apply(i, (schema, village, reserved, pending, dinner, payroll, market, growth, guide, caravan) -> {
+		WorldClaim w = new WorldClaim(village, new java.util.LinkedHashSet<>(reserved),
+				new java.util.LinkedHashSet<>(pending), dinner.isPresent() ? java.util.OptionalLong.of(dinner.get()) : java.util.OptionalLong.empty(), payroll,
+				market.orElse(dev.villageheart.core.market.MarketState.initial()), growth.orElse(dev.villageheart.core.growth.GrowthState.EMPTY),
+				guide.orElse(dev.villageheart.core.guide.GuideProgress.EMPTY));
+		caravan.ifPresent(w::setCaravan);
+		return w;
+	}));
 }
