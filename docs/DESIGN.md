@@ -249,8 +249,8 @@ in stone they can start making stone etc." Plan: `docs/plans/M19a.md`.
   **wooden** (planks, sticks, or logs turned into planks); never copper or better: those are the Smithy's (§5.7, Town). Vanilla recipe
   counts (axe and pickaxe 3 + 2 sticks, hoe 2 + 2, sword 2 + 1; 2 planks make 4 sticks; 1 log makes 4 planks). A usable tool already in
   Storage is fetched instead.
-- **Slowly**: at its job block, in its own work time (so it costs that worker's output), wooden **2400** and stone **4800** ticks at level 1
-  *(tunable)*, four times the smith's. Saved; pauses overnight and continues. The farmer, whose hoe is only a bonus, makes it only when it
+- **Slowly**: at its job block, in its own work time (so it costs that worker's output), wooden **1200** and stone **2400** ticks at level 1
+  *(tunable; halved from 2400 and 4800, Kees, 2026-12-16, #38)*, twice the smith's. Saved; pauses overnight and continues. The farmer, whose hoe is only a bonus, makes it only when it
   has nothing else to do.
 - **Demand only**: a working tool is never replaced because better material appeared; tools improve as they wear out. A worn tool of the
   same tier is used up before the new one. A usable tool the player puts in the chest always counts and cancels a craft in progress; the

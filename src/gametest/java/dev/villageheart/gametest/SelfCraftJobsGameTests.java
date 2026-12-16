@@ -117,12 +117,12 @@ public class SelfCraftJobsGameTests {
 			h.getLevel().setDayTime(Math.floorDiv(h.getLevel().getDayTime(), 24000L) * 24000L + 24000L + 1000L);
 			v[0] = RancherTestSupport.hire(h);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(4800, 20), "a stone sword in the Barn chest",
+		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(dev.villageheart.core.Balance.SELF_STONE_TICKS, 20), "a stone sword in the Barn chest",
 				() -> h.assertTrue(countIn(h, RancherTestSupport.barnChest(), Items.STONE_SWORD) == 1, "no sword yet: " + s.log));
 		seq = seq.thenExecute(() -> {
 			System.out.println("[m19a] rancherMakesSword: " + s.log);
 			int clock = s.clock(v[0].getUUID());
-			h.assertTrue(clock >= 4800 - 20 && clock <= 4800 + 100, "the stone time: " + clock);
+			h.assertTrue(clock >= dev.villageheart.core.Balance.SELF_STONE_TICKS - 20 && clock <= dev.villageheart.core.Balance.SELF_STONE_TICKS + 100, "the stone time: " + clock);
 			h.assertTrue(words[0], "the row said Making a stone sword");
 			h.assertValueEqual(0L, stored(h, Items.COBBLESTONE) + stored(h, Items.STICK), "everything used");
 			RancherTestSupport.putInStorage(h, new ItemStack(Items.WHEAT, 16));

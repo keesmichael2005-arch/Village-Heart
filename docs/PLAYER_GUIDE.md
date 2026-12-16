@@ -217,7 +217,7 @@ Until the smith arrives, a hired lumberjack, miner, rancher, or farmer makes a m
 
 They make **stone** when Storage can afford cobblestone, blackstone, or cobbled deepslate, plus sticks or planks. Otherwise they make **wood** from planks, sticks, or logs. They never make copper or better. Those tiers are the smith's (see [Blacksmith](#blacksmith)). The counts are the vanilla ones: an axe or a pickaxe is 3 material and 2 sticks, a hoe is 2 and 2, a sword is 2 and 1. Two planks make 4 sticks. One log makes 4 planks. A usable tool already in Storage is fetched instead of crafted.
 
-It is slow, and it uses that worker's own work time. At level 1, wood takes **2400 ticks** and stone takes **4800 ticks** at the job block. The craft is saved. It pauses overnight and continues. The farmer, whose hoe is only a bonus, makes one only when there is nothing else to do. A working tool is never thrown away because better material showed up. A tool you put in the chest cancels a craft, and the materials go back to Storage.
+It is slow, and it uses that worker's own work time. At level 1, wood takes **1200 ticks** and stone takes **2400 ticks** at the job block. The craft is saved. It pauses overnight and continues. The farmer, whose hoe is only a bonus, makes one only when there is nothing else to do. A working tool is never thrown away because better material showed up. A tool you put in the chest cancels a craft, and the materials go back to Storage.
 
 The Villagers tab says "Making a wooden axe" or "Making a stone pickaxe", "Needs axe (no wood)" when the material is missing, and "Needs axe (no room)" when the chest has no free slot.
 

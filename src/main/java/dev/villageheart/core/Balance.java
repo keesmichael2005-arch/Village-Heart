@@ -505,7 +505,7 @@ public final class Balance {
 
 	// ---- self-made tools (M19a) ---------------------------------------------------------------------------------------------
 	/** Work ticks at level 1 to make a tool yourself, per CraftTier (tunable; never indexed by ordinal). */
-	public static final int SELF_WOODEN_TICKS = 2400, SELF_STONE_TICKS = 4800;
+	public static final int SELF_WOODEN_TICKS = 1200, SELF_STONE_TICKS = 2400; // halved (Kees, 2026-12-16, #38)
 	/** A tool is worn when less than this share of its durability is left (tunable). */
 	/** The cancel check of every saved self-craft runs this often. */
 	public static final int SELF_CANCEL_CHECK_TICKS = 100;

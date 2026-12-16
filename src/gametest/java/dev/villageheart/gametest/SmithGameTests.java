@@ -543,7 +543,7 @@ public class SmithGameTests {
 			h.assertValueEqual(0, GearOrders.size(), "an order is still open");
 		}).thenExecute(() -> {
 			int clock = sampler.clock(jacks[0].getUUID());
-			h.assertTrue(clock >= 4800 - 20 && clock <= 4800 + 100, "the self-craft clock: " + clock + " " + sampler.log);
+			h.assertTrue(clock >= dev.villageheart.core.Balance.SELF_STONE_TICKS - 20 && clock <= dev.villageheart.core.Balance.SELF_STONE_TICKS + 100, "the self-craft clock: " + clock + " " + sampler.log);
 			h.assertValueEqual("minecraft:stone_axe", sampler.recipeOf(jacks[0].getUUID()), "lumberjack 1 made a stone axe");
 			h.assertFalse(jack2Crafted[0], "lumberjack 2 got a self-craft");
 			h.assertFalse(sampler.committed(jacks[1].getUUID()), "lumberjack 2 committed: " + sampler.log);
