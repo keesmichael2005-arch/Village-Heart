@@ -305,7 +305,7 @@ Town tier. Needs a valid Smithy (blast furnace, anvil, chest). The blacksmith wo
 
 - **Tools and armour, on demand.** The smith makes a tool or a piece of armour only when a worker is missing one or has a worn-out one. A working tool is never replaced or upgraded, and there are no spares. The tier is the best the stockpile can pay for (wood, stone, copper, iron, diamond). Guards get swords and armour the same way. Diamonds are kept back: five are always left in Storage. Crafting is slow: an iron tool takes 2400 ticks of work at speed 1, a diamond tool 4800. Raw iron, copper, and gold are smelted into ingots first, using fuel from Storage.
 - **Repairs.** Put worn gear in the Smithy chest. One ingot (or one leather) restores a quarter of the item's durability. Wood and stone tools are replaced, not repaired.
-- **Iron golems.** 36 iron ingots and 1 carved pumpkin, one day of work at the anvil. At most one golem per 5 villagers. Vanilla villagers no longer spawn golems inside the claim, so these are the village's golems. A golem below half health walks to the Smithy, and the smith heals it, 25 health per ingot. Golems never go after creepers.
+- **Iron golems.** 36 iron ingots and 1 carved pumpkin, one day of work at the anvil. At most one golem per 5 villagers. Vanilla villagers no longer spawn golems inside the claim, so these are the village's golems. A golem below half health walks to the Smithy, and the smith heals it, 25 health per ingot. During a raid it stays and fights instead, and goes for repair once the raid is over. Golems never go after creepers.
 - With no smith hired, workers keep making their own wooden and stone tools.
 
 ## Food, needs, and dinner
