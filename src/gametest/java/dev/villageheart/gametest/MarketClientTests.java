@@ -94,6 +94,15 @@ final class MarketClientTests {
 				}
 				if (!state.equals("VALID,VALID")) throw new AssertionError("expected two green plaques, got " + state);
 
+				// #91: the caravan clock already counts today, so hiring does not start a prep day that moves the surplus into the Market
+				// chest; the tab shows what the next caravan would take (time does not advance in this test)
+				srv.computeOnServer(server -> {
+					var c = dev.villageheart.market.Caravans.state(server);
+					long day = Math.floorDiv(server.overworld().getDayTime(), (long) dev.villageheart.core.Balance.DAY_TICKS);
+					VillageClaims.data(server).setCaravan(c.withClock(new dev.villageheart.core.market.CaravanClock(
+							dev.villageheart.core.market.CaravanClock.Phase.IDLE, day, 0, 0)));
+					return null;
+				});
 				srv.runCommand("summon minecraft:villager -1 " + y + " 8 {PersistenceRequired:1b,UUID:" + HeartScreenClientTests.uuid(MERCHANT) + ",CustomName:\"Mara\"}");
 				String hired = srv.computeOnServer(server -> dev.villageheart.worker.Workers.hire(server.overworld(),
 						server.overworld().getEntity(MERCHANT), JobType.MERCHANT, Optional.empty()).toString());
