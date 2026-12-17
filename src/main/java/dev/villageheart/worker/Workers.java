@@ -86,7 +86,7 @@ public final class Workers {
 		if (decision instanceof HireDecision.Refused r) return new HireResult.Refused(r.reason());
 		HireDecision.Hired hired = (HireDecision.Hired) decision;
 		Optional<HeartLocation> chest = dev.villageheart.worker.pocket.Pockets.nearestFree(server, hired.site().building(), hired.jobBlock(), v.workers());
-		if (chest.isEmpty()) return new HireResult.Refused(HireRefusal.NO_FREE_SLOT);
+		if (chest.isEmpty()) return new HireResult.Refused(HireRefusal.NO_FREE_CHEST); // a free job block but no chest of its own (#88)
 		WorkerData data = WorkerData.hired(job, hired.site().building(), hired.jobBlock()).withChest(chest.get());
 		WorkerRecord record = new WorkerRecord(villager.getUUID(), job.id(), data.building(), data.jobBlock()).withChest(chest.get());
 		VillageClaims.data(server).update(s -> s.withWorker(record));

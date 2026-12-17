@@ -4,6 +4,7 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.walk.BlockedSpots;
 import dev.villageheart.core.walk.Passing;
 import dev.villageheart.core.walk.RoutePlanner;
+import dev.villageheart.core.walk.StepAside;
 import dev.villageheart.core.walk.Trail;
 import dev.villageheart.core.walk.WalkClock;
 import dev.villageheart.core.walk.WalkCosts;
@@ -17,9 +18,14 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
@@ -84,6 +90,12 @@ public final class WalkTo {
 	private Path mine;
 	/** The last path planned here (kept when the navigation drops it: the jam rule reads where the walker was heading). */
 	private Path lastPath;
+	/**
+	 * The idler this walk last asked to step aside, and where it stood then: asked again while it has not moved a block, the walker no longer
+	 * waits for it (the hop clock runs, so the walker goes round or waits as for any blocked stretch).
+	 */
+	private int askedId = -1;
+	private Vec3 askedFrom;
 	/** Jam breaker: where the villager was {@link #JAM_TICKS} ago. */
 	private Vec3 jamAnchor;
 	private long jamAt;
@@ -184,6 +196,8 @@ public final class WalkTo {
 		this.settled = null;
 		this.jamAnchor = null;
 		this.lastPath = null;
+		this.askedId = -1;
+		this.askedFrom = null;
 		this.reason = "";
 		this.preferPath = true;
 		this.keepTrying = false;
@@ -239,6 +253,7 @@ public final class WalkTo {
 		if (WalkLogger.ON) WalkLogger.retarget(log, lastTickAt == Long.MIN_VALUE ? -1 : lastTickAt, newTarget);
 		settled = null;
 		nextPathAt = 0;
+		lastPath = null; // a path to the old spot: the jam rule must not read the cells ahead from it
 		forgetRoute();
 		failsInRow = 0;
 		backedUp = false;
@@ -281,10 +296,10 @@ public final class WalkTo {
 	/** The last route cell of the hop being walked in a straight line, or -1 (the hop walks the route's own cells). */
 	private int straightTo = -1;
 
-	/** Called with each villager a walker asks to step aside (tests observe it; null in play). */
-	private static java.util.function.Consumer<Villager> nudgeSeam;
+	/** Called with each idler (villager, golem, trader) a walker asks to step aside (tests observe it; null in play). */
+	private static java.util.function.Consumer<Mob> nudgeSeam;
 
-	public static void setNudgeListenerForTest(java.util.function.Consumer<Villager> listener) { nudgeSeam = listener; }
+	public static void setNudgeListenerForTest(java.util.function.Consumer<Mob> listener) { nudgeSeam = listener; }
 
 	/** Tests walk a plain villager as a hired one (map route, dear water): a hired villager's brain would walk by itself. */
 	private static boolean routeAllForTest;
@@ -297,13 +312,12 @@ public final class WalkTo {
 	}
 
 	/**
-	 * A plain villager that stands in this walker's way: on one of the next cells of its path (the node it is heading for, the one before
-	 * and the two after, each a 1 x 2 x 1 box) or within a block of it, standing still (navigation idle or no horizontal motion). It is
-	 * asked to step aside, because no other rule moves it and it can idle there longer than {@link Balance#WALK_STALL_TICKS} (an idler
-	 * on the grass in front of a door, two cells from a walker that stopped inside). Never one of our workers (two walkers settle it by
-	 * the id rule; a worker standing at its work keeps working), nor a trading, sleeping or NoAI villager.
+	 * An idler that stands in this walker's way: on one of the next cells of its path (the node it is heading for, the one before and the
+	 * two after, each a 1 x 2 x 1 box) or within a block of it, standing still (navigation idle or no horizontal motion). It is asked to
+	 * step aside, because no other rule moves it and it can idle there longer than {@link Balance#WALK_STALL_TICKS} (an idler on the
+	 * grass in front of a door, two cells from a walker that stopped inside). Who may be asked: {@link #mayAsk}.
 	 */
-	private static Villager idleBlocker(Villager v, Path path, boolean live) {
+	private static PathfinderMob idleBlocker(Villager v, Path path, boolean live) {
 		java.util.List<net.minecraft.world.phys.AABB> cells = new java.util.ArrayList<>();
 		// with a live path also the cell just passed and a block around the walker (it pushes against the idler); once the navigation
 		// gave up only the cells ahead on the last planned path count, so a villager that merely stands nearby is left alone
@@ -316,9 +330,8 @@ public final class WalkTo {
 				cells.add(new net.minecraft.world.phys.AABB(n.getX(), n.getY(), n.getZ(), n.getX() + 1, n.getY() + 2, n.getZ() + 1));
 			}
 		}
-		Villager best = null;
-		for (Villager o : v.level().getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(4.0), x -> x != v && x.isAlive())) {
-			if (dev.villageheart.worker.WorkerAttachments.isWorker(o) || o.isTrading() || o.isSleeping() || o.isNoAi()) continue;
+		PathfinderMob best = null;
+		for (PathfinderMob o : v.level().getEntitiesOfClass(PathfinderMob.class, v.getBoundingBox().inflate(4.0), x -> x != v && mayAsk(x))) {
 			if (!o.getNavigation().isDone() && o.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4) continue; // walking through
 			boolean inTheWay = false;
 			for (var c : cells) if (c.intersects(o.getBoundingBox())) inTheWay = true;
@@ -327,14 +340,95 @@ public final class WalkTo {
 		return best;
 	}
 
-	/** Asks {@code o} to step aside: a vanilla WALK_TARGET a few blocks away from {@code from} (vanilla's MoveToTargetSink walks it there). */
-	private static boolean stepAside(Villager o, Villager from) {
-		Vec3 away = net.minecraft.world.entity.ai.util.LandRandomPos.getPosAway(o, 4, 2, from.position());
-		if (away == null) away = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(o, 4, 2, from.position());
-		if (away == null) return false;
-		o.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(away, SPEED, 0));
+	/**
+	 * Who may be asked to step aside (#26): a plain villager, an iron golem or a wandering trader. Never one of our workers (two walkers
+	 * settle it by the id rule; a worker standing at its work keeps working), a trading or sleeping one, a golem that is fighting, nor one
+	 * with no AI, on a lead or riding something (it cannot walk off: the walker goes round or waits as for any blocked stretch).
+	 */
+	private static boolean mayAsk(PathfinderMob o) {
+		if (!o.isAlive() || o.isNoAi() || o.isLeashed() || o.isPassenger() || o.isSleeping()) return false;
+		if (o instanceof Villager vi && dev.villageheart.worker.WorkerAttachments.isWorker(vi)) return false;
+		if (o instanceof AbstractVillager av && av.isTrading()) return false;
+		if (o instanceof IronGolem g && g.getTarget() != null) return false;
+		return o instanceof Villager || o instanceof IronGolem || o instanceof WanderingTrader;
+	}
+
+	/** At most this many step-aside spots are checked with the idler's own pathfinder. */
+	private static final int ASIDE_TRIES = 6;
+	/** The walker's way ahead counts this many cells of its route (or nodes of its path) for where an idler may not step. */
+	private static final int WAY_AHEAD = 10;
+
+	/**
+	 * Asks {@code o} to step aside to a spot it can walk to, off this walker's way ({@link StepAside}). A villager gets a vanilla WALK_TARGET
+	 * there (vanilla's MoveToTargetSink walks it): the map is made for a villager's body, so the map's own moves are its reach. A golem
+	 * (another size, opens no doors) or a trader gets a path of its own navigation, to the first spot its own pathfinder reaches. False when
+	 * there is no such spot: it is not asked.
+	 */
+	private boolean stepAside(PathfinderMob o, Villager from, Path path, long now) {
+		Aside aside = asideSpot(o, from, path, now);
+		if (aside == null) return false;
+		if (o instanceof Villager vi) {
+			vi.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(aside.to(), SPEED, 0));
+		} else if (aside.path() == null || !o.getNavigation().moveTo(aside.path(), o instanceof IronGolem ? GOLEM_ASIDE_SPEED : SPEED)) {
+			return false;
+		}
 		if (nudgeSeam != null) nudgeSeam.accept(o);
 		return true;
+	}
+
+	/** An iron golem steps aside at about a villager's walking pace (its own stroll is 0.6 of its slower base speed). */
+	private static final double GOLEM_ASIDE_SPEED = 1.0;
+
+	/** Where an idler steps aside to, and (for one walked by its navigation, or a spot off the map) its own path there. */
+	private record Aside(BlockPos to, Path path) {}
+
+	/** The first step-aside spot the idler can reach, or null. */
+	private Aside asideSpot(PathfinderMob o, Villager from, Path path, long now) {
+		if (o.level() instanceof ServerLevel level) {
+			WalkMap map = WalkMaps.map(level);
+			long at = map.standCell(o.getBlockX(), o.getBlockY(), o.getBlockZ());
+			if (at != WalkMap.NONE) {
+				BlockedSpots blocked = WalkMaps.blocked(level);
+				int tries = 0;
+				for (long c : StepAside.spots(map, at, from.getX(), from.getZ(), wayAhead(from, path), x -> blocked.blockedCell(x, now))) {
+					BlockPos to = new BlockPos(Trail.unpackX(c), Trail.unpackY(c), Trail.unpackZ(c));
+					if (o instanceof Villager) return new Aside(to, null); // reached over the map's moves: a villager's own
+					if (tries++ >= ASIDE_TRIES) break;
+					Path p = o.getNavigation().createPath(to, 0);
+					if (p != null && p.canReach()) return new Aside(to, p);
+				}
+				return null;
+			}
+		}
+		// the idler is off the map (up on leaves, a spot the map has not built yet): a random spot away from the walker, checked with its
+		// own pathfinder
+		for (int i = 0; i < 3; i++) {
+			Vec3 away = net.minecraft.world.entity.ai.util.LandRandomPos.getPosAway(o, 4, 2, from.position());
+			if (away == null) away = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(o, 4, 2, from.position());
+			if (away == null) continue;
+			Path p = o.getNavigation().createPath(BlockPos.containing(away), 0);
+			if (p != null && p.canReach()) return new Aside(p.getTarget(), p);
+		}
+		return null;
+	}
+
+	/** The cells of this walker's way: where it stands, its route ahead (ROUTE mode) and the nodes ahead on its path. */
+	private List<Long> wayAhead(Villager v, Path path) {
+		List<Long> way = new java.util.ArrayList<>();
+		way.add(WalkMap.cell(v.getBlockX(), v.getBlockY(), v.getBlockZ()));
+		if (mode == Mode.ROUTE && route != null) {
+			for (int i = Math.max(0, progress - 1); i < Math.min(route.size(), progress + WAY_AHEAD); i++) {
+				RoutePlanner.Step s = route.get(i);
+				way.add(WalkMap.cell(s.x(), s.y(), s.z()));
+			}
+		}
+		if (path != null) {
+			for (int i = Math.max(0, path.getNextNodeIndex() - 1); i < Math.min(path.getNodeCount(), path.getNextNodeIndex() + WAY_AHEAD); i++) {
+				BlockPos n = path.getNode(i).asBlockPos();
+				way.add(WalkMap.cell(n.getX(), n.getY(), n.getZ()));
+			}
+		}
+		return way;
 	}
 
 	/**
@@ -386,6 +480,7 @@ public final class WalkTo {
 		showStall(v); // nobody is walking there any more, so the tab stops saying they cannot get there
 		target = null;
 		forgetRoute();
+		lastPath = null;
 		if (mine != null || v.getBrain().hasMemoryValue(MemoryModuleType.PATH)) {
 			v.getNavigation().stop();
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
@@ -611,6 +706,7 @@ public final class WalkTo {
 			clock.restart(now);
 			stalled = false;
 			forgetRoute();
+			lastPath = null;
 			return State.ARRIVED;
 		}
 		settled = null;
@@ -627,6 +723,7 @@ public final class WalkTo {
 			// the route is walked: a walk that goes on later (pushed off the spot, or back from a deposit trip far away) plans again or
 			// reuses the route from beside it, never the "last few blocks" to a target that is far off by then
 			forgetRoute();
+			lastPath = null; // and the jam rule never reads the cells ahead from the path that brought it here
 			return State.ARRIVED;
 		}
 		// The walk owns the navigation (#60, #80): a path this walk did not start is stopped, and the walk plans its own at once. A walk
@@ -671,17 +768,24 @@ public final class WalkTo {
 			jamAnchor = v.position();
 			jamAt = now;
 		} else if (now - jamAt >= JAM_TICKS) {
-			// Stopped on the way (another villager in the doorway). A villager that just stands there is asked to step aside (otherwise an
-			// idle villager outside a door makes a worker give up a tree in the open: backlog-2). Of two walkers, the one with the higher id
-			// steps back along its own path and waits, so the other one gets through; the one with the lower id just goes on. Moving back
-			// counts as moving for the stall rule.
+			// Stopped on the way (another villager, a golem or a trader in the doorway). One that just stands there is asked to step aside
+			// (otherwise an idle villager outside a door makes a worker give up a tree in the open: backlog-2; #26). Of two walkers, the one
+			// with the higher id steps back along its own path and waits, so the other one gets through; the one with the lower id just goes
+			// on. Moving back counts as moving for the stall rule.
 			Path cur = nav.getPath();
-			// also once the navigation gave up next to a standing villager: then the last path planned here shows the way
-			Villager idle = idleBlocker(v, cur != null ? cur : lastPath, cur != null);
-			if (idle != null && stepAside(idle, v)) {
+			// also once the navigation gave up next to a standing idler: then the last path planned here shows the way
+			Path way = cur != null ? cur : lastPath;
+			PathfinderMob idle = idleBlocker(v, way, cur != null);
+			// asked before and not a block further on: ask again, but the hop clock runs (the walker goes round it, as for any blocked stretch)
+			boolean again = idle != null && idle.getId() == askedId && askedFrom != null && idle.position().distanceTo(askedFrom) < 1.0;
+			if (idle != null && stepAside(idle, v, way, now)) {
 				jamAnchor = null;
 				jamAt = now;
-				hopAt = now; // waiting for somebody to step aside is not a failed hop
+				if (!again) {
+					askedId = idle.getId();
+					askedFrom = idle.position();
+					hopAt = now; // waiting for somebody to step aside is not a failed hop
+				}
 			} else if (nav.isDone()) {
 				// nobody to ask and no live path: the jam clock keeps running, so the two-walker rule below acts as soon as a path is
 				// planned again (as before backlog-2: two miners or lumberjacks at one spot must not lose up to a jam period per attempt)

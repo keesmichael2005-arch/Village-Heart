@@ -47,6 +47,7 @@ import dev.villageheart.worker.job.CampTools;
 import dev.villageheart.worker.job.WalkTo;
 import dev.villageheart.worker.job.WorkStats;
 import dev.villageheart.worker.job.WorkerStatuses;
+import dev.villageheart.worker.pocket.Pockets;
 import dev.villageheart.world.VillageCensus;
 import dev.villageheart.world.VillageClaims;
 import java.util.ArrayList;
@@ -779,8 +780,7 @@ public final class SmithJob {
 				ItemStack s = Stockpiles.withdrawAt(level, at, key, left, v.getUUID());
 				if (s.isEmpty()) break;
 				left -= s.getCount();
-				ItemStack rest = v.getInventory().addItem(s);
-				if (!rest.isEmpty()) Stockpiles.deposit(level, at, rest);
+				Pockets.keepOrStore(level, at, v, s);
 			}
 		}
 		st.wanted.clear();
@@ -987,8 +987,7 @@ public final class SmithJob {
 		ItemStack stack = takeStack(v, itemId);
 		if (stack.isEmpty()) return;
 		if (!insert(level, chest, stack)) {
-			Stockpiles.deposit(level, v.blockPosition(), stack);
-			keepOrDrop(v, stack);
+			Pockets.storeOrKeep(level, v.blockPosition(), v, stack);
 			st.blockedUntil.put(key, now + Balance.SMITH_DELIVERY_BACKOFF);
 			WorkStats.add(JOB, "delivery_failed", 1);
 			st.blockedHint = buildingName(level.getServer(), key.building()) + " chest is full";
@@ -1218,8 +1217,7 @@ public final class SmithJob {
 			ItemStack rest = v.getInventory().addItem(got);
 			if (!rest.isEmpty()) {
 				// No room for the material: it goes back to Storage (never lost), and nothing is repaired this round.
-				Stockpiles.deposit(level, v.blockPosition(), rest);
-				keepOrDrop(v, rest);
+				Pockets.storeOrKeep(level, v.blockPosition(), v, rest);
 				finishRepair(level, v, st);
 				return;
 			}
@@ -1283,7 +1281,7 @@ public final class SmithJob {
 				c.setItem(hit.slot(), ItemStack.EMPTY);
 				c.setChanged();
 			}
-			keepOrDrop(v, stack);
+			Pockets.keepOrDrop(v, stack);
 			st.keep.add(SmithCatalog.id(stack.getItem()));
 			st.repairHit = hit;
 			st.repairReturn = true;
@@ -1294,8 +1292,7 @@ public final class SmithJob {
 		ItemStack stack = takeStack(v, hit.job().itemId());
 		if (!stack.isEmpty()) insert(level, hit.chest(), stack);
 		// The chest is full again (or gone): Storage takes it, else the smith keeps it and hands it in. Never dropped silently.
-		if (!stack.isEmpty()) Stockpiles.deposit(level, hit.chest(), stack);
-		keepOrDrop(v, stack);
+		Pockets.storeOrKeep(level, hit.chest(), v, stack);
 		st.keep.remove(hit.job().itemId());
 		st.repairHit = null;
 		st.repairReturn = false;
@@ -1617,17 +1614,7 @@ public final class SmithJob {
 
 	private static void give(Villager v, String id, int n) {
 		if (n <= 0) return;
-		keepOrDrop(v, new ItemStack(SmithCatalog.item(id), n));
-	}
-
-	/**
-	 * Puts the stack in the smith's inventory and drops what does not fit. {@code SimpleContainer.addItem} adds a copy and returns the
-	 * leftover without shrinking its argument, so only the returned stack says what is still unplaced.
-	 */
-	private static void keepOrDrop(Villager v, ItemStack stack) {
-		if (stack.isEmpty()) return;
-		ItemStack rest = v.getInventory().addItem(stack);
-		if (!rest.isEmpty() && v.level() instanceof ServerLevel level) Containers.dropItemStack(level, v.getX(), v.getY(), v.getZ(), rest);
+		Pockets.keepOrDrop(v, new ItemStack(SmithCatalog.item(id), n));
 	}
 
 	private static int freeSlots(Villager v) {

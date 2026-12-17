@@ -549,6 +549,28 @@ public class WorkerGameTests {
 		});
 	}
 
+	/** #88: two composters but one chest. The second hire is refused for the missing chest, not for a missing job block. */
+	@GameTest(environment = "villageheart-gametest:workers_refusal_chest", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void secondHireRefusedForMissingChest(GameTestHelper h) {
+		begin(h);
+		BlockPos marker = BuildingTestSupport.markerPos(ORIGIN_A, 5);
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			farmhouse(h, ORIGIN_A, 2);
+			h.setBlock(BuildingTestSupport.inside(ORIGIN_A, 0, 0, 2), Blocks.AIR); // only one chest for two composters
+			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, marker, Direction.NORTH);
+		});
+		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, marker, MarkerStatus.VALID));
+		seq.thenExecute(() -> {
+			BlockPos spot = BuildingTestSupport.inside(ORIGIN_A, 2, 0, 1);
+			Villager a = spawnVillager(h, spot), b = spawnVillager(h, spot);
+			h.assertTrue(hire(h, a, JobType.FARMER) instanceof HireResult.Hired, "A hired");
+			assertRefused(h, hire(h, b, JobType.FARMER), HireRefusal.NO_FREE_CHEST, "B: the second composter has no chest of its own");
+			h.assertTrue(isUnemployed(b) && record(h, b).isEmpty(), "B unchanged");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
 	/** T-L2-6: refusals, through the API and through the command. */
 	@GameTest(environment = "villageheart-gametest:workers_refusals", structure = YARD, skyAccess = true, maxTicks = 600)
 	public void hireRefusedWithoutFreeSlot(GameTestHelper h) {
@@ -1320,6 +1342,57 @@ public class WorkerGameTests {
 		seq = BuildingTestSupport.awaitWithin(h, seq, 7 * 64 * dev.villageheart.core.Balance.DEPOSIT_TICKS_PER_ITEM + 400, "the full cargo reaches Storage", () -> {
 			h.assertValueEqual(448L, stored(h, "minecraft:cobblestone"), "cobblestone in Storage");
 			h.assertValueEqual(0, v[0].getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE), "cobblestone still carried");
+		});
+		seq.thenExecute(() -> {
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
+	 * #76: Kees's Storage has its chests stacked two high against the back wall, a ladder on one side and a block on the other. Once the
+	 * bottom chest is full the top one is the only chest with room. Nothing stands beside it at its own height (the cell in front of it is
+	 * over the floor where the villager stands), and the whole village showed "Storage unreachable". A worker on the floor in front of the
+	 * stack reaches the top chest.
+	 */
+	@GameTest(environment = "villageheart-gametest:workers_deposit_stacked", structure = YARD, skyAccess = true, maxTicks = 1600)
+	public void depositTripReachesTheTopChestOfAStack(GameTestHelper h) {
+		begin(h);
+		BlockPos farmMarker = BuildingTestSupport.markerPos(ORIGIN_A, 5);
+		BlockPos storeMarker = BuildingTestSupport.markerPos(ORIGIN_B, 5);
+		BlockPos bottom = BuildingTestSupport.inside(ORIGIN_B, 2, 0, 3), top = bottom.above();
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			farmhouse(h, ORIGIN_A, 1);
+			BuildingTestSupport.room(h, ORIGIN_B, 5, 4);
+			h.setBlock(bottom, Blocks.CHEST);
+			h.setBlock(top, Blocks.CHEST);
+			BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.NORTH);
+			h.setBlock(bottom.west(), ladder);
+			h.setBlock(top.west(), ladder);
+			h.setBlock(bottom.east(), Blocks.OAK_PLANKS);
+			h.setBlock(top.east(), Blocks.OAK_PLANKS);
+			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, farmMarker, Direction.NORTH);
+			BuildingTestSupport.placeMarker(h, BuildingType.STORAGE, storeMarker, Direction.NORTH);
+		});
+		seq = seq.thenWaitUntil(() -> {
+			BuildingTestSupport.assertStatus(h, farmMarker, MarkerStatus.VALID);
+			BuildingTestSupport.assertStatus(h, storeMarker, MarkerStatus.VALID);
+			h.assertTrue(isHeld(h, BuildingTestSupport.inside(ORIGIN_A, 0, 0, 0)), "composter reserved");
+		});
+		seq = seq.thenExecute(() -> {
+			StockpileTestSupport.fillAll(h, bottom, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+			h.getLevel().setDayTime(10900);
+			v[0] = spawnVillager(h, BuildingTestSupport.inside(ORIGIN_A, 2, 0, 1));
+			h.assertTrue(hire(h, v[0], JobType.FARMER) instanceof HireResult.Hired, "hired");
+			v[0].getInventory().addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT, 20));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the 20 wheat reach the top chest", () -> {
+			var status = Workers.status(h.getLevel().getServer(), record(h, v[0]).orElseThrow());
+			long inTop = StockpileTestSupport.slots(h, top).stream()
+					.filter(s -> s.is(net.minecraft.world.item.Items.WHEAT)).mapToLong(net.minecraft.world.item.ItemStack::getCount).sum();
+			h.assertValueEqual(20L, inTop, "wheat in the top chest (worker status " + status + ")");
+			h.assertValueEqual(0, v[0].getInventory().countItem(net.minecraft.world.item.Items.WHEAT), "wheat still carried");
 		});
 		seq.thenExecute(() -> {
 			VillageTestSupport.done(h);

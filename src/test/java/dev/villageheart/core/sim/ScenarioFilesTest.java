@@ -26,6 +26,42 @@ class ScenarioFilesTest {
 		}
 	}
 
+	/**
+	 * Own chest (DESIGN 5, #84): a hire pairs the worker with a chest in the room that no other worker owns, so a building with two job blocks
+	 * and one chest hires one worker. Every scenario's prefabs of a building type hold at least one chest per worker it hires into that type
+	 * (standing re-hires replace a worker, they add none), or setup stops at "hire refused: NO_FREE_SLOT" (a standing order retries forever).
+	 */
+	@Test
+	void everyHireHasItsOwnChest() throws Exception {
+		List<Path> files;
+		try (Stream<Path> s = Files.list(Path.of("sim/scenarios"))) {
+			files = s.filter(p -> p.getFileName().toString().endsWith(".json")).sorted().toList();
+		}
+		List<String> missing = new java.util.ArrayList<>();
+		for (Path p : files) {
+			String name = p.getFileName().toString().replaceAll("\\.json$", "");
+			Scenario s = ScenarioParser.parse(name, Files.readString(p));
+			Map<String, Integer> chests = new java.util.TreeMap<>();
+			Map<String, Integer> hires = new java.util.TreeMap<>();
+			for (ScenarioAction a : s.actions()) {
+				if (a.type().equals("prefab") && a.fields().get("contents") instanceof List<?> contents) {
+					int n = (int) contents.stream().filter("chest"::equals).count();
+					chests.merge((String) a.fields().get("building"), n, Integer::sum);
+				} else if (a.type().equals("hire")) {
+					hires.merge((String) a.fields().get("building"), 1, Integer::sum);
+				}
+			}
+			for (var h : hires.entrySet()) {
+				int have = chests.getOrDefault(h.getKey(), 0);
+				// a hire into a building the scenario does not build as a prefab (a vanilla or blueprint one) is not this check's business
+				if (chests.containsKey(h.getKey()) && have < h.getValue()) {
+					missing.add(name + ": " + h.getKey() + " has " + have + " chest(s) for " + h.getValue() + " hires");
+				}
+			}
+		}
+		assertTrue(missing.isEmpty(), "a scenario hires more workers into a building than it has chests: " + missing);
+	}
+
 	@Test
 	void starterHasItsActionsAndAssertions() throws Exception {
 		Scenario s = ScenarioParser.parse("starter", Files.readString(Path.of("sim/scenarios/starter.json")));

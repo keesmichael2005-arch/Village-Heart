@@ -6,11 +6,13 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * What happens to a hired worker when a workplace changes. A building that is still registered, including a red one, keeps its workers.
- * A building that is gone releases them onto the waiting list. In hiring order, each takes the first free job block of their own job, in
+ * In a valid building whose slots no longer include a worker's job block (the workstation was broken and placed again elsewhere in it,
+ * #81), that worker takes a free slot of the same building, in hiring order. A building that is gone releases them onto the waiting list. In hiring order, each takes the first free job block of their own job, in
  * the same order a new hire would ({@link JobSlots}). One free block and two waiting: the earlier hire gets it. The other keeps the old
  * building location on the record. Level and job stay. The caller passes only valid workplaces of each job, so a House is never a workplace.
  */
@@ -28,11 +30,17 @@ public final class WorkplaceRebind {
 		List<WorkerRecord> out = new ArrayList<>(workers.size());
 		for (int i = 0; i < workers.size(); i++) {
 			WorkerRecord w = current.get(i);
+			List<SiteView> sites = sitesByJob.getOrDefault(w.jobId(), List.of());
 			if (registered.contains(w.building())) {
-				out.add(w);
+				// #81: a valid own building whose slots no longer include the worker's block (the workstation was moved inside it)
+				Optional<SiteView> own = sites.stream().filter(s -> s.building().equals(w.building())).findFirst();
+				WorkerRecord kept = own.isPresent() && !JobSlots.slotBlocks(own.get(), current).contains(w.jobBlock())
+						? take(w, List.of(own.get()), current) : w;
+				current.set(i, kept);
+				out.add(kept);
 				continue;
 			}
-			WorkerRecord moved = take(w, sitesByJob.getOrDefault(w.jobId(), List.of()), current);
+			WorkerRecord moved = take(w, sites, current);
 			current.set(i, moved);
 			out.add(moved);
 		}
