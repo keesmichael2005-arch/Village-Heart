@@ -89,8 +89,13 @@ public final class Passing {
 			for (Other o : others) {
 				if (!oncoming(o, h, y)) continue;
 				boolean oOnIt = onStretch(route, ns, ne, o.x(), o.y(), o.z());
-				// through it already, on this side, and not past this walker yet: it is about to walk by
-				boolean through = !oOnIt && flat(o.x(), o.z(), route.get(Math.max(0, ns - 1))) <= LOOK && (o.x() - x) * h[0] + (o.z() - z) * h[1] > 0;
+				// through it already, on this side, and not past this walker yet: it is about to walk by. On this side means short of the
+				// stretch's first cell along the heading: across a doorway (a stretch one cell long) the cell beside the door on the far side
+				// is as near this walker's last cell before it as one on this side, and two walkers there each took the other for one that
+				// had come through, and both waited (#59, #67)
+				RoutePlanner.Step s0 = route.get(ns);
+				boolean thisSide = (o.x() - (s0.x() + 0.5)) * h[0] + (o.z() - (s0.z() + 0.5)) * h[1] < 0;
+				boolean through = !oOnIt && thisSide && flat(o.x(), o.z(), route.get(Math.max(0, ns - 1))) <= LOOK && (o.x() - x) * h[0] + (o.z() - z) * h[1] > 0;
 				boolean coming = oOnIt || through || (ne + 1 < n && flat(o.x(), o.z(), route.get(ne + 1)) <= LOOK);
 				if (!coming) continue;
 				if (first == null) first = o;
@@ -98,7 +103,7 @@ public final class Passing {
 			}
 			// already on it: through, the other waits; neither on it yet and this one has the lowest id: it goes first
 			if (first != null) {
-				if (!meOnIt && wait != null) return new Decision(Action.WAIT, waitSpot(map, route, progress, ns, h, others, blocked), wait.id());
+				if (!meOnIt && wait != null) return new Decision(Action.WAIT, waitSpot(map, route, ns, h, others, blocked), wait.id());
 				return Decision.GO;
 			}
 		}
@@ -218,11 +223,14 @@ public final class Passing {
 		return WalkMap.NONE;
 	}
 
-	/** The cell to wait in before a narrow stretch starting at route cell {@code ns}: beside the last cell before it; NONE to stay put. */
-	private static long waitSpot(WalkMap map, List<RoutePlanner.Step> route, int progress, int ns, double[] h, List<Other> others, LongPredicate blocked) {
-		int before = Math.max(progress, ns - 1);
-		if (before >= ns) return WalkMap.NONE; // already at its start: stay put
-		return sideCell(map, route, before, h, others, blocked);
+	/**
+	 * The cell to wait in before a narrow stretch starting at route cell {@code ns}: beside the last cell before it; NONE to stay put. A
+	 * walker whose progress has already reached the stretch (it stands on the last cell before a door, within reach of the door cell) still
+	 * waits beside that last cell: where it stands is the cell the other steps into as it comes through (#59, #67).
+	 */
+	private static long waitSpot(WalkMap map, List<RoutePlanner.Step> route, int ns, double[] h, List<Other> others, LongPredicate blocked) {
+		if (ns < 1) return WalkMap.NONE; // the route starts on the stretch: stay put
+		return sideCell(map, route, ns - 1, h, others, blocked);
 	}
 
 	private static boolean onRouteNear(List<RoutePlanner.Step> route, int j, long c) {

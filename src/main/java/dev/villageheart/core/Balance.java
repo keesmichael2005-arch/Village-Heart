@@ -109,6 +109,8 @@ public final class Balance {
 	public static final int RESERVATION_INTERVAL_TICKS = 20;
 	/** A worker counts as "at" its job block within this many blocks (3D). */
 	public static final double JOB_BLOCK_REACH = 1.5;
+	/** The morning stroll (#29): in the wake-up hour a hired worker strolls only within this many blocks (flat) of its job block. */
+	public static final int MORNING_STROLL_RADIUS = 8;
 	/** The system refreshes the storage alert every this many ticks (DESIGN section 6). */
 	public static final int STOCKPILE_REFRESH_TICKS = 20;
 	/** A short spilling deposit keeps the "Storage full" alert up for this many ticks. */
