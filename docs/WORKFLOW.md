@@ -29,8 +29,8 @@ This is the overview for Kees. The step-by-step versions agents follow are the s
 There is one branch, `main`. It is always green.
 
 - Each fix or feature is a short branch (`fix/<issue>-<slug>`, `feat/<issue>-<slug>`) and a PR into `main`, squash-merged once the `verify` check is green.
-- **Agents merge** bug, flaky-test and tech-debt fixes that come with a test that failed before the fix.
-- **You merge** features, balance changes, releases, and anything that changes a designed rule.
+- **Agents merge every PR** once `verify` is green: fixes, features and balance changes (2026-12-18). You decide what gets built (plans, designed rules, numbers) before the work starts.
+- **You merge** release PRs (stable versions).
 - Merged branches are deleted automatically.
 
 ## Builds and releases
