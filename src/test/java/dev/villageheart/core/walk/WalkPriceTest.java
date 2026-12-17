@@ -78,6 +78,62 @@ class WalkPriceTest {
 		assertFalse(clock.stalled(Balance.WALK_STALL_TICKS + 2));
 	}
 
+	/** A villager's jump, tick by tick: up to 1.25 blocks and back down in 12 ticks (jump power 0.42, gravity 0.08, drag 0.98). */
+	private static double jumpHeight(int tick) {
+		double y = 0, vy = 0.42;
+		for (int i = 0; i < tick % 12; i++) {
+			y = Math.max(0, y + vy);
+			vy = (vy - 0.08) * 0.98;
+		}
+		return y;
+	}
+
+	/**
+	 * #67: a worker stood one step below a doorway, jumping at the step, with its walk still going for a whole morning. Each jump took it
+	 * more than a block up from where it stood, and back, so the clock counted every jump as a move and never stalled: neither the hop rule
+	 * (go round it) nor the stall rule (give the target back, or start over) ever ran. Going up and down between the same two spots is not
+	 * moving a block.
+	 */
+	@Test
+	void jumpingInPlaceAtAStepStalls() {
+		WalkClock clock = new WalkClock();
+		clock.start(0);
+		int end = 2 * Balance.WALK_STALL_TICKS;
+		for (int t = 0; t <= end; t++) clock.observe(10.5, jumpHeight(t), 3.6 + (t % 24 < 12 ? 0 : 0.3), t);
+		assertTrue(clock.stalled(end), "jumping in place is not moving: moved at " + clock.movedAt());
+	}
+
+	/** And on and off the step's edge, again and again: the same two spots. */
+	@Test
+	void onAndOffAStepStalls() {
+		WalkClock clock = new WalkClock();
+		clock.start(0);
+		int end = 2 * Balance.WALK_STALL_TICKS;
+		for (int t = 0; t <= end; t++) {
+			boolean up = (t / 30) % 2 == 1;
+			clock.observe(11.5, up ? 1.0 : 0.0, up ? 3.9 : 3.4, t);
+		}
+		assertTrue(clock.stalled(end), "on and off the step is not moving: moved at " + clock.movedAt());
+	}
+
+	/** A climb up a ladder is straight up, a block at a time: it is moving. So is a walk that turns round and goes back the way it came. */
+	@Test
+	void aLadderClimbAndATurnBackAreMoving() {
+		WalkClock clock = new WalkClock();
+		clock.start(0);
+		for (int t = 1; t <= 600; t++) {
+			clock.observe(0.5, t / 8.0, 0.5, t);
+			assertFalse(clock.stalled(t), "climbing at tick " + t);
+		}
+		WalkClock back = new WalkClock();
+		back.start(0);
+		for (int t = 1; t <= 600; t++) {
+			double x = t <= 300 ? t / 10.0 : 30 - (t - 300) / 10.0;
+			back.observe(x, 0, 0, t);
+			assertFalse(back.stalled(t), "walking back at tick " + t);
+		}
+	}
+
 	@Test
 	void fetchesCollectsAndGolemWalksHaveNoDurationCap() {
 		WalkClock clock = new WalkClock();
