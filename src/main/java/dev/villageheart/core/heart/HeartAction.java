@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /** A change a player asks for through the Heart screen. M18 adds SetGuardShift. */
 public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire, HeartAction.Recheck, HeartAction.SetRank,
-		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift, HeartAction.SetExportRule,
+		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift, HeartAction.SetGuardRole, HeartAction.SetExportRule,
 		HeartAction.ToggleOrder, HeartAction.SetSendGuard, HeartAction.AcceptContract, HeartAction.PostContract, HeartAction.CancelPosted {
 	Permission permission();
 
@@ -50,6 +50,15 @@ public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire
 		@Override public Optional<Rejection> malformed() {
 			return amount >= 1 && amount <= Balance.MAX_WITHDRAW ? Optional.empty() : Optional.of(Rejection.BAD_AMOUNT);
 		}
+	}
+
+	/** #52: a guard's role, {@code role} 0 Sword, 1 Bow ({@code GuardRole} ordinal). Stub: the check comes in the next commit. */
+	record SetGuardRole(UUID villager, int role) implements HeartAction {
+		public SetGuardRole { Objects.requireNonNull(villager, "villager"); }
+
+		@Override public Permission permission() { return Permission.SET_GUARD_SHIFT; }
+
+		@Override public Optional<Rejection> malformed() { return Optional.empty(); }
 	}
 
 	/** Pin a guard to a shift (M18): {@code choice} 0 auto (keeps the side it is on), 1 day, 2 night. Any int decodes; only 0..2 pass the gate. */

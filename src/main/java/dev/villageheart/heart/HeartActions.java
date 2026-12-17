@@ -103,6 +103,7 @@ public final class HeartActions {
 			case HeartAction.Deposit d -> deposit(player, containerId);
 			case HeartAction.Withdraw w -> withdraw(player, containerId, w);
 			case HeartAction.SetGuardShift g -> setGuardShift(player, containerId, server, state, g);
+			case HeartAction.SetGuardRole g -> false; // #52 stub: the next commit sets the role
 			case HeartAction.SetReserves r -> setReserves(player, containerId, server, r);
 			case HeartAction.SetExportRule e -> setExportRule(player, containerId, server, e);
 			case HeartAction.ToggleOrder o -> toggleOrder(player, containerId, server, o);

@@ -393,6 +393,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** GUI coordinates of the middle of the first button of the action bar (the guard's Shift button in the Villagers tab); null when none. */
+	/** The centre of the {@code i}-th button of the action bar, left to right as added (tests), or null. */
+	public int[] actionCentre(int i) {
+		if (i < 0 || i >= actionWidgets.size()) return null;
+		AbstractWidget w = actionWidgets.get(i);
+		return new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2};
+	}
+
 	public int[] firstActionCentre() {
 		if (actionWidgets.isEmpty()) return null;
 		AbstractWidget w = actionWidgets.get(0);

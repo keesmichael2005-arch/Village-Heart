@@ -125,6 +125,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			TavernClientTests.tavernEvening(context);
 			return;
 		}
+		if ("guard_role_button".equals(System.getProperty("villageheart.l4.only"))) {
+			GuardClientTests.guardRoleButton(context);
+			return;
+		}
 		if ("trade_window_name".equals(System.getProperty("villageheart.l4.only"))) {
 			TradeWindowClientTests.tradeWindowName(context);
 			return;
@@ -184,6 +188,7 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		LivelyClientTests.greetPass(context);
 		TavernClientTests.tavernEvening(context);
 		TradeWindowClientTests.tradeWindowName(context);
+		GuardClientTests.guardRoleButton(context);
 	}
 
 	/**

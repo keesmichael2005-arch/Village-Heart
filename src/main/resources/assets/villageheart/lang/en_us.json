@@ -490,6 +490,7 @@
 	"gui.villageheart.heart.activity.repairing": "Repairing",
 	"gui.villageheart.heart.activity.out_of_the_rain": "Out of the rain",
 	"gui.villageheart.heart.activity.no_bow": "No bow",
+	"message.villageheart.heart.rejected.bad_role": "That role does not exist.",
 	"gui.villageheart.heart.activity.needs_chest": "Needs a chest",
 	"gui.villageheart.heart.activity.no_work.rancher": "No valid Pen",
 	"gui.villageheart.heart.activity.site_unreachable.rancher": "Can't reach a Pen",

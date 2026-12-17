@@ -757,6 +757,42 @@ public class GuardGameTests {
 		});
 	}
 
+	/** #52: a Steward makes a guard an archer through the Role payload and back; a Resident is refused; a farmer's id is not a guard; role 5 does not exist. */
+	@GameTest(environment = "villageheart-gametest:guards_role_packet", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void setGuardRolePacket(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		net.minecraft.server.level.ServerPlayer[] p = new net.minecraft.server.level.ServerPlayer[2];
+		java.util.List<HeartTestSupport.Sent>[] sent = new java.util.List[1];
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			sent[0] = HeartTestSupport.recorder();
+			g[0] = hireGuard(h, spawnSpot(), Optional.empty());
+			p[0] = HeartTestSupport.player(h, "stew", dev.villageheart.core.Rank.STEWARD);
+			p[1] = HeartTestSupport.player(h, "res", dev.villageheart.core.Rank.RESIDENT);
+			int c0 = HeartTestSupport.open(h, p[0]).containerId, c1 = HeartTestSupport.open(h, p[1]).containerId;
+			var server = h.getLevel().getServer();
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.SWORD, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "a sword at first");
+			sendRole(p[0], c0, g[0].getUUID(), 1);
+			h.assertTrue(HeartTestSupport.lastResult(sent[0], p[0]).ok(), "Steward ok: " + HeartTestSupport.lastResult(sent[0], p[0]));
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.BOW, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "an archer");
+			sendRole(p[1], c1, g[0].getUUID(), 0);
+			h.assertValueEqual(dev.villageheart.core.heart.Rejection.NO_PERMISSION.langKey(), HeartTestSupport.lastResult(sent[0], p[1]).key(), "Resident refused");
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.BOW, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "no change");
+			sendRole(p[0], c0, java.util.UUID.randomUUID(), 1);
+			h.assertValueEqual(dev.villageheart.core.heart.Rejection.NOT_A_GUARD.langKey(), HeartTestSupport.lastResult(sent[0], p[0]).key(), "not a guard");
+			sendRole(p[0], c0, g[0].getUUID(), 5);
+			h.assertValueEqual(dev.villageheart.core.heart.Rejection.BAD_ROLE.langKey(), HeartTestSupport.lastResult(sent[0], p[0]).key(), "bad role");
+			sendRole(p[0], c0, g[0].getUUID(), 0);
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.SWORD, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "back to the sword");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	private static void sendRole(net.minecraft.server.level.ServerPlayer p, int container, java.util.UUID villager, int role) {
+		HeartTestSupport.send(p, dev.villageheart.heart.net.SetGuardRolePayload.CODEC, new dev.villageheart.heart.net.SetGuardRolePayload(container, villager, role));
+	}
+
 	private static void send(net.minecraft.server.level.ServerPlayer p, int container, java.util.UUID villager, int choice) {
 		HeartTestSupport.send(p, dev.villageheart.heart.net.SetGuardShiftPayload.CODEC, new dev.villageheart.heart.net.SetGuardShiftPayload(container, villager, choice));
 	}
