@@ -6,6 +6,8 @@ import static dev.villageheart.gametest.TavernTestSupport.*;
 import dev.villageheart.block.MarkerStatus;
 import dev.villageheart.core.Balance;
 import dev.villageheart.core.tavern.TavernEvening;
+import dev.villageheart.tavern.TavernAttachments;
+import dev.villageheart.tavern.TavernShow;
 import dev.villageheart.tavern.Taverns;
 import dev.villageheart.worker.WorkerBrain;
 import dev.villageheart.world.VillageClaims;
@@ -337,6 +339,75 @@ public class TavernGameTests {
 		seq = awaitWithin(h, seq, 400, "the performer plays and the jukebox is quiet", () -> {
 			h.assertTrue(dev.villageheart.tavern.TavernMusicSystem.notesPlayed(marker(h)) > 0, "notes: " + what(h, v[0]));
 			h.assertFalse(stalPlays(h), "Stal stopped");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	// ---- the cheerful morning (step 6) ----------------------------------------------------------
+
+	/**
+	 * Dinner at the tavern: the goer shows eating a bread it ate, then puts it away, and the next morning it is Cheerful (x1.25) until noon.
+	 * A home-goer that ate the same dinner at home is not.
+	 */
+	@GameTest(environment = "villageheart-gametest:tavern_cheerful", structure = Y, skyAccess = true, maxTicks = 2400)
+	public void aTavernNightGivesACheerfulMorning(GameTestHelper h) {
+		Villager[] v = new Villager[2];
+		long[] day = new long[1];
+		BlockPos store = WorkerTestSupport.ORIGIN_A;
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			BuildingTestSupport.room(h, store, 5, 4);
+			for (int i : new int[] {0, 4}) {
+				BlockPos c = BuildingTestSupport.inside(store, i, 0, 3);
+				h.setBlock(c, net.minecraft.world.level.block.Blocks.CHEST);
+				((net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(c, net.minecraft.world.level.block.entity.ChestBlockEntity.class))
+						.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 16));
+			}
+			h.setBlock(BuildingTestSupport.inside(store, 2, 0, 3), net.minecraft.world.level.block.Blocks.TORCH);
+			placeMarker(h, dev.villageheart.core.building.BuildingType.STORAGE, BuildingTestSupport.markerPos(store, 5), net.minecraft.core.Direction.NORTH);
+		});
+		seq = seq.thenWaitUntil(() -> assertStatus(h, BuildingTestSupport.markerPos(store, 5), MarkerStatus.VALID));
+		seq = seq.thenExecute(() -> {
+			v[0] = worker(h, 0, true);
+			v[1] = worker(h, 1, false);
+			at(h, Balance.TAVERN_MEET_END);
+			day[0] = TavernEvening.day(h.getLevel().getDayTime());
+		});
+		seq = awaitWithin(h, seq, WALK + 40, "the goer at a table", () -> h.assertTrue(spotOf(h, v[0]) != null, "at a table: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> {
+			at(h, Balance.DINNER_TICK);
+			h.assertTrue(v[0].getMainHandItem().isEmpty(), "empty-handed before dinner: " + v[0].getMainHandItem());
+			var village = VillageClaims.current(h.getLevel().getServer()).orElseThrow();
+			dev.villageheart.food.Dinner.serve(h.getLevel(), village, day[0]);
+			h.assertTrue(TavernShow.eating(v[0]), "the goer shows eating");
+			h.assertTrue(v[0].getMainHandItem().is(net.minecraft.world.item.Items.BREAD), "a bread in its hand: " + v[0].getMainHandItem());
+			h.assertValueEqual(day[0], TavernAttachments.ateAtTavernDay(v[0]), "ate at the tavern today");
+			h.assertValueEqual(dev.villageheart.core.job.WorkSpeed.NEVER_AT_TAVERN, TavernAttachments.ateAtTavernDay(v[1]), "the home-goer ate at home");
+			h.assertFalse(v[1].getMainHandItem().is(net.minecraft.world.item.Items.BREAD), "no show for the home-goer");
+		});
+		seq = seq.thenIdle(Balance.TAVERN_EAT_TICKS + 10).thenExecute(() -> {
+			h.assertFalse(TavernShow.eating(v[0]), "the show is over");
+			h.assertTrue(v[0].getMainHandItem().isEmpty(), "the bread is put away: " + v[0].getMainHandItem());
+			h.assertFalse(Taverns.cheerful(v[0]), "not cheerful the same evening");
+			// the next morning
+			h.getLevel().setDayTime((day[0] + 1) * Balance.DAY_TICKS + 2_000);
+		});
+		seq = awaitWithin(h, seq, 40, "cheerful in the morning", () -> {
+			var d = dev.villageheart.worker.WorkerAttachments.get(v[0]).orElseThrow();
+			h.assertTrue(d.needs().cheerful(), "cheerful: " + what(h, v[0]));
+			h.assertTrue(Math.abs(d.needs().speed() - Balance.CHEERFUL_SPEED) < 1e-9, "x1.25: " + d.needs().speed());
+			h.assertTrue(active(v[0], Activity.WORK), "at work: " + what(h, v[0]));
+			h.assertValueEqual(dev.villageheart.core.heart.ActivityKind.CHEERFUL,
+					dev.villageheart.core.heart.ActivityKind.WORKING.withMood(d.needs().cheerful()), "the Villagers tab row");
+		});
+		seq = seq.thenIdle(25).thenExecute(() -> {
+			var other = dev.villageheart.worker.WorkerAttachments.get(v[1]).orElseThrow();
+			h.assertFalse(other.needs().cheerful(), "the home-goer is not cheerful");
+			h.getLevel().setDayTime((day[0] + 1) * Balance.DAY_TICKS + Balance.CHEERFUL_END);
+		});
+		seq = awaitWithin(h, seq, 40, "over at noon", () -> {
+			var d = dev.villageheart.worker.WorkerAttachments.get(v[0]).orElseThrow();
+			h.assertFalse(d.needs().cheerful(), "no longer cheerful: " + what(h, v[0]));
+			h.assertTrue(Math.abs(d.needs().speed() - 1.0) < 1e-9, "x1: " + d.needs().speed());
 		});
 		seq.thenExecute(() -> finish(h));
 	}

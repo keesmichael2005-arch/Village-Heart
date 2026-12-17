@@ -61,12 +61,13 @@ public final class TavernTestSupport {
 		return out;
 	}
 
-	/** The spot (relative) the villager stands on, within 0.7 blocks across and half a block up or down, or null. */
+	/** The spot (relative) the villager stands on, within 0.7 blocks across and half a block down or up to a hop above, or null. */
 	public static BlockPos spotOf(GameTestHelper h, net.minecraft.world.entity.npc.villager.Villager v) {
 		for (BlockPos s : spots()) {
 			net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(s));
 			double dx = v.getX() - c.x, dz = v.getZ() - c.z;
-			if (dx * dx + dz * dz <= 0.49 && Math.abs(v.getY() - c.y) < 0.5) return s;
+			double dy = v.getY() - c.y;
+			if (dx * dx + dz * dz <= 0.49 && dy > -0.5 && dy < 1.3) return s; // listeners hop now and then while someone plays
 		}
 		return null;
 	}

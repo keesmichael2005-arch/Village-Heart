@@ -171,6 +171,7 @@ public final class HeartFacts {
 					yield repair.isPresent() ? repair.get() : activityOf(v);
 				}
 			};
+			activity = activity.withMood(data.map(d -> d.needs().cheerful()).orElse(false)); // #116: "Cheerful" while it works
 			villagers.add(new VillagerFact(v.getUUID(), name(v), index++, rec.jobId(), professionOf(v), level, xp, needs, activity,
 					status == WorkerStatus.WORKPLACE_INVALID, false, false, true,
 					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager()))));

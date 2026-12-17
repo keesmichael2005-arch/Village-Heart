@@ -174,7 +174,7 @@ public final class Taverns {
 
 	/**
 	 * Dinner was served (the abstract meal from Storage): a goer that ate and is in its tavern shows eating one of the items it ate (the
-	 * one it ate most of).
+	 * one it ate most of), and it will be cheerful in the morning ({@link TavernAttachments}).
 	 */
 	public static void onDinner(ServerLevel level, Villager v, boolean fed, Map<dev.villageheart.stock.StackKey, Integer> items, long day) {
 		if (!fed || items.isEmpty() || !v.getBrain().isActive(dev.villageheart.worker.WorkerBrain.TAVERN)) return;
@@ -189,6 +189,20 @@ public final class Taverns {
 			}
 		}
 		TavernShow.startEating(v, most.toStack(1), level.getGameTime());
+		TavernAttachments.ateAtTavern(v, day);
+	}
+
+	/** True on this villager's cheerful morning: it ate dinner at the tavern last night, and it is not noon yet. */
+	public static boolean cheerful(Villager v) {
+		return dev.villageheart.core.job.WorkSpeed.cheerful(v.level().getDayTime(), TavernAttachments.ateAtTavernDay(v));
+	}
+
+	/** Brings the worker's needs up to date with its mood (the needs system does the same at each refresh). */
+	public static void refreshMood(Villager v) {
+		WorkerData d = v.getAttached(WorkerAttachments.WORKER);
+		if (d == null) return;
+		boolean c = cheerful(v);
+		if (d.needs().cheerful() != c) v.setAttached(WorkerAttachments.WORKER, d.withNeeds(d.needs().withCheerful(c)));
 	}
 
 	public static void markNoRoute(Villager v, long day) {

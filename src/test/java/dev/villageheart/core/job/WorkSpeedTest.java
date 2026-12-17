@@ -117,4 +117,32 @@ class WorkSpeedTest {
 		}
 		return t;
 	}
+
+	/** #116: a worker who ate dinner at the tavern works at x1.25 the next day from 1000 until 6000 (noon). */
+	@Test
+	void cheerfulMorningIsQuickerUntilNoon() {
+		assertEquals(1.25, Balance.CHEERFUL_SPEED);
+		long day = 7, d0 = day * Balance.DAY_TICKS;
+		long ate = day - 1;
+		assertFalse(WorkSpeed.cheerful(d0 + 999, ate), "before work");
+		assertTrue(WorkSpeed.cheerful(d0 + Balance.CHEERFUL_START, ate));
+		assertTrue(WorkSpeed.cheerful(d0 + 5_999, ate));
+		assertFalse(WorkSpeed.cheerful(d0 + Balance.CHEERFUL_END, ate), "noon: over");
+		assertFalse(WorkSpeed.cheerful(d0 + 3_000, day), "the evening at the tavern is not yet the morning after");
+		assertFalse(WorkSpeed.cheerful(d0 + 3_000, day - 2), "only the next morning");
+		assertFalse(WorkSpeed.cheerful(d0 + 3_000, WorkSpeed.NEVER_AT_TAVERN));
+
+		Needs cheerful = Needs.DEFAULT.withCheerful(true);
+		assertTrue(cheerful.cheerful());
+		assertFalse(Needs.DEFAULT.cheerful());
+		assertEquals(1.25, cheerful.speed(), 1e-12);
+		assertEquals(2.0 * 1.25, WorkSpeed.multiplier(Optional.of(ToolTier.STONE), AXE, 1, cheerful), 1e-12);
+		assertEquals(1.25, WorkSpeed.untooled(1, cheerful), 1e-12);
+		// it multiplies with the other factors: hungry x0.5 and cheerful = x0.625; too hungry stays 0
+		assertEquals(0.625, Needs.of(1, true, true).withCheerful(true).speed(), 1e-12);
+		assertEquals(0.0, Needs.of(2, true, true).withCheerful(true).speed());
+		assertEquals(Needs.of(1, true, true), Needs.of(1, true, true).withCheerful(true).withCheerful(false));
+		assertEquals(40, ticksFor(1, WorkSpeed.multiplier(Optional.of(ToolTier.STONE), AXE, 1, Needs.DEFAULT)));
+		assertEquals(32, ticksFor(1, WorkSpeed.multiplier(Optional.of(ToolTier.STONE), AXE, 1, cheerful)), "a log in 32 ticks, not 40");
+	}
 }
