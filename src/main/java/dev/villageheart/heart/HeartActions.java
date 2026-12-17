@@ -281,6 +281,7 @@ public final class HeartActions {
 			case TIER_LOCKED -> "The village is too small for that job.";
 			case NOT_IN_PREFERRED_BUILDING -> "That building has no free job block.";
 			case NO_FREE_SLOT -> "There is no free job block for that job.";
+			case NO_FREE_CHEST -> "That building needs another chest: each worker needs a chest of their own.";
 		};
 	}
 

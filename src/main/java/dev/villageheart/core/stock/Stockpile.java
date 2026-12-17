@@ -121,6 +121,50 @@ public final class Stockpile<K> {
 		return false;
 	}
 
+	/**
+	 * A dry run of depositing every entry, one after another: true when all of it would fit. Nothing changes. Two keys that would
+	 * both need the last empty slot do not both fit.
+	 */
+	public boolean canTakeAll(Map<K, Integer> items) {
+		List<Inventory<K>> invs = new ArrayList<>();
+		for (StorageSite<K> s : sites) for (ContainerRef<K> c : s.containers()) invs.add(c.inventory());
+		List<Object[]> keys = new ArrayList<>();
+		List<int[]> counts = new ArrayList<>();
+		for (Inventory<K> inv : invs) {
+			Object[] k = new Object[inv.size()];
+			int[] n = new int[inv.size()];
+			for (int i = 0; i < k.length; i++) {
+				k[i] = inv.key(i);
+				n[i] = inv.count(i);
+			}
+			keys.add(k);
+			counts.add(n);
+		}
+		for (Map.Entry<K, Integer> e : items.entrySet()) {
+			K key = e.getKey();
+			int left = e.getValue();
+			checkAmount(left);
+			for (int pass = 0; pass < 2 && left > 0; pass++) {
+				for (int c = 0; c < invs.size() && left > 0; c++) {
+					Object[] k = keys.get(c);
+					int[] n = counts.get(c);
+					for (int i = 0; i < k.length && left > 0; i++) {
+						boolean fits = pass == 0 ? k[i] != null && k[i].equals(key) : k[i] == null;
+						if (!fits) continue;
+						int room = invs.get(c).limit(i, key) - n[i];
+						if (room <= 0) continue;
+						int put = Math.min(room, left);
+						k[i] = key;
+						n[i] += put;
+						left -= put;
+					}
+				}
+			}
+			if (left > 0) return false;
+		}
+		return true;
+	}
+
 	// ---- deposit ---------------------------------------------------------------------------------
 
 	/** Stores up to {@code n}, nearest site first, spilling into the next. Returns how many were stored. */
@@ -152,17 +196,40 @@ public final class Stockpile<K> {
 	 * Empty when the site cannot take the key.
 	 */
 	public Optional<Pos> containerFor(StorageSite<K> site, K key) {
+		return containerFor(site, key, p -> true);
+	}
+
+	/** Same, among the containers {@code reachable} accepts only. It is asked only about containers with room, once each. */
+	public Optional<Pos> containerFor(StorageSite<K> site, K key, Predicate<Pos> reachable) {
+		Set<Pos> unreachable = new LinkedHashSet<>();
 		for (int pass = 0; pass < 2; pass++) {
 			for (ContainerRef<K> c : site.containers()) {
+				if (unreachable.contains(c.pos())) continue;
 				Inventory<K> inv = c.inventory();
 				for (int i = 0, n = inv.size(); i < n; i++) {
 					K k = inv.key(i);
 					boolean fits = pass == 0
 							? k != null && k.equals(key) && inv.count(i) < inv.limit(i, key)
 							: k == null && inv.limit(i, key) > 0;
-					if (fits) return Optional.of(c.pos());
+					if (!fits) continue;
+					if (reachable.test(c.pos())) return Optional.of(c.pos());
+					unreachable.add(c.pos());
+					break;
 				}
 			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * The container a worker carrying {@code key} walks to: in the nearest site (by anchor) that has room for it in a container
+	 * {@code reachable} accepts, the one {@link #containerFor} picks among those. A chest nobody can stand beside is skipped for one that can
+	 * be reached, in the same Storage or the next (#76). Empty when no reachable container has room.
+	 */
+	public Optional<Pos> receivingContainer(Pos from, K key, Predicate<Pos> reachable) {
+		for (StorageSite<K> s : byDistance(from)) {
+			Optional<Pos> c = containerFor(s, key, reachable);
+			if (c.isPresent()) return c;
 		}
 		return Optional.empty();
 	}

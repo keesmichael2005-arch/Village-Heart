@@ -24,6 +24,14 @@ class GolemRulesTest {
 	}
 
 	@Test
+	void raidAndFightKeepTheGolemFromTheSmithy() {
+		assertTrue(GolemRules.freeForRepair(false, false));
+		assertFalse(GolemRules.freeForRepair(true, false));
+		assertFalse(GolemRules.freeForRepair(false, true));
+		assertFalse(GolemRules.freeForRepair(true, true));
+	}
+
+	@Test
 	void oneGolemPerFiveVillagers() {
 		assertFalse(GolemRules.allowed(4, 0, 0));
 		assertTrue(GolemRules.allowed(5, 0, 0));

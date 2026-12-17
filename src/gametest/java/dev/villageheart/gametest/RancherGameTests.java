@@ -256,29 +256,107 @@ public class RancherGameTests {
 		});
 	}
 
+	private static boolean isWool(ItemStack s) { return s.is(net.minecraft.tags.ItemTags.WOOL); }
+
+	private static long woolStored(GameTestHelper h) {
+		long wool = 0;
+		for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) if (isWool(new ItemStack(item))) wool += stored(h, item);
+		return wool;
+	}
+
+	private static int woolCarried(Villager v) {
+		int n = 0;
+		var inv = v.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) if (isWool(inv.getItem(i))) n += inv.getItem(i).getCount();
+		return n;
+	}
+
+	/**
+	 * Where the wool is (#87): in Storage, in the rancher's pocket, and every wool item lying in the yard, at its position from the
+	 * structure's corner (the pen floor is x 9..14, z 16..21, its fence ring x 8 and 15, z 15 and 22), on the pen floor, on the pen's fence
+	 * or outside the pen, and whether the rancher's own lookup sees it.
+	 */
+	private static String woolReport(GameTestHelper h, Villager v) {
+		var scan = dev.villageheart.building.Buildings.penScan(h.getLevel().getServer(), BuildingTestSupport.loc(h, PEN_MARKER));
+		var seen = scan.isPresent() ? dev.villageheart.worker.ranch.PenAnimals.items(h.getLevel(), scan.get()) : List.<net.minecraft.world.entity.item.ItemEntity>of();
+		BlockPos base = h.absolutePos(BlockPos.ZERO);
+		StringBuilder loose = new StringBuilder();
+		for (var i : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+				new net.minecraft.world.phys.AABB(base.offset(0, -3, 0)).expandTowards(31, 12, 31), e -> isWool(e.getItem()))) {
+			double x = i.getX() - base.getX(), y = i.getY() - base.getY(), z = i.getZ() - base.getZ();
+			int bx = net.minecraft.util.Mth.floor(x), bz = net.minecraft.util.Mth.floor(z);
+			boolean floor = bx >= PEN_X0 && bx < PEN_X0 + PEN_SIZE && bz >= PEN_Z0 && bz < PEN_Z0 + PEN_SIZE;
+			boolean ring = !floor && bx >= PEN_X0 - 1 && bx <= PEN_X0 + PEN_SIZE && bz >= PEN_Z0 - 1 && bz <= PEN_Z0 + PEN_SIZE;
+			loose.append(String.format(" %d at (%.2f, %.2f, %.2f) %s%s", i.getItem().getCount(), x, y, z,
+					floor ? "on the pen floor" : ring ? "on the pen's fence" : "OUTSIDE the pen", seen.contains(i) ? "" : " (the rancher does not see it)"));
+		}
+		return "wool in Storage " + woolStored(h) + ", in the pocket " + woolCarried(v) + ", lying [" + loose + " ], decision "
+				+ RancherJob.decisionOf(v.getUUID()) + ", status " + status(h, v) + ", deposit trip " + Workers.tripRunning(v);
+	}
+
 	/** Shears in the Barn chest: both sheep are sheared, the wool is picked up and handed in, the shears wear 1 per sheep. */
 	@GameTest(environment = "villageheart-gametest:ranch_shear", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void shearsSheepWithShears(GameTestHelper h) {
 		begin(h);
 		Villager[] v = new Villager[1];
+		long[] t0 = new long[1];
 		GameTestSequence seq = scene(h, EntityType.SHEEP, 2).thenExecute(() -> {
 			putInBarnChest(h, 0, new ItemStack(Items.STONE_SWORD));
 			putInBarnChest(h, 1, new ItemStack(Items.SHEARS));
 			v[0] = hire(h);
 			morning(h);
+			t0[0] = h.getTick();
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 1600, "both sheep sheared", () -> {
-			for (Animal a : penned(h)) h.assertTrue(a instanceof Sheep s && s.isSheared(), "a sheep with wool: " + RancherJob.decisionOf(v[0].getUUID()));
+			for (Animal a : penned(h)) h.assertTrue(a instanceof Sheep s && s.isSheared(), "a sheep with wool: " + RancherJob.decisionOf(v[0].getUUID())
+					+ ", " + (h.getTick() - t0[0]) + " ticks into the morning");
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the wool in Storage", () -> {
-			long wool = 0;
-			for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) if (new ItemStack(item).is(net.minecraft.tags.ItemTags.WOOL)) wool += stored(h, item);
-			h.assertTrue(wool >= 2, "wool in Storage: " + wool);
-		});
+		// on failure: where the wool is (Storage, pocket, pen floor, fence, outside) and how far into the morning, so a timeout of the whole
+		// test (maxTicks) still says what was missing
+		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the wool in Storage", () -> h.assertTrue(woolStored(h) >= 2,
+				woolReport(h, v[0]) + ", " + (h.getTick() - t0[0]) + " ticks into the morning"));
 		seq.thenExecute(() -> {
+			System.out.println("[rancher] shearsSheepWithShears: wool in Storage " + (h.getTick() - t0[0]) + " ticks into the morning");
 			var chest = StockpileTestSupport.container(h, barnChest());
 			h.assertValueEqual(2, chest.getItem(1).getDamageValue(), "the shears wore 1 per sheep");
 			h.assertValueEqual(WorkerStatus.NEEDS_FEED, status(h, v[0]), "no wheat in Storage: Needs feed");
+			finish(h);
+		});
+	}
+
+	/**
+	 * Wool lying on the pen's own fence is picked up and handed in (#87). Shearing a sheep that stands by the fence pops about half of its
+	 * wool into the fence's block: against the inside of a post, in a corner, or on top of the fence (measured: 91 of 176 stacks from 240
+	 * shears by the fence, none outside it). The spots are ones measured there. The sheep keep their wool (no shears), so picking up is the
+	 * only work.
+	 */
+	@GameTest(environment = "villageheart-gametest:ranch_wool_fence", structure = YARD, skyAccess = true, maxTicks = 2400)
+	public void picksUpWoolOnTheFence(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		long[] t0 = new long[1];
+		double[][] spots = {
+			{8.75, 0, 17.70}, // against the inside of the west fence
+			{15.25, 0, 20.65}, // against the inside of the east fence
+			{8.75, 0, 22.25}, // in the south-west corner post
+			{12.64, 1.5, 15.42}, // on top of the north fence
+		};
+		GameTestSequence seq = scene(h, EntityType.SHEEP, 2).thenExecute(() -> {
+			putInBarnChest(h, 0, new ItemStack(Items.STONE_SWORD));
+			BlockPos base = h.absolutePos(BlockPos.ZERO);
+			for (double[] p : spots) {
+				var wool = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), base.getX() + p[0], base.getY() + p[1], base.getZ() + p[2],
+						new ItemStack(Items.WHITE_WOOL), 0, 0, 0);
+				h.getLevel().addFreshEntity(wool);
+			}
+			v[0] = hire(h);
+			morning(h);
+			t0[0] = h.getTick();
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 1600, "the wool on the fence in Storage", () -> h.assertTrue(woolStored(h) >= spots.length,
+				woolReport(h, v[0]) + ", " + (h.getTick() - t0[0]) + " ticks into the morning"));
+		seq.thenExecute(() -> {
+			System.out.println("[rancher] picksUpWoolOnTheFence: wool in Storage " + (h.getTick() - t0[0]) + " ticks into the morning");
 			finish(h);
 		});
 	}

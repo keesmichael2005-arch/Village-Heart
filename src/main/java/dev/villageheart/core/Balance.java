@@ -95,6 +95,11 @@ public final class Balance {
 	public static final int WORKER_CARRY_STACKS = 1;
 	/** Standing at a Storage chest, one carried item goes in every this many ticks (a quarter of a second). */
 	public static final int DEPOSIT_TICKS_PER_ITEM = 5;
+	/**
+	 * A worker putting goods in a Storage chest may stand this many blocks lower than the chest, beside it: 1 reaches the top chest of a
+	 * two-high stack from the floor (#76).
+	 */
+	public static final int CHEST_REACH_BELOW = 1;
 	/** The job-block reservation pass runs this often. */
 	public static final int RESERVATION_INTERVAL_TICKS = 20;
 	/** A worker counts as "at" its job block within this many blocks (3D). */
@@ -505,7 +510,7 @@ public final class Balance {
 
 	// ---- self-made tools (M19a) ---------------------------------------------------------------------------------------------
 	/** Work ticks at level 1 to make a tool yourself, per CraftTier (tunable; never indexed by ordinal). */
-	public static final int SELF_WOODEN_TICKS = 2400, SELF_STONE_TICKS = 4800;
+	public static final int SELF_WOODEN_TICKS = 1200, SELF_STONE_TICKS = 2400; // halved (Kees, 2026-12-16, #38)
 	/** A tool is worn when less than this share of its durability is left (tunable). */
 	/** The cancel check of every saved self-craft runs this often. */
 	public static final int SELF_CANCEL_CHECK_TICKS = 100;

@@ -577,7 +577,26 @@ public final class StarterActions {
 			v.teleportTo(front.getX() + 0.5, front.getY(), front.getZ() + 0.5);
 		}
 		HireResult r = Workers.hire(level, v, job, Optional.of(VillageClaims.locate(b.level(), b.marker())));
-		if (!(r instanceof HireResult.Hired)) throw new HireBlocked("refused_" + r.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT), "hire refused: " + r);
+		if (!(r instanceof HireResult.Hired)) {
+			throw new HireBlocked("refused_" + r.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT),
+					"hire refused: " + r + " for a " + job.id() + " at " + whyFull(ctx, b));
+		}
 		VillageHeart.LOG.info("[sim] hired a {} at {}", job.id(), b.marker().toShortString());
+	}
+
+	/**
+	 * Which building a refused hire tried and what it holds (#84): its job slots, its chests and the workers already in it. A worker needs a
+	 * job block and a chest of the room that no other worker owns (DESIGN 5, "Own chest"), so a room with two job blocks and one chest hires
+	 * one worker and the second hire is refused NO_FREE_SLOT.
+	 */
+	private static String whyFull(Host ctx, Buildings.BuildingView b) {
+		VillageState village = VillageClaims.current(ctx.server()).orElseThrow();
+		var at = VillageClaims.locate(b.level(), b.marker());
+		long workers = village.workers().stream().filter(w -> w.building().equals(at)).count();
+		long owned = village.workers().stream().filter(w -> w.building().equals(at) && w.chest().isPresent()).count();
+		String slots = b.verdict().map(v -> String.valueOf(v.slots())).orElse("?");
+		String chests = b.latestScan().map(s -> String.valueOf(dev.villageheart.worker.pocket.Pockets.chests(b.level(), s).size())).orElse("?");
+		return b.type().id() + " " + b.marker().toShortString() + " (" + slots + " job slot(s), " + chests + " chest(s), " + workers
+				+ " worker(s) already there owning " + owned + " chest(s); each worker needs a job block and a chest of its own)";
 	}
 }

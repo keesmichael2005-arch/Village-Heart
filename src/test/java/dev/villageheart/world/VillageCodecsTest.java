@@ -359,7 +359,7 @@ class VillageCodecsTest {
 
 	@Test void progressAboveTheRecipeIsClamped() {
 		dev.villageheart.core.gear.SelfCraft s = loadCraft(craft("minecraft:stone_pickaxe", "pickaxe", 99_999));
-		assertEquals(4800, s.craft().progress());
+		assertEquals(dev.villageheart.core.Balance.SELF_STONE_TICKS, s.craft().progress());
 		assertFalse(s.refundPending());
 	}
 

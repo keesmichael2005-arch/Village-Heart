@@ -127,12 +127,12 @@ public class SelfCraftLifecycleGameTests {
 		h.onEachTick(() -> s.sample(h));
 		GameTestSequence seq = lumberScene(h, false, items(new ItemStack(Items.OAK_LOG, 2)), new BlockPos(2, 0, 8), new BlockPos(6, 0, 14))
 				.thenExecute(() -> v[0] = lumberjack(h));
-		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(2400, 20), "a wooden axe in the camp chest",
+		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(dev.villageheart.core.Balance.SELF_WOODEN_TICKS, 20), "a wooden axe in the camp chest",
 				() -> h.assertTrue(countIn(h, LumberTestSupport.chest(), Items.WOODEN_AXE) == 1, "no wooden axe yet: " + s.log));
 		seq = seq.thenExecute(() -> {
 			System.out.println("[m19a] lumberjackBootstrapsFromLogs: " + s.log);
 			int clock = s.clock(v[0].getUUID());
-			h.assertTrue(clock >= 2400 - 20 && clock <= 2400 + 100, "the wooden time: " + clock);
+			h.assertTrue(clock >= dev.villageheart.core.Balance.SELF_WOODEN_TICKS - 20 && clock <= dev.villageheart.core.Balance.SELF_WOODEN_TICKS + 100, "the wooden time: " + clock);
 			h.assertValueEqual(3L, stored(h, Items.OAK_PLANKS), "leftover planks");
 			h.assertValueEqual(2L, stored(h, Items.STICK), "leftover sticks");
 			h.assertValueEqual(0L, stored(h, Items.OAK_LOG), "the logs were converted (and no tree has fallen yet)");
@@ -161,7 +161,7 @@ public class SelfCraftLifecycleGameTests {
 	}
 
 	/**
-	 * The "progress after the evening: 4003.0" flake: {@code WalkTo} reports ARRIVED up to 0.1 block beyond the reach it was given, but
+	 * The "progress after the evening: 4003.0" flake (the record then started at 4000 of 4800): {@code WalkTo} reports ARRIVED up to 0.1 block beyond the reach it was given, but
 	 * the craft only works within the reach itself, so a worker standing 1.5-1.6 blocks from its job block neither walked nor worked,
 	 * for ever (a push by the other miner puts it there at random). Here the worker is put at 1.55 blocks and must still craft.
 	 */
@@ -174,7 +174,7 @@ public class SelfCraftLifecycleGameTests {
 			add(h, storeChest1(0), new ItemStack(Items.OAK_PLANKS, 5));
 			h.getLevel().setDayTime(1000);
 			v[0] = hire(h, 0);
-			insertRecord(h, committed(h, v[0], 4000));
+			insertRecord(h, committed(h, v[0], dev.villageheart.core.Balance.SELF_STONE_TICKS - 800));
 		}).thenIdle(3);
 		seq = seq.thenExecute(() -> {
 			var jbl = dev.villageheart.worker.WorkerAttachments.get(v[0]).orElseThrow().jobBlock();
@@ -189,7 +189,7 @@ public class SelfCraftLifecycleGameTests {
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 150, "the craft makes progress", () -> {
 			var st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(v[0].getUUID());
-			h.assertTrue(st != null && st.progress >= 4020, "progress " + (st == null ? "none" : st.progress));
+			h.assertTrue(st != null && st.progress >= dev.villageheart.core.Balance.SELF_STONE_TICKS - 780, "progress " + (st == null ? "none" : st.progress));
 		});
 		seq.thenExecute(() -> {
 			VillageTestSupport.done(h);
@@ -219,7 +219,7 @@ public class SelfCraftLifecycleGameTests {
 			add(h, storeChest1(0), new ItemStack(Items.OAK_PLANKS, 5));
 			v[0] = hire(h, 0);
 			v[1] = hireAt(h, BuildingTestSupport.inside(MINE, 2, 0, 1));
-			insertRecord(h, committed(h, v[0], 4000));
+			insertRecord(h, committed(h, v[0], dev.villageheart.core.Balance.SELF_STONE_TICKS - 800));
 			h.getLevel().setDayTime(8_350); // 650 ticks of work left before the meeting at 9000
 		});
 		seq = seq.thenWaitUntil(() -> h.assertTrue(h.getLevel().getDayTime() % 24000 >= 9_050, "waiting for the meeting"));
@@ -227,7 +227,7 @@ public class SelfCraftLifecycleGameTests {
 			var st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(v[0].getUUID());
 			frozen[0] = st.progress;
 			System.out.println("[m19a] craftPausesOvernight: progress at 11050 = " + frozen[0]);
-			h.assertTrue(frozen[0] >= 4100 && frozen[0] <= 4800, "progress after the evening: " + frozen[0] + " " + trace + " " + s.log);
+			h.assertTrue(frozen[0] >= dev.villageheart.core.Balance.SELF_STONE_TICKS - 700 && frozen[0] <= dev.villageheart.core.Balance.SELF_STONE_TICKS, "progress after the evening: " + frozen[0] + " " + trace + " " + s.log);
 		});
 		seq = seq.thenIdle(200);
 		seq = seq.thenExecute(() -> {
@@ -245,7 +245,7 @@ public class SelfCraftLifecycleGameTests {
 		seq = seq.thenWaitUntil(() -> h.assertTrue(ownCount(h, v[0], Items.STONE_PICKAXE) == 1 || v[0].getInventory().getItem(0).is(Items.STONE_PICKAXE), "the first craft is not finished: " + s.log + " " + WorkerTestSupport.describeWorker(h, v[0]) + " trace " + morning(trace)));
 		seq.thenExecute(() -> {
 			System.out.println("[m19a] craftPausesOvernight: finished after " + (h.getTick() - t0[0]) + " ticks of the new day; " + s.log);
-			h.assertTrue(h.getTick() - t0[0] <= (4800 - frozen[0]) + 400, "at most 200 ticks lost: " + (h.getTick() - t0[0]) + " " + WorkerTestSupport.describeWorker(h, v[0]) + " trace " + morning(trace));
+			h.assertTrue(h.getTick() - t0[0] <= (dev.villageheart.core.Balance.SELF_STONE_TICKS - frozen[0]) + 400, "at most 200 ticks lost: " + (h.getTick() - t0[0]) + " " + WorkerTestSupport.describeWorker(h, v[0]) + " trace " + morning(trace));
 			h.assertTrue(GearOrders.size() <= 2, "never a third order");
 			VillageTestSupport.done(h);
 			end(h);
@@ -530,6 +530,69 @@ public class SelfCraftLifecycleGameTests {
 			VillageTestSupport.done(h);
 			end(h);
 		});
+	}
+
+	/**
+	 * #25: the axe is finished while the worker's chest, Storage and the 8-slot pocket are all full. Nothing disappears: the axe and
+	 * the two leftover sticks end up on the ground at the worker's feet (or anywhere else they can be counted).
+	 */
+	@GameTest(environment = "villageheart-gametest:selfcraft_full_pocket", structure = YARD, skyAccess = true, maxTicks = 4500)
+	public void fullPocketKeepsTheFinishedTool(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		Sampler s = new Sampler();
+		boolean[] full = {false};
+		h.onEachTick(() -> {
+			s.sample(h);
+			if (v[0] == null || s.finished(v[0].getUUID())) return;
+			SelfCraftRuntime.State st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(v[0].getUUID());
+			if (!full[0] && (st == null || st.progress < dev.villageheart.core.Balance.SELF_WOODEN_TICKS - 40)) return;
+			if (!full[0]) {
+				full[0] = true;
+				fillWithDirt(h, LumberTestSupport.chest());
+				fillWithDirt(h, LumberTestSupport.storeChest1());
+				fillWithDirt(h, LumberTestSupport.storeChest2());
+			}
+			fillPocketWithDirt(v[0]);
+		});
+		GameTestSequence seq = lumberScene(h, false, items(new ItemStack(Items.OAK_PLANKS, 5))).thenExecute(() -> v[0] = lumberjack(h));
+		seq = seq.thenWaitUntil(() -> h.assertTrue(s.committed(v[0].getUUID()), "no commit yet"));
+		seq = seq.thenWaitUntil(() -> h.assertTrue(s.finished(v[0].getUUID()), "not finished: " + s.log));
+		seq.thenExecute(() -> {
+			h.assertTrue(full[0], "the chests and the pocket were full before the axe was done: " + s.log);
+			String where = "chest " + countIn(h, LumberTestSupport.chest(), Items.WOODEN_AXE) + ", storage " + stored(h, Items.WOODEN_AXE)
+					+ ", pocket " + pocketCount(v[0], Items.WOODEN_AXE) + ", ground " + groundCount(h, Items.WOODEN_AXE);
+			h.assertValueEqual(1L, everywhere(h, v[0], Items.WOODEN_AXE), "the finished axe is somewhere (" + where + ")");
+			h.assertValueEqual(2L, everywhere(h, v[0], Items.STICK), "the two leftover sticks are somewhere");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** Every empty slot of the 8-slot pocket gets 64 dirt and every dirt stack is topped up, so nothing else fits. */
+	private static void fillPocketWithDirt(Villager v) {
+		var inv = v.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack have = inv.getItem(i);
+			if (have.isEmpty() || have.is(Items.DIRT)) inv.setItem(i, new ItemStack(Items.DIRT, 64));
+		}
+	}
+
+	private static long pocketCount(Villager v, net.minecraft.world.item.Item item) {
+		long n = 0;
+		var inv = v.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(item)) n += inv.getItem(i).getCount();
+		return n;
+	}
+
+	private static long groundCount(GameTestHelper h, net.minecraft.world.item.Item item) {
+		return h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, h.getBounds().inflate(8), e -> e.getItem().is(item))
+				.stream().mapToLong(e -> e.getItem().getCount()).sum();
+	}
+
+	/** The worker's chest, Storage, the pocket and the ground around the yard. */
+	private static long everywhere(GameTestHelper h, Villager v, net.minecraft.world.item.Item item) {
+		return countIn(h, LumberTestSupport.chest(), item) + stored(h, item) + pocketCount(v, item) + groundCount(h, item);
 	}
 
 	// ---- T-L2-12 ---------------------------------------------------------------------------------
