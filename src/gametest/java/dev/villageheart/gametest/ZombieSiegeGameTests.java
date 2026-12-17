@@ -18,6 +18,7 @@ import dev.villageheart.raid.ThreatScheduler;
 import dev.villageheart.siege.LureSlots;
 import dev.villageheart.siege.SiegeGamerules;
 import dev.villageheart.siege.VanillaSiege;
+import dev.villageheart.siege.ZombieSiege;
 import dev.villageheart.worker.guard.GuardActivities;
 import dev.villageheart.worker.guard.GuardAlarm;
 import dev.villageheart.world.VillageClaims;
@@ -58,6 +59,7 @@ public class ZombieSiegeGameTests {
 		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, storeMarker(), dev.villageheart.block.MarkerStatus.VALID));
 		seq = seq.thenExecute(() -> {
 			heart[0] = heartRel(h);
+			leftovers(h, heart[0], 12);
 			ring(h, heart[0], 12);
 			pad(h, heart[0], 44);
 			day[0] = hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
@@ -177,6 +179,40 @@ public class ZombieSiegeGameTests {
 	}
 
 	/**
+	 * #85: the siege's spawn cells are not entity-ticking yet when the first group is due (a chunk forced on that tick, or a
+	 * server too busy to finish loading it). The group waits a few ticks for them instead of losing the whole siege.
+	 */
+	@GameTest(environment = "villageheart-gametest:siege_slow_chunk", structure = YARD, skyAccess = true, maxTicks = 2000)
+	public void siegeWaitsForSpawnChunksToTick(GameTestHelper h) {
+		BlockPos[] heart = new BlockPos[1];
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			heart[0] = heartRel(h);
+			pad(h, heart[0], 44);
+			hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
+			hireGuard(h, spawnSpot().east(), Optional.of(Shift.NIGHT));
+			arm(h);
+			atTime(h, 1000);
+			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
+		});
+		// The pad's chunks are forced while it is still day, so only the seam below makes the first searches miss.
+		seq = seq.thenIdle(10).thenExecute(() -> {
+			h.assertTrue(state(h).threats().pendingSiegeDay() != ThreatState.NO_DAY, "no roll yet " + debug(h));
+			ZombieSiege.missTickingForTest(3);
+			atTime(h, 18000);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 40, "the siege spawns once its cells tick", () -> {
+			h.assertValueEqual(3, tagged(h).size(), "zombies, " + ZombieSiege.tickingMissesLeftForTest() + " misses left, " + debug(h));
+		});
+		seq.thenExecute(() -> {
+			h.assertValueEqual(0, ZombieSiege.tickingMissesLeftForTest(), "the first searches missed");
+			h.assertTrue(state(h).threats().siege().isPresent(), "the siege is recorded");
+			for (Zombie zombie : tagged(h)) zombie.discard();
+			VillageTestSupport.done(h);
+			WorkerTestSupport.end(h);
+		});
+	}
+
+	/**
 	 * T-L2-35. Vanilla's siege does not spawn inside the claim, including for a player standing just outside it.
 	 * A village built 200 blocks away still does.
 	 */
@@ -222,6 +258,8 @@ public class ZombieSiegeGameTests {
 		seq = seq.thenIdle(5).thenExecute(() -> control[0] = surfaceVillage(h, h.absolutePos(heart[0].offset(200, 0, 0))));
 		seq = seq.thenIdle(10).thenExecute(() -> {
 			claimBell(h, control[0]);
+			// #62: vanilla's siege looks for ground up to 40 blocks from the player and finds none in a chunk that is not loaded
+			h.assertTrue(unloadedNear(h, control[0], 40).isEmpty(), "the control village is not loaded: chunks " + unloadedNear(h, control[0], 40));
 			VanillaSiege.forceTonight();
 			atTime(h, 17999);
 		});
@@ -263,6 +301,7 @@ public class ZombieSiegeGameTests {
 					+ " monsters " + level.isSpawningMonsters());
 		});
 		seq.thenExecute(() -> {
+			releaseControl(h);
 			VillageTestSupport.done(h);
 			WorkerTestSupport.end(h);
 		});
@@ -298,7 +337,8 @@ public class ZombieSiegeGameTests {
 		int x0 = heart.getX() - radius, x1 = heart.getX() + radius;
 		int z0 = heart.getZ() - radius, z1 = heart.getZ() + radius;
 		int y = -1;
-		// The west and south faces sit outside the 32-block yard. Lay stone and clear the barrier there first.
+		// Faces sit outside the 32-block yard, on whatever earlier tests left there (#85). Lay stone and clear the air on each line and on
+		// the rows either side of it, where the builder stands.
 		prepare(h, x0, z0, x1, z0);
 		prepare(h, x0, z1, x1, z1);
 		prepare(h, x0, z0 + 1, x0, z1 - 1);
@@ -311,10 +351,33 @@ public class ZombieSiegeGameTests {
 		h.assertTrue(state(h).defences().size() >= 4, "the ring is recorded");
 	}
 
+	/**
+	 * #85: blocks an earlier test left round the yard. Tests are placed next to each other and nothing clears the ground between
+	 * them, so the ring's faces outside the yard must not depend on what stands there. Fills the rows either side of those faces.
+	 */
+	private static void leftovers(GameTestHelper h, BlockPos heart, int radius) {
+		int x0 = heart.getX() - radius, x1 = heart.getX() + radius;
+		int z0 = heart.getZ() - radius, z1 = heart.getZ() + radius;
+		for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+			boolean band = Math.abs(x - x0) <= 1 || Math.abs(x - x1) <= 1 || Math.abs(z - z0) <= 1 || Math.abs(z - z1) <= 1;
+			if (!band || inYard(x, z)) continue;
+			for (int y = 0; y <= 3; y++) h.setBlock(new BlockPos(x, y, z), Blocks.COBBLESTONE.defaultBlockState());
+		}
+	}
+
+	/** The 32 by 32 test structure, in test coordinates. */
+	private static boolean inYard(int x, int z) { return x >= 0 && x < 32 && z >= 0 && z < 32; }
+
+	/**
+	 * Stone under and air over a line, and over the stand rows round it (one block either side and past each end). The stand rows are
+	 * prepared only outside the yard: inside it the scene is the test's own.
+	 */
 	private static void prepare(GameTestHelper h, int x0, int z0, int x1, int z1) {
 		int xa = Math.min(x0, x1), xb = Math.max(x0, x1);
 		int za = Math.min(z0, z1), zb = Math.max(z0, z1);
-		for (int x = xa; x <= xb; x++) for (int z = za; z <= zb; z++) {
+		for (int x = xa - 1; x <= xb + 1; x++) for (int z = za - 1; z <= zb + 1; z++) {
+			boolean line = x >= xa && x <= xb && z >= za && z <= zb;
+			if (!line && inYard(x, z)) continue;
 			h.setBlock(new BlockPos(x, -1, z), Blocks.STONE.defaultBlockState());
 			for (int y = 0; y <= 3; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
 		}
@@ -371,11 +434,24 @@ public class ZombieSiegeGameTests {
 	 * Vanilla looks for a spawn on the world surface about 32 blocks from the player, and only inside a village section.
 	 * The yard sits below that surface, so the control village is built up there.
 	 */
+	private static final List<net.minecraft.world.level.ChunkPos> CONTROL_FORCED = new ArrayList<>();
+
+	private static void releaseControl(GameTestHelper h) {
+		for (var c : CONTROL_FORCED) h.getLevel().setChunkForced(c.x, c.z, false);
+		CONTROL_FORCED.clear();
+	}
+
 	private static BlockPos surfaceVillage(GameTestHelper h, BlockPos near) {
 		ServerLevel level = h.getLevel();
 		int cx = near.getX() >> 4, cz = near.getZ() >> 4;
 		for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
 			level.getChunkSource().getChunk(cx + dx, cz + dz, ChunkStatus.FULL, true);
+		}
+		// #62: a chunk loaded with getChunk alone unloads a few ticks later, and vanilla's siege finds no ground in an unloaded chunk.
+		// Vanilla spawns up to 40 blocks from the player: the control stays forced until the test ends (releaseControl).
+		for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+			level.setChunkForced(cx + dx, cz + dz, true);
+			CONTROL_FORCED.add(new net.minecraft.world.level.ChunkPos(cx + dx, cz + dz));
 		}
 		int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, near.getX(), near.getZ());
 		BlockPos feet = new BlockPos(near.getX(), y, near.getZ());
@@ -395,6 +471,17 @@ public class ZombieSiegeGameTests {
 		}
 		BuildingTestSupport.owner().teleportTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
 		return feet;
+	}
+
+	/** The chunks within {@code radius} blocks (in x and z) of {@code at} that are not loaded. */
+	private static List<String> unloadedNear(GameTestHelper h, BlockPos at, int radius) {
+		List<String> out = new ArrayList<>();
+		for (int cx = (at.getX() - radius) >> 4; cx <= (at.getX() + radius) >> 4; cx++) {
+			for (int cz = (at.getZ() - radius) >> 4; cz <= (at.getZ() + radius) >> 4; cz++) {
+				if (!h.getLevel().hasChunk(cx, cz)) out.add(cx + "," + cz);
+			}
+		}
+		return out;
 	}
 
 	private static void claimBell(GameTestHelper h, BlockPos bell) {

@@ -60,11 +60,27 @@ public class GateGameTests {
 				&& p.getZ() >= Math.min(a.getZ(), b.getZ()) && p.getZ() <= Math.max(a.getZ(), b.getZ());
 	}
 
-	/** #65: a planned path in test coordinates, for a failure message. */
+	/** #65: a planned path in test coordinates, for a failure message ({@code relativePos} is not the inverse of {@code absolutePos}). */
 	static String relNodes(GameTestHelper h, Path p) {
 		StringBuilder b = new StringBuilder("[");
-		for (int i = 0; i < p.getNodeCount(); i++) b.append(i == 0 ? "" : " ").append(h.relativePos(p.getNode(i).asBlockPos()).toShortString());
-		return b.append("] target ").append(h.relativePos(p.getTarget()).toShortString()).toString();
+		for (int i = 0; i < p.getNodeCount(); i++) b.append(i == 0 ? "" : " ").append(VillageTestSupport.rel(h, p.getNode(i).asBlockPos()).toShortString());
+		return b.append("] target ").append(VillageTestSupport.rel(h, p.getTarget()).toShortString()).toString();
+	}
+
+	/**
+	 * #65: a path search of the mob's own from where it stands, on a navigation that holds no path. {@code createPath} on the mob's
+	 * navigation hands back the path it is walking, unchanged, when that path is not done and the target equals the last one asked
+	 * for: a villager on a stroll then "reaches" the cell inside the ring by its stroll. The fresh navigation gets the mob's door,
+	 * float and fence settings; its search range comes from the mob's follow range, as the mob's own does (a villager's 48).
+	 */
+	static Path plan(net.minecraft.world.entity.Mob mob, BlockPos target) {
+		var own = mob.getNavigation().getNodeEvaluator();
+		var fresh = new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(mob, mob.level());
+		fresh.getNodeEvaluator().setCanOpenDoors(own.canOpenDoors());
+		fresh.getNodeEvaluator().setCanPassDoors(own.canPassDoors());
+		fresh.getNodeEvaluator().setCanFloat(own.canFloat());
+		fresh.getNodeEvaluator().setCanWalkOverFences(own.canWalkOverFences());
+		return fresh.createPath(target, 0);
 	}
 
 	static boolean open(GameTestHelper h, int i) { return h.getBlockState(gate(i)).getValue(FenceGateBlock.OPEN); }
@@ -203,8 +219,7 @@ public class GateGameTests {
 	// ---- mobs still cannot -------------------------------------------------------------------------
 
 	/** A hired worker can plan a path to a cell inside the ring, a zombie and an unemployed villager cannot; and not while a zombie stands near the gate. */
-	// QUARANTINED (Kees, 2026-12-12): optional until #65 is fixed (fails only inside the full suite). It still runs and prints the path.
-	@GameTest(environment = "villageheart-gametest:gates_mobs", structure = YARD, skyAccess = true, maxTicks = 900, required = false)
+	@GameTest(environment = "villageheart-gametest:gates_mobs", structure = YARD, skyAccess = true, maxTicks = 900)
 	public void mobsStillCannotPassTheGate(GameTestHelper h) {
 		begin(h);
 		Villager[] v = new Villager[2];
@@ -222,9 +237,12 @@ public class GateGameTests {
 		});
 		seq = seq.thenIdle(5);
 		seq = seq.thenExecute(() -> {
-			Path hired = v[0].getNavigation().createPath(h.absolutePos(inside), 0);
-			Path plain = v[1].getNavigation().createPath(h.absolutePos(inside), 0);
-			Path mob = z[0].getNavigation().createPath(h.absolutePos(inside), 0);
+			// #65: the unemployed villager is out on a stroll of its own (its brain does this at random), away from the ring
+			BlockPos stroll = h.absolutePos(new BlockPos(3, 0, 10));
+			h.assertTrue(v[1].getNavigation().moveTo(stroll.getX() + 0.5, stroll.getY(), stroll.getZ() + 0.5, 0.5), "the stroll is planned");
+			Path hired = plan(v[0], h.absolutePos(inside));
+			Path plain = plan(v[1], h.absolutePos(inside));
+			Path mob = plan(z[0], h.absolutePos(inside));
 			h.assertTrue(plain == null || !plain.canReach(), "an unemployed villager cannot plan through the gate");
 			h.assertTrue(mob == null || !mob.canReach(), "a zombie cannot plan through the gate");
 			// the zombie is 3-4 blocks from the gate: a hostile near keeps the hired worker out as well
@@ -237,16 +255,17 @@ public class GateGameTests {
 		// GatePaths.isHired to "any adult villager" stayed green: the M18 r2 review.)
 		// Only while every gate is shut: the hired worker walks about during the wait and opens a gate on its way through, and anybody may
 		// plan through an open one.
+		// Every ask is a fresh search (plan): the walkers' own walks never answer for them (#65).
 		String[] plainReached = new String[1];
 		seq = seq.thenWaitUntil(() -> {
-			Path hired = v[0].getNavigation().createPath(h.absolutePos(inside), 0);
+			Path hired = plan(v[0], h.absolutePos(inside));
 			// recorded only while the hired worker is still OUTSIDE the ring: from inside, anybody reaches the cell inside
 			if (!insideRing(h, v[0]) && !anyOpen(h)) {
 				v[1].teleportTo(v[0].getX(), v[0].getY(), v[0].getZ());
-				Path plain = v[1].getNavigation().createPath(h.absolutePos(inside), 0);
+				Path plain = plan(v[1], h.absolutePos(inside));
 				// on ANY such tick: planning from a moving start is not stable tick to tick
-				if (plain != null && plain.canReach()) plainReached[0] = "from " + h.relativePos(v[1].blockPosition()).toShortString() + " (hired at "
-						+ h.relativePos(v[0].blockPosition()).toShortString() + ", gates open " + open(h, 0) + open(h, 1) + open(h, 2) + ") by " + relNodes(h, plain)
+				if (plain != null && plain.canReach()) plainReached[0] = "from " + VillageTestSupport.rel(h, v[1].blockPosition()).toShortString() + " (hired at "
+						+ VillageTestSupport.rel(h, v[0].blockPosition()).toShortString() + ", gates open " + open(h, 0) + open(h, 1) + open(h, 2) + ") by " + relNodes(h, plain)
 						+ " on tick " + h.getTick();
 			}
 			h.assertTrue(hired != null && hired.canReach(), "without the zombie the hired worker plans through the gate");
