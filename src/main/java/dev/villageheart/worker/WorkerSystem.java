@@ -135,11 +135,12 @@ public final class WorkerSystem implements VillageSystem {
 				if (now != null && now.level() != rec.level()) Wages.mirrorLevel(server, rec.villager(), now.level());
 			}
 		}
-		// #33: every other villager in the claim, unhired or a baby, is moved out of a block as well (a trunk grown round it, a block put where
-		// it stood): it suffocated there. One riding something stays put (its seat moves it). The census is one scan, once a second.
+		// #33: every other villager in the claim, unhired or a baby, that is suffocating in a block is moved out as well (a trunk grown round
+		// it, a block put where it stood): it died there. One riding something stays put (its seat moves it). The census is one scan, once a
+		// second.
 		for (Villager v : dev.villageheart.world.VillageCensus.of(server, village)) {
 			if (WorkerAttachments.isWorker(v) || v.isPassenger() || !(v.level() instanceof ServerLevel level)) continue;
-			dev.villageheart.worker.job.WorkerUnstick.rescue(level, v);
+			dev.villageheart.worker.job.WorkerUnstick.rescueSuffocating(level, v);
 		}
 	}
 

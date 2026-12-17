@@ -31,6 +31,17 @@ public final class WorkerUnstick {
 	}
 
 	/**
+	 * For a villager that is not a worker (#33): moved out only when it is suffocating (its head is inside a block), not merely pressed
+	 * against one, so an unhired villager leaning on a chest or a wall is never moved.
+	 *
+	 * @return true when it was suffocating (it was moved, or could not be and stays)
+	 */
+	public static boolean rescueSuffocating(ServerLevel level, Villager v) {
+		if (!v.isInWall()) return false;
+		return rescue(level, v);
+	}
+
+	/**
 	 * The nearest cell to {@code center} (within {@code radius} blocks, at least {@code minHoriz} blocks away horizontally) where the villager's
 	 * body fits and has something to stand on.
 	 */

@@ -831,7 +831,7 @@ Rules as built (M23):
   has someone near is never removed, and nothing ever moves, pulls or kills a raider to finish a raid.
   The online owner, stewards and residents are the ones who hear a raid.
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
-- **Out of a wall** (`WorkerUnstick`, once a second): a villager in the claim whose body is inside a solid block (a trunk grown round it, a block put where it stood) is moved to the nearest cell within 3 blocks where it fits and has ground below. Hired workers since M11 (not one hidden away on a trip); every other villager in the claim, unhired or a baby, since #33 (they suffocated: the `in_wall` deaths of the 30-day `full` simulation). One riding something is left alone.
+- **Out of a wall** (`WorkerUnstick`, once a second): a villager in the claim whose body is inside a solid block (a trunk grown round it, a block put where it stood) is moved to the nearest cell within 3 blocks where it fits and has ground below. Hired workers since M11 (not one hidden away on a trip); every other villager in the claim, unhired or a baby, since #33, when it is suffocating (its head inside a block; one only pressed against a block is left alone; they died there: the `in_wall` deaths of the 30-day `full` simulation). One riding something is left alone.
 - Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.
   As built (M25 steps 1 and 4): the village keeps the last 32 (cause, day, whether it was in the claim, and whether
   a raid was on). A hired worker is logged wherever they die. Any other villager is logged only inside the claim.
