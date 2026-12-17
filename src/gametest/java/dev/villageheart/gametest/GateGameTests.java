@@ -222,6 +222,9 @@ public class GateGameTests {
 		});
 		seq = seq.thenIdle(5);
 		seq = seq.thenExecute(() -> {
+			// #65: the unemployed villager is out on a stroll of its own (its brain does this at random), away from the ring
+			BlockPos stroll = h.absolutePos(new BlockPos(3, 0, 10));
+			h.assertTrue(v[1].getNavigation().moveTo(stroll.getX() + 0.5, stroll.getY(), stroll.getZ() + 0.5, 0.5), "the stroll is planned");
 			Path hired = v[0].getNavigation().createPath(h.absolutePos(inside), 0);
 			Path plain = v[1].getNavigation().createPath(h.absolutePos(inside), 0);
 			Path mob = z[0].getNavigation().createPath(h.absolutePos(inside), 0);
