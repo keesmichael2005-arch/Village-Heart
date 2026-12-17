@@ -18,6 +18,7 @@ import dev.villageheart.raid.ThreatScheduler;
 import dev.villageheart.siege.LureSlots;
 import dev.villageheart.siege.SiegeGamerules;
 import dev.villageheart.siege.VanillaSiege;
+import dev.villageheart.siege.ZombieSiege;
 import dev.villageheart.worker.guard.GuardActivities;
 import dev.villageheart.worker.guard.GuardAlarm;
 import dev.villageheart.world.VillageClaims;
@@ -58,6 +59,7 @@ public class ZombieSiegeGameTests {
 		seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, storeMarker(), dev.villageheart.block.MarkerStatus.VALID));
 		seq = seq.thenExecute(() -> {
 			heart[0] = heartRel(h);
+			leftovers(h, heart[0], 12);
 			ring(h, heart[0], 12);
 			pad(h, heart[0], 44);
 			day[0] = hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
@@ -171,6 +173,40 @@ public class ZombieSiegeGameTests {
 		seq = seq.thenIdle(400).thenExecute(() -> {
 			h.assertTrue(VanillaSiege.suppressedCount() > 0, "the claim never redirected isVillage");
 			h.assertTrue(zombiesInClaim(h).isEmpty(), "vanilla zombies in the claim: " + zombiesInClaim(h).size());
+			VillageTestSupport.done(h);
+			WorkerTestSupport.end(h);
+		});
+	}
+
+	/**
+	 * #85: the siege's spawn cells are not entity-ticking yet when the first group is due (a chunk forced on that tick, or a
+	 * server too busy to finish loading it). The group waits a few ticks for them instead of losing the whole siege.
+	 */
+	@GameTest(environment = "villageheart-gametest:siege_slow_chunk", structure = YARD, skyAccess = true, maxTicks = 2000)
+	public void siegeWaitsForSpawnChunksToTick(GameTestHelper h) {
+		BlockPos[] heart = new BlockPos[1];
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			heart[0] = heartRel(h);
+			pad(h, heart[0], 44);
+			hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
+			hireGuard(h, spawnSpot().east(), Optional.of(Shift.NIGHT));
+			arm(h);
+			atTime(h, 1000);
+			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
+		});
+		// The pad's chunks are forced while it is still day, so only the seam below makes the first searches miss.
+		seq = seq.thenIdle(10).thenExecute(() -> {
+			h.assertTrue(state(h).threats().pendingSiegeDay() != ThreatState.NO_DAY, "no roll yet " + debug(h));
+			ZombieSiege.missTickingForTest(3);
+			atTime(h, 18000);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 40, "the siege spawns once its cells tick", () -> {
+			h.assertValueEqual(3, tagged(h).size(), "zombies, " + ZombieSiege.tickingMissesLeftForTest() + " misses left, " + debug(h));
+		});
+		seq.thenExecute(() -> {
+			h.assertValueEqual(0, ZombieSiege.tickingMissesLeftForTest(), "the first searches missed");
+			h.assertTrue(state(h).threats().siege().isPresent(), "the siege is recorded");
+			for (Zombie zombie : tagged(h)) zombie.discard();
 			VillageTestSupport.done(h);
 			WorkerTestSupport.end(h);
 		});
@@ -310,6 +346,23 @@ public class ZombieSiegeGameTests {
 		DefenceTestSupport.advanceAll(h);
 		h.assertTrue(state(h).defences().size() >= 4, "the ring is recorded");
 	}
+
+	/**
+	 * #85: blocks an earlier test left round the yard. Tests are placed next to each other and nothing clears the ground between
+	 * them, so the ring's faces outside the yard must not depend on what stands there. Fills the rows either side of those faces.
+	 */
+	private static void leftovers(GameTestHelper h, BlockPos heart, int radius) {
+		int x0 = heart.getX() - radius, x1 = heart.getX() + radius;
+		int z0 = heart.getZ() - radius, z1 = heart.getZ() + radius;
+		for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+			boolean band = Math.abs(x - x0) <= 1 || Math.abs(x - x1) <= 1 || Math.abs(z - z0) <= 1 || Math.abs(z - z1) <= 1;
+			if (!band || inYard(x, z)) continue;
+			for (int y = 0; y <= 3; y++) h.setBlock(new BlockPos(x, y, z), Blocks.COBBLESTONE.defaultBlockState());
+		}
+	}
+
+	/** The 32 by 32 test structure, in test coordinates. */
+	private static boolean inYard(int x, int z) { return x >= 0 && x < 32 && z >= 0 && z < 32; }
 
 	private static void prepare(GameTestHelper h, int x0, int z0, int x1, int z1) {
 		int xa = Math.min(x0, x1), xb = Math.max(x0, x1);

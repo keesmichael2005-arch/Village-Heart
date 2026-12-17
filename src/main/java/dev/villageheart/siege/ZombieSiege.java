@@ -60,6 +60,8 @@ public final class ZombieSiege {
 	private static int spawnDistance;
 	/** Set by the siege action. The roll switch stays off in that scenario, and this siege still runs. */
 	private static boolean scripted;
+	/** Test seam (#85): the next this many cell searches find every cell not entity-ticking yet, as on a loaded server. */
+	private static int notTickingForTest;
 
 	private ZombieSiege() {}
 
@@ -72,7 +74,14 @@ public final class ZombieSiege {
 		baseAngle = 0;
 		spawnDistance = 0;
 		scripted = false;
+		notTickingForTest = 0;
 	}
+
+	/** The next {@code searches} cell searches see no entity-ticking cell (a chunk forced on the spawn tick, #85). */
+	public static void missTickingForTest(int searches) { notTickingForTest = searches; }
+
+	/** How many of the searches {@link #missTickingForTest} asked for are still to come. */
+	public static int tickingMissesLeftForTest() { return notTickingForTest; }
 
 	/**
 	 * @param rollNow the day's siege window was crossed, or a test forced the roll
@@ -219,6 +228,8 @@ public final class ZombieSiege {
 
 	private static BlockPos find(MinecraftServer server, ServerLevel level, BlockPos heart, double angle) {
 		lastMiss = "none";
+		boolean testMiss = notTickingForTest > 0;
+		if (testMiss) notTickingForTest--;
 		for (int i = 0; i < 10; i++) {
 			double a = angle + i * Math.PI * 2 / 10.0;
 			int x = heart.getX() + (int) Math.round(spawnDistance * Math.cos(a));
@@ -232,7 +243,7 @@ public final class ZombieSiege {
 				level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true);
 				level.setChunkForced(x >> 4, z >> 4, true);
 			}
-			if (!level.isPositionEntityTicking(feet)) {
+			if (testMiss || !level.isPositionEntityTicking(feet)) {
 				lastMiss = "not ticking " + feet.toShortString();
 				continue;
 			}
