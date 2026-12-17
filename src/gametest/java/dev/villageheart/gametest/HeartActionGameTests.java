@@ -325,7 +325,7 @@ public class HeartActionGameTests {
 			for (int i = 0; i < 50; i++) assign(p[1], target, "farmer", Optional.empty());
 		});
 		seq.thenIdle(6).thenExecute(() -> {
-			h.assertValueEqual(1, HeartActions.warnCount, "one WARN for 50 forbidden requests");
+			h.assertValueEqual(warnsBefore[0] + 1, HeartActions.warnCount, "one WARN for 50 forbidden requests (counted from " + warnsBefore[0] + ")");
 			List<HeartActionResultPayload> vis = resultsTo(sent[0], p[1]);
 			h.assertTrue(vis.stream().filter(r -> r.key().equals(Rejection.NO_PERMISSION.langKey())).count() <= 8, "at most 8 NO_PERMISSION replies");
 			int before = resultsTo(sent[0], p[0]).size();
