@@ -9,9 +9,10 @@ import java.util.Optional;
 import java.util.random.RandomGenerator;
 
 /**
- * The haul tables of DESIGN section 5.3, one per {@link DepthBand}. The pickaxe tier changes the pace (elsewhere) and gates the diamond
- * only. Every chance entry draws exactly one {@code nextDouble()} in table order, whether the tier allows it or not, so the same haul
- * index gives the same results for a stone and an iron pickaxe except for the gated entry.
+ * The haul tables of DESIGN section 5.3, one per {@link DepthBand}. The pickaxe tier changes the pace (elsewhere), gates the diamond (iron
+ * or better), and a wooden pickaxe mines only the stone and coal entries (#37, Kees 2026-12-18: no copper, iron, redstone, lapis, gold or
+ * diamond). Every chance entry draws exactly one {@code nextDouble()} in table order, whether the tier allows it or not, so the same haul
+ * index gives the same results for every pickaxe except for the entries it may not get.
  */
 public final class HaulTable {
 	private HaulTable() {}
@@ -35,6 +36,14 @@ public final class HaulTable {
 
 	private static HaulEntry chance(String id, int n, double p) { return new HaulEntry(id, n, p, Optional.empty()); }
 
+	/** What a wooden pickaxe can mine (#37). */
+	private static final java.util.Set<String> WOODEN = java.util.Set.of(COBBLE, DEEPSLATE, COAL);
+
+	/** True when a pickaxe of {@code tier} may get this entry: the entry's own gate, and stone and coal only for wood (#37). */
+	public static boolean allows(HaulEntry e, ToolTier tier) {
+		return e.allows(tier) && (tier != ToolTier.WOOD || WOODEN.contains(e.itemId()));
+	}
+
 	public static List<HaulEntry> entries(DepthBand b) {
 		return switch (b) {
 			case HIGH -> HIGH;
@@ -48,11 +57,11 @@ public final class HaulTable {
 		Map<String, Integer> out = new LinkedHashMap<>();
 		for (HaulEntry e : entries(b)) {
 			if (e.fixed()) {
-				out.merge(e.itemId(), e.count(), Integer::sum);
+				if (allows(e, tier)) out.merge(e.itemId(), e.count(), Integer::sum);
 				continue;
 			}
 			double d = rng.nextDouble();
-			if (e.allows(tier) && d < e.chance()) out.merge(e.itemId(), e.count(), Integer::sum);
+			if (allows(e, tier) && d < e.chance()) out.merge(e.itemId(), e.count(), Integer::sum);
 		}
 		return out;
 	}
@@ -61,7 +70,7 @@ public final class HaulTable {
 	public static Map<String, Double> expected(DepthBand b, ToolTier tier) {
 		Map<String, Double> out = new LinkedHashMap<>();
 		for (HaulEntry e : entries(b)) {
-			double n = e.fixed() ? e.count() : e.allows(tier) ? e.chance() * e.count() : 0.0;
+			double n = !allows(e, tier) ? 0.0 : e.fixed() ? e.count() : e.chance() * e.count();
 			out.merge(e.itemId(), n, Double::sum);
 		}
 		return out;

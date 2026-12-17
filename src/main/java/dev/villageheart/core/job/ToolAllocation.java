@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 
-/** Shares the tools of one camp between its workers: best tool first, workers in hiring order. */
+/** Shares the tools of one camp between its workers: best tool first ({@link ToolRules#rank}), workers in hiring order. */
 public final class ToolAllocation {
 	private ToolAllocation() {}
 
@@ -22,9 +22,9 @@ public final class ToolAllocation {
 		public Tool(S ref, ToolTier tier, int order) { this(ref, tier, order, 0); }
 	}
 
-	/** Workers in hiring order get the tools best first (by tier); a worker with no tool left is absent from the result. */
+	/** Workers in hiring order get the tools best first ({@link ToolRules#rank}: by speed, gold last); a worker with no tool left is absent from the result. */
 	public static <S> Map<UUID, S> assign(List<Tool<S>> tools, List<UUID> workersInHiringOrder) {
-		return assign(tools, workersInHiringOrder, t -> t.tier().ordinal());
+		return assign(tools, workersInHiringOrder, t -> ToolRules.rank(t.tier()));
 	}
 
 	/** The same, with the job's own ranking: a higher rank is given out first. */

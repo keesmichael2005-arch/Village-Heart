@@ -218,6 +218,8 @@ A tool in **that worker's chest** is the one they carry. It loses durability whi
 | Netherite | ×4.5 |
 | Gold | ×6.0 |
 
+When a workplace has several tools for its workers, the earliest hired gets the fastest. **Gold** is the exception: it is the fastest but wears out quickly, so a worker takes a golden tool only when there is no other tool left for them.
+
 The lumberjack and the miner do nothing without their tool; the rancher only stops culling. The farmer works at full speed without a hoe; a hoe is ×1.25.
 
 Workers are level 1, 2, or 3. Level 2 is **100 XP**. Level 3 is **300 XP**. Speed is ×1.0, ×1.25, and ×1.5. Hamlet caps them at level 1, Village at 2, Town at 3. XP still banks up to 300 while the tier holds the level back, and the level arrives within a second of the tier-up. Firing wipes level and XP. A rehire starts at level 1 with 0 XP.
@@ -256,7 +258,7 @@ They harvest until the field is done, then wait at the Farmhouse. During work th
 
 Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them, other villagers walk through them, and lightning down the shaft leaves them alone. If they cannot get back up (every spot around the shaft top is blocked), the Villagers tab says "Can't reach the Mineshaft". There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
 
-The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wooden pickaxe uses the same table, more slowly. Diamonds need an iron pickaxe or better, and Y below 0.
+The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A **wooden pickaxe** mines only the stone and the coal, more slowly: no copper, iron, redstone, lapis, gold or diamonds. Diamonds need an iron pickaxe or better, and Y below 0.
 
 | Depth | Each haul |
 |---|---|

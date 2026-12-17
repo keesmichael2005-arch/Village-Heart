@@ -41,7 +41,9 @@ class HaulTableTest {
 				for (int i = 0; i < 200; i++) {
 					Map<String, Integer> roll = HaulTable.roll(b, t, HaulRng.forHaul(7, UUID.randomUUID(), i));
 					for (HaulEntry en : HaulTable.entries(b)) {
-						if (en.fixed()) assertEquals(en.count(), roll.get(en.itemId()), b + " " + t + " " + en.itemId());
+						// #37: a wooden pickaxe does not get the fixed copper and iron; every entry a pickaxe may get is there in full
+						if (en.fixed() && HaulTable.allows(en, t)) assertEquals(en.count(), roll.get(en.itemId()), b + " " + t + " " + en.itemId());
+						if (en.fixed() && !HaulTable.allows(en, t)) assertNull(roll.get(en.itemId()), b + " " + t + " " + en.itemId());
 					}
 					roll.values().forEach(n -> assertTrue(n > 0, "zero counts are left out"));
 				}

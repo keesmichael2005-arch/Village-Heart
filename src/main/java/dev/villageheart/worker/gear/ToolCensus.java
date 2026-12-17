@@ -44,7 +44,7 @@ public final class ToolCensus {
 			for (int si = 0; si < c.getContainerSize(); si++) {
 				ItemStack s = c.getItem(si);
 				if (!CampTools.isTool(kind, s)) continue;
-				int rank = CampTools.tierOf(s).ordinal();
+				int rank = dev.villageheart.core.job.ToolRules.rank(CampTools.tierOf(s));
 				tools.add(new CampTool(ci * 1000 + si, CampTools.tierOf(s), rank, ToolStacks.remaining(s), ToolStacks.max(s)));
 			}
 		}

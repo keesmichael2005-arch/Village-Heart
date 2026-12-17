@@ -271,6 +271,10 @@ building behaves exactly as in vanilla.
   they still sleep. A merchant never wage-strikes. With no Market they wander, stay paid, and go with the caravan again when a stall is free.
   A tool craft in progress still refunds to Storage when its building is unregistered. The worker stays hired.
 - **Work speed** = tool × level × needs multipliers. All of this rate math is in `core/` and unit-tested.
+- **Which tool a worker gets** (#37, Kees 2026-12-18, `core.job.ToolRules.rank`): the tools in a camp's chests go out best first, workers in
+  hiring order. Best is the faster tool (wood ×1, stone ×2, copper ×2.5, iron ×3, diamond ×4, netherite ×4.5), except **gold**: although the
+  fastest (×6, 32 durability), a worker takes a golden tool only when no other usable tool is left. Among equals the more worn one goes first.
+  `NO_TOOL_SPEED` (0.5) is unchanged (Kees).
 
 ### 4.1 Where tools come from: self-made wooden and stone tools (M19a)
 **Decision (owner, 2026-11-09):** "I like that smithy unlocks at tier three but before then villagers can make wooden and stone tools
@@ -389,8 +393,8 @@ There is no real tunnelling in v1 (post-v1 idea).
   and no new descent starts after 10400. The pickaxe stays in the Mine chest (M9) and loses 10 durability per haul. The band comes from the
   shaft's deepest Y at its last complete survey (unknown after a restart until the shaft is re-checked: the miner then waits). Diamonds need an iron
   pickaxe or better and Y < 0; every chance entry draws one number from a generator seeded by (world seed, villager UUID, the miner's haul
-  counter), so a reload never re-rolls a haul. 4 redstone or lapis per hit, 1 gold, 1 diamond (DESIGN gave no counts). A wooden pickaxe uses the stone table,
-  slower. What does not fit into the inventory stays pending and is delivered later (never dropped while it lives: a miner that dies or is
+  counter), so a reload never re-rolls a haul. 4 redstone or lapis per hit, 1 gold, 1 diamond (DESIGN gave no counts). A wooden pickaxe mines only the stone and coal
+  entries (#37, Kees 2026-12-18: no copper, iron, redstone, lapis, gold or diamond; `HaulTable.allows`), slower; it still draws the same numbers. What does not fit into the inventory stays pending and is delivered later (never dropped while it lives: a miner that dies or is
   converted drops it where it is, like its pockets, #24); the miner hands in everything but food
   as soon as it is up. A shaft that stops being valid (rails removed) brings the miner up at once with its progress reset; the Mine
   then turns invalid ("Needs a linked Mineshaft") and its miners report "No workstation" until it is fixed. Statuses: "Needs pickaxe",
