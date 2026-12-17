@@ -212,8 +212,9 @@ public final class Treasury {
 	}
 
 	/**
-	 * Tells the client what its inventory holds now. While the Heart screen is open (a menu with no slots) the usual broadcast does not reach the
-	 * inventory, and a creative client ignores single-slot updates for it, so the whole inventory menu is sent again (the Deposit button reads it).
+	 * Tells the client what its inventory holds now, at once. While the Heart screen is open (a menu with no slots) the Heart menu syncs the
+	 * inventory on the next tick ({@code HeartMenu.broadcastChanges}, #55); a deposit or withdraw sends the whole inventory menu right away, as a
+	 * creative client was seen to ignore single-slot updates for it (the Deposit button reads it).
 	 */
 	private static void refreshInventory(ServerPlayer player) {
 		if (player.containerMenu == player.inventoryMenu) player.containerMenu.broadcastChanges();

@@ -16,6 +16,7 @@
 - Hiring into a building that has a free job block but no spare chest now says "That building needs another chest: each worker needs a chest of their own." instead of "There is no free job block for that job."
 - Workers make their own tools twice as fast: a wooden tool takes 1200 ticks of work and a stone one 2400, down from 2400 and 4800, so a worker without a smith loses half a morning instead of most of a day.
 - A worker whose workstation you broke and put back somewhere else in the same building goes back to work at it. Before, they stayed on "No workstation" for good.
+- What you pick up, or get from /give, while the Heart screen is open now shows in your inventory at once. Before, it showed only once you closed the screen.
 - A miner stuck down its shaft with nowhere to come up now shows "Can't reach the Mineshaft" on the Villagers tab, not "Away (mining)".
 - A miner who dies with part of a haul still waiting for room in its pockets drops it, like the rest of its load. Before, that part was lost.
 - Lightning down an open shaft no longer turns the miner working down there into a witch.
