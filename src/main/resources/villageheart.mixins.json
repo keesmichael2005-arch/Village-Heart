@@ -21,6 +21,7 @@
 		"IronGolemGoalsMixin",
 		"MobCreeperTargetMixin",
 		"WalkNodeEvaluatorMixin",
+		"PenGateCollisionMixin",
 		"MobMaxFallMixin",
 		"ServerLevelWalkMapMixin",
 		"VillagerMakeLoveMixin",

@@ -110,6 +110,9 @@ fenced camp, a roof on posts.
   take in, reaches an unloaded area gets no new verdict (the old one stays), as a room does.
 - An animal in a fence gate no longer holds the gate open (`GateKeeper`): the pen's animals would walk out behind a worker passing it.
   An animal also never plans a path through a gate in a valid pen's fence, open or closed (`PenGates`, `WalkNodeEvaluatorMixin`).
+  And while a worker holds such a gate open it is still a closed gate to the pen's animals (#97, `PenGateCollisionMixin`): a cull hit knocks an
+  animal back about 2.7 blocks and a crowded pen shoves animals about, so one could fly out of the open gateway and be lost. An animal on a
+  lead or carrying a rider passes, so a player still leads animals in and out.
 
 Every failure has a clear reason, for example *"Roof missing at (12, 70, -4)"*, *"Needs 1 more chest"*
 or *"Room too big (max 4096 air)"*.

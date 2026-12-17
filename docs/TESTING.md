@@ -393,7 +393,8 @@ tests (M17) went with the Hunter. Rules:
   reasons and the green plaque), `breedsAllPairsInTheMorning`, `cullsAdultsAfterBreedingLeavesBabies` (the peak of 12 proves every pair bred
   before any cull; 5 adults and 4 calves stay; the sword wore 15), `noWeaponNoCull`, `shearsSheepWithShears` (a failure says where every wool item is: Storage, pocket,
   pen floor, fence, outside, seen by the rancher or not), `picksUpWoolOnTheFence` (#87: wool at measured spots on and against the fence,
-  where about half the wool of a sheep sheared by the fence lands; the lookup box once covered only the floor), `picksUpEggs`. The rules
+  where about half the wool of a sheep sheared by the fence lands; the lookup box once covered only the floor), `picksUpEggs`, `adultHitByTheOpenGateStaysInThePen` (#97: the cull's own hit, from a villager in the pen, on a cow one block in from the
+  open gate; the knockback flew it out before the pen's gate stopped animals while open). The rules
   themselves are pinned at layer 1 (`RancherPlannerTest`, `PenRulesTest`, `OpenSiteScannerTest`, `LegacySaveTest`).
 - **Layer 4:** `RancherClientTests.barnAndPens` (`rancher_barn_pens.png`, `-Dvillageheart.l4.only=rancher`): a Barn with a wide open front
   (an open site), a Feed Trough, a cow pen with a green Pen marker, and the hired rancher at its morning feeding.
