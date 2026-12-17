@@ -36,3 +36,20 @@ The smith making bows, special or tipped arrows, roles beyond Sword/Bow (#53), a
 - Saves: RAW_B, flat, optional. Enums are append-only.
 - Owner rules: nobody attacks creepers; raids are balanced with the player defending (archers help, but stay within the guard numbers); guards keep the shared patrol loop.
 - Docs: DESIGN 5.6 (remove "archers are not built"), PLAYER_GUIDE guards section, CHANGELOG.
+
+---
+
+# Step 7: shelter at home during a raid (#118). Approved by Kees, 2026-12-18.
+
+Changes the owner rule "everyone shelters" (2026-11-11):
+- When a raid or zombie siege starts, **every villager in the claim, hired or not**, runs straight to its house: its own House bed's room, else a free House bed's room, else the nearest valid room, as the fallbacks are now. There is **no Storage drop first**, and a villager that is away turns back.
+- **Inside, it isn't frozen at the bed.** It strolls about within the house (cells inside that room only), but never leaves it.
+- **It closes the door behind it** and doesn't open it until the threat ends. Doors stay shut while villagers are sheltering.
+- Guards and archers that are not training or wounded still fight.
+- When it ends, **everyone comes out and celebrates** at the bell (#112, widened to unhired villagers too), then hired workers go back to work and the rest to their day.
+- Tests (GameTest):
+  - a worker carrying cargo far from home goes straight into its house during a raid, with no Storage visit;
+  - an unhired villager does the same;
+  - over 600 ticks of the raid, the villagers move inside the room but never leave it;
+  - the door is closed while they shelter;
+  - after the raid both hired and unhired villagers celebrate at the bell.

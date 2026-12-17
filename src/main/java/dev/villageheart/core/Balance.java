@@ -361,6 +361,18 @@ public final class Balance {
 	public static final int GUARD_ALARM_PATHS_PER_REFRESH = 4;
 	/** #19: a hostile not seen near a guard for this long is forgotten, so its cap starts afresh if it comes back. */
 	public static final int GUARD_ALARM_FORGET_TICKS = 2400;
+	/** #52 archers: a fight is kept between these distances from the target (closer: step back; farther: close in), and shots within this sight. */
+	public static final double ARCHER_STANDOFF_MIN = 8.0;
+	public static final double ARCHER_STANDOFF_MAX = 16.0;
+	public static final int ARCHER_SIGHT = 24;
+	/** #52: ticks between two shots (a skeleton on Normal shoots every 20 to 40), the arrow's speed and spread (a skeleton's on Normal). */
+	public static final int ARCHER_SHOT_TICKS = 30;
+	public static final float ARCHER_ARROW_VELOCITY = 1.6F;
+	public static final float ARCHER_ARROW_SPREAD = 6.0F;
+	/** #52: extra arrow damage by level 1..3, like the melee bonus. */
+	public static final double[] ARCHER_LEVEL_ARROW_DAMAGE = {0, 1, 2};
+	/** #52: an archer stays this long at a Watchtower or lamp post it mans before it walks to the next. */
+	public static final int ARCHER_MAN_TICKS = 1200;
 	public static final int PATROL_DWELL_TICKS = 100;
 	public static final int PATROL_SKIP_TICKS = 1200;
 
