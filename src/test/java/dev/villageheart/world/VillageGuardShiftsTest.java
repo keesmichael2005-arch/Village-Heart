@@ -145,6 +145,8 @@ class VillageGuardShiftsTest {
 						new dev.villageheart.core.gear.OrderKey(BARRACKS, dev.villageheart.core.gear.GearNeed.AXE, 0), 0, java.util.List.of()),
 				BARRACKS)).withoutSmithCraft(BARRACKS));
 		calls.put("withGuardShifts", s -> s.withGuardShifts(s.guardShifts()));
+		calls.put("withGuardRole", s -> s.withGuardRole(G2, dev.villageheart.core.guard.GuardRole.BOW)); // #52
+		calls.put("withGuardRoles", s -> s.withGuardRoles(Map.of(G1, dev.villageheart.core.guard.GuardRole.BOW))); // #52
 		calls.put("withPlayerPlans", s -> s.withPlayerPlans(java.util.List.of(dev.villageheart.core.blueprint.PlayerBlueprintCapture.compile("plan_1", "Hut",
 				java.util.List.of(new dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock(0, 1, 0, "minecraft:oak_planks"))))));
 		calls.put("withWorkerChest", s -> s.withWorkerChest(G1, new HeartLocation(DIM, 31, 64, 4)));

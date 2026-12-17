@@ -81,6 +81,7 @@ class VillageStateTierTest {
 				new OrderKey(new HeartLocation(DIM, 5, 64, 5), GearNeed.AXE, 0), 0, List.of()), false);
 		if (t == SmithCraft.class) return new SmithCraft(new GearCraft("minecraft:iron_pickaxe",
 				new OrderKey(new HeartLocation(DIM, 5, 64, 5), GearNeed.PICKAXE, 0), 0, List.of()), new HeartLocation(DIM, 4, 64, 4));
+		if (t == dev.villageheart.core.guard.GuardRole.class) return dev.villageheart.core.guard.GuardRole.BOW; // withGuardRole (#52)
 		if (t == java.util.Optional.class) return java.util.Optional.of(dev.villageheart.core.guard.Shift.DAY); // withGuardPin (M18)
 		if (t == Map.class) return Map.of(new UUID(3, 3), new dev.villageheart.core.guard.GuardShift(dev.villageheart.core.guard.Shift.DAY, true)); // withGuardShifts (M18)
 		if (t == dev.villageheart.core.death.DeathLog.class) return dev.villageheart.core.death.DeathLog.EMPTY.append(
@@ -99,6 +100,7 @@ class VillageStateTierTest {
 			if (m.getName().equals("withTierProgress")) continue;
 			Object[] args = new Object[m.getParameterCount()];
 			for (int i = 0; i < args.length; i++) args[i] = arg(m.getParameterTypes()[i]);
+			if (m.getName().equals("withGuardRoles")) args[0] = Map.of(new UUID(3, 3), dev.villageheart.core.guard.GuardRole.BOW); // a map of roles (#52)
 			if (m.getName().equals("withPlayerPlans")) args[0] = List.of(dev.villageheart.core.blueprint.PlayerBlueprintCapture.compile("plan_1", "Hut",
 					List.of(new dev.villageheart.core.blueprint.PlayerPlan.PlacedBlock(0, 1, 0, "minecraft:oak_planks")))); // a List of plans, not of workers
 			VillageState out;
