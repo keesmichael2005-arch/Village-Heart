@@ -335,4 +335,64 @@ public class HeartScreenGameTests {
 			done(h);
 		});
 	}
+	// ---- #55 ------------------------------------------------------------------------------------
+
+	/** A connection that records what the server sends the player. */
+	private static final class Capture extends net.minecraft.network.Connection {
+		final List<net.minecraft.network.protocol.Packet<?>> sent = new java.util.ArrayList<>();
+
+		Capture() { super(net.minecraft.network.protocol.PacketFlow.SERVERBOUND); }
+
+		@Override
+		public void send(net.minecraft.network.protocol.Packet<?> packet, io.netty.channel.ChannelFutureListener listener, boolean flush) {
+			sent.add(packet);
+			super.send(packet, listener, flush);
+		}
+	}
+
+	/** The bread the server told the client its inventory holds, from the packets in {@code sent} (-1: none told). */
+	private static int breadTold(List<net.minecraft.network.protocol.Packet<?>> sent) {
+		int told = -1;
+		for (var packet : sent) {
+			if (packet instanceof net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket s && s.getContainerId() == 0 && s.getItem().is(Items.BREAD)) {
+				told = Math.max(told, s.getItem().getCount());
+			} else if (packet instanceof net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket c && c.containerId() == 0) {
+				int n = 0;
+				for (ItemStack i : c.items()) if (i.is(Items.BREAD)) n += i.getCount();
+				told = Math.max(told, n);
+			} else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket i && i.contents().is(Items.BREAD)) {
+				told = Math.max(told, i.contents().getCount());
+			}
+		}
+		return told;
+	}
+
+	/**
+	 * #55: while a survival player has the Heart screen open (a menu with no slots), a change to their inventory made by the server (here
+	 * {@code /give}, as for a pickup or a villager's gift) reaches their client at once. Vanilla only syncs the open menu's slots, so before
+	 * it showed only once the screen closed.
+	 */
+	@GameTest(environment = "villageheart-gametest:heart_inventory_sync", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void inventoryChangeShowsWhileOpen(GameTestHelper h) {
+		Capture capture = new Capture();
+		ServerPlayer[] p = new ServerPlayer[1];
+		GameTestSequence seq = seed(h).thenExecute(() -> {
+			recorder();
+			p[0] = VillageTestSupport.player(h, "carrier", GameType.SURVIVAL,
+					(server, level, profile) -> new ServerPlayer(server, level, profile, net.minecraft.server.level.ClientInformation.createDefault()), capture);
+			open(h, p[0]);
+			h.assertFalse(p[0].isCreative(), "a survival player");
+		});
+		seq = seq.thenIdle(3).thenExecute(() -> {
+			capture.sent.clear();
+			var server = server(h);
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "give carrier minecraft:bread 5");
+			h.assertValueEqual(5, p[0].getInventory().countItem(Items.BREAD), "the server gave the bread");
+		});
+		seq = awaitWithin(h, seq, 3, "the client is told about the bread while the Heart screen is open", () -> {
+			h.assertTrue(p[0].containerMenu instanceof HeartMenu, "the Heart screen is still open");
+			h.assertValueEqual(5, breadTold(capture.sent), "the bread the client was told about");
+		});
+		seq.thenExecute(() -> done(h));
+	}
 }
