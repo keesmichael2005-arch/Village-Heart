@@ -206,12 +206,15 @@ public class SiegeRepairGameTests {
 			guard[0].setTarget(null);
 			GuardTestSupport.setTime(h, 13200);
 			health[0] = guard[0].getHealth();
+			// #113: the ration is no longer withdrawn from afar; the guard walks to the Storage chest for it, so it needs its legs back
+			guard[0].setNoAi(false);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 40, "the ration grows once the zombie is 30 blocks away", () -> {
+		seq = BuildingTestSupport.awaitWithin(h, seq, 600, "the ration is refilled from Storage once the zombie is 30 blocks away", () -> {
 			int ration = dev.villageheart.worker.guard.GuardAttachments.get(guard[0]).ration();
-			h.assertTrue(ration > 2, "ration " + ration);
+			int bread = StockpileTestSupport.container(h, BuildingTestSupport.inside(GuardTestSupport.STORE, 0, 0, 3)).getItem(0).getCount();
+			h.assertTrue(bread < 8 && ration > 0, "ration " + ration + ", bread in Storage " + bread);
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "health rises after the ration grows", () ->
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "health rises once the zombie is away", () ->
 				h.assertTrue(guard[0].getHealth() > health[0], "health " + guard[0].getHealth() + " from " + health[0]));
 		seq.thenExecute(() -> {
 			if (zombie[0] != null) zombie[0].discard();

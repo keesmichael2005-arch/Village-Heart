@@ -522,9 +522,9 @@ Hamlet caps the level at 1, so the extra health waits for a higher tier. The XP 
 
 ### Rations
 
-There is no free regeneration. A guard carries a ration of up to **12** nutrition, taken from cooked food in Storage, so it counts against food days. When they are below 6, and they are off duty or within 16 blocks of the Barracks, and no hostile is within 10 blocks, they withdraw a little cooked food. They do not walk to the chest for it.
+There is no free regeneration. A guard carries a ration of up to **12** nutrition, taken from cooked food in Storage, so it counts against food days. When they are below 6 they **walk to a Storage chest** that holds cooked food and take a little from it. Off duty they go whenever they are low, getting out of bed for it if they must, then go back. On duty they only go when the ration is empty and no hostile is within 10 blocks; with any food left they stay on duty. Nobody goes while the alarm is up or a raid is on.
 
-A hurt guard with no hostile within 10 blocks eats one nutrition every **2 seconds** (40 ticks) and heals **1 health** per point, awake or asleep. No food in Storage means no healing. A miss is tried again after 200 ticks.
+A hurt guard with no hostile within 10 blocks eats one nutrition every **2 seconds** (40 ticks) and heals **1 health** per point, awake or asleep. No food in Storage means no healing. When Storage has none, or the chest cannot be reached, they try again after 200 ticks.
 
 Below half health, a guard falls back to within 5 blocks of a healthy awake guard (at least 70% health) within 32 blocks, eats there, and fights again at 80%. With nobody to fall back to, they stay in the fight. Below 30% health they go to bed, and they get back up at 80%. A guard with no bed is never sent to bed this way. A bed does not heal. Food does.
 

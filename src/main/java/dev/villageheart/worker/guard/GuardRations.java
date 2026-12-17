@@ -10,6 +10,7 @@ import dev.villageheart.worker.job.WorkStats;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -17,8 +18,9 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The guard's food ration (M18 r3, owner design): the glue around {@link GuardRation}. A refill withdraws cooked food from the village's
- * Storage (so it is counted against the food days like any meal); a bite spends one point and heals the guard. There is no other healing.
+ * The guard's food ration (M18 r3, owner design): the glue around {@link GuardRation}. A refill takes cooked food from the Storage chest the
+ * guard walked to (#113; {@link GuardRuntime}), so it is counted against the food days like any meal; a bite spends one point and heals the
+ * guard. There is no other healing.
  */
 final class GuardRations {
 	private static final Map<UUID, Long> LAST_BITE = new HashMap<>();
@@ -54,16 +56,26 @@ final class GuardRations {
 		return true;
 	}
 
-	/** Tops the ration up from the village's Storage when it is low; true when something was taken. A miss is retried after a while. */
-	static boolean refill(ServerLevel level, Villager g) {
+	/** True while a missed refill waits before the guard tries again. */
+	static boolean waiting(Villager g, long now) {
+		Long next = NEXT_REFILL.get(g.getUUID());
+		return next != null && now < next;
+	}
+
+	/** Nothing to take (no cooked food in Storage, or the chest could not be reached): try again after a while, as before (#113). */
+	static void missed(Villager g, long now) { NEXT_REFILL.put(g.getUUID(), now + REFILL_BACKOFF); }
+
+	/**
+	 * #113: the guard stands beside the Storage container at {@code chest} and tops its ration up from it when it is low; true when
+	 * something was taken. A miss is retried after a while. The food leaves Storage, so it counts against the food days.
+	 */
+	static boolean refillAt(ServerLevel level, Villager g, BlockPos chest) {
 		long now = level.getGameTime();
 		GuardData d = GuardAttachments.get(g);
 		if (!GuardRation.wantsRefill(d.ration())) return false;
-		Long next = NEXT_REFILL.get(g.getUUID());
-		if (next != null && now < next) return false;
 		int ration = d.ration(), taken = 0;
 		for (int i = 0; i < MAX_ITEMS_PER_REFILL && ration < Balance.GUARD_RATION_CAP; i++) {
-			ItemStack got = Stockpiles.withdrawFirst(level, g.blockPosition(), GuardRations::cookedFood, 1, g.getUUID());
+			ItemStack got = Stockpiles.withdrawFirstFrom(level, chest, GuardRations::cookedFood, 1, g.getUUID());
 			if (got.isEmpty()) break;
 			int points = FoodCatalog.of(StackKey.of(got)).map(v -> v.nutrition()).orElse(0) * got.getCount();
 			ration = GuardRation.add(ration, points);
@@ -80,5 +92,5 @@ final class GuardRations {
 		return true;
 	}
 
-	private static boolean cookedFood(StackKey k) { return FoodCatalog.of(k).filter(v -> !v.raw()).isPresent(); }
+	static boolean cookedFood(StackKey k) { return FoodCatalog.of(k).filter(v -> !v.raw()).isPresent(); }
 }

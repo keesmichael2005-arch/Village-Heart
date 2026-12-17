@@ -116,7 +116,8 @@ public final class Guards {
 			case DUTY -> GuardActivities.DUTY;
 			case OFF -> GuardActivities.OFF;
 			// DEFEND beats wounded and sleep: a guard that has a target stays awake and out of bed until the fight is over
-			case SLEEP -> GuardCombat.engaged(guard) ? GuardActivities.OFF : Activity.REST;
+			// #113: a guard in bed whose ration is low gets up and walks to Storage for food, then goes back to bed
+			case SLEEP -> GuardCombat.engaged(guard) || GuardRuntime.wantsFood(guard) ? GuardActivities.OFF : Activity.REST;
 		};
 	}
 

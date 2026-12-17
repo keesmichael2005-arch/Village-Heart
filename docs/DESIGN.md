@@ -490,11 +490,15 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
 - **Beds**: the mod holds the POI ticket of every Barracks bed, so no ordinary villager takes a guard's bed; each guard gets a bed of its own
   Barracks (`GuardBeds.assign`) and `HOME` is set by `GuardSystem` every 20 ticks. A guard below 30 % health goes to bed (hysteresis: back at 80 %),
   but a guard with no bed never counts as wounded. A bed does not heal: food does.
-- **Food** (`core.guard.GuardRation`, `GuardRations`): the ration is in the guard's attachment (`ration`, nutrition points, cap 12). Below 6 points,
-  off duty or within 16 blocks of the Barracks and with no hostile within 10 blocks, `GuardSystem` withdraws cooked food (one item at a time, up to
-  4) from Storage (`Stockpiles.withdrawFirst`, nothing if there is none; a miss is retried after 200 ticks). A hurt guard with no hostile within 10
+- **Food** (`core.guard.GuardRation`, `GuardRations`): the ration is in the guard's attachment (`ration`, nutrition points, cap 12). #113 (Kees,
+  2026-12-18, `GuardRation.fetchesFood`): below 6 points the guard **walks to the nearest Storage chest holding cooked food**
+  (`Stockpiles.nearestContainerHolding`) and takes it from that chest (`withdrawFirstFrom`, one item at a time, up to 4) when it stands within 2.5
+  blocks of it. Off duty whenever it is low (a guard in bed gets up for it: `Guards.activityFor` gives OFF, then back to bed); on duty only when the
+  ration is empty and no hostile is within 10 blocks; never while the alarm is up or a raid has called the guards. `GuardSystem` decides every 20
+  ticks, `GuardRuntime` walks (mode FOOD, before the gear trip and the patrol). Nothing in Storage, or a chest it cannot reach, is retried after 200
+  ticks, as before. A hurt guard with no hostile within 10
   blocks (and a retreating guard behind its ally) eats one point per 40 ticks for 1 health, asleep or awake. `work.guard.ration_items`,
-  `ration_points` and `food_eaten` count it. The withdrawal is remote (the guard does not walk to Storage for its ration, unlike gear).
+  `ration_points` and `food_eaten` count it. The food leaves Storage, so it counts against the food days.
 - **Combat**: the villager gets a real `ATTACK_DAMAGE` attribute (a mod registration for every villager), so vanilla `doHurtTarget` gives the
   sword's damage, enchantments and kill credit. Targets: hostiles and raiders inside the claim (24 blocks of sight), neutral mobs only when they
   hunt a villager; **creepers are ignored** (guards are melee) and flying mobs are never chosen. A kill in the claim is 5 XP; a sword wears per

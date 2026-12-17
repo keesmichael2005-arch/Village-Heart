@@ -35,7 +35,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
  */
 public final class GuardRuntime {
 	/** What the guard does now on duty (for tests and the Villagers tab). */
-	public enum Mode { PATROL, FIGHT, EQUIP, SPAR }
+	public enum Mode { PATROL, FIGHT, EQUIP, SPAR, FOOD }
 
 	/** One guard's runtime state. */
 	static final class State {
@@ -49,6 +49,9 @@ public final class GuardRuntime {
 		long nextGearCheck;
 		java.util.ArrayDeque<GuardGear.Candidate> trip;
 		boolean returning;
+		/** #113: set by {@link GuardSystem} every 20 ticks: the guard walks to Storage for its ration. */
+		boolean wantsFood;
+		BlockPos foodChest;
 		final dev.villageheart.core.job.WorkClock clock = new dev.villageheart.core.job.WorkClock(Balance.SPAR_TICKS_PER_XP);
 	}
 
@@ -64,6 +67,20 @@ public final class GuardRuntime {
 	public static void rememberForTests(UUID id) { STATES.computeIfAbsent(id, k -> new State()); }
 
 	public static int heldForTests() { return STATES.size(); }
+
+	/** #113: the guard system's verdict: this guard should walk to a Storage chest for food now. */
+	static void setWantsFood(Villager g, boolean wants) {
+		if (wants) state(g).wantsFood = true;
+		else {
+			State s = STATES.get(g.getUUID());
+			if (s != null) s.wantsFood = false;
+		}
+	}
+
+	public static boolean wantsFood(Villager g) {
+		State s = STATES.get(g.getUUID());
+		return s != null && s.wantsFood;
+	}
 
 	public static Mode modeOf(UUID guard) {
 		State s = STATES.get(guard);
@@ -105,6 +122,7 @@ public final class GuardRuntime {
 				s.mode = Mode.FIGHT;
 				return; // the combat behaviour in CORE owns the navigation
 			}
+			if (foodStep(level, guard, s, now)) return;
 			if (s.trip == null && now >= s.nextGearCheck) {
 				s.nextGearCheck = now + Balance.GEAR_RECHECK_TICKS;
 				s.trip = planTrip(level, guard);
@@ -124,6 +142,7 @@ public final class GuardRuntime {
 		State s = STATES.get(guard.getUUID());
 		if (s == null) return;
 		s.walk.release(guard);
+		s.foodChest = null;
 		endTrip(level, guard, s);
 		s.nextGearCheck = 0; // entering duty again: look at the gear at once
 	}
@@ -137,6 +156,7 @@ public final class GuardRuntime {
 				if (s.walk.active()) s.walk.release(guard); // once: a later stop would cancel the stroll every tick
 				return;
 			}
+			if (foodStep(level, guard, s, now)) return;
 			Optional<BlockPos> yard = trainingYard(level, data);
 			boolean canWork = WorkGate.mayWork(data.needs());
 			// a trainee keeps its starting sword and trains; nothing makes it hand gear in (M18 r3)
@@ -284,7 +304,47 @@ public final class GuardRuntime {
 
 	static void stopOff(ServerLevel level, Villager guard) {
 		State s = STATES.get(guard.getUUID());
-		if (s != null) s.walk.release(guard);
+		if (s == null) return;
+		s.walk.release(guard);
+		s.foodChest = null;
+	}
+
+	// ---- ration (#113) ---------------------------------------------------------------------------
+
+	/**
+	 * The walk to Storage for food: to the nearest Storage chest with cooked food, then the ration is topped up from that chest. True while the
+	 * trip owns the guard this tick. The guard system decides when it is wanted (and calls it off: the alarm, a hostile on duty).
+	 */
+	private static boolean foodStep(ServerLevel level, Villager guard, State s, long now) {
+		if (!s.wantsFood) {
+			if (s.foodChest != null) {
+				s.foodChest = null;
+				s.walk.release(guard);
+			}
+			return false;
+		}
+		if (s.foodChest == null) {
+			s.foodChest = dev.villageheart.stock.Stockpiles.nearestContainerHolding(level, guard.blockPosition(), GuardRations::cookedFood, guard.getUUID()).orElse(null);
+			if (s.foodChest == null) {
+				GuardRations.missed(guard, now);
+				s.wantsFood = false;
+				return false;
+			}
+		}
+		s.mode = Mode.FOOD;
+		if (!s.walk.active() || !s.walk.target().equals(s.foodChest)) s.walk.begin(s.foodChest, 2.5, 4.0, now).purpose("guard ration");
+		WalkTo.State st = s.walk.tick(guard, now);
+		if (st == WalkTo.State.WALKING) return true;
+		BlockPos chest = s.foodChest;
+		s.foodChest = null;
+		s.walk.release(guard);
+		s.wantsFood = false; // the guard system looks again within 20 ticks
+		if (st == WalkTo.State.UNREACHABLE) {
+			GuardRations.missed(guard, now);
+			return false;
+		}
+		GuardRations.refillAt(level, guard, chest);
+		return true;
 	}
 
 	// ---- patrol ----------------------------------------------------------------------------------
