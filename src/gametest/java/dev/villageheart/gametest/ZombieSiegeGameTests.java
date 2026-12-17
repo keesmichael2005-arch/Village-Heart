@@ -258,6 +258,8 @@ public class ZombieSiegeGameTests {
 		seq = seq.thenIdle(5).thenExecute(() -> control[0] = surfaceVillage(h, h.absolutePos(heart[0].offset(200, 0, 0))));
 		seq = seq.thenIdle(10).thenExecute(() -> {
 			claimBell(h, control[0]);
+			// #62: vanilla's siege looks for ground up to 40 blocks from the player and finds none in a chunk that is not loaded
+			h.assertTrue(unloadedNear(h, control[0], 40).isEmpty(), "the control village is not loaded: chunks " + unloadedNear(h, control[0], 40));
 			VanillaSiege.forceTonight();
 			atTime(h, 17999);
 		});
@@ -448,6 +450,17 @@ public class ZombieSiegeGameTests {
 		}
 		BuildingTestSupport.owner().teleportTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
 		return feet;
+	}
+
+	/** The chunks within {@code radius} blocks (in x and z) of {@code at} that are not loaded. */
+	private static List<String> unloadedNear(GameTestHelper h, BlockPos at, int radius) {
+		List<String> out = new ArrayList<>();
+		for (int cx = (at.getX() - radius) >> 4; cx <= (at.getX() + radius) >> 4; cx++) {
+			for (int cz = (at.getZ() - radius) >> 4; cz <= (at.getZ() + radius) >> 4; cz++) {
+				if (!h.getLevel().hasChunk(cx, cz)) out.add(cx + "," + cz);
+			}
+		}
+		return out;
 	}
 
 	private static void claimBell(GameTestHelper h, BlockPos bell) {
