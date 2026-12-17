@@ -480,6 +480,10 @@ tests (M17) went with the Hunter. Rules:
   `fireAndRehireIsNoFreeHeal`, `twoGuardsJammedInTheDoorwayBothGetOut` (#58: two guards pressed against the wall either side of the Barracks door, the alarm spot moving with the zombie; both out within 240 ticks. Before the fix 10 of 30 runs took 243 to 722). L1: `ShiftBalancerTest`, `GuardRationTest` (ration, heal, training, night hire), `GuardScheduleTest`, `GuardPerksTest`.
 - **Gate tests are mutation-checked**: `mobsStillCannotPassTheGate` asks for the cell `(16,0,15)` at accuracy 0, which an unhired villager reaches when
   `GatePaths.isHired` is mutated to "any adult villager" (the earlier target `(15,0,16)` at accuracy 1 never reached, so that mutation stayed green).
+- **Ask for a path with `GateGameTests.plan`, not `getNavigation().createPath`** (#65): `createPath` hands back the path the mob is walking,
+  unchanged, when that path is not done and the target equals the last one asked for. A villager whose brain set off on a stroll between two asks
+  "reached" the cell inside the ring by its stroll. `plan` searches on a fresh navigation with the mob's door, float and fence settings. The test
+  sends the unemployed villager on a stroll before the first ask, which failed it before.
 - **Trace**: `-Dvillageheart.guard.trace=true` logs every target, hit and drop of a guard (`[guard] ...`).
 - **Gate scene** (`GateGameTests.ring`): a 31 x 18 cobblestone ring south of the camp with a three-wide gate of closed oak fence gates; the oak is more
   than 8 blocks from any spot outside the wall (the lumberjack chops from the nearest reachable spot within 8, so a smaller ring proves nothing).
@@ -591,7 +595,6 @@ Kees decides this. Each one has an open issue. Remove the quarantine in the same
 |---|---|---|
 | `SelfCraftLifecycleGameTests.craftPausesOvernightAndSurvivesReload` | #59, #67 | A worker sometimes stays stuck at its workplace door after the night (also seen in play) |
 | `SmithGameTests.craftPausesOvernightAndSurvivesRestart` | #59, #67 | The same worker-never-resumes failure |
-| `GateGameTests.mobsStillCannotPassTheGate` | #65 | The unemployed villager finds a path, only inside the full suite |
 
 ## Walking GameTests on the 3D walk map (#79)
 `VillageWalkGameTests` and `Walk3dGameTests` (one environment each, `walk_<name>` / `walk3d_<name>`, the empty `walk_yard` structure, 96 x 24 x
