@@ -93,6 +93,15 @@ public final class Guards {
 		return d != null && d.jobId().equals(JobType.GUARD.id());
 	}
 
+	/** #52: a guard whose role is Bow (an archer). */
+	public static boolean isArcher(Villager v) {
+		if (!isGuard(v) || v.level().getServer() == null) return false;
+		return VillageClaims.current(v.level().getServer()).map(s -> s.guardRole(v.getUUID()) == dev.villageheart.core.guard.GuardRole.BOW).orElse(false);
+	}
+
+	/** #52: an archer holding a bow fights with arrows; without one it fights with its sword. */
+	public static boolean holdsBow(Villager v) { return v.getMainHandItem().is(net.minecraft.world.item.Items.BOW); }
+
 	/** The guard's shift (empty for a villager that is no guard of the claimed village). */
 	public static Optional<GuardShift> shiftOf(MinecraftServer server, UUID villager) {
 		return VillageClaims.current(server).flatMap(v -> v.guardShift(villager));

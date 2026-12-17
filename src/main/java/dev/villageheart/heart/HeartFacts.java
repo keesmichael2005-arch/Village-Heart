@@ -330,6 +330,9 @@ public final class HeartFacts {
 			// the training day: the status says so whether or not there is a Training Yard to spar at (M18 r3)
 			if (dev.villageheart.worker.guard.GuardAttachments.get(v).training(v.level().getDayTime()) && !dev.villageheart.worker.guard.GuardAttachments.get(v).wounded()) return ActivityKind.TRAINING;
 			var mode = dev.villageheart.worker.guard.GuardRuntime.modeOf(v.getUUID());
+			// #52: an archer on duty without a bow fights with a sword, and the tab says so
+			if (v.getBrain().isActive(dev.villageheart.worker.guard.GuardActivities.DUTY) && mode != dev.villageheart.worker.guard.GuardRuntime.Mode.EQUIP
+					&& dev.villageheart.worker.guard.Guards.isArcher(v) && !dev.villageheart.worker.guard.Guards.holdsBow(v)) return ActivityKind.NO_BOW;
 			if (v.getBrain().isActive(dev.villageheart.worker.guard.GuardActivities.DUTY)) {
 				return switch (mode) {
 					case EQUIP -> ActivityKind.EQUIPPING;

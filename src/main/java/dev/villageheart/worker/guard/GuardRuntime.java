@@ -49,6 +49,8 @@ public final class GuardRuntime {
 		long nextGearCheck;
 		java.util.ArrayDeque<GuardGear.Candidate> trip;
 		boolean returning;
+		/** #52: the role the gear was last planned for; a change plans again at once. */
+		dev.villageheart.core.guard.GuardRole plannedRole;
 		/** #113: set by {@link GuardSystem} every 20 ticks: the guard walks to Storage for its ration. */
 		boolean wantsFood;
 		BlockPos foodChest;
@@ -123,6 +125,11 @@ public final class GuardRuntime {
 				return; // the combat behaviour in CORE owns the navigation
 			}
 			if (foodStep(level, guard, s, now)) return;
+			var role = Guards.isArcher(guard) ? dev.villageheart.core.guard.GuardRole.BOW : dev.villageheart.core.guard.GuardRole.SWORD;
+			if (role != s.plannedRole) {
+				s.plannedRole = role;
+				s.nextGearCheck = 0; // #52: a new role plans its weapon at once (a bow for an archer)
+			}
 			if (s.trip == null && now >= s.nextGearCheck) {
 				s.nextGearCheck = now + Balance.GEAR_RECHECK_TICKS;
 				s.trip = planTrip(level, guard);
@@ -254,7 +261,8 @@ public final class GuardRuntime {
 		if (c == null) return false;
 		BlockPos goal;
 		if (c.key() == null) {
-			if (!GuardGear.read(c.container().getItem(c.chestSlot()), GearItem.Source.BARRACKS, 0).id().equals(c.item().id())) {
+			GearItem there = GuardGear.read(c.container().getItem(c.chestSlot()), GearItem.Source.BARRACKS, 0, Guards.isArcher(guard));
+			if (there == null || !there.id().equals(c.item().id())) {
 				s.trip.poll();
 				return !s.trip.isEmpty();
 			}
@@ -352,21 +360,24 @@ public final class GuardRuntime {
 	private static Pos pos(BlockPos p) { return new Pos(p.getX(), p.getY(), p.getZ()); }
 
 	private static void patrol(ServerLevel level, Villager guard, State s, long now) {
+		// #52: an archer mans the Watchtowers and lamp posts first (and shoots from there, alarm or not); with none it patrols with the guards
+		List<BlockPos> defences = Guards.isArcher(guard) ? PatrolPoints.defences(level.getServer()) : List.of();
+		boolean manning = !defences.isEmpty();
 		// the alarm: gather at the trouble together instead of patrolling the rounds
 		var alarm = GuardAlarm.spot(level);
-		if (alarm.isPresent() && guard.blockPosition().distSqr(alarm.get()) > 36) {
+		if (!manning && alarm.isPresent() && guard.blockPosition().distSqr(alarm.get()) > 36) {
 			if (!s.walk.active() || s.walk.target().distSqr(alarm.get()) > 16) s.walk.begin(alarm.get(), 4.0, 8.0, now).fastest().purpose("guard alarm");
 			s.walk.tick(guard, now);
 			s.point = null;
 			return;
 		}
-		List<BlockPos> points = PatrolPoints.of(level.getServer());
+		List<BlockPos> points = manning ? defences : PatrolPoints.of(level.getServer());
 		if (points.isEmpty()) return;
 		List<Pos> route = new ArrayList<>();
 		for (BlockPos p : points) route.add(pos(p));
 		if (s.point == null || !points.contains(s.point)) {
 			s.walk.release(guard);
-			s.point = points.get(startIndex(level, guard, points.size()));
+			s.point = points.get(manning ? 0 : startIndex(level, guard, points.size()));
 			s.dwellUntil = 0;
 		}
 		if (s.dwellUntil != 0) {
@@ -380,7 +391,7 @@ public final class GuardRuntime {
 		if (st == WalkTo.State.ARRIVED) {
 			s.arrivals++;
 			s.lastArrival = s.point;
-			s.dwellUntil = now + Balance.PATROL_DWELL_TICKS;
+			s.dwellUntil = now + (manning ? Balance.ARCHER_MAN_TICKS : Balance.PATROL_DWELL_TICKS);
 			s.walk.release(guard);
 		} else if (st == WalkTo.State.UNREACHABLE) {
 			s.route.markUnreachable(pos(s.point), now);

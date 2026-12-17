@@ -365,10 +365,10 @@ public final class Balance {
 	public static final double ARCHER_STANDOFF_MIN = 8.0;
 	public static final double ARCHER_STANDOFF_MAX = 16.0;
 	public static final int ARCHER_SIGHT = 24;
-	/** #52: ticks between two shots (a skeleton on Normal shoots every 20 to 40), the arrow's speed and spread (a skeleton's on Normal). */
+	/** #52: ticks between two shots (a skeleton on Normal shoots every 20 to 40), the arrow's speed and its spread (a skeleton's on Normal is 6; a trained archer aims better). */
 	public static final int ARCHER_SHOT_TICKS = 30;
 	public static final float ARCHER_ARROW_VELOCITY = 1.6F;
-	public static final float ARCHER_ARROW_SPREAD = 6.0F;
+	public static final float ARCHER_ARROW_SPREAD = 2.0F;
 	/** #52: extra arrow damage by level 1..3, like the melee bonus. */
 	public static final double[] ARCHER_LEVEL_ARROW_DAMAGE = {0, 1, 2};
 	/** #52: an archer stays this long at a Watchtower or lamp post it mans before it walks to the next. */
