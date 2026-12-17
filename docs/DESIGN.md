@@ -84,7 +84,8 @@ books, item frames and armor stands (not `Container` block entities, or entities
 ### 3.2 What makes a room valid (common rules)
 Checked by a flood fill of air from the block just inside the marked door:
 - **Enclosed**: the fill does not escape. Walls, floor and roof are solid blocks; doors, glass, panes,
-  fences, trapdoors and slabs count as wall. A fill that reaches the sky or more than 4096 air blocks fails.
+  fences, trapdoors and slabs count as wall. A fill that reaches the sky or more than **15000** air blocks fails (`Balance.ROOM_MAX_AIR`;
+  4096 until the Tavern, Kees 2026-12-18: a hall of about 30 x 25 x 20 is one room now).
 - **Has a door** at the marked doorway.
 - **Minimum floor area** per type (table below).
 - **Required contents** per type, found anywhere inside the filled volume (blocks or block entities).
@@ -105,7 +106,7 @@ fenced camp, a roof on posts.
   it whatever their height, and so do solid blocks two high. A deeper drop is a way out, not a wall (whoever goes over the edge is gone). The unroofed ground falls into yards, split by walls, fences, roofs and closed
   gaps; a yard that reaches the edge of the area or a drop, or is bigger than `OPEN_SITE_MAX_YARD` (512) floor blocks, is
   outside. The site's air is filled like a room's (under a roof up to the roof, in a yard up to 2 above the floor), so contents, floor
-  area, the 4096-air cap and the not-shared rule work exactly as for a room.
+  area, the 15000-air cap and the not-shared rule work exactly as for a room.
 - A job block with nothing around it fails with **"Needs walls, fences or a roof around it"**. A site whose own ground, or a yard it would
   take in, reaches an unloaded area gets no new verdict (the old one stays), as a room does.
 - An animal in a fence gate no longer holds the gate open (`GateKeeper`): the pen's animals would walk out behind a worker passing it.
@@ -115,7 +116,7 @@ fenced camp, a roof on posts.
   lead or carrying a rider passes, so a player still leads animals in and out.
 
 Every failure has a clear reason, for example *"Roof missing at (12, 70, -4)"*, *"Needs 1 more chest"*
-or *"Room too big (max 4096 air)"*.
+or *"Room too big (max 15000 air)"*.
 
 Pinned details (M5): Storage counts chests **and barrels** but its reason reads *"Needs 1 more chest"*. A marker outside the claim sphere
 turns red without being registered (*"Outside the village: 93 blocks from the Heart (max 80)"*); a marker placed before the village exists is
@@ -139,6 +140,10 @@ Each **job block** inside a building is one worker slot.
 | **Market** | Village | white wool / emerald | 9 | **Market Stall**(s), chest | Merchant |
 | **Smithy** | Town | iron ingot / smooth stone | 12 | blast furnace(s), anvil, chest | Blacksmith |
 | **Barn** | Village | hay bale / lead | 9 | **Feed Trough**(s), chest | Rancher |
+| **Tavern** | Village | oak log / barrel | 16 | ≥2 **tables**, a note block, a jukebox, a light source | none (the evening, §4) |
+
+A **table** (#116) is any wooden fence with any pressure plate directly on top. There are no seats: villagers stand at the four sides of a
+table. The Tavern may be an open site like a job building.
 
 **Outdoor sites** do not need a room. Their marker is placed on a post or fence at the site.
 - **Mineshaft** (marker: rail / torch). The marker sits at a player-dug entrance. Connected air must
@@ -190,6 +195,25 @@ building behaves exactly as in vanilla.
   bell (arrive at an own spot, then mill about near the bell: §Walking, the bell meeting), 11000–12000 go home and eat dinner, 12000+ sleep in a bed. A villager already asleep stays in bed through the meeting
   and the walk home. Guards follow shifts instead (§5.6): a guard on duty does not attend, and a night guard sleeps through the
   day and wakes at dusk for patrol.
+- **The evening with a Tavern** (#116, Kees 2026-12-18). A village **without** a valid Tavern keeps the day above exactly. With one, the
+  bell meeting is 9000–10000, and each hired worker rolls once a day (`core.tavern.TavernEvening`: a pure function of its id and the day,
+  so a reload does not re-roll): **3 in 4** spend the evening at the tavern, the rest go home from the bell at 10000 and sleep at 12000 as
+  before.
+  - A **tavern-goer** walks from the bell to the nearest valid Tavern (nearest to its workplace) on the route planner and stands at its own
+    spot at a table: the first to come takes the lowest free spot (`TavernSeats`; 4 per table, north, east, south, west); with every spot
+    taken it mills about the room. It faces its table, eats dinner there at 11000 (below, §6), listens to the music, and at **13000**
+    walks home and goes to bed. A goer that finds no way to its tavern goes home that evening.
+  - Only hired workers go. A guard keeps its shift (on duty or asleep through the tavern hours) and never goes; unemployed villagers,
+    nitwits and children stay vanilla. A raid or a siege sends goers to shelter as everyone else; afterwards they go back.
+  - **Music.** One night in 3 (a roll of the day and the tavern) one of the goers in the room is picked at 11300; it walks to the note
+    block and plays the night's tune there until 13000 (`core.tavern.Tunes`: four short looping tunes on the note block's own instrument,
+    a note every 5 ticks, note particles over its head). The others face it and hop now and then. Whenever nobody performs in the tavern
+    hours (10000–13000), an **empty** jukebox plays Stal by itself (no disc needed) and stops at 13000 or when the performer starts. A
+    jukebox with a player's disc in it is left to vanilla.
+  - **Cheerful morning.** A goer that ate dinner in its tavern is **Cheerful** the next day from 1000 until 6000: it works at **x1.25**,
+    multiplied with every other factor (hungry x0.5 and cheerful = x0.625). The day is saved on the villager (`villageheart:tavern`). The
+    Villagers tab row reads "Cheerful" while it works.
+  - Walking home at 13000 is after the zombie lure starts (13000): walls and lamps protect them; Kees chose 13000.
 - **Rain and snow**: Minecraft rain, snow, and thunderstorms are one flag. During work time a hired worker stops,
   walks to their workplace, and stands beside the workstation. They do not keep working: a farmer leaves the field,
   a lumberjack the tree, a rancher its pens, a miner the Mineshaft, and a builder the site. A drop-off
@@ -728,6 +752,9 @@ Contracts (phase 2, steps 9 and 10; `core.market.Contracts`, `ContractBook`, `Co
     unloaded ones keep their state (no catch-up). Food in a villager's own inventory is never eaten. Reserved items (M20) are never eaten.
     A day jump over the whole window (`/time add`) skips that dinner; `/time set` back re-serves it (`last_dinner_day` is compared with `!=`).
     Sleeping through a thunderstorm before 11000 also skips it. `last_dinner_day` is saved with the claim.
+  - **At the tavern** (#116) dinner is the same abstract meal. A goer in its tavern who ate shows it: it holds one item it ate (the one it
+    ate most of) for 3 seconds with the eating sound and crumbs, then puts it away; it is Cheerful the next morning (§4). No food or drink
+    is stocked in the tavern.
   - **One player sleeps for the server** (Kees, 2026-12-05). With the mod installed, one player in bed skips the night (or a
     thunderstorm) for everyone, village member or not. Vanilla's `players_sleeping_percentage` rule is ignored
     (`SleepStatusMixin`, `Balance.SLEEPERS_TO_SKIP_NIGHT`). A skipped night is the same jump as in singleplayer.

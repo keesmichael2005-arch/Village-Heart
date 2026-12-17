@@ -83,13 +83,13 @@ Buildings are re-checked about once a second, one after another, and straight aw
 
 The check starts in the air just inside the marked door and fills outward. A House and a Barracks must pass all of this. Every other building may also be an open site (below).
 
-- **Enclosed.** Walls, floor, and roof are solid. Doors, glass, panes, fences, trapdoors, and slabs count as wall. If the fill reaches the sky, or more than **4096** air blocks, the room fails.
+- **Enclosed.** Walls, floor, and roof are solid. Doors, glass, panes, fences, trapdoors, and slabs count as wall. If the fill reaches the sky, or more than **15000** air blocks (a hall of about 30 × 25 × 20), the room fails.
 - **A door** in the marked doorway.
 - **Minimum floor area** for that type, in the table below.
 - **Required blocks** anywhere inside the filled room.
 - **One building per room.** Two markers on the same room make both of them invalid.
 
-Every failure has a reason, such as "Roof missing at (12, 70, -4)", "Needs 1 more chest", or "Room too big (max 4096 air)". Storage counts chests and barrels, and the reason still says "chest". A marker outside the claim turns red and is not registered: "Outside the village: 93 blocks from the Heart (max 80)" is the shape of that message. A marker placed before you claim is adopted when the Heart is placed, if its chunk is loaded, or when you right-click it.
+Every failure has a reason, such as "Roof missing at (12, 70, -4)", "Needs 1 more chest", or "Room too big (max 15000 air)". Storage counts chests and barrels, and the reason still says "chest". A marker outside the claim turns red and is not registered: "Outside the village: 93 blocks from the Heart (max 80)" is the shape of that message. A marker placed before you claim is adopted when the Heart is placed, if its chunk is loaded, or when you right-click it.
 
 Each **job block** inside a valid building is one worker slot.
 
@@ -118,8 +118,11 @@ Job buildings and Storage do not have to be closed rooms: a barn with big open d
 | Market | Village | 9 | Market Stall, chest | white wool / emerald |
 | Smithy | Town | 12 | blast furnace, anvil, chest | iron ingot / smooth stone |
 | Barn | Village | 9 | Feed Trough, chest | hay bale / lead |
+| Tavern | Village | 16 | at least 2 tables, a note block, a jukebox, and a light | oak log / barrel |
 
 The Smithy is the blacksmith's workshop. What the blacksmith does is in [Blacksmith](#blacksmith).
+
+A Tavern's **table** is any wooden fence with any pressure plate on top. There are no seats: villagers stand round the tables. Nobody works in a Tavern; it is where workers spend the evening (see [The day](#the-day)).
 
 A House's beds are homes: one bed, one villager. A Barracks needs a bed for every grindstone, because each grindstone is a guard slot. Where the table says a workstation, more than one means more than one worker.
 
@@ -176,6 +179,12 @@ For every job except the guard:
 | 11000 | Dinner, taken from Storage wherever they stand |
 | 11000–12000 | Walk home |
 | 12000 onward | Sleep in a bed |
+
+**With a Tavern** the evening changes. The meeting at the bell is 9000–10000. Then about 3 in 4 workers spend the evening at the tavern; the rest go home from the bell and sleep at 12000 as usual. Each worker decides once a day, and reloading the world does not change it. A goer walks to the nearest Tavern, stands at a free side of a table (four to a table; with every side taken they wander about the room), eats dinner there at 11000, listens to the music, and at **13000** walks home to bed. Someone who cannot get to the tavern goes home instead. Guards keep their shifts and never go. A raid or a siege sends everyone to shelter as usual. Without a Tavern nothing changes.
+
+One night in three, one of the goers plays the **note block**: from 11300 they stand at it and play a tune on its instrument, with notes over their head, while the others face them and now and then hop. On the other nights, and before the performer starts, the tavern's **empty jukebox plays Stal** by itself; it stops at 13000. Put a disc in it and it plays your disc as usual, and the tavern leaves it alone.
+
+A worker who ate dinner at the tavern is **Cheerful** the next morning: from 1000 until 6000 they work at ×1.25. It multiplies with the needs (a hungry, cheerful worker works at ×0.625). The Villagers tab says "Cheerful" while they work, and "At the tavern" in the evening.
 
 Hired villagers walk until they get there, including a fetch from Storage, walking to a dropped crop or log, the cook walking to the crafting table, and a hurt golem walking to the Smithy. They will not walk off a drop of two blocks or more. Roads lead where they need to go. A worker plans one route all the way to where they are going before setting off: in through the door, up the stairs or a ladder, onto a deck or under it, into a basement or a loft. They open wooden doors and fence gates on the way, never iron doors or trapdoors, and they never climb in through a window. Whenever a road connects where they are to where they are going, they keep to it, however long the way round is. A road is any built block they can stand on (cobble, stone bricks, planks, slabs, stairs, concrete, dirt path, in any mix) or a strip of gravel, sand, dirt or stone that stands out from the ground around it. A gravel beach or a sandy field is just ground. Any bridge counts, of any material and length. On a road or bridge two or more wide each villager walks its own line across it, drifting gently from side to side along the way, so villagers going the same way spread over the road instead of walking nose to tail. Narrow paths, bridges one wide, doorways, stairs and ladders are walked as before. Each villager also has a small fixed liking of its own among roads of about the same length, so traffic spreads over parallel roads, but a road still always wins over open ground. Someone coming the other way is passed by stepping aside for a moment. Where there is no room to pass (a bridge one wide, a doorway, a gate, a ladder), one waits just before it until the other is through: whoever is already on it goes first, otherwise the first villager by id. Someone who just stands in the way, say in a doorway (an idle villager, an iron golem or a wandering trader), is asked to step aside and walks a few blocks out of the way; one on a lead or riding something is left alone, and the worker goes round or waits. At the bell meeting each villager first walks to its own spot round the bell. With no road they take the shortest dry way. They only swim when there is no dry way at all, and they never take a short cut through a cave: a natural cave or overhang is used only when there is no other way at all. A tunnel or basement you built (a built floor, or a built roof over it) is walked like any building. A villager who ends up in the water swims to the nearest shore on the way and stays out. Ladders, vines and scaffolding are climbed. A target on a deck is reached on the deck, by its stairs, never from underneath. If something blocks the way, they go round it, or back up the way they came and try again. A guard on patrol takes the shortest dry way, roads or not; off duty they plan their walk like everyone else. If someone is truly stuck, the Villagers tab says they cannot reach the place (there is no chat line for it). On the way home, to Storage, to the bell or to their tool chest they keep trying (home until morning, the bell until the meeting ends). On the way to a job (a tree, a crop, a build spot, a shaft) they leave that one, try another or come back to it later. When a villager dies, Residents and above see a line with their name, job, and the block they died on. A guard still gives up a fight chase, and a golem that has arrived will only wait so long for the smith.
 
@@ -321,7 +330,7 @@ Three needs. They show as icons on the Villagers tab. There is no mood score.
 | Housed | A bed in a valid House, or in their own building. Guards sleep in the Barracks. | Work at ×0.75. |
 | Paid | The wage was paid at the last dawn. | On strike. Work speed is 0 until the treasury can pay. Unpaid wages are not saved for later. |
 
-Dinner is at day time **11000**. The meal comes straight out of Storage chests. Nobody walks to the kitchen for it. Every living, loaded villager inside the claim eats: workers, unemployed villagers, nitwits, and children. A villager in an unloaded chunk keeps their old hunger and is not fed in arrears. Food in a villager's own inventory is not the dinner. Items a build or a cook has reserved are not eaten.
+Dinner is at day time **11000**. The meal comes straight out of Storage chests. At the tavern, a goer shows it: they hold something they ate for a few seconds, with the eating sound, then put it away. No food or drink is kept in the tavern. Nobody walks to the kitchen for it. Every living, loaded villager inside the claim eats: workers, unemployed villagers, nitwits, and children. A villager in an unloaded chunk keeps their old hunger and is not fed in arrears. Food in a villager's own inventory is not the dinner. Items a build or a cook has reserved are not eaten.
 
 Best food first: cooked before raw, then higher nutrition, then higher saturation. Bread is 5, a baked potato is 5, cooked beef is 8, a carrot is 3, an apple is 4, and raw meat counts as its vanilla raw value. Never served: rotten flesh, spider eye, poisonous potato, pufferfish, suspicious stew, chorus fruit, golden apple, enchanted golden apple, and golden carrot. The hungriest eat first. A villager eats until they reach their 10 (a second beef can go past 10) or, if the food left cannot cover them, they get nothing. Stews put the bowl back in Storage.
 

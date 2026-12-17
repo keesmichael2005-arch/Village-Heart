@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The Tavern** (Village tier; marker: oak logs in the corners, barrels on the edges). It needs a floor of 16, at least 2 tables (any wooden fence with any pressure plate on top), a note block, a jukebox and a light. With a Tavern, the bell meeting ends at 10000 and about 3 in 4 workers spend the evening there: they stand round the tables, eat dinner there at 11000 (holding what they ate for a moment), listen to the music, and walk home to bed at 13000. The rest go home from the bell. A village without a Tavern keeps its evening as before.
+- Music at the Tavern: one night in three a villager plays a tune on the note block, with notes over their head, while the others face them and hop. Otherwise the empty jukebox plays Stal by itself, no disc needed, until 13000. A disc you put in plays as usual.
+- **Cheerful**: a worker who ate dinner at the Tavern works ×1.25 faster the next morning, from 1000 until 6000. The Villagers tab shows "Cheerful", and "At the tavern" in the evening.
+- Rooms (and open sites) may hold up to 15000 air instead of 4096, so a big hall can be one building. The Mineshaft's limit is unchanged.
 - An unhired villager or a baby that ends up inside a block (a tree grown round it, a block put where it stood) is moved out, as hired workers already were, instead of suffocating there.
 - Two villagers meeting at a door, one going in and one coming out, no longer both stand and wait for the other for twelve seconds (again and again, in a mine): the one that goes first comes through and the other waits beside the doorway. This happened most after loading a world. A villager jumping at a step it cannot get up no longer keeps at it all day: it goes round, backs off, or tries again later.
 - In the morning before work, hired workers stroll about near their workplace (within 8 blocks of the job block) instead of drifting 40 blocks or more across the village, so they are close by when work starts.
