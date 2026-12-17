@@ -348,8 +348,11 @@ There is no real tunnelling in v1 (post-v1 idea).
   and NoAI (NoAI freezes the vanilla brain, invulnerable mobs are never targeted). The flags it had are saved in its own persistent
   attachment and given back when it comes up at the spot it went down from (or, if that is blocked, the nearest free standable cell within
   2 blocks of the marker; with none it stays hidden and reports "Can't reach the Mineshaft"). `Invisible` is not saved by vanilla, so it is set
-  again when the entity loads. Players cannot trade with or hit a hidden miner; it is re-pinned to its cell every step (pistons). Firing,
-  releasing the village, a conversion or an unreadable trip all bring it up (a villager is never left hidden). **2 in-game hours** means
+  again when the entity loads, and kept while it is down even when a potion of invisibility ends underground; it comes up visible unless it is
+  still under such a potion (#24). Players cannot trade with or hit a hidden miner, and lightning does nothing to it (vanilla would make it a
+  witch, #24); it is re-pinned to its cell every step (pistons). Firing,
+  releasing the village (also while its chunk is unloaded: it comes up when it loads), a conversion or an unreadable trip all bring it up (a
+  villager is never left hidden). **2 in-game hours** means
   *underground work time*: a haul costs 4000 work units and a stone pickaxe at level 1 earns 2.0 per tick (2000 ticks; wood 4000, copper 1600, iron
   1333, diamond 1000, netherite 889, gold 667; vanilla speed / 2, anchored on stone), counted in 20-tick steps; the walk to the shaft and the deposit trip are on top, so a real cycle is
   about 2340 ticks. Progress is kept per shaft (reset when the miner uses another one) and overnight: it comes up at 11000 without a haul,
@@ -357,10 +360,12 @@ There is no real tunnelling in v1 (post-v1 idea).
   shaft's deepest Y at its last complete survey (unknown after a restart until the shaft is re-checked: the miner then waits). Diamonds need an iron
   pickaxe or better and Y < 0; every chance entry draws one number from a generator seeded by (world seed, villager UUID, the miner's haul
   counter), so a reload never re-rolls a haul. 4 redstone or lapis per hit, 1 gold, 1 diamond (DESIGN gave no counts). A wooden pickaxe uses the stone table,
-  slower. What does not fit into the inventory stays pending and is delivered later (never dropped); the miner hands in everything but food
+  slower. What does not fit into the inventory stays pending and is delivered later (never dropped while it lives: a miner that dies or is
+  converted drops it where it is, like its pockets, #24); the miner hands in everything but food
   as soon as it is up. A shaft that stops being valid (rails removed) brings the miner up at once with its progress reset; the Mine
   then turns invalid ("Needs a linked Mineshaft") and its miners report "No workstation" until it is fixed. Statuses: "Needs pickaxe",
-  "No valid Mineshaft", "Can't reach the Mineshaft", and "Away (mining)" on the Heart screen while it is down.
+  "No valid Mineshaft", "Can't reach the Mineshaft", and "Away (mining)" on the Heart screen while it is down (a miner down that cannot come
+  up shows "Can't reach the Mineshaft", #24).
 
 ### 5.4 Rancher (Barn + Pens, Feed Trough, *an axe or a sword to cull*)
 The Rancher replaced the Hunter (#61, owner decision 2026-12-11). It works from a **Barn** (§3.3: at least one Feed Trough and a chest;

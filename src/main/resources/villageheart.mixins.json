@@ -9,6 +9,7 @@
 		"CreeperExplodeMixin",
 		"EntityTickMixin",
 		"HiddenAwayMixin",
+		"HiddenAwayThunderMixin",
 		"MobGoalsAccessor",
 		"RaidAccessor",
 		"RaidGroups",

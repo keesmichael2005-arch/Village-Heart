@@ -6,6 +6,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -18,6 +19,16 @@ abstract class HiddenAwayMixin {
 	private void villageheart$hiddenAwayNotPickable(CallbackInfoReturnable<Boolean> cir) {
 		LivingEntity self = (LivingEntity) (Object) this;
 		if (self instanceof Villager v && AwayTrips.isAway(v)) cir.setReturnValue(false);
+	}
+
+	/**
+	 * #24: vanilla sets the Invisible flag from the effects whenever they change, so a potion of invisibility ending underground made the
+	 * hidden miner visible in its shaft. While away it stays invisible; it comes up visible or not by its effects ({@code AwayTrips.surface}).
+	 */
+	@Inject(method = "updateInvisibilityStatus", at = @At("RETURN"))
+	private void villageheart$hiddenAwayStaysInvisible(CallbackInfo ci) {
+		LivingEntity self = (LivingEntity) (Object) this;
+		if (self instanceof Villager v && AwayTrips.isAway(v)) v.setInvisible(true);
 	}
 
 	@Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)

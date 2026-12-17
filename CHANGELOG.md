@@ -16,6 +16,10 @@
 - Hiring into a building that has a free job block but no spare chest now says "That building needs another chest: each worker needs a chest of their own." instead of "There is no free job block for that job."
 - Workers make their own tools twice as fast: a wooden tool takes 1200 ticks of work and a stone one 2400, down from 2400 and 4800, so a worker without a smith loses half a morning instead of most of a day.
 - A worker whose workstation you broke and put back somewhere else in the same building goes back to work at it. Before, they stayed on "No workstation" for good.
+- A miner stuck down its shaft with nowhere to come up now shows "Can't reach the Mineshaft" on the Villagers tab, not "Away (mining)".
+- A miner who dies with part of a haul still waiting for room in its pockets drops it, like the rest of its load. Before, that part was lost.
+- Lightning down an open shaft no longer turns the miner working down there into a witch.
+- A miner who went down under a potion of invisibility that wore off underground no longer shows up in the shaft, and comes up visible.
 - A pen's animals no longer get out through the gate while the rancher holds it open. A cull hit could knock a cow out of the open gateway, where it was left loose in the yard. Animals on a lead still go through.
 - The rancher no longer starts culling while a cow is still in love: a lone one that could still breed is calmed first, so no calf arrives in the middle of the cull and one adult too many is culled.
 - Villagers plan every walk on a map of every spot they can stand in: inside rooms, on decks and under them, through doors, up stairs and ladders, over bridges. A walk is planned all the way to where they are going, so a worker no longer stops outside the back wall of Storage or under its deck, and goes to bed at night. Ladders, vines and scaffolding are climbed. Roads still win, water is still only for when there is no dry way, and wooden doors and fence gates are still opened (iron doors and trapdoors are not).

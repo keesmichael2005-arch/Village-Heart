@@ -241,7 +241,7 @@ They harvest until the field is done, then wait at the Farmhouse. During work th
 
 ### Miner
 
-Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them and other villagers walk through them. There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
+Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them, other villagers walk through them, and lightning down the shaft leaves them alone. If they cannot get back up (every spot around the shaft top is blocked), the Villagers tab says "Can't reach the Mineshaft". There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
 
 The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wooden pickaxe uses the same table, more slowly. Diamonds need an iron pickaxe or better, and Y below 0.
 
@@ -251,7 +251,7 @@ The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wo
 | 0 ≤ Y < 40 | 18 cobblestone, 2 coal, 2 raw copper, 2 raw iron, 20% redstone, 10% lapis |
 | Y < 0 | 18 cobbled deepslate, 1 coal, 3 raw iron, 30% redstone, 20% lapis, 20% raw gold, 2% diamond (iron pickaxe or better) |
 
-A redstone or lapis hit is 4 of that item. Gold and diamond hits are 1. What does not fit is delivered later, never dropped on the ground. If the rails are removed, the miner comes up and the Mine goes invalid until a Mineshaft is linked again.
+A redstone or lapis hit is 4 of that item. Gold and diamond hits are 1. What does not fit is delivered later, never dropped on the ground (unless the miner dies: then it drops with the rest of its load). If the rails are removed, the miner comes up and the Mine goes invalid until a Mineshaft is linked again.
 
 ### Rancher
 
