@@ -235,8 +235,10 @@ public final class WorkerBrain {
 				.add(p(99, new UpdateWorkerActivity()))
 				.build());
 
-		// the evening at the tavern (#116): walk there, stand at a table, eat, listen; deposit trips of the meeting finish first
+		// the evening at the tavern (#116): the tool back into the worker's own chest first, then walk there, stand at a table, eat,
+		// listen; deposit trips of the meeting finish first
 		brain.addActivity(TAVERN, ImmutableList.of(
+				p(0, new dev.villageheart.worker.pocket.ToolErrand()),
 				p(2, new dev.villageheart.tavern.TavernVisit()),
 				p(10, SetLookAndInteract.create(EntityType.PLAYER, 4)),
 				p(99, new UpdateWorkerActivity())));

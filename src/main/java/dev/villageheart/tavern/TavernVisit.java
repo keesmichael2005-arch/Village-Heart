@@ -21,8 +21,8 @@ import net.minecraft.world.phys.Vec3;
  * The evening at the tavern (#116), the one behaviour of the TAVERN activity: walk to the tavern on the route planner, to this goer's own
  * spot at a table (or, with every spot taken, about the room), and stand there facing the table: through dinner (the eating show of
  * {@link TavernShow}) and the music ({@link TavernMusicSystem}: the performer walks to the note block and plays, the others face it and hop now
- * and then). A goer that finds no way to the tavern goes home for the evening ({@link Taverns#markNoRoute}). A deposit trip owns the walk while
- * it runs, and a goer already asleep stays asleep.
+ * and then). A goer that finds no way to the tavern goes home for the evening ({@link Taverns#markNoRoute}). A deposit trip and the tool
+ * errand (the tool back into the goer's own chest first) own the walk while they run, and a goer already asleep stays asleep.
  */
 public final class TavernVisit extends Behavior<Villager> {
 	/** At a spot: this close across (to the cell's centre) and about its height. */
@@ -45,7 +45,8 @@ public final class TavernVisit extends Behavior<Villager> {
 	}
 
 	private static boolean mayRun(Villager v) {
-		return v.getBrain().isActive(WorkerBrain.TAVERN) && !Workers.tripRunning(v) && !v.isSleeping();
+		return v.getBrain().isActive(WorkerBrain.TAVERN) && !Workers.tripRunning(v) && !dev.villageheart.worker.pocket.ToolErrand.running(v)
+				&& !v.isSleeping();
 	}
 
 	@Override

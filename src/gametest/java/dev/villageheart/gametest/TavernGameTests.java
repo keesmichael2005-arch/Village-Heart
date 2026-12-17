@@ -142,6 +142,69 @@ public class TavernGameTests {
 		seq.thenExecute(() -> finish(h));
 	}
 
+	/**
+	 * The tool goes back in the worker's own evening (DESIGN section 4): a goer puts its hoe back into its Farmhouse chest as soon as its
+	 * meeting ends at 10000, and only then walks to the tavern. It never stands in the tavern with the hoe in its pocket.
+	 */
+	@GameTest(environment = "villageheart-gametest:tavern_tool_goer", structure = Y, skyAccess = true, maxTicks = 3000)
+	public void aTavernGoerPutsItsToolBackBeforeTheTavern(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		String[] bad = {null};
+		h.onEachTick(() -> {
+			if (v[0] == null || bad[0] != null) return;
+			if (inTavern(h, v[0]) && dev.villageheart.worker.pocket.Pockets.holdingTool(v[0])) bad[0] = "@" + h.getTick() + " in the tavern with the hoe: " + what(h, v[0]);
+		});
+		BlockPos[] farm = new BlockPos[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> farm[0] = farmhouse(h));
+		seq = seq.thenWaitUntil(() -> assertStatus(h, farm[0], MarkerStatus.VALID));
+		seq = seq.thenExecute(() -> {
+			v[0] = farmerWithHoe(h, 0, true);
+			at(h, 9_900);
+		});
+		seq = awaitWithin(h, seq, 40, "the meeting at 9900, the hoe in the pocket", () -> {
+			h.assertTrue(active(v[0], Activity.MEET), "MEET: " + what(h, v[0]));
+			h.assertTrue(dev.villageheart.worker.pocket.Pockets.holdingTool(v[0]), "the hoe is still carried during the meeting");
+		});
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_MEET_END));
+		seq = awaitWithin(h, seq, WALK, "the hoe back in the Farmhouse chest", () -> {
+			h.assertTrue(active(v[0], WorkerBrain.TAVERN), "TAVERN: " + what(h, v[0]));
+			h.assertFalse(dev.villageheart.worker.pocket.Pockets.holdingTool(v[0]), "the hoe left the pocket: " + what(h, v[0]));
+			h.assertValueEqual(1, hoesInChest(h, v[0]), "the hoe is in its chest");
+		});
+		seq = awaitWithin(h, seq, WALK, "then at a table", () -> h.assertTrue(spotOf(h, v[0]) != null, "at a table: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> {
+			h.assertTrue(bad[0] == null, String.valueOf(bad[0]));
+			h.assertTrue(Math.floorMod(h.getLevel().getDayTime(), (long) Balance.DAY_TICKS) < Balance.HOME_START, "all before 11000");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** A home-goer in a tavern village leaves the bell at 10000 and puts its hoe back from then on, not from 11000. */
+	@GameTest(environment = "villageheart-gametest:tavern_tool_home_goer", structure = Y, skyAccess = true, maxTicks = 3000)
+	public void aHomeGoerPutsItsToolBackFrom10000(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		BlockPos[] farm = new BlockPos[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> farm[0] = farmhouse(h));
+		seq = seq.thenWaitUntil(() -> assertStatus(h, farm[0], MarkerStatus.VALID));
+		seq = seq.thenExecute(() -> {
+			v[0] = farmerWithHoe(h, 0, false);
+			at(h, 9_900);
+		});
+		seq = awaitWithin(h, seq, 40, "the meeting at 9900", () -> h.assertTrue(active(v[0], Activity.MEET), "MEET: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_MEET_END));
+		seq = awaitWithin(h, seq, WALK, "the hoe back in the Farmhouse chest at 10000", () -> {
+			h.assertTrue(active(v[0], WorkerBrain.GO_HOME), "GO_HOME: " + what(h, v[0]));
+			h.assertFalse(dev.villageheart.worker.pocket.Pockets.holdingTool(v[0]), "the hoe left the pocket: " + what(h, v[0]));
+			h.assertValueEqual(1, hoesInChest(h, v[0]), "the hoe is in its chest");
+		});
+		seq = awaitWithin(h, seq, WALK, "then home at its bed", () -> {
+			BlockPos home = v[0].getBrain().getMemory(MemoryModuleType.HOME).map(g -> g.pos()).orElse(null);
+			h.assertTrue(home != null && v[0].position().distanceTo(Vec3.atBottomCenterOf(home)) <= 2.0, "near its bed: " + what(h, v[0]) + " home " + home);
+			h.assertTrue(Math.floorMod(h.getLevel().getDayTime(), (long) Balance.DAY_TICKS) < Balance.HOME_START, "all before 11000");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
 	/** Without a tavern the evening is as before: the meeting until 11000, home until 12000. */
 	@GameTest(environment = "villageheart-gametest:tavern_none", structure = Y, skyAccess = true, maxTicks = 1200)
 	public void noTavernKeepsTheOldEvening(GameTestHelper h) {

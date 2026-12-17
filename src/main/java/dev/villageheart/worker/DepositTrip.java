@@ -5,7 +5,6 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.farm.FarmKeep;
 import dev.villageheart.core.job.FoodKeep;
 import dev.villageheart.core.worker.DayPhase;
-import dev.villageheart.core.worker.DaySchedule;
 import dev.villageheart.core.worker.WorkerStatus;
 import dev.villageheart.stock.Stockpiles;
 import dev.villageheart.worker.job.WalkTo;
@@ -117,8 +116,9 @@ public final class DepositTrip extends Behavior<Villager> {
 		double load = load(villager);
 		if (load <= 0) return false;
 		if (dev.villageheart.worker.pocket.Pockets.mustReturnTool(level, villager)) return false;
-		DayPhase phase = DaySchedule.phaseAt(level.getDayTime());
-		boolean handIn = phase == DayPhase.MEET || phase == DayPhase.GO_HOME;
+		// the worker's own evening (#116): with a tavern the meeting ends at 10000 and the goer's evening is TAVERN
+		DayPhase phase = WorkerBrain.phaseFor(villager, level);
+		boolean handIn = phase == DayPhase.MEET || phase == DayPhase.GO_HOME || phase == DayPhase.TAVERN;
 		var data = villager.getAttached(dev.villageheart.worker.WorkerAttachments.WORKER);
 		if (data != null && data.job() == dev.villageheart.core.worker.JobType.FARMER) {
 			if (handIn) return true;

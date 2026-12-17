@@ -120,6 +120,41 @@ public final class TavernTestSupport {
 		return v;
 	}
 
+	/** The Farmhouse of the tool tests: a 5 x 4 room at {@link WorkerTestSupport#ORIGIN_A} with one composter and one chest, its marker placed. */
+	public static BlockPos farmhouse(GameTestHelper h) {
+		BlockPos marker = WorkerTestSupport.farmhouse(h, WorkerTestSupport.ORIGIN_A, 1);
+		BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, marker, Direction.NORTH);
+		return marker;
+	}
+
+	/**
+	 * A farmer hired the usual way into {@link #farmhouse}, so it owns the Farmhouse chest, at {@link #STARTS}[i], with an iron hoe in its
+	 * tool slot; its home is bed {@link #BEDS}[i] and it goes to the tavern tonight ({@code goes}) or home.
+	 */
+	public static net.minecraft.world.entity.npc.villager.Villager farmerWithHoe(GameTestHelper h, int i, boolean goes) {
+		var v = WorkerTestSupport.spawnVillager(h, STARTS[i]);
+		var r = dev.villageheart.worker.Workers.hire(h.getLevel(), v, dev.villageheart.core.worker.JobType.FARMER, java.util.Optional.empty());
+		h.assertTrue(r instanceof dev.villageheart.worker.HireResult.Hired, "the farmer was hired: " + r);
+		h.assertTrue(!dev.villageheart.worker.pocket.Pockets.ownContainers(h.getLevel().getServer(), v).isEmpty(), "the farmer owns the chest");
+		BlockPos head = h.absolutePos(BEDS[i].south());
+		h.assertTrue(dev.villageheart.needs.BedPoi.take(h.getLevel(), head), "bed " + i + " taken");
+		v.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME,
+				net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), head));
+		dev.villageheart.tavern.Taverns.setGoesForTest(v.getUUID(), goes);
+		v.getInventory().setItem(dev.villageheart.core.job.PocketRules.TOOL_SLOT, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HOE));
+		h.assertTrue(dev.villageheart.worker.pocket.Pockets.holdingTool(v), "the hoe is the farmer's tool");
+		return v;
+	}
+
+	/** Iron hoes in the worker's own chest. */
+	public static int hoesInChest(GameTestHelper h, net.minecraft.world.entity.npc.villager.Villager v) {
+		int n = 0;
+		for (net.minecraft.world.Container c : dev.villageheart.worker.pocket.Pockets.ownContainers(h.getLevel().getServer(), v)) {
+			for (int s = 0; s < c.getContainerSize(); s++) if (c.getItem(s).is(net.minecraft.world.item.Items.IRON_HOE)) n += c.getItem(s).getCount();
+		}
+		return n;
+	}
+
 	/** Sets the time of day within the current day (the GameTests share one clock: never cross a day). */
 	public static void at(GameTestHelper h, long timeOfDay) {
 		long day = h.getLevel().getDayTime() / dev.villageheart.core.Balance.DAY_TICKS;
