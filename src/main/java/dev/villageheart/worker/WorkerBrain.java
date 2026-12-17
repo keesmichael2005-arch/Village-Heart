@@ -79,6 +79,10 @@ public final class WorkerBrain {
 	public static final Activity RAIN = Registry.register(BuiltInRegistries.ACTIVITY,
 			Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "rain"), new Activity("rain"));
 
+	/** The evening at the tavern (#116): walk there after the bell meeting, stand at a table, eat dinner, listen to the music. */
+	public static final Activity TAVERN = Registry.register(BuiltInRegistries.ACTIVITY,
+			Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "tavern"), new Activity("tavern"));
+
 	/** Brains installed by {@link #install}, so the worker system can notice a worker running a vanilla brain. */
 	private static final java.util.Map<Brain<?>, JobType> INSTALLED = new WeakHashMap<>();
 
@@ -130,6 +134,7 @@ public final class WorkerBrain {
 			case MEET -> Activity.MEET;
 			case GO_HOME -> GO_HOME;
 			case SLEEP -> Activity.REST;
+			case TAVERN -> TAVERN;
 		};
 	}
 

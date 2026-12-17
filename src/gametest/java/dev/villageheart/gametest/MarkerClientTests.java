@@ -83,7 +83,7 @@ final class MarkerClientTests {
 					if (!got.equals(expected.get(i))) bad.add(spots.get(i) + " expected " + expected.get(i) + " but found " + got);
 					else if (st.getValue(HorizontalDirectionalBlock.FACING) != Direction.SOUTH) bad.add(spots.get(i) + " facing " + st.getValue(HorizontalDirectionalBlock.FACING));
 				}
-				if (spots.size() != 20) bad.add("expected 20 spots, have " + spots.size());
+				if (spots.size() != 21) bad.add("expected 21 spots, have " + spots.size()); // 16 markers (the Tavern since #116), 4 job blocks, the post
 				return bad;
 			});
 			if (!problems.isEmpty()) throw new AssertionError("marker wall not as expected: " + problems);
