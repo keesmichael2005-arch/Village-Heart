@@ -334,6 +334,11 @@ public class Walk3dGameTests {
 	 * bridge one wide 542 (one waits about 120 ticks). About half again, for a busy server.
 	 */
 	static final int ROAD_PAIR_BOUND = 800, BRIDGE_PAIR_BOUND = 820;
+	/**
+	 * The doorway one step up (#59/#67): the ticks until both are through, and the longest either may stand still (the waiter beside the
+	 * way while the other comes through). Before the fix 371 ticks, standing still 220 and 246 (both waited out the 240-tick wait).
+	 */
+	static final int DOOR_PAIR_BOUND = 300, DOOR_PAIR_STALL = 150;
 	/** A walker that has not moved 0.3 blocks for this many ticks has stalled (head-on against the other one). */
 	static final int PAIR_STALL_TICKS = 30;
 
@@ -393,6 +398,37 @@ public class Walk3dGameTests {
 		});
 	}
 
+	/**
+	 * #59/#67: a worker reloaded (its entity saved and loaded again, as at a world load or a rejoin) walks out of a room whose floor is one
+	 * step up from the ground outside, through its one door, while another walker comes in through the same door. The reload gave the worker
+	 * inside a new, higher entity id, so the one outside has the lower id and goes first. The two met with each on the cell just before the
+	 * doorway, each took the other for one that had already come through it, and both waited until the wait ran out (240 ticks, measured
+	 * 220 and 246 standing still, 371 ticks in all; in a mine the same wait came round again for a whole morning). Now the one outside comes
+	 * in and the reloaded one waits beside the way until it is through: neither stands still for {@link #DOOR_PAIR_STALL} ticks.
+	 */
+	@GameTest(environment = "villageheart-gametest:walk3d_door_pair", structure = WALK_YARD, skyAccess = true, maxTicks = 3000)
+	public void reloadedWorkerAndAnotherMeetInDoorwayOneStepUp(GameTestHelper h) {
+		Pair pair = new Pair();
+		GameTestSequence seq = startScene(h, () -> {
+			floor(h, 1, 1, 94, 78);
+			ring(h, 0, 0, 95, 79, 1);
+			fill(h, 40, 0, 30, 48, 0, 38, Blocks.OAK_PLANKS); // the floor, one step up from the ground outside
+			walls(h, 40, 30, 48, 38, 1, 3, Blocks.OAK_PLANKS);
+			fill(h, 40, 4, 30, 48, 4, 38, Blocks.OAK_PLANKS);
+			door(h, 44, 1, 30, Direction.NORTH);
+		});
+		// the walker inside is spawned first and then reloaded: its id is now the higher one
+		seq = pair.walk(h, seq, new BlockPos(44, 0, 22), new BlockPos(44, 1, 36), new BlockPos(44, 1, 35), new BlockPos(44, 0, 20), "door pair", true);
+		seq.thenExecute(() -> {
+			h.assertTrue(pair.va.getId() < pair.vb.getId(), "the reloaded walker has the higher id");
+			h.assertTrue(pair.a.any(p -> p.getX() == 44 && p.getZ() == 30) && pair.b.any(p -> p.getX() == 44 && p.getZ() == 30), "both through the door");
+			h.assertTrue(pair.stall[0] < DOOR_PAIR_STALL && pair.stall[1] < DOOR_PAIR_STALL,
+					"a walker stood still for " + pair.stall[0] + " and " + pair.stall[1] + " ticks (at " + pair.stallAt[0] + ", " + pair.stallAt[1] + ")");
+			bound(h, "a reloaded worker and another in a doorway one step up", pair.took, DOOR_PAIR_BOUND);
+			finish(h);
+		});
+	}
+
 	/** Two walkers walked at once, each by its own {@link WalkTo}: their legs, the longest each stood still, and the ticks until both arrived. */
 	static final class Pair {
 		final Leg a = new Leg(), b = new Leg();
@@ -417,10 +453,25 @@ public class Walk3dGameTests {
 		}
 
 		GameTestSequence walk(GameTestHelper h, GameTestSequence seq, BlockPos fromA, BlockPos toA, BlockPos fromB, BlockPos toB, String what) {
+			return walk(h, seq, fromA, toA, fromB, toB, what, false);
+		}
+
+		/** Same; with {@code reloadB} the second walker is spawned first and then reloaded (saved and loaded again: a new, higher id). */
+		GameTestSequence walk(GameTestHelper h, GameTestSequence seq, BlockPos fromA, BlockPos toA, BlockPos fromB, BlockPos toB, String what, boolean reloadB) {
 			long[] t0 = {0};
 			seq = seq.thenExecute(() -> {
-				va = hiredLike(idA == null ? walker(h, fromA) : walker(h, fromA, idA));
-				vb = hiredLike(idB == null ? walker(h, fromB) : walker(h, fromB, idB));
+				if (reloadB) {
+					// spawned first, then reloaded (its UUID stays; its entity id is now the higher one)
+					Villager first = idB == null ? walker(h, fromB) : walker(h, fromB, idB);
+					va = hiredLike(idA == null ? walker(h, fromA) : walker(h, fromA, idA));
+					Villager again = LumberTestSupport.reloadEntity(h.getLevel(), first);
+					again.getBrain().removeAllBehaviors(); // a loaded villager gets its vanilla brain back: walked by the test's WalkTo only
+					again.getNavigation().stop();
+					vb = hiredLike(again);
+				} else {
+					va = hiredLike(idA == null ? walker(h, fromA) : walker(h, fromA, idA));
+					vb = hiredLike(idB == null ? walker(h, fromB) : walker(h, fromB, idB));
+				}
 				t0[0] = h.getLevel().getGameTime();
 				wa.begin(h.absolutePos(toA), 1.5, t0[0]);
 				wb.begin(h.absolutePos(toB), 1.5, t0[0]);

@@ -154,6 +154,54 @@ class PassingTest {
 		assertTrue(Passing.narrow(map, r, door, c -> false));
 	}
 
+	/** The room of {@link #aDoorwayIsNarrow}: walls x 5..12, z 5..12, its door at (8, 5); the route runs along x 8 from z 1 (outside) to 9. */
+	private static WalkMap doorRoom() {
+		FakeBlocks b = new FakeBlocks(0, 60, 0, 20, 10, 20).ground(63);
+		b.walls(5, 5, 12, 12, 64, 66, FakeBlocks.PLANKS);
+		b.set(8, 64, 5, FakeBlocks.DOOR).set(8, 65, 5, FakeBlocks.DOOR);
+		return b.map();
+	}
+
+	private static List<RoutePlanner.Step> alongX8(int z0, int z1) {
+		List<RoutePlanner.Step> r = new ArrayList<>();
+		int dz = z1 >= z0 ? 1 : -1;
+		for (int z = z0; z != z1 + dz; z += dz) r.add(new RoutePlanner.Step(8, Y, z));
+		return r;
+	}
+
+	/**
+	 * #59/#67: two walkers on either side of a doorway, each on the cell just before it, one going in and one coming out. Each stands within
+	 * {@link Passing#LOOK} of the other's last cell before the door, so each took the other for one that had already come through it and
+	 * waited for it to walk by: both waited until the wait ran out (240 ticks), again and again. The other side of a doorway is not "through":
+	 * the lower id goes first and only the other waits.
+	 */
+	@Test
+	void twoOnEitherSideOfADoorwayTheLowerIdGoesFirst() {
+		WalkMap map = doorRoom();
+		List<RoutePlanner.Step> in = alongX8(1, 9), out = alongX8(9, 1);
+		// id 1 outside at z 4 going in (south), id 2 inside at z 6 coming out (north)
+		Decision low = Passing.decide(map, in, 3, 1, 8.5, Y, 4.5, List.of(new Other(2, 8.5, Y, 6.5, 0, -1)), c -> false);
+		Decision high = Passing.decide(map, out, 3, 2, 8.5, Y, 6.5, List.of(new Other(1, 8.5, Y, 4.5, 0, 1)), c -> false);
+		assertEquals(Action.GO, low.action(), "id 1 goes first: the one inside has not come through the door");
+		assertEquals(Action.WAIT, high.action(), "id 2 waits");
+	}
+
+	/**
+	 * #59/#67: a waiter whose progress has already reached the doorway (it stands on the last cell before it, within reach of the door cell)
+	 * waited where it stood, in the very cell the other has to step into when it comes through. It waits beside the way instead.
+	 */
+	@Test
+	void aWaiterAtTheDoorWaitsBesideTheWayNotInIt() {
+		WalkMap map = doorRoom();
+		List<RoutePlanner.Step> out = alongX8(9, 1);
+		int door = out.indexOf(new RoutePlanner.Step(8, Y, 5));
+		Decision d = Passing.decide(map, out, door, 2, 8.5, Y, 6.4, List.of(new Other(1, 8.5, Y, 4.5, 0, 1)), c -> false);
+		assertEquals(Action.WAIT, d.action());
+		assertTrue(d.hasSpot(), "a spot beside the way");
+		assertEquals(6, Trail.unpackZ(d.spot()), "beside the cell before the door: " + cell(d.spot()));
+		assertTrue(Math.abs(Trail.unpackX(d.spot()) - 8) == 1, cell(d.spot()));
+	}
+
 	@Test
 	void passedOnceBehind() {
 		assertFalse(Passing.passed(10.5, 1.5, 1, 0, west(7, 12, 1)), "still ahead");
