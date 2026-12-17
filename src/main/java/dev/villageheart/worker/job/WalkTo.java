@@ -750,7 +750,6 @@ public final class WalkTo {
 		if (clock.stalled(now)) {
 			reason = "no movement for " + clock.sinceMoved(now) + " ticks, " + Math.round(d * 10) / 10.0 + " blocks from " + target
 					+ ", at " + v.blockPosition();
-			dev.villageheart.worker.StuckWalkFeedback.tell(v);
 			if (WalkLogger.ON) WalkLogger.stall(log, now, v.blockPosition(), d);
 			nav.stop();
 			if (!keepTrying) return State.UNREACHABLE;
