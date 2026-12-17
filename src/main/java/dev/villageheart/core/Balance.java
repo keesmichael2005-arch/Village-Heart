@@ -101,6 +101,11 @@ public final class Balance {
 	/** Standing at a Storage chest, one carried item goes in every this many ticks (a quarter of a second). */
 	public static final int DEPOSIT_TICKS_PER_ITEM = 5;
 	/**
+	 * A villager the player fired walks to Storage to empty its pockets (#117). One that has walked this long (5 minutes) without getting there
+	 * drops what it still carries at its feet, so it is never stuck on the errand.
+	 */
+	public static final int CLEAN_OUT_WALK_MAX_TICKS = 6000;
+	/**
 	 * A worker putting goods in a Storage chest may stand this many blocks lower than the chest, beside it: 1 reaches the top chest of a
 	 * two-high stack from the floor (#76).
 	 */

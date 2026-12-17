@@ -124,7 +124,8 @@ public final class WorkerSystem implements VillageSystem {
 				if (job.isPresent() && !v.getVillagerData().profession().equals(ModProfessions.holder(job.get()))) {
 					v.setVillagerData(v.getVillagerData().withProfession(ModProfessions.holder(job.get())));
 				}
-				if (!v.isBaby() && !WorkerBrain.isWorkerBrain(v)) v.refreshBrain(level);
+				// a worker still emptying the pockets of its last job runs the clean-out brain until it is done (#117)
+				if (!v.isBaby() && !WorkerBrain.isWorkerBrain(v) && !CleanOut.pending(v)) v.refreshBrain(level);
 				WorkXp.pass(level, v, village.tier());
 				// the wage bill of a worker that is away reads this mirror (M12); M15's paths write it at once, this repairs a lag or a direct write
 				WorkerData now = v.getAttached(WorkerAttachments.WORKER);
@@ -181,6 +182,8 @@ public final class WorkerSystem implements VillageSystem {
 					boolean registered = village.flatMap(s -> s.worker(v.getUUID())).isPresent();
 					if (!registered && !exemptFromOrphanSweep.contains(v.getUUID())) {
 						VillageHeart.LOG.info("Villager {} carried worker data but has no record: back to vanilla", v.getUUID());
+						// fired while it was not loaded (#117): it empties its pockets as a loaded one does; a released village has no Storage
+						if (village.isPresent()) Workers.handBack(server, v);
 						Workers.restoreVanilla(level, v);
 					}
 					continue;

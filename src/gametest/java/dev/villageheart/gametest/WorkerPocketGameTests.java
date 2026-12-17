@@ -187,9 +187,12 @@ public class WorkerPocketGameTests {
 				h.assertTrue(v[0].getInventory().getItem(i).isEmpty(), "pocket slot " + i + " is empty: " + pockets(v[0]));
 			}
 		});
+		seq = seq.thenIdle(2);
 		seq.thenExecute(() -> {
 			h.assertValueEqual(1, count(at(h, own[0]), Items.IRON_HOE), "the hoe went back to its own chest");
 			h.assertFalse(WorkerAttachments.isWorker(v[0]), "it is still unhired");
+			h.assertFalse(dev.villageheart.worker.CleanOut.pending(v[0]), "it owes nothing any more");
+			h.assertFalse(dev.villageheart.worker.CleanOut.isCleanOutBrain(v[0]), "and runs the vanilla brain again");
 			VillageTestSupport.done(h);
 			end(h);
 		});
@@ -222,6 +225,7 @@ public class WorkerPocketGameTests {
 		seq.thenExecute(() -> {
 			h.assertValueEqual(48L, stored(h, "minecraft:wheat"), "all the wheat was in Storage before the first log fell; pockets " + pockets(v[0]));
 			h.assertValueEqual(0, v[0].getInventory().countItem(Items.WHEAT), "no wheat is carried");
+			h.assertTrue(dev.villageheart.worker.WorkerBrain.isWorkerBrain(v[0]), "it works with the worker brain");
 			VillageTestSupport.done(h);
 			end(h);
 		});

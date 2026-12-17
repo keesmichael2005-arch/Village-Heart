@@ -98,7 +98,10 @@ public final class Workers {
 		return new HireResult.Hired(record);
 	}
 
-	/** Fires a loaded worker: record and attachment removed, vanilla brain back. False when it was neither registered nor attached. */
+	/**
+	 * Fires a loaded worker: record and attachment removed, vanilla brain back. Its tool goes back into its own chest, and a villager that still
+	 * carries anything walks to Storage and empties its pockets first ({@link CleanOut}, #117). False when it was neither registered nor attached.
+	 */
 	public static boolean fire(ServerLevel level, Villager villager) {
 		MinecraftServer server = level.getServer();
 		boolean registered = VillageClaims.current(server).flatMap(v -> v.worker(villager.getUUID())).isPresent();
@@ -116,8 +119,21 @@ public final class Workers {
 		dev.villageheart.worker.smith.SmithJob.handIn(level, villager);
 		dev.villageheart.worker.smith.SmithJob.forget(server, villager.getUUID());
 		dev.villageheart.worker.gear.SelfCraftJob.forget(server, villager.getUUID());
-		if (attached || registered) restoreVanilla(level, villager);
+		if (attached || registered) {
+			handBack(server, villager);
+			restoreVanilla(level, villager);
+		}
 		return attached || registered;
+	}
+
+	/**
+	 * A worker leaving its job by the player's hand (#117): the tool goes back into its own chest (while the attachment still names it; a full
+	 * chest leaves it in the pocket), and a villager that still carries anything is marked to empty its pockets at Storage. Call before
+	 * {@link #restoreVanilla}, whose brain rebuild then installs the clean-out brain.
+	 */
+	static void handBack(MinecraftServer server, Villager villager) {
+		dev.villageheart.worker.pocket.Pockets.returnTool(server, villager);
+		CleanOut.markIfCarrying(villager);
 	}
 
 	/** The loaded villager with this UUID in any level, or empty. Never loads anything. */

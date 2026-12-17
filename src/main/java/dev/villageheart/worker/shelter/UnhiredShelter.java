@@ -85,7 +85,8 @@ public final class UnhiredShelter implements VillageSystem {
 	private static List<Villager> unhired(ServerLevel level, VillageState village) {
 		BlockPos heart = new BlockPos(village.heart().x(), village.heart().y(), village.heart().z());
 		AABB box = new AABB(heart).inflate(Balance.CLAIM_RADIUS);
-		return level.getEntities(EntityType.VILLAGER, box, e -> e.isAlive() && !WorkerAttachments.isWorker(e)
+		// a worker still emptying its pockets after a fire (#117) runs no worker brain: it shelters as the unhired do
+		return level.getEntities(EntityType.VILLAGER, box, e -> e.isAlive() && (!WorkerAttachments.isWorker(e) || dev.villageheart.worker.CleanOut.pending(e))
 				&& ClaimGeometry.inClaim(village.heart(), VillageClaims.locate(level, e.blockPosition())));
 	}
 

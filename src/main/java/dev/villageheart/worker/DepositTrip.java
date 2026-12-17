@@ -31,6 +31,11 @@ import net.minecraft.world.item.ItemStack;
  * "Storage full" alert is asked for). The walk has no time limit and is not given up when the worker is stuck: it keeps trying, breaks out of
  * a cage of natural leaves, and shows STORAGE_UNREACHABLE until it gets there. After a failed trip the worker waits 200 ticks before trying
  * again. Trip state is not saved: after a reload the start condition is simply evaluated again.
+ *
+ * <p>The clean-out trip ({@link #cleanOut}, #117) is the same walk for a villager the player fired, in the brain of {@link CleanOut}: it hands in
+ * everything it carries (nothing kept, the tool slot too), at any time of day and in any weather. A carried stack that no Storage chest it can
+ * stand beside will take is dropped at its feet (#25); so is what it still carries after {@link Balance#CLEAN_OUT_WALK_MAX_TICKS} of walking
+ * without getting there. When the pockets are empty the mark goes ({@link CleanOut#finish}).
  */
 public final class DepositTrip extends Behavior<Villager> {
 	private static final int COOLDOWN = 200;
@@ -48,10 +53,18 @@ public final class DepositTrip extends Behavior<Villager> {
 	private boolean stuck;
 	private long nextPut;
 	private final WalkTo walk = new WalkTo();
+	/** The clean-out trip of a fired villager (#117) rather than a worker's deposit trip. */
+	private final boolean cleanOut;
 
-	DepositTrip() {
+	DepositTrip() { this(false); }
+
+	private DepositTrip(boolean cleanOut) {
 		super(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED), MAX_RUN);
+		this.cleanOut = cleanOut;
 	}
+
+	/** The clean-out trip (#117): see the class comment. */
+	static DepositTrip cleanOut() { return new DepositTrip(true); }
 
 	/**
 	 * What the worker never hands in, per item type: what its job keeps ({@link JobBehaviours#keep}: the saplings a lumberjack plants, the
@@ -85,6 +98,12 @@ public final class DepositTrip extends Behavior<Villager> {
 	/** The portions to hand in: (slot, count) per inventory slot, after the kept amounts of each item type are set aside. */
 	private static java.util.List<int[]> depositable(Villager v) {
 		java.util.List<int[]> out = new java.util.ArrayList<>();
+		if (CleanOut.pending(v)) {
+			// a fired villager's clean-out (#117): everything goes, the tool slot too
+			SimpleContainer inv = v.getInventory();
+			for (int i = 0; i < inv.getContainerSize(); i++) if (!inv.getItem(i).isEmpty()) out.add(new int[] {i, inv.getItem(i).getCount()});
+			return out;
+		}
 		java.util.Map<net.minecraft.world.item.Item, Integer> keepLeft = kept(v);
 		SimpleContainer inv = v.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -146,6 +165,7 @@ public final class DepositTrip extends Behavior<Villager> {
 
 	@Override
 	protected boolean checkExtraStartConditions(ServerLevel level, Villager villager) {
+		if (cleanOut) return startCleanOut(level, villager);
 		if (Workers.shouldWander(level, villager)) return false; // the work-day stroll does not deliver
 		if (Workers.tripRunning(villager)) return false; // at most one trip per worker, whichever activity started it
 		// A trip already walking finishes. Rain does not start a new one: what is still carried waits for the usual deposit.
@@ -177,6 +197,36 @@ public final class DepositTrip extends Behavior<Villager> {
 		}
 	}
 
+	/**
+	 * The clean-out's start (#117), once a second: with no village left the pockets stay as they are (breaking the Heart releases everyone as
+	 * they are); a stack no reachable Storage chest will take is dropped at the villager's feet; empty pockets end the errand.
+	 */
+	private boolean startCleanOut(ServerLevel level, Villager villager) {
+		if (Workers.tripRunning(villager)) return false;
+		if ((level.getGameTime() + villager.getId()) % 20 != 0) return false;
+		try (var t = VillageTicker.section()) {
+			if (!CleanOut.pending(villager)) return false;
+			if (dev.villageheart.world.VillageClaims.current(level.getServer()).isEmpty()) {
+				CleanOut.finish(villager);
+				return false;
+			}
+			for (int[] d : depositable(villager)) {
+				ItemStack s = villager.getInventory().getItem(d[0]);
+				if (Stockpiles.receivingChest(level, villager.blockPosition(), s, reachable(level)).isEmpty()) CleanOut.drop(level, villager, d[0]);
+			}
+			if (load(villager) <= 0) {
+				CleanOut.finish(villager);
+				return false;
+			}
+			Optional<BlockPos> box = Stockpiles.receivingChest(level, villager.blockPosition(), firstCarried(villager), reachable(level));
+			Optional<BlockPos> spot = box.flatMap(b -> WorkstationStand.chestSpot(level, b));
+			if (spot.isEmpty()) return false; // not reached: every stack left has a chest it can stand beside
+			chest = box.get();
+			stand = spot.get();
+			return true;
+		}
+	}
+
 	@Override
 	protected void start(ServerLevel level, Villager villager, long gameTime) {
 		started = gameTime;
@@ -191,6 +241,7 @@ public final class DepositTrip extends Behavior<Villager> {
 
 	@Override
 	protected boolean canStillUse(ServerLevel level, Villager villager, long gameTime) {
+		if (cleanOut) return !delivered && !failed && CleanOut.pending(villager) && load(villager) > 0;
 		if (Workers.shouldWander(level, villager)) return false; // the work-day stroll does not deliver
 		if (delivered || failed) return false;
 		return load(villager) > 0;
@@ -203,6 +254,14 @@ public final class DepositTrip extends Behavior<Villager> {
 			// first dead end, and a lumberjack comes back from 30 blocks away, from the side of the Storage that has no door
 			Workers.setTripRunning(villager, true); // refreshes the flag's clock: see Workers.tripRunning
 			if (!arrived) {
+				if (cleanOut && gameTime - started > Balance.CLEAN_OUT_WALK_MAX_TICKS) {
+					dev.villageheart.VillageHeart.LOG.info("[trip] fired villager at {} did not reach Storage in {} ticks: what it carries is dropped at its feet",
+							villager.blockPosition().toShortString(), gameTime - started);
+					CleanOut.dropAll(level, villager);
+					delivered = true;
+					CleanOut.finish(villager);
+					return;
+				}
 				WalkTo.State st = walk.tick(villager, gameTime);
 				if (st == WalkTo.State.WALKING) {
 					if (walk.stalled() && !stuck) {
@@ -228,6 +287,7 @@ public final class DepositTrip extends Behavior<Villager> {
 			if (load(villager) <= 0) {
 				delivered = true;
 				Workers.setTripStatus(villager.getUUID(), null);
+				if (cleanOut) CleanOut.finish(villager);
 			}
 		}
 	}
