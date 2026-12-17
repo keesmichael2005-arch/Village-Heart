@@ -4,15 +4,22 @@ import static dev.villageheart.gametest.LumberTestSupport.*;
 import static dev.villageheart.gametest.WorkerTestSupport.begin;
 import static dev.villageheart.gametest.WorkerTestSupport.end;
 
+import dev.villageheart.block.MarkerStatus;
 import dev.villageheart.core.HeartLocation;
+import dev.villageheart.core.building.BuildingType;
 import dev.villageheart.core.job.ToolKind;
 import dev.villageheart.core.job.ToolTier;
+import dev.villageheart.core.worker.JobType;
+import dev.villageheart.worker.HireResult;
 import dev.villageheart.worker.WorkerAttachments;
 import dev.villageheart.worker.Workers;
 import dev.villageheart.worker.job.CampTools;
 import dev.villageheart.world.VillageClaims;
+import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.Container;
@@ -136,6 +143,85 @@ public class WorkerPocketGameTests {
 				dropped += e.getItem().getCount();
 			}
 			h.assertValueEqual(8, dropped, "the logs dropped");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	private static long stored(GameTestHelper h, String id) {
+		return dev.villageheart.stock.Stockpiles.totalsById(h.getLevel().getServer()).getOrDefault(id, 0L);
+	}
+
+	private static String pockets(Villager v) {
+		StringBuilder b = new StringBuilder("[");
+		for (int i = 0; i < v.getInventory().getContainerSize(); i++) b.append(i == 0 ? "" : ", ").append(v.getInventory().getItem(i));
+		return b.append("]").toString();
+	}
+
+	/**
+	 * #117: a fired worker walks to Storage and empties its pockets there, so it is clean for a new job; its tool goes back to its own chest.
+	 * The errand is saved with the villager: the entity is reloaded right after the fire.
+	 */
+	@GameTest(environment = "villageheart-gametest:worker_pocket_fired_empties", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void firedWorkerEmptiesPocketsAtStorage(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		HeartLocation[] own = new HeartLocation[1];
+		GameTestSequence seq = FarmTestSupport.scene(h, 1, true).thenExecute(() -> {
+			h.getLevel().setDayTime(1000);
+			v[0] = FarmTestSupport.hire(h, FarmTestSupport.spawnSpot());
+			own[0] = chestOf(h, v[0]);
+			var inv = v[0].getInventory();
+			inv.setItem(0, new ItemStack(Items.IRON_HOE));
+			inv.setItem(1, new ItemStack(Items.WHEAT, 12));
+			inv.setItem(2, new ItemStack(Items.WHEAT_SEEDS, 6));
+			inv.setItem(3, new ItemStack(Items.BREAD, 2));
+			h.assertTrue(Workers.fire(h.getLevel(), v[0]), "the farmer is fired");
+			v[0] = reloadEntity(h.getLevel(), v[0]);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the crops are in Storage and the pockets are empty", () -> {
+			h.assertValueEqual(12L, stored(h, "minecraft:wheat"), "wheat in Storage; pockets " + pockets(v[0]));
+			h.assertValueEqual(6L, stored(h, "minecraft:wheat_seeds"), "seeds in Storage; pockets " + pockets(v[0]));
+			h.assertValueEqual(2L, stored(h, "minecraft:bread"), "bread in Storage; pockets " + pockets(v[0]));
+			for (int i = 0; i < v[0].getInventory().getContainerSize(); i++) {
+				h.assertTrue(v[0].getInventory().getItem(i).isEmpty(), "pocket slot " + i + " is empty: " + pockets(v[0]));
+			}
+		});
+		seq.thenExecute(() -> {
+			h.assertValueEqual(1, count(at(h, own[0]), Items.IRON_HOE), "the hoe went back to its own chest");
+			h.assertFalse(WorkerAttachments.isWorker(v[0]), "it is still unhired");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** #117: fired with crops in its pockets and hired straight away into another job: it empties them at Storage first, then works. */
+	@GameTest(environment = "villageheart-gametest:worker_pocket_fired_rehired", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void firedThenHiredElsewhereEmptiesPocketsFirst(GameTestHelper h) {
+		begin(h);
+		BlockPos farm = new BlockPos(8, 0, 18);
+		BlockPos farmMarker = BuildingTestSupport.markerPos(farm, 5);
+		Villager[] v = new Villager[1];
+		@SuppressWarnings("unchecked") Set<BlockPos>[] logs = new Set[1];
+		GameTestSequence seq = scene(h, false, true).thenExecute(() -> {
+			WorkerTestSupport.farmhouse(h, farm, 1);
+			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, farmMarker, Direction.NORTH);
+		}).thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, farmMarker, MarkerStatus.VALID));
+		seq = seq.thenExecute(() -> {
+			logs[0] = logsOf(h, growOak(h, new BlockPos(2, 0, 8), 1L));
+			putInChest(h, chest(), 0, axe(ToolTier.STONE));
+			h.getLevel().setDayTime(1000);
+			v[0] = WorkerTestSupport.spawnVillager(h, BuildingTestSupport.inside(farm, 1, 0, 1));
+			h.assertTrue(Workers.hire(h.getLevel(), v[0], JobType.FARMER, Optional.empty()) instanceof HireResult.Hired, "hired as a farmer");
+			for (int i = 0; i < 6; i++) v[0].getInventory().setItem(i, new ItemStack(Items.WHEAT, 8));
+			h.assertTrue(Workers.fire(h.getLevel(), v[0]), "the farmer is fired");
+			h.assertTrue(Workers.hire(h.getLevel(), v[0], JobType.LUMBERJACK, Optional.empty()) instanceof HireResult.Hired,
+					"and hired straight away as a lumberjack");
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(standing(h, logs[0]) < logs[0].size(), "a log fell; pockets " + pockets(v[0])));
+		seq.thenExecute(() -> {
+			h.assertValueEqual(48L, stored(h, "minecraft:wheat"), "all the wheat was in Storage before the first log fell; pockets " + pockets(v[0]));
+			h.assertValueEqual(0, v[0].getInventory().countItem(Items.WHEAT), "no wheat is carried");
 			VillageTestSupport.done(h);
 			end(h);
 		});
