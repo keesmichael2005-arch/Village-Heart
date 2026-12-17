@@ -101,6 +101,18 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			HeartRemoteClientTests.heartFromAfar(context);
 			return;
 		}
+		if ("meeting".equals(System.getProperty("villageheart.l4.only"))) {
+			LivelyClientTests.meetingMingle(context);
+			return;
+		}
+		if ("lanes".equals(System.getProperty("villageheart.l4.only"))) {
+			LivelyClientTests.walkLanes(context);
+			return;
+		}
+		if ("greet".equals(System.getProperty("villageheart.l4.only"))) {
+			LivelyClientTests.greetPass(context);
+			return;
+		}
 		if ("art".equals(System.getProperty("villageheart.l4.only"))) {
 			placedHeart(context);
 			MarkerClientTests.markerWall(context);
@@ -149,6 +161,9 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		RaidClientTests.raidOverview(context);
 		SiegeClientTests.wallCracks(context);
 		ThreatTitleClientTests.titles(context);
+		LivelyClientTests.meetingMingle(context);
+		LivelyClientTests.walkLanes(context);
+		LivelyClientTests.greetPass(context);
 	}
 
 	/**

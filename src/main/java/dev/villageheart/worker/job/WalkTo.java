@@ -9,6 +9,7 @@ import dev.villageheart.core.walk.Trail;
 import dev.villageheart.core.walk.WalkClock;
 import dev.villageheart.core.walk.WalkCosts;
 import dev.villageheart.core.walk.WalkMap;
+import dev.villageheart.core.worker.LivelyRules;
 import dev.villageheart.core.worker.WorkerStatus;
 import dev.villageheart.worker.walk.WalkLogger;
 import dev.villageheart.worker.walk.WalkMaps;
@@ -47,6 +48,11 @@ import net.minecraft.world.phys.Vec3;
  * in chat. A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk
  * with no other place to go ({@link #keepTrying}: home, Storage, the bell, the tool chest) keeps walking. Not saved. WALK_TARGET is never
  * set, so it does not collide with {@code DepositTrip}.
+ *
+ * <p>Livelier walkers (#94): a hired villager walks at its own speed ({@link LivelyRules#speedFactor}), turns its head to a villager or
+ * player within {@link Balance#WALK_LOOK_RANGE} when nothing else asks it to look somewhere, and two hired walkers passing within
+ * {@link Balance#GREET_RANGE} now and then stop, face each other and greet ({@link LivelyRules#mayGreet}). The greeting stop does not count
+ * for the stall, hop or jam clocks.
  */
 public final class WalkTo {
 	public enum State { WALKING, ARRIVED, UNREACHABLE }
@@ -504,8 +510,177 @@ public final class WalkTo {
 			st = walk(v, now);
 			if (target != null) log = WalkLogger.afterTick(log, v, target, st.name(), mode.name(), keepTrying, !preferPath, reason, now);
 		}
-		if (st == State.WALKING) walkingTicks++;
+		if (st == State.WALKING) {
+			walkingTicks++;
+			walkedAt = now;
+			WALKERS.put(v, this);
+			if (!GREETING.containsKey(v)) lookAtPassersBy(v, now);
+		}
 		return st;
+	}
+
+	// ---- livelier walkers (#94) -------------------------------------------------------------------------------------------------------
+
+	/** The last tick this walk returned {@link State#WALKING}. */
+	private long walkedAt = Long.MIN_VALUE;
+	/** The walk each villager walked last (greetings look for walkers passing each other). */
+	private static final Map<Villager, WalkTo> WALKERS = new WeakHashMap<>();
+	/** A greeting under way: with whom, until when. Kept by villager, whichever of its walks is ticked. Runtime only. */
+	private record Greeting(Villager other, long until) {}
+
+	private static final Map<Villager, Greeting> GREETING = new WeakHashMap<>();
+	/** When each villager last greeted (the cooldown is the villager's, over all its walks). Runtime only. */
+	private static final Map<Villager, Long> LAST_GREET = new WeakHashMap<>();
+	private static final LivelyRules.Encounters ENCOUNTERS = new LivelyRules.Encounters();
+	private static long encountersPrunedAt;
+	/** Tests: a villager walked as a lively hired one with this speed factor and greeting chance, in place of the rules. */
+	private record LivelyForTest(double speed, double greet) {}
+
+	private static final Map<Villager, LivelyForTest> LIVELY_FOR_TEST = new WeakHashMap<>();
+	/** The passer-by this walker looks at, looked for again every {@link #LOOK_SCAN_TICKS}. */
+	private net.minecraft.world.entity.LivingEntity lookAt;
+	private long lookScanAt = Long.MIN_VALUE;
+	private static final int LOOK_SCAN_TICKS = 10;
+
+	/**
+	 * Tests: walks {@code v} (hired or a plain test walker) as a lively hired villager: at {@code speedFactor} times the base speed (1 for a
+	 * timing test), looking at passers-by, and greeting a passing walker with {@code greetChance} (1 always, 0 never) per encounter.
+	 */
+	public static void setLivelyForTest(Villager v, double speedFactor, double greetChance) {
+		LIVELY_FOR_TEST.put(v, new LivelyForTest(speedFactor, greetChance));
+	}
+
+	/** True while {@code v} stands greeting another walker (tests read it). */
+	public static boolean greeting(Villager v) { return GREETING.containsKey(v); }
+
+	/** A hired villager that is not a guard (or a test's walker): it walks at its own speed, looks at passers-by and may greet. */
+	private static boolean lively(Villager v) {
+		return LIVELY_FOR_TEST.containsKey(v)
+				|| dev.villageheart.worker.WorkerAttachments.isWorker(v) && !dev.villageheart.worker.guard.Guards.isGuard(v);
+	}
+
+	/**
+	 * The villager's walk pace factor (its pace over the base pace): the test's, else its own for a hired non-guard
+	 * ({@link LivelyRules#speedFactor}), else 1. The speed setting is {@link #speedFor}.
+	 */
+	public static double speedFactor(Villager v) {
+		LivelyForTest t = LIVELY_FOR_TEST.get(v);
+		if (t != null) return t.speed();
+		return lively(v) ? LivelyRules.speedFactor(WalkCosts.seedOf(v.getUUID())) : 1.0;
+	}
+
+	private static float speed(Villager v) { return speedFor(v, SPEED); }
+
+	/** The speed setting that walks {@code v} at its own pace ({@link #speedFactor}) where {@code base} walks the base pace. */
+	public static float speedFor(Villager v, float base) { return (float) (base * LivelyRules.speedSetting(speedFactor(v))); }
+
+	/**
+	 * On a walk the head turns to the nearest villager or player within {@link Balance#WALK_LOOK_RANGE} (the body keeps following the
+	 * path). A look target the job or the brain set (a chest, a crop, the workstation) wins.
+	 */
+	private void lookAtPassersBy(Villager v, long now) {
+		if (!lively(v)) return;
+		if (v.getBrain().hasMemoryValue(MemoryModuleType.LOOK_TARGET)) return;
+		double r = Balance.WALK_LOOK_RANGE;
+		if (lookScanAt == Long.MIN_VALUE || now - lookScanAt >= LOOK_SCAN_TICKS || now < lookScanAt) {
+			lookScanAt = now;
+			lookAt = null;
+			double best = r * r;
+			for (net.minecraft.world.entity.LivingEntity e : v.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+					v.getBoundingBox().inflate(r, 2, r), e -> e != v && e.isAlive() && !e.isSpectator()
+							&& (e instanceof Villager || e instanceof net.minecraft.world.entity.player.Player))) {
+				double d = e.distanceToSqr(v);
+				if (d <= best) {
+					best = d;
+					lookAt = e;
+				}
+			}
+		}
+		if (lookAt != null && lookAt.isAlive() && lookAt.level() == v.level() && lookAt.distanceToSqr(v) <= (r + 0.5) * (r + 0.5)) {
+			v.getLookControl().setLookAt(lookAt);
+		}
+	}
+
+	/** The greeting as the rules see this walker ({@link LivelyRules.Greeter}). */
+	private static LivelyRules.Greeter greeter(Villager v, WalkTo w, long now) {
+		var brain = v.getBrain();
+		boolean alarmed = brain.isActive(dev.villageheart.worker.WorkerBrain.SHELTER) || brain.isActive(net.minecraft.world.entity.schedule.Activity.PANIC)
+				|| brain.isActive(net.minecraft.world.entity.schedule.Activity.RAID) || brain.isActive(net.minecraft.world.entity.schedule.Activity.PRE_RAID)
+				|| brain.isActive(net.minecraft.world.entity.schedule.Activity.HIDE);
+		boolean onWalk = w != null && w.target != null && w.walkedAt >= now - 1;
+		boolean stalled = w != null && (w.stalled || w.clock.sinceMoved(now) >= JAM_TICKS);
+		Long last = LAST_GREET.get(v);
+		return new LivelyRules.Greeter(lively(v), dev.villageheart.worker.guard.Guards.isGuard(v), alarmed, onWalk,
+				w != null && w.passing != Passing.Action.GO, w != null && w.mode == Mode.BACK, stalled, last == null ? Long.MIN_VALUE : last);
+	}
+
+	/**
+	 * Starts a greeting with a hired walker passing within {@link Balance#GREET_RANGE}: once per encounter, with
+	 * {@link Balance#GREET_CHANCE} (or a test's chance), both stop for {@link LivelyRules#greetTicks}, face each other and say something.
+	 * True when it started one (this walker stands from this tick).
+	 */
+	private boolean maybeGreet(Villager v, long now) {
+		if (now - encountersPrunedAt > 200 || now < encountersPrunedAt) {
+			// forget old encounters, walks no longer ticked and greetings never ended (they would keep their villagers in these maps)
+			encountersPrunedAt = now;
+			ENCOUNTERS.prune(now);
+			WALKERS.values().removeIf(w -> {
+				boolean old = w.walkedAt < now - 200 || w.walkedAt > now;
+				if (old) w.lookAt = null;
+				return old;
+			});
+			GREETING.values().removeIf(g -> g.until() < now - 200 || g.until() > now + Balance.GREET_TICKS_MAX);
+		}
+		LivelyRules.Greeter me = greeter(v, this, now);
+		if (!me.free(now)) return false;
+		double range = Balance.GREET_RANGE;
+		for (Map.Entry<Villager, WalkTo> e : WALKERS.entrySet()) {
+			Villager o = e.getKey();
+			WalkTo ow = e.getValue();
+			if (o == v || !o.isAlive() || o.level() != v.level() || ow.walkedAt < now - 1 || GREETING.containsKey(o)) continue;
+			double d = Math.sqrt(o.distanceToSqr(v));
+			if (d > range || Math.abs(o.getY() - v.getY()) > 1.5) continue;
+			if (!ENCOUNTERS.close(v.getId(), o.getId(), now)) continue; // the same encounter: rolled already
+			if (!LivelyRules.mayGreet(me, greeter(o, ow, now), d, now)) continue;
+			LivelyForTest tv = LIVELY_FOR_TEST.get(v), to = LIVELY_FOR_TEST.get(o);
+			double chance = tv != null && to != null ? Math.min(tv.greet(), to.greet()) : tv != null ? tv.greet() : to != null ? to.greet() : Balance.GREET_CHANCE;
+			if (!LivelyRules.greets(v.getRandom().nextDouble(), chance)) continue;
+			long until = now + LivelyRules.greetTicks(v.getRandom().nextDouble());
+			GREETING.put(v, new Greeting(o, until));
+			GREETING.put(o, new Greeting(v, until));
+			LAST_GREET.put(v, now);
+			LAST_GREET.put(o, now);
+			v.playAmbientSound();
+			return greet(v, now);
+		}
+		return false;
+	}
+
+	/**
+	 * While a greeting lasts: stands, faces the other walker, and the stall, hop and jam clocks stand still. When it is over the route goes on
+	 * from the cell nearest the walker. True while it lasts.
+	 */
+	private boolean greet(Villager v, long now) {
+		Greeting g = GREETING.get(v);
+		if (g == null) return false;
+		PathNavigation nav = v.getNavigation();
+		if (now >= g.until() || !g.other().isAlive() || g.other().level() != v.level()) {
+			GREETING.remove(v);
+			if (!nav.isDone()) nav.stop();
+			mine = null;
+			nextPathAt = now;
+			return false;
+		}
+		if (!nav.isDone()) {
+			nav.stop();
+			mine = null;
+		}
+		v.getLookControl().setLookAt(g.other());
+		clock.restart(now);
+		hopAt = now;
+		jamAnchor = null;
+		nextPathAt = now;
+		return true;
 	}
 
 	private State walk(Villager v, long now) {
@@ -564,6 +739,8 @@ public final class WalkTo {
 			mine = null;
 			nextPathAt = now;
 		}
+		// greeting a passing walker (#94): standing, the clocks stand still
+		if (greet(v, now)) return State.WALKING;
 		if (clock.observe(v.getX(), v.getY(), v.getZ(), now)) stalled = false;
 		if ((mode == Mode.ROUTE || mode == Mode.BACK) && now - Math.max(clock.movedAt(), hopAt) > Balance.WALK_STALL_TICKS / 2) {
 			// the hop does not get on (a wall the map could not see): go round that stretch, or stop backing up
@@ -615,7 +792,7 @@ public final class WalkTo {
 			} else if (cur != null && cur.getNextNodeIndex() > 0 && jamNeighbour(v)) {
 				jamAnchor = null;
 				Vec3 back = yieldSpot(v, cur, walkingNeighbour(v));
-				nav.moveTo(back.x, back.y, back.z, SPEED);
+				nav.moveTo(back.x, back.y, back.z, speed(v));
 				mine = nav.getPath();
 				nextPathAt = now + 30 + v.getRandom().nextInt(30);
 				hopAt = now;
@@ -642,6 +819,8 @@ public final class WalkTo {
 		}
 		// a walker coming the other way on the next cells: step aside, or wait before a narrow stretch (#79 phase 3)
 		if (mode == Mode.ROUTE && route != null && v.level() instanceof ServerLevel level && pass(v, level, now)) return State.WALKING;
+		// a hired walker passing close by: now and then both stop and greet (#94)
+		if (mode != Mode.BACK && mode != Mode.NONE && maybeGreet(v, now)) return State.WALKING;
 		if (nav.isDone() && now >= nextPathAt) {
 			nextPathAt = now + REPATH_TICKS;
 			boolean hired = routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v);
@@ -719,7 +898,7 @@ public final class WalkTo {
 			if (!nav.isDone()) nav.stop();
 			mine = null;
 			// the spot is the cell next to the way: steered straight to its centre (Minecraft's walker stops short of a path's end, in the way)
-			if (dx * dx + dz * dz >= 0.1 * 0.1 || Math.abs(v.getY() - y) >= 1) v.getMoveControl().setWantedPosition(x, y, z, SPEED);
+			if (dx * dx + dz * dz >= 0.1 * 0.1 || Math.abs(v.getY() - y) >= 1) v.getMoveControl().setWantedPosition(x, y, z, speed(v));
 		} else if (!nav.isDone()) {
 			nav.stop();
 			mine = null;
@@ -848,7 +1027,7 @@ public final class WalkTo {
 			return false;
 		}
 		BlockedSpots blocked = WalkMaps.blocked(level);
-		// a hired walk keeps right on a road two or more wide, and has the villager's own small preference among roads of about the same length
+		// a hired walk keeps to its own line across a road two or more wide, and has the villager's own small preference among roads of about the same length
 		long seed = WalkCosts.seedOf(v.getUUID());
 		WalkCosts costs = preferPath ? WalkCosts.hired().forWalker(seed) : WalkCosts.guard();
 		RoutePlanner planner = RoutePlanner.shared();
@@ -1097,7 +1276,7 @@ public final class WalkTo {
 			settled = v.position();
 			return State.ARRIVED;
 		}
-		boolean moving = path != null && nav.moveTo(path, SPEED);
+		boolean moving = path != null && nav.moveTo(path, speed(v));
 		if (moving) {
 			v.getBrain().setMemory(MemoryModuleType.PATH, path);
 			mine = nav.getPath();

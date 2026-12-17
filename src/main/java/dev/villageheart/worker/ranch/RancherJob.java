@@ -338,6 +338,7 @@ public final class RancherJob {
 		HeartLocation jb = data.jobBlock();
 		if (!jb.dimension().equals(level.dimension().identifier().toString())) return;
 		BlockPos target = new BlockPos(jb.x(), jb.y(), jb.z());
+		if (dev.villageheart.worker.job.IdleFidget.tick(level, v, target, now)) return; // a fidget step near the stand (#94)
 		if (WorkstationStand.at(v, target)) {
 			ws.walk.release(v);
 			return;

@@ -247,6 +247,7 @@ public final class LumberJob {
 	private static void idle(ServerLevel level, Villager v, WorkerData data, WorkerState ws, long now) {
 		BlockPos jb = pos(data.jobBlock());
 		if (now < ws.idleBackoffUntil || !data.jobBlock().dimension().equals(level.dimension().identifier().toString())) return;
+		if (dev.villageheart.worker.job.IdleFidget.tick(level, v, jb, now)) return; // a fidget step near the stand (#94)
 		if (dev.villageheart.worker.job.WorkstationStand.at(v, jb)) {
 			ws.walk.release(v);
 			return;

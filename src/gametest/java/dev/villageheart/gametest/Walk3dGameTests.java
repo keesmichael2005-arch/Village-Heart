@@ -339,9 +339,11 @@ public class Walk3dGameTests {
 
 	/**
 	 * A cobblestone road two wide (z 30 and 31) runs west to east across the ringed yard. One walker goes east along it from (10, 0, 30) to
-	 * (80, 0, 30), the other west from (80, 0, 30) to (10, 0, 30): the same cells the other way. Each keeps to the lane on its right, so they
-	 * pass a lane apart (never within {@code BlockingContacts.NEAR}, 0.8 blocks) without either stopping (never {@link #PAIR_STALL_TICKS}
-	 * without moving), and both arrive. Before keep right they walked down the same cells and through each other (0.05 blocks apart).
+	 * (80, 0, 30), the other west from (80, 0, 30) to (10, 0, 30): the same cells the other way. Each walks its own line across the road
+	 * (#93); the two walkers' ids are picked so that both lines lie on the right of the direction of travel ({@code idWithLine}), so each
+	 * keeps to the lane on its right and they pass a lane apart (never within {@code BlockingContacts.NEAR}, 0.8 blocks) without either
+	 * stopping (never {@link #PAIR_STALL_TICKS} without moving), and both arrive. Before walkers had lanes they walked down the same cells and
+	 * through each other (0.05 blocks apart). Two walkers whose lines are the same lane are passed by stepping aside ({@code Passing}).
 	 */
 	@GameTest(environment = "villageheart-gametest:walk3d_road_pair", structure = WALK_YARD, skyAccess = true, maxTicks = 3000)
 	public void twoWalkersPassOnATwoWideRoad(GameTestHelper h) {
@@ -351,6 +353,9 @@ public class Walk3dGameTests {
 			ring(h, 0, 0, 95, 79, 1);
 			fill(h, 2, -1, 30, 93, -1, 31, Blocks.COBBLESTONE);
 		});
+		java.util.UUID east = VillageWalkGameTests.idWithLine(h, true, 2, 30, 93, 31, java.util.Set.of());
+		java.util.UUID west = VillageWalkGameTests.idWithLine(h, true, 2, 30, 93, 31, java.util.Set.of(east));
+		pair.ids(east, west);
 		seq = pair.walk(h, seq, new BlockPos(10, 0, 30), new BlockPos(80, 0, 30), new BlockPos(80, 0, 30), new BlockPos(10, 0, 30), "road");
 		seq.thenExecute(() -> {
 			h.assertTrue(pair.a.wet == 0 && pair.b.wet == 0, "ticks in the water: " + pair.a.wet + ", " + pair.b.wet);
@@ -403,11 +408,19 @@ public class Walk3dGameTests {
 		final dev.villageheart.core.sim.BlockingContacts contacts = new dev.villageheart.core.sim.BlockingContacts();
 		double closest = Double.MAX_VALUE;
 
+		/** The two walkers' ids (their own lines across a road), when the scene needs them fixed; random otherwise. */
+		private java.util.UUID idA, idB;
+
+		void ids(java.util.UUID a, java.util.UUID b) {
+			idA = a;
+			idB = b;
+		}
+
 		GameTestSequence walk(GameTestHelper h, GameTestSequence seq, BlockPos fromA, BlockPos toA, BlockPos fromB, BlockPos toB, String what) {
 			long[] t0 = {0};
 			seq = seq.thenExecute(() -> {
-				va = hiredLike(walker(h, fromA));
-				vb = hiredLike(walker(h, fromB));
+				va = hiredLike(idA == null ? walker(h, fromA) : walker(h, fromA, idA));
+				vb = hiredLike(idB == null ? walker(h, fromB) : walker(h, fromB, idB));
 				t0[0] = h.getLevel().getGameTime();
 				wa.begin(h.absolutePos(toA), 1.5, t0[0]);
 				wb.begin(h.absolutePos(toB), 1.5, t0[0]);

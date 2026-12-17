@@ -176,6 +176,7 @@ public final class BuilderJob {
 		WorkerStatuses.set(v.getUUID(), WorkerStatus.NO_WORK);
 		BlockPos jb = new BlockPos(data.jobBlock().x(), data.jobBlock().y(), data.jobBlock().z());
 		if (now < ws.idleBackoffUntil || !data.jobBlock().dimension().equals(level.dimension().identifier().toString())) return;
+		if (dev.villageheart.worker.job.IdleFidget.tick(level, v, jb, now)) return; // a fidget step near the stand (#94)
 		if (dev.villageheart.worker.job.WorkstationStand.at(v, jb)) {
 			ws.walk.clear();
 			return;

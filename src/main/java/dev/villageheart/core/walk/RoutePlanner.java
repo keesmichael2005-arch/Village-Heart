@@ -12,7 +12,8 @@ import java.util.function.LongPredicate;
 /**
  * The route planner: the cheapest way over the 3D {@link WalkMap} from the cell a walker stands in to the target (A*). Each move pays the
  * price of the cell it lands in ({@link WalkCosts}) and a little for each block it climbs, so a road that connects always wins over
- * ground, however much longer, and water is swum only when there is no dry way. The moves are {@link MoveRules}: steps of at most one block
+ * ground, however much longer, and water is swum only when there is no dry way. On a road or bridge two or more wide a level step pays a
+ * little more the farther it is from the walker's own line across the way ({@link WalkCosts#offLine}), so walkers spread over the width. The moves are {@link MoveRules}: steps of at most one block
  * up, drops of less than two, doors and gates walked through, ladders climbed.
  *
  * <p>The route ends at the target itself when the target is a cell (never on top of the target block, nor on a floor inside it: a
@@ -560,7 +561,11 @@ public final class RoutePlanner {
 					int price = unit * (climb ? 10 : dx != 0 && dz != 0 ? 14 : 10) + (rise > 0 ? (rise * costs.climb() * 10 + 15) / 16 : 0);
 					if (!climb && bk.isRoad()) {
 						price += costs.preference(bx, bz);
-						if (costs.lane() > 0 && rise == 0 && roomOnTheRight(box, pb, kb, bx, bz, dx, dz, blocked)) price += costs.lane();
+						if (costs.lane() > 0 && rise == 0) {
+							// the walker's own line across a way two or more wide: x east, z south, the right of a step (dx, dz) is (-dz, dx)
+							int left = across(box, pb, kb, bx, bz, dz, -dx), right = across(box, pb, kb, bx, bz, -dz, dx);
+							if (left + right > 0) price += costs.offLine(left, right, bx, bz);
+						}
 					}
 					int ng = g[i] + price;
 					if (stamp[ni] == gen && g[ni] <= ng) continue;
@@ -586,18 +591,29 @@ public final class RoutePlanner {
 	}
 
 	/**
-	 * Keep right: true when the cell one to the right of a step in direction (dx, dz) that lands in cell {@code kb} of {@code pb} at (bx, bz)
-	 * is of the same kind (road or bridge), at the same stand height, free, and stepped to from there (x east, z south: the right of east is
-	 * south). The walker could keep further right, so the step costs the lane price more.
+	 * How many cells of the way lie beside the cell {@code kb} of {@code pb} at (bx, bz) in direction (sx, sz), up to
+	 * {@link WalkCosts#LINE_CAP}: cells of the same kind (road or bridge) at the same stand height, each stepped to from the one before. A
+	 * cell of another kind or height (the grass beside a road, a raised strip, water) ends the way.
 	 */
-	private static boolean roomOnTheRight(Box box, WalkPiece pb, int kb, int bx, int bz, int dx, int dz, LongPredicate blocked) {
-		int x = bx - dz, z = bz + dx;
-		WalkPiece q = box.at(x >> 4, z >> 4);
-		if (q == null) return false;
-		int k = q.find(x, pb.y[kb], z);
-		if (k < 0 || q.kind[k] != pb.kind[kb] || q.stand(k) != pb.stand(kb)) return false;
-		if (blocked.test(WalkMap.cell(x, pb.y[kb], z))) return false;
-		return MoveRules.step(box, pb, kb, bx, bz, q, k, x, z);
+	private static int across(Box box, WalkPiece pb, int kb, int bx, int bz, int sx, int sz) {
+		int n = 0;
+		WalkPiece p = pb;
+		int k = kb, x = bx, z = bz;
+		int y = pb.y[kb], stand = pb.stand(kb);
+		byte kind = pb.kind[kb];
+		while (n < WalkCosts.LINE_CAP) {
+			int nx = x + sx, nz = z + sz;
+			WalkPiece q = (nx >> 4) == p.cx && (nz >> 4) == p.cz ? p : box.at(nx >> 4, nz >> 4);
+			if (q == null) break;
+			int kq = q.find(nx, y, nz);
+			if (kq < 0 || q.kind[kq] != kind || q.stand(kq) != stand || !MoveRules.step(box, p, k, x, z, q, kq, nx, nz)) break;
+			p = q;
+			k = kq;
+			x = nx;
+			z = nz;
+			n++;
+		}
+		return n;
 	}
 
 	private static int index(Box box, int x, int y, int z) {
