@@ -482,6 +482,13 @@ public record VillageState(HeartLocation heart, UUID owner, String ownerName, lo
 		return out;
 	}
 
+	/** #52: a guard's role. Stub: the role comes in the next commit. */
+	public dev.villageheart.core.guard.GuardRole guardRole(UUID villager) { return dev.villageheart.core.guard.GuardRole.SWORD; }
+
+	public Map<UUID, dev.villageheart.core.guard.GuardRole> guardRoles() { return Map.of(); }
+
+	public VillageState withGuardRole(UUID villager, dev.villageheart.core.guard.GuardRole role) { return this; }
+
 	/** The shift of a guard (auto or pinned); empty for a villager that is no guard. */
 	public Optional<GuardShift> guardShift(UUID villager) { return Optional.ofNullable(guardShifts.get(villager)); }
 
