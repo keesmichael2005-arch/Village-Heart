@@ -18,7 +18,7 @@ class ToolDayTest {
 	void needsChestIsAppended() {
 		// appended after the values that came before it; #61 appended NEEDS_FEED after it in turn
 		assertEquals(WorkerStatus.NEEDS_CHEST, WorkerStatus.values()[WorkerStatus.values().length - 2]);
-		assertEquals(ActivityKind.NEEDS_CHEST, ActivityKind.values()[ActivityKind.values().length - 2]);
+		assertEquals(ActivityKind.NEEDS_CHEST, ActivityKind.values()[41]); // #116 appended AT_TAVERN and CHEERFUL after NEEDS_FEED
 	}
 
 	@Test

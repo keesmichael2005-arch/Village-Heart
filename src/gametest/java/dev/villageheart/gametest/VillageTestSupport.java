@@ -78,6 +78,7 @@ public final class VillageTestSupport {
 		dev.villageheart.needs.Housing.reset();
 		dev.villageheart.worker.LevelUpFeedback.resetForTests();
 		dev.villageheart.worker.walk.WalkMaps.resetForTests();
+		dev.villageheart.tavern.Taverns.resetForTests();
 		dev.villageheart.worker.walk.WalkMapSystem.resetForTests();
 		dev.villageheart.worker.job.WalkTo.setNudgeListenerForTest(null);
 		dev.villageheart.worker.WorkXp.clear();

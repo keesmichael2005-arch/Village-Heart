@@ -493,6 +493,8 @@
 	"gui.villageheart.heart.activity.no_work.rancher": "No valid Pen",
 	"gui.villageheart.heart.activity.site_unreachable.rancher": "Can't reach a Pen",
 	"gui.villageheart.heart.activity.needs_feed": "Needs feed",
+	"gui.villageheart.heart.activity.at_tavern": "At the tavern",
+	"gui.villageheart.heart.activity.cheerful": "Cheerful",
 	"gui.villageheart.heart.building.house": "House",
 	"gui.villageheart.heart.building.storage": "Storage",
 	"gui.villageheart.heart.building.farmhouse": "Farmhouse",

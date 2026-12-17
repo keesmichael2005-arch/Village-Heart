@@ -118,6 +118,7 @@ public final class Dinner {
 			boolean ok = fed.get(m.eater());
 			if (ok) fedCount++;
 			DietAttachments.write(v, DietAttachments.read(v, claim).afterDinner(ok, ok ? m.nutrition() : 0, day));
+			dev.villageheart.tavern.Taverns.onDinner(level, v, ok, m.items(), day); // #116: a goer at the tavern shows eating
 		}
 		VillageClaims.data(server).setLastDinnerDay(day);
 		NeedsSystem.mirror(server, VillageClaims.current(server).orElse(village));

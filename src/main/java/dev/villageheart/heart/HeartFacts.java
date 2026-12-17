@@ -353,6 +353,7 @@ public final class HeartFacts {
 		if (a == WorkerBrain.RAIN) return ActivityKind.OUT_OF_THE_RAIN;
 		if (a == Activity.HIDE || a == Activity.RAID || a == Activity.PRE_RAID) return ActivityKind.HIDING;
 		if (a == Activity.MEET) return ActivityKind.MEETING;
+		if (a == WorkerBrain.TAVERN) return ActivityKind.AT_TAVERN;
 		return ActivityKind.OTHER;
 	}
 }

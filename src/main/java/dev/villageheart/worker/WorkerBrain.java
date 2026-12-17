@@ -106,28 +106,39 @@ public final class WorkerBrain {
 	 */
 	public static Activity activityFor(Villager v, ServerLevel level) {
 		if (dev.villageheart.worker.guard.Guards.isGuard(v)) return dev.villageheart.worker.guard.Guards.activityFor(v, level);
-		if (shouldShelter(v, level)) return SHELTER;
-		DayPhase phase = DaySchedule.phaseAt(level.getDayTime());
+		DayPhase phase = phaseFor(v, level);
+		if (shouldShelter(v, level, phase)) return SHELTER;
 		if (MeetingRules.stayAsleep(phase, v.isSleeping())) return Activity.REST;
 		// Rain stands them at the workplace during work only. A drop-off already walking finishes first.
 		// A striker or someone with no workplace keeps wandering, and the meeting and the walk home stay on the clock.
 		if (WorkWeather.waiting(level, v) && !Workers.tripRunning(v) && !Workers.shouldWander(level, v)) return RAIN;
-		return activityFor(level.getDayTime());
+		return activityFor(phase);
+	}
+
+	/**
+	 * The part of the day for this worker: the day clock, and in the evening with a tavern in the village its own evening plan (#116: the
+	 * meeting ends at 10000; a tavern-goer stays at the tavern until 13000, a home-goer goes home).
+	 */
+	public static DayPhase phaseFor(Villager v, ServerLevel level) {
+		long dayTime = level.getDayTime();
+		if (Math.floorMod(dayTime, (long) dev.villageheart.core.Balance.DAY_TICKS) < dev.villageheart.core.Balance.WORK_END) return DaySchedule.phaseAt(dayTime);
+		return dev.villageheart.core.tavern.TavernEvening.phaseAt(dayTime, dev.villageheart.tavern.Taverns.plan(level, v));
 	}
 
 	/**
 	 * Hired non-guards go indoors while a tracked raid is still within reach, or a siege is running.
 	 * A sleeper who already has a home stays in bed, and a worker who is away stays on the trip.
 	 */
-	private static boolean shouldShelter(Villager v, ServerLevel level) {
+	private static boolean shouldShelter(Villager v, ServerLevel level, DayPhase phase) {
 		boolean siege = dev.villageheart.world.VillageClaims.current(level.getServer()).map(s -> s.threats().siege().isPresent()).orElse(false);
-		return RaidActivity.shelter(VillageThreats.nearRaid(level, v.blockPosition()) || siege, DaySchedule.phaseAt(level.getDayTime()),
-				AwayTrips.isAway(v), Housing.home(v).isPresent());
+		return RaidActivity.shelter(VillageThreats.nearRaid(level, v.blockPosition()) || siege, phase, AwayTrips.isAway(v), Housing.home(v).isPresent());
 	}
 
 	/** The activity a worker should be in at this day time. */
-	public static Activity activityFor(long dayTime) {
-		DayPhase phase = DaySchedule.phaseAt(dayTime);
+	public static Activity activityFor(long dayTime) { return activityFor(DaySchedule.phaseAt(dayTime)); }
+
+	/** The activity of a part of the day. */
+	public static Activity activityFor(DayPhase phase) {
 		return switch (phase) {
 			case WAKE -> Activity.IDLE;
 			case WORK -> Activity.WORK;
@@ -221,6 +232,12 @@ public final class WorkerBrain {
 				.add(look())
 				.add(p(99, new UpdateWorkerActivity()))
 				.build());
+
+		// the evening at the tavern (#116): walk there, stand at a table, eat, listen; deposit trips of the meeting finish first
+		brain.addActivity(TAVERN, ImmutableList.of(
+				p(2, new dev.villageheart.tavern.TavernVisit()),
+				p(10, SetLookAndInteract.create(EntityType.PLAYER, 4)),
+				p(99, new UpdateWorkerActivity())));
 
 		brain.addActivity(Activity.REST, ImmutableList.of(
 				p(2, new GoHomeWalk()),

@@ -4,6 +4,17 @@ import static dev.villageheart.gametest.BuildingTestSupport.*;
 import static dev.villageheart.gametest.TavernTestSupport.*;
 
 import dev.villageheart.block.MarkerStatus;
+import dev.villageheart.core.Balance;
+import dev.villageheart.core.tavern.TavernEvening;
+import dev.villageheart.tavern.Taverns;
+import dev.villageheart.worker.WorkerBrain;
+import dev.villageheart.world.VillageClaims;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.phys.Vec3;
 import dev.villageheart.core.building.Reason;
 import dev.villageheart.core.building.Thing;
 import java.util.List;
@@ -46,5 +57,163 @@ public class TavernGameTests {
 		});
 		seq = awaitWithin(h, seq, 40, "green with the second table", () -> assertStatus(h, marker[0], MarkerStatus.VALID));
 		seq.thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	// ---- the evening (step 4) -------------------------------------------------------------------
+
+	private static final int WALK = 600;
+
+	/** Three goers: the bell meeting at 9500, then at 10000 each walks to the tavern and stands at its own spot at a table. */
+	@GameTest(environment = "villageheart-gametest:tavern_goers_walk", structure = Y, skyAccess = true, maxTicks = 2400)
+	public void goersWalkToTheTavernAfterTheMeeting(GameTestHelper h) {
+		Villager[] v = new Villager[3];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			for (int i = 0; i < v.length; i++) v[i] = worker(h, i, true);
+			at(h, 9500);
+		});
+		seq = awaitWithin(h, seq, 40, "the meeting at 9500", () -> {
+			for (Villager x : v) h.assertTrue(active(x, Activity.MEET), "MEET: " + what(h, x));
+		});
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_MEET_END));
+		seq = awaitWithin(h, seq, 40, "off to the tavern at 10000", () -> {
+			for (Villager x : v) h.assertTrue(active(x, WorkerBrain.TAVERN), "TAVERN: " + what(h, x));
+		});
+		seq = awaitWithin(h, seq, WALK, "each at its own spot at a table", () -> {
+			Set<BlockPos> taken = new HashSet<>();
+			for (Villager x : v) {
+				BlockPos s = spotOf(h, x);
+				h.assertTrue(s != null && inTavern(h, x), "at a table: " + what(h, x));
+				h.assertTrue(taken.add(s), "a spot of its own: " + s);
+			}
+		});
+		seq = seq.thenIdle(100).thenExecute(() -> {
+			for (Villager x : v) h.assertTrue(spotOf(h, x) != null && active(x, WorkerBrain.TAVERN), "still at its table: " + what(h, x));
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** One goer and one home-goer: at 10000 the home-goer leaves the bell for home, the goer for the tavern. */
+	@GameTest(environment = "villageheart-gametest:tavern_home_goers", structure = Y, skyAccess = true, maxTicks = 2000)
+	public void homeGoersGoHomeAt10000(GameTestHelper h) {
+		Villager[] v = new Villager[2];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			v[0] = worker(h, 0, true);
+			v[1] = worker(h, 1, false);
+			at(h, 9900);
+		});
+		seq = awaitWithin(h, seq, 40, "both at the meeting at 9900", () -> {
+			for (Villager x : v) h.assertTrue(active(x, Activity.MEET), "MEET: " + what(h, x));
+		});
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_MEET_END));
+		seq = awaitWithin(h, seq, 40, "the goer to the tavern, the other home", () -> {
+			h.assertTrue(active(v[0], WorkerBrain.TAVERN), "goer: " + what(h, v[0]));
+			h.assertTrue(active(v[1], WorkerBrain.GO_HOME), "home-goer: " + what(h, v[1]));
+		});
+		seq = awaitWithin(h, seq, WALK, "the home-goer at its bed", () -> {
+			BlockPos home = v[1].getBrain().getMemory(MemoryModuleType.HOME).map(g -> g.pos()).orElse(null);
+			h.assertTrue(home != null && v[1].position().distanceTo(Vec3.atBottomCenterOf(home)) <= 2.0, "near its bed: " + what(h, v[1]) + " home " + home);
+			h.assertFalse(inTavern(h, v[1]), "not at the tavern");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** A goer at its table stays through dinner until 13000, then walks home and goes to bed. */
+	@GameTest(environment = "villageheart-gametest:tavern_until_13000", structure = Y, skyAccess = true, maxTicks = 2400)
+	public void goersStayUntil13000ThenSleep(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			v[0] = worker(h, 0, true);
+			at(h, Balance.TAVERN_MEET_END);
+		});
+		seq = awaitWithin(h, seq, WALK + 40, "at a table", () -> h.assertTrue(spotOf(h, v[0]) != null, "at a table: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> at(h, 12_000));
+		seq = seq.thenIdle(60).thenExecute(() -> {
+			h.assertTrue(active(v[0], WorkerBrain.TAVERN), "still at the tavern at 12000 (others sleep): " + what(h, v[0]));
+			h.assertTrue(spotOf(h, v[0]) != null, "at its table: " + what(h, v[0]));
+			h.assertFalse(v[0].isSleeping(), "awake");
+			at(h, 12_990);
+		});
+		seq = seq.thenIdle(5).thenExecute(() -> h.assertTrue(active(v[0], WorkerBrain.TAVERN), "at 12995: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_LEAVE));
+		seq = awaitWithin(h, seq, 40, "leaves at 13000", () -> h.assertTrue(active(v[0], Activity.REST), "REST: " + what(h, v[0])));
+		seq = awaitWithin(h, seq, WALK, "asleep in its bed", () -> h.assertTrue(v[0].isSleeping(), "sleeping: " + what(h, v[0])));
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** Without a tavern the evening is as before: the meeting until 11000, home until 12000. */
+	@GameTest(environment = "villageheart-gametest:tavern_none", structure = Y, skyAccess = true, maxTicks = 1200)
+	public void noTavernKeepsTheOldEvening(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = evening(h, false).thenExecute(() -> {
+			v[0] = worker(h, 0, true);
+			at(h, 10_500);
+		});
+		seq = seq.thenIdle(40).thenExecute(() -> {
+			h.assertTrue(active(v[0], Activity.MEET), "still the meeting at 10500: " + what(h, v[0]));
+			h.assertValueEqual(TavernEvening.Plan.NO_TAVERN, Taverns.plan(h.getLevel(), v[0]), "plan");
+			at(h, 10_990);
+		});
+		seq = seq.thenIdle(5).thenExecute(() -> h.assertTrue(active(v[0], Activity.MEET), "MEET at 10995"));
+		seq = seq.thenExecute(() -> at(h, Balance.HOME_START));
+		seq = awaitWithin(h, seq, 40, "home at 11000", () -> h.assertTrue(active(v[0], WorkerBrain.GO_HOME), "GO_HOME: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> at(h, Balance.SLEEP_START));
+		seq = awaitWithin(h, seq, 40, "rest at 12000", () -> h.assertTrue(active(v[0], Activity.REST), "REST: " + what(h, v[0])));
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** A guard keeps its shift: on duty in the tavern hours it never goes, while a farmer does. */
+	@GameTest(environment = "villageheart-gametest:tavern_guard", structure = Y, skyAccess = true, maxTicks = 2400)
+	public void guardOnDutyDoesNotGo(GameTestHelper h) {
+		Villager[] v = new Villager[2];
+		boolean[] watch = {false};
+		String[] bad = {null};
+		h.onEachTick(() -> {
+			if (!watch[0] || v[1] == null || bad[0] != null) return;
+			if (active(v[1], WorkerBrain.TAVERN) || inTavern(h, v[1])) bad[0] = "@" + h.getTick() + " the guard went: " + what(h, v[1]);
+		});
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			GuardTestSupport.buildBarracks(h, 1);
+			GuardTestSupport.placeBarracks(h);
+		});
+		seq = seq.thenWaitUntil(() -> GuardTestSupport.assertBarracksValid(h));
+		seq = seq.thenExecute(() -> {
+			v[0] = worker(h, 0, true);
+			v[1] = GuardTestSupport.hireGuard(h, STARTS[1], java.util.Optional.of(dev.villageheart.core.guard.Shift.DAY));
+			Taverns.setGoesForTest(v[1].getUUID(), true);
+			at(h, Balance.TAVERN_MEET_END);
+			watch[0] = true;
+		});
+		seq = awaitWithin(h, seq, WALK + 40, "the farmer at a table", () -> h.assertTrue(spotOf(h, v[0]) != null, "farmer at a table: " + what(h, v[0])));
+		seq = seq.thenIdle(100).thenExecute(() -> {
+			h.assertTrue(bad[0] == null, String.valueOf(bad[0]));
+			h.assertTrue(v[1].getBrain().isActive(dev.villageheart.worker.guard.GuardActivities.DUTY), "the guard is on duty: " + what(h, v[1]));
+			h.assertValueEqual(TavernEvening.Plan.NO_TAVERN, Taverns.plan(h.getLevel(), v[1]), "a guard's plan");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** A raid sends a goer at its table to shelter (the tavern does not hold it); once the raid is over it goes back to the tavern. */
+	@GameTest(environment = "villageheart-gametest:tavern_shelter", structure = Y, skyAccess = true, maxTicks = 2000)
+	public void raidSendsTavernGoersToShelter(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		net.minecraft.world.entity.raid.Raid[] raid = new net.minecraft.world.entity.raid.Raid[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			v[0] = worker(h, 0, true);
+			at(h, Balance.TAVERN_MEET_END);
+		});
+		seq = awaitWithin(h, seq, WALK + 40, "at a table", () -> h.assertTrue(spotOf(h, v[0]) != null, "at a table: " + what(h, v[0])));
+		seq = seq.thenExecute(() -> {
+			at(h, 11_500);
+			h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+			raid[0] = dev.villageheart.gametest.raid.RaidStart.start(owner(), h.absolutePos(new BlockPos(3, 0, 1)), 1);
+			dev.villageheart.gametest.raid.RaidStart.holdWaves(raid[0]);
+		});
+		seq = awaitWithin(h, seq, 100, "to shelter", () -> {
+			dev.villageheart.gametest.raid.RaidStart.holdWaves(raid[0]);
+			h.assertTrue(active(v[0], WorkerBrain.SHELTER), "SHELTER: " + what(h, v[0]));
+		});
+		seq = seq.thenExecute(() -> dev.villageheart.gametest.raid.RaidStart.stopAll(h.getLevel(), h.absolutePos(BlockPos.ZERO), 160));
+		seq = awaitWithin(h, seq, 100, "back to the tavern after the raid", () -> h.assertTrue(active(v[0], WorkerBrain.TAVERN), "TAVERN: " + what(h, v[0])));
+		seq.thenExecute(() -> finish(h));
 	}
 }

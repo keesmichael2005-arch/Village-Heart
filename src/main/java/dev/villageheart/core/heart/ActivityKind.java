@@ -32,5 +32,7 @@ public enum ActivityKind {
 	/** The worker's own chest is missing. Appended. */
 	NEEDS_CHEST,
 	/** A rancher with pairs to breed and no feed in Storage (#61). Appended. */
-	NEEDS_FEED
+	NEEDS_FEED,
+	/** #116: a worker spending the evening at the tavern, and a worker on its cheerful morning after a night there (working faster). Appended. */
+	AT_TAVERN, CHEERFUL
 }

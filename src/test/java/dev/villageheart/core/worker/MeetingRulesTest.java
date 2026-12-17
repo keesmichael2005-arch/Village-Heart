@@ -14,4 +14,11 @@ class MeetingRulesTest {
 		assertFalse(MeetingRules.stayAsleep(DayPhase.WORK, true));
 		assertFalse(MeetingRules.stayAsleep(DayPhase.SLEEP, true));
 	}
+
+	/** #116: a goer that went to bed early is not woken for the tavern. */
+	@Test
+	void aSleeperStaysInBedThroughTheTavernHours() {
+		assertTrue(MeetingRules.stayAsleep(DayPhase.TAVERN, true));
+		assertFalse(MeetingRules.stayAsleep(DayPhase.TAVERN, false));
+	}
 }

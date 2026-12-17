@@ -71,7 +71,7 @@ public final class TavernEvening {
 	}
 
 	/** The spot of the goer at {@code index} in the order of the tavern's goers, or empty: no spot left, it mills about in the room. */
-	public static Optional<Pos> spotFor(int index, List<Pos> spots) {
+	public static <T> Optional<T> spotFor(int index, List<T> spots) {
 		return index >= 0 && index < spots.size() ? Optional.of(spots.get(index)) : Optional.empty();
 	}
 
