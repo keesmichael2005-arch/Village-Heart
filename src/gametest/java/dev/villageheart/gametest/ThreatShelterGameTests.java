@@ -202,6 +202,7 @@ public class ThreatShelterGameTests {
 			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
 			LumberTestSupport.grass(h, 0, 0, 31, 31);
 			apron(h);
+			fenceYard(h);
 			WorkerTestSupport.farmhouse(h, farm, 1);
 			BuildingTestSupport.room(h, house, 5, 4);
 			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
@@ -241,11 +242,21 @@ public class ThreatShelterGameTests {
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the raid is won", () -> {
 			var last = VillageClaims.current(h.getLevel().getServer()).orElseThrow().threats().lastRaid();
-			h.assertTrue(last.isPresent() && last.get().outcome() == dev.villageheart.core.raid.RaidOutcome.VICTORY, "outcome " + last.map(r -> r.outcome().name()).orElse("none"));
+			h.assertTrue(last.isPresent() && last.get().outcome() == dev.villageheart.core.raid.RaidOutcome.VICTORY, "outcome " + last.map(r -> r.outcome().name()).orElse("none")
+					+ ", raid victory " + raid[0].isVictory() + " over " + raid[0].isOver() + " stopped " + raid[0].isStopped() + " started " + raid[0].isStarted()
+					+ " alive " + raid[0].getTotalRaidersAlive() + " groups " + raid[0].getGroupsSpawned() + "/" + ((dev.villageheart.mixin.RaidGroups) raid[0]).villageheart$numGroups()
+					+ " omen " + raid[0].getRaidOmenLevel() + " tracked " + VillageClaims.current(h.getLevel().getServer()).orElseThrow().threats().raid().map(r -> r.vanillaId()).orElse(-1)
+					+ " village " + h.getLevel().isVillage(raid[0].getCenter()) + " live same " + (h.getLevel().getRaids().get(32) == raid[0])
+					+ " id " + h.getLevel().getRaids().getId(raid[0]) + " at " + h.getLevel().getRaidAt(raid[0].getCenter())
+					+ " difficulty " + h.getLevel().getDifficulty() + " raids rule " + h.getLevel().getGameRules().get(GameRules.RAIDS)
+					+ " chunk " + h.getLevel().hasChunkAt(raid[0].getCenter()));
 			if (won[0] < 0) won[0] = h.getTick();
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, walk, "the farmer celebrates at the bell", () ->
-				h.assertTrue(arrived[0] >= 0, "farmer at " + VillageTestSupport.rel(h, farmer[0].blockPosition()) + " activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+				h.assertTrue(arrived[0] >= 0, "farmer at " + VillageTestSupport.rel(h, farmer[0].blockPosition()) + " activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)
+						+ " hostile " + farmer[0].getBrain().getMemory(MemoryModuleType.NEAREST_HOSTILE).map(e -> e.getType().toShortString() + " at "
+								+ VillageTestSupport.rel(h, e.blockPosition()).toShortString() + " tags " + e.getTags()).orElse("-")
+						+ " hurt by " + farmer[0].getBrain().getMemory(MemoryModuleType.HURT_BY_ENTITY).map(e -> e.getType().toShortString()).orElse("-")));
 		seq = BuildingTestSupport.awaitWithin(h, seq, cap, "it jumps or cheers", () ->
 				h.assertTrue(dev.villageheart.worker.Celebrations.jumps(farmer[0]) + dev.villageheart.worker.Celebrations.cheers(farmer[0]) > 0, "no jump or cheer yet"));
 		seq = BuildingTestSupport.awaitWithin(h, seq, cap + 200, "the farmer is back at work", () -> h.assertTrue(backAtWork[0] >= 0, "activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)));
@@ -598,8 +609,9 @@ public class ThreatShelterGameTests {
 
 	/**
 	 * #57: a fence ring one block outside the yard, on the apron. CI showed the unhired villager's shelter walk itself leaving the yard to the
-	 * north (left on tick 254 at (25, 0, -1), walking to the house at (21, 1, 7)) and ending below the apron's edge. Only the siege tests use
-	 * it: their zombie has no AI, so a fence changes nothing but where the villager can walk.
+	 * north (left on tick 254 at (25, 0, -1), walking to the house at (21, 1, 7)) and ending below the apron's edge. The siege tests use
+	 * it (their zombie has no AI, so a fence changes nothing but where the villager can walk), and the celebration test (#112), whose farmer
+	 * otherwise took a spot round the bell on the apron and walked off its edge.
 	 */
 	private static void fenceYard(GameTestHelper h) {
 		for (int i = -1; i <= 32; i++) {

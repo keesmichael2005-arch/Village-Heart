@@ -548,7 +548,9 @@ Before a random raid or a siege, everyone within 96 blocks of the Heart gets omi
 
 ### Everyone shelters
 
-When a raid or a siege starts, the bell rings and every villager in the claim, hired or not, goes indoors: into their own House bed, a free House bed, or the nearest valid room. Hired workers go back to work when it is over. If it is still raining during work time, they wait at the workplace instead. **Guards stay out and fight**, unless they are still training or wounded. A guard on duty keeps the shift in the rain.
+When a raid or a siege starts, the bell rings and every villager in the claim, hired or not, goes indoors: into their own House bed, a free House bed, or the nearest valid room. Hired workers go back to work when it is over. If it is still raining during work time, they wait at the workplace instead.
+
+When you **win a raid**, or a **siege ends** with the village standing, the hired workers who sheltered come out, walk to the village bell and celebrate there for about 30 seconds: they jump, cheer, and now and then let off a firework. Then they go back to work. They do not celebrate when it is time to go home or to bed, a new raid or siege stops it, and guards on duty stay on duty. **Guards stay out and fight**, unless they are still training or wounded. A guard on duty keeps the shift in the rain.
 
 ### Raids
 

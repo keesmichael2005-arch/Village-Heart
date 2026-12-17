@@ -108,6 +108,8 @@ public final class WorkerBrain {
 		if (dev.villageheart.worker.guard.Guards.isGuard(v)) return dev.villageheart.worker.guard.Guards.activityFor(v, level);
 		DayPhase phase = phaseFor(v, level);
 		if (shouldShelter(v, level, phase)) return SHELTER;
+		// #112: out of shelter after a won raid or a siege: to the bell to celebrate, then back to the day
+		if (Celebrations.celebrating(v, level, VillageThreats.underAttack(level.getServer()))) return Activity.CELEBRATE;
 		if (MeetingRules.stayAsleep(phase, v.isSleeping())) return Activity.REST;
 		// Rain stands them at the workplace during work only. A drop-off already walking finishes first.
 		// A striker or someone with no workplace keeps wandering, and the meeting and the walk home stay on the clock.
@@ -257,6 +259,10 @@ public final class WorkerBrain {
 		brain.addActivity(Activity.HIDE, VillagerGoalPackages.getHidePackage(profession, SPEED));
 		brain.addActivity(SHELTER, ImmutableList.of(
 				p(2, new ShelterBehaviour()),
+				p(99, new UpdateWorkerActivity())));
+		brain.addActivity(Activity.CELEBRATE, ImmutableList.of(
+				p(2, new CelebrateAtBell()),
+				look(),
 				p(99, new UpdateWorkerActivity())));
 		brain.addActivity(RAIN, ImmutableList.of(
 				p(2, new GoToJobBlock()),

@@ -875,6 +875,13 @@ Rules as built (M23):
   own, so a claim broken mid-siege leaves nothing behind. Before, both used `/forceload`-style force-loading and never let go, so those
   chunks stayed loaded and ticking for good and were saved with the world. Chunks an older version force-loaded cannot be told apart
   from a player's `/forceload` (nothing recorded which were the mod's), so they are left alone.
+  **After a threat ends** (#112, Kees 2026-12-18, `core.raid.Celebration`): when the tracker closes a raid as a VICTORY, or a siege ends,
+  every loaded hired worker of the village still in SHELTER (never a guard) celebrates: vanilla's CELEBRATE activity in the worker brain
+  (`worker/CelebrateAtBell`, `worker/Celebrations`). It walks to its own meeting spot round the village bell (beside the bell if that cannot be
+  reached, else where it stands); within the meeting radius its `CELEBRATE_TICKS` (600, about 30 s) begin, during which it jumps (1 in 20 a tick),
+  plays the villager's celebrate sound (1 in 100) and, under open sky, lets off a firework (1 in 200), as vanilla villagers do after a raid. A
+  worker that has not reached the bell `CELEBRATE_WALK_TICKS` (1200) after the end gives up. A new threat, the walk home (11000) or bedtime, or
+  being asleep ends it at once; then the worker follows its day again. A lost, stopped or vanished raid is not celebrated. Runtime only (not saved).
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
 - **Out of a wall** (`WorkerUnstick`, once a second): a villager in the claim whose body is inside a solid block (a trunk grown round it, a block put where it stood) is moved to the nearest cell within 3 blocks where it fits and has ground below. Hired workers since M11 (not one hidden away on a trip); every other villager in the claim, unhired or a baby, since #33, when it is suffocating (its head inside a block; one only pressed against a block is left alone; they died there: the `in_wall` deaths of the 30-day `full` simulation). One riding something is left alone.
 - Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.

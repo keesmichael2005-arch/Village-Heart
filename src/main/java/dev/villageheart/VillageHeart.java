@@ -45,6 +45,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.world.VillageSystems.register("villageheart:workers", dev.villageheart.worker.WorkerSystem.INSTANCE);
 		dev.villageheart.death.DeathLogSystem.register();
 		dev.villageheart.worker.WorkerSystem.register();
+		dev.villageheart.worker.Celebrations.register();
 		dev.villageheart.world.VillageSystems.register("villageheart:lumber", dev.villageheart.worker.lumber.LumberSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:stockpile", dev.villageheart.stock.StockpileSystem.INSTANCE);
 		dev.villageheart.worker.job.AwayTrips.register();

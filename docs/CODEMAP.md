@@ -55,6 +55,8 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Blacksmith, guard gear, iron golems | `smith/`, `gear/` | `worker/smith/`, `golem/` | Smith |
 | Raids: warnings, shelter, stuck raiders | `raid/` | `raid/`, `worker/shelter/` | Raid, RandomRaid, RaidLayout, ThreatShelter, ThreatWarning, ThreatStartMessage, StuckRaider |
 | Zombie sieges, wall damage, repair; the chunks a siege or raid loads (#107) | `siege/` (`ChunkHolds`) | `siege/` (`ThreatChunks`) | Siege, SiegeLure, SiegeRepair, ZombieSiege, RandomRaid |
+| Celebration at the bell after a won raid or a siege (#112) | `raid/Celebration` (L1 `CelebrationTest`) | `worker/Celebrations` (started by `raid/VillageRaids` and `siege/ZombieSiege.end`), `worker/CelebrateAtBell`, CELEBRATE in `worker/WorkerBrain` | ThreatShelter (`raidWonShelteredWorkerCelebratesAtTheBell`) |
+| Zombie sieges, wall damage, repair | `siege/` | `siege/` | Siege, SiegeLure, SiegeRepair, ZombieSiege |
 | Population growth (births, move-ins) | `growth/` | `growth/` | Growth* |
 | Death log | `death/` | `death/` | DeathLog |
 | Day clock helpers | `time/` | — | — |
