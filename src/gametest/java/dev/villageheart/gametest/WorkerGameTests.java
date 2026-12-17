@@ -204,6 +204,62 @@ public class WorkerGameTests {
 		});
 	}
 
+	// ---- #29: the morning stroll -----------------------------------------------------------------
+
+	/**
+	 * How far (flat, from its job block) a hired worker may get on its morning stroll: the stroll radius ({@code Balance.MORNING_STROLL_RADIUS},
+	 * 8) and a few blocks of walking past it.
+	 */
+	static final double MORNING_DRIFT_MAX = 8 + 3;
+
+	/**
+	 * #29: in the wake-up hour before work (IDLE, day time 0 to 1000) hired workers strolled with vanilla's village-bound stroll, a random walk
+	 * of up to 10 blocks at a time anywhere in the village, and drifted 40 blocks or more from their workplace by the time work began. Three
+	 * farmers, each hired at its own composter, spend 3000 ticks of morning (the clock stopped at 500): each stays within
+	 * {@link #MORNING_DRIFT_MAX} of its own job block.
+	 */
+	@GameTest(environment = "villageheart-gametest:workers_morning_stroll", structure = YARD, maxTicks = 4000)
+	public void morningStrollStaysNearTheJobBlock(GameTestHelper h) {
+		begin(h);
+		floor(h, 0, 0, 30, 30);
+		BlockPos[] blocks = {new BlockPos(6, 1, 6), new BlockPos(24, 1, 6), new BlockPos(15, 1, 24)};
+		Villager[] v = new Villager[blocks.length];
+		double[] far = new double[blocks.length];
+		long[] t0 = {-1};
+		h.onEachTick(() -> {
+			if (t0[0] < 0) return;
+			for (int i = 0; i < v.length; i++) {
+				Vec3 b = Vec3.atBottomCenterOf(h.absolutePos(blocks[i]));
+				far[i] = Math.max(far[i], Math.hypot(v[i].getX() - b.x, v[i].getZ() - b.z));
+			}
+		});
+		GameTestSequence seq = h.startSequence().thenExecute(() -> {
+			light(h, 1, 1, 29, 29);
+			for (int i = 0; i < blocks.length; i++) {
+				h.setBlock(blocks[i], net.minecraft.world.level.block.Blocks.COMPOSTER);
+				v[i] = spawnVillager(h, blocks[i].east());
+				hireDirect(h, v[i], JobType.FARMER, blocks[i]);
+			}
+			h.getLevel().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
+			h.getLevel().setDayTime(500);
+		});
+		seq = seq.thenIdle(20).thenExecute(() -> {
+			for (Villager x : v) h.assertTrue(x.getBrain().isActive(Activity.IDLE), "the morning (IDLE) at day time 500");
+			t0[0] = h.getTick();
+		});
+		seq = seq.thenIdle(3000);
+		seq.thenExecute(() -> {
+			for (Villager x : v) h.assertTrue(x.getBrain().isActive(Activity.IDLE), "still the morning");
+			System.out.println("[m29] morningStroll: farthest from the job block " + java.util.Arrays.toString(far));
+			for (int i = 0; i < v.length; i++) {
+				h.assertTrue(far[i] <= MORNING_DRIFT_MAX, "worker " + i + " strolled " + Math.round(far[i] * 10) / 10.0 + " blocks from its job block (max "
+						+ MORNING_DRIFT_MAX + "): " + java.util.Arrays.toString(far));
+			}
+			end(h);
+			h.succeed();
+		});
+	}
+
 	// ---- T-L2-4 ----------------------------------------------------------------------------------
 
 	@GameTest(environment = "villageheart-gametest:workers_schedule", structure = YARD, maxTicks = 1600)
