@@ -18,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The morning stroll of a hired worker in IDLE, the wake-up hour before work (#29, {@link MorningStroll}): a stroll spot vanilla's land
  * stroll finds within 8 blocks of the worker, taken only when it lies within {@link dev.villageheart.core.Balance#MORNING_STROLL_RADIUS} of
- * the job block (else of its bed, with no job block in this level); a worker farther off walks back towards the job block first. It replaces
+ * the job block (else of its bed, with no job block in this level); a worker farther off strolls back to a spot half the radius from it first
+ * (on the way, never the job block itself: that walk belongs to work). It replaces
  * vanilla's village-bound stroll, whose random walk over the whole village drifted workers 40 blocks and more from their workplace.
  */
 final class MorningStrollBehaviour extends Behavior<Villager> {
@@ -42,7 +43,9 @@ final class MorningStrollBehaviour extends Behavior<Villager> {
 			if (anchor.isEmpty()) return;
 			Vec3 a = Vec3.atBottomCenterOf(anchor.get());
 			if (MorningStroll.tooFar(a.x, a.z, villager.getX(), villager.getZ())) {
-				villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(anchor.get(), SPEED, 2));
+				// a spot on the way back, never the job block itself: work has not begun (WorkerGameTests.workerWalksToJobBlockInWorkHours)
+				double[] back = MorningStroll.backTowards(a.x, a.z, villager.getX(), villager.getZ());
+				villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(new Vec3(back[0], a.y, back[1]), SPEED, 1));
 				return;
 			}
 			for (int i = 0; i < TRIES; i++) {
