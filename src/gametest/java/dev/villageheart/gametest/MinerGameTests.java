@@ -775,6 +775,180 @@ public class MinerGameTests {
 		});
 	}
 
+	// ---- #24: hidden miner edge cases -------------------------------------------------------------
+
+	/** Hides a freshly hired miner of the low scene in SHAFT1, as going down does. */
+	private static Villager hideNew(GameTestHelper h) {
+		Villager v = hire(h, 0);
+		BlockPos marker = h.absolutePos(shaftMarker(0, SHAFT1));
+		AwayTrips.hide(h.getLevel(), v, "miner", BuildingTestSupport.loc(h, shaftMarker(0, SHAFT1)),
+				MineSites.holdSpot(h.getLevel(), marker, depth(h, 0, SHAFT1).orElseThrow()));
+		h.assertTrue(AwayTrips.isAway(v), "the miner is down");
+		return v;
+	}
+
+	/**
+	 * #24 item 1: a hidden miner that cannot come up (no free cell at its surface spot or around the shaft marker) is "Can't reach the
+	 * Mineshaft" on the Villagers tab, not "Away (mining)": the away check came before the status.
+	 */
+	@GameTest(environment = "villageheart-gametest:mine_stuck_row", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void stuckHiddenMinerShowsUnreachable(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = scene(h, 0, false, SHAFT1).thenExecute(() -> {
+			putInChest(h, chest(0), 0, pickaxe(ToolTier.STONE));
+			h.getLevel().setDayTime(1000);
+			v[0] = hideNew(h);
+			h.assertValueEqual(dev.villageheart.core.heart.ActivityKind.AWAY_WORKING, row(h, v[0]).activity(), "down: Away (mining)");
+			// every cell it could come up in is filled: its surface spot and the cells round the shaft marker
+			ServerLevel level = h.getLevel();
+			var trip = AwayTrips.state(v[0]).trip().orElseThrow();
+			BlockPos surface = new BlockPos(trip.surface().x(), trip.surface().y(), trip.surface().z());
+			level.setBlockAndUpdate(surface, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+			BlockPos marker = h.absolutePos(shaftMarker(0, SHAFT1));
+			for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int ddy = -1; ddy <= 2; ddy++) {
+				BlockPos c = marker.offset(dx, ddy, dz);
+				if (c.equals(marker) || c.above().equals(marker) || !level.getBlockState(c).isAir()) continue;
+				level.setBlockAndUpdate(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+			}
+			h.assertFalse(AwayTrips.surface(level, v[0], SurfaceReason.STOPPED_WORKING), "no free cell: it cannot come up");
+			h.assertTrue(AwayTrips.isAway(v[0]), "still down");
+			h.assertValueEqual(dev.villageheart.core.worker.WorkerStatus.SITE_UNREACHABLE, status(h, v[0]), "the status");
+			h.assertValueEqual(dev.villageheart.core.heart.ActivityKind.SITE_UNREACHABLE, row(h, v[0]).activity(), "the Villagers tab row");
+			h.assertValueEqual("Can't reach the Mineshaft", dev.villageheart.core.heart.HeartTexts.EN.get(dev.villageheart.core.heart.HeartTexts.activityKey(
+					row(h, v[0]).activity(), row(h, v[0]).jobId())), "the text");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	private static int dropped(GameTestHelper h, net.minecraft.world.item.Item item) {
+		int n = 0;
+		var box = new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(0, -4, 0))).expandTowards(31, 40, 31);
+		for (var e : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box, e -> e.getItem().is(item))) n += e.getItem().getCount();
+		return n;
+	}
+
+	/**
+	 * #24 item 2: a miner that dies with part of a haul still waiting for room in its pockets drops it, as a fired one does. A hidden miner
+	 * never holds a waiting haul (it goes down only with none), but one on the surface does until it has handed in its load, and its death
+	 * ({@code /kill}, the void, a mob) lost it with the entity.
+	 */
+	@GameTest(environment = "villageheart-gametest:mine_death_haul", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void deadMinerDropsItsWaitingHaul(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = scene(h, 0, false, SHAFT1).thenExecute(() -> {
+			putInChest(h, chest(0), 0, pickaxe(ToolTier.STONE));
+			h.getLevel().setDayTime(1000);
+			v[0] = hire(h, 0);
+		});
+		// a few ticks on: a villager that dies in the tick it loaded is swept back to vanilla at the end of that tick (which drops the haul)
+		seq = seq.thenIdle(3).thenExecute(() -> {
+			// what MinerHauls leaves waiting when the haul does not fit
+			AwayTrips.set(v[0], AwayTrips.state(v[0]).withPending(java.util.Map.of("minecraft:cobblestone", 70, "minecraft:coal", 3)));
+			h.assertValueEqual(0, dropped(h, net.minecraft.world.item.Items.COBBLESTONE), "nothing lying about before");
+			v[0].kill(h.getLevel());
+			h.assertTrue(v[0].isDeadOrDying(), "dead");
+		});
+		seq = seq.thenIdle(2);
+		seq.thenExecute(() -> {
+			h.assertValueEqual(70, dropped(h, net.minecraft.world.item.Items.COBBLESTONE), "the waiting cobblestone dropped");
+			h.assertValueEqual(3, dropped(h, net.minecraft.world.item.Items.COAL), "the waiting coal dropped");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
+	 * #24 item 4: lightning at an open shaft does not turn a hidden miner into a witch (vanilla's {@code Villager.thunderHit}): a hidden miner
+	 * is untouchable, like its invulnerability says. It stays a hidden miner.
+	 */
+	@GameTest(environment = "villageheart-gametest:mine_lightning", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void lightningLeavesAHiddenMinerAlone(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = scene(h, 0, false, SHAFT1).thenExecute(() -> {
+			putInChest(h, chest(0), 0, pickaxe(ToolTier.STONE));
+			h.getLevel().setDayTime(1000);
+			h.assertTrue(h.getLevel().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL, "not peaceful: lightning converts villagers");
+			v[0] = hideNew(h);
+			var bolt = EntityType.LIGHTNING_BOLT.create(h.getLevel(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+			bolt.snapTo(v[0].position());
+			v[0].thunderHit(h.getLevel(), bolt);
+		});
+		seq = seq.thenIdle(2);
+		seq.thenExecute(() -> {
+			h.assertTrue(v[0].isAlive() && !v[0].isRemoved(), "still a villager, not a witch");
+			h.assertTrue(AwayTrips.isAway(v[0]), "still down");
+			h.assertTrue(dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).orElseThrow().worker(v[0].getUUID()).isPresent(), "still hired");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
+	 * #24 item 3: a miner that went down under an invisibility potion that wears off underground comes up visible, and stays hidden
+	 * (invisible) while it is down, before and after the potion ends.
+	 */
+	@GameTest(environment = "villageheart-gametest:mine_potion", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void invisibilityEndingUndergroundComesUpVisible(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = scene(h, 0, false, SHAFT1).thenExecute(() -> {
+			putInChest(h, chest(0), 0, pickaxe(ToolTier.STONE));
+			h.getLevel().setDayTime(1000);
+			v[0] = hire(h, 0);
+			v[0].addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 40));
+		});
+		seq = seq.thenIdle(2).thenExecute(() -> {
+			Villager m = v[0];
+			h.assertTrue(m.isInvisible(), "the potion makes it invisible");
+			BlockPos marker = h.absolutePos(shaftMarker(0, SHAFT1));
+			AwayTrips.hide(h.getLevel(), m, "miner", BuildingTestSupport.loc(h, shaftMarker(0, SHAFT1)),
+					MineSites.holdSpot(h.getLevel(), marker, depth(h, 0, SHAFT1).orElseThrow()));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 80, "the potion wears off underground",
+				() -> h.assertFalse(v[0].hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY), "still under the potion"));
+		seq = seq.thenIdle(2);
+		seq.thenExecute(() -> {
+			h.assertTrue(AwayTrips.isAway(v[0]), "still down");
+			h.assertTrue(v[0].isInvisible(), "still hidden underground after the potion ended");
+			h.assertTrue(AwayTrips.surface(h.getLevel(), v[0], SurfaceReason.STOPPED_WORKING), "it comes up");
+			h.assertFalse(v[0].isInvisible(), "visible: the potion is over");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/**
+	 * #24 item 6: the Heart is released while a hidden miner's entity is unloaded. When it loads again it carries worker data with no
+	 * record, so it goes back to vanilla and comes up at once, visible, with its AI.
+	 */
+	@GameTest(environment = "villageheart-gametest:mine_release_unloaded", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void releaseWhileHiddenMinerUnloaded(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = scene(h, 0, false, SHAFT1).thenExecute(() -> {
+			putInChest(h, chest(0), 0, pickaxe(ToolTier.STONE));
+			h.getLevel().setDayTime(1000);
+			Villager m = hideNew(h);
+			v[0] = LumberTestSupport.reloadEntity(h.getLevel(), m, () -> {
+				BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, 1, 1)));
+				h.assertTrue(dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).isEmpty(), "released while the miner is unloaded");
+			});
+			h.assertTrue(AwayTrips.isAway(v[0]), "the copy is still down when it has just loaded");
+		});
+		seq = seq.thenIdle(2);
+		seq.thenExecute(() -> {
+			h.assertFalse(AwayTrips.isAway(v[0]), "it came up");
+			h.assertFalse(v[0].isInvisible() || v[0].isNoAi() || v[0].isInvulnerable() || v[0].isSilent(), "visible, AI on");
+			h.assertFalse(dev.villageheart.worker.WorkerAttachments.isWorker(v[0]), "a vanilla villager again");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
 	private static net.minecraft.world.Container ownChest(GameTestHelper h, Villager v) {
 		var owned = dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).orElseThrow().worker(v.getUUID()).orElseThrow().chest().orElseThrow();
 		return (net.minecraft.world.Container) h.getLevel().getBlockEntity(new BlockPos(owned.x(), owned.y(), owned.z()));
