@@ -491,6 +491,33 @@ public final class Balance {
 	/** Farm cells beyond this many per Farmhouse are ignored (nearest to a composter first). */
 	public static final int MAX_FIELD_CELLS = 4096;
 
+	// ---- the Tavern (#116) -----------------------------------------------------------------------------
+	/** A tavern's floor and tables (a wooden fence with a pressure plate on it); it also needs a note block, a jukebox and a light. */
+	public static final int TAVERN_MIN_FLOOR = 16;
+	public static final int TAVERN_MIN_TABLES = 2;
+	/** Each hired worker rolls once a day (its id and the day): this share spends the evening at the tavern, the rest go home (Kees: 75 / 25). */
+	public static final double TAVERN_GO_CHANCE = 0.75;
+	/** With a tavern the bell meeting ends here; tavern-goers walk to the tavern, home-goers go home (DESIGN section 4). */
+	public static final int TAVERN_MEET_END = 10000;
+	/** Tavern-goers leave the tavern for home and bed at this day time (Kees). */
+	public static final int TAVERN_LEAVE = 13000;
+	/** Villagers stand at the four sides of a table; extra goers mill about in the room. */
+	public static final int TAVERN_SPOTS_PER_TABLE = 4;
+	/** One night in this many a random tavern-goer plays the note block; every other night the jukebox plays Stal. */
+	public static final int TAVERN_PERFORMER_NIGHTS = 3;
+	/** The performer plays from here until {@link #TAVERN_LEAVE}; the jukebox is quiet meanwhile. */
+	public static final int TAVERN_PERFORM_START = 11300;
+	/** Ticks between two notes of a tune at the note block. */
+	public static final int TAVERN_NOTE_TICKS = 5;
+	/** How long a goer shows eating at the tavern at dinner (a few seconds). */
+	public static final int TAVERN_EAT_TICKS = 60;
+	/** A listener hops about one try in this many each tick while someone plays. */
+	public static final int TAVERN_HOP_CHANCE = 120;
+	/** A worker who ate dinner at the tavern is Cheerful the next morning: work speed x this from {@link #CHEERFUL_START} until {@link #CHEERFUL_END}. */
+	public static final double CHEERFUL_SPEED = 1.25;
+	public static final int CHEERFUL_START = 1000;
+	public static final int CHEERFUL_END = 6000;
+
 	// ---- food, dinner and needs (M11) ----
 	/** The whole village eats at this day time (DESIGN section 6). */
 	public static final int DINNER_TICK = 11000;

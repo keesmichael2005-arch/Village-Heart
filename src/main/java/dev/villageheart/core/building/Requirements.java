@@ -35,5 +35,5 @@ public record Requirements(int minFloor, List<ContentRule> contents, @Nullable S
 	public enum SlotRule { NONE, JOB_BLOCKS, BEDS, CONTAINERS, MIN_JOB_BLOCKS_AND_BEDS }
 
 	/** Which number the report shows. */
-	public enum DetailLine { WORKER_SLOTS, HOMES, CONTAINERS }
+	public enum DetailLine { WORKER_SLOTS, HOMES, CONTAINERS, NONE }
 }

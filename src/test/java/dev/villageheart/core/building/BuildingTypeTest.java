@@ -25,12 +25,13 @@ class BuildingTypeTest {
 		{"chopping_flag", "Chopping Flag", Tier.HAMLET, BuildingKind.OUTDOOR_SITE, "#minecraft:logs", "#minecraft:saplings", "#minecraft:saplings", "#minecraft:saplings", "#minecraft:saplings", "lumber_camp"},
 		{"barn", "Barn", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:hay_block", "minecraft:lead", "minecraft:lead", "minecraft:lead", "minecraft:lead", null},
 		{"pen", "Pen", Tier.VILLAGE, BuildingKind.OUTDOOR_SITE, "#minecraft:wooden_fences", "minecraft:wheat", "minecraft:wheat", "minecraft:wheat", "minecraft:wheat", "barn"},
+		{"tavern", "Tavern", Tier.VILLAGE, BuildingKind.ROOM, "minecraft:oak_log", "minecraft:barrel", "minecraft:barrel", "minecraft:barrel", "minecraft:barrel", null},
 	};
 
 	@Test
 	void matchesDesignTable() {
 		BuildingType[] all = BuildingType.values();
-		assertEquals(15, all.length);
+		assertEquals(16, all.length);
 		assertEquals(TABLE.length, all.length);
 		for (int i = 0; i < TABLE.length; i++) {
 			Object[] row = TABLE[i];
@@ -47,7 +48,7 @@ class BuildingTypeTest {
 			assertEquals(row[8], t.ring().bottom(), why);
 			assertEquals(row[9] == null ? java.util.Optional.empty() : BuildingType.byId((String) row[9]), t.parent(), why);
 		}
-		assertEquals(11, java.util.Arrays.stream(all).filter(t -> t.kind() == BuildingKind.ROOM).count());
+		assertEquals(12, java.util.Arrays.stream(all).filter(t -> t.kind() == BuildingKind.ROOM).count());
 		assertEquals(4, java.util.Arrays.stream(all).filter(t -> t.kind() == BuildingKind.OUTDOOR_SITE).count());
 	}
 

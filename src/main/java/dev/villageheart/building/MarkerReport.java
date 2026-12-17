@@ -44,17 +44,19 @@ public final class MarkerReport {
 		out.add(Component.translatableWithFallback(HEADER_KEY + state, "%s at %s: " + word, type.displayName(), pos.toString())
 				.withStyle(colour));
 		for (Reason r : verdict.reasons()) out.add(Component.literal(" - ").append(reason(r)).withStyle(ChatFormatting.WHITE));
-		if (type.kind() == BuildingKind.ROOM && !verdict.deferred()) {
+		if (type.kind() == BuildingKind.ROOM && !verdict.deferred() && BuildingRequirements.of(type).detail() != DetailLine.NONE) {
 			DetailLine detail = BuildingRequirements.of(type).detail();
 			String key = switch (detail) {
 				case WORKER_SLOTS -> "slots";
 				case HOMES -> "homes";
 				case CONTAINERS -> "containers";
+				case NONE -> "";
 			};
 			String label = switch (detail) {
 				case WORKER_SLOTS -> "Worker slots";
 				case HOMES -> "Homes";
 				case CONTAINERS -> "Containers";
+				case NONE -> "";
 			};
 			out.add(Component.translatableWithFallback(HEADER_KEY + key, label + ": %s", verdict.slots()).withStyle(ChatFormatting.GRAY));
 		}

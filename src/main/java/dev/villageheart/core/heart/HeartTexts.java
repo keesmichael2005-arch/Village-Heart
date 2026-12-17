@@ -288,6 +288,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "building.chopping_flag", "Chopping Flag");
 		EN.put(PREFIX + "building.barn", "Barn");
 		EN.put(PREFIX + "building.pen", "Pen");
+		EN.put(PREFIX + "building.tavern", "Tavern");
 		EN.put(PREFIX + "tab.guide", "Guide");
 		EN.put(PREFIX + "guide.next", "Next: %s");
 		EN.put(PREFIX + "guide.done_title", "Guide");

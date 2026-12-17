@@ -23,7 +23,11 @@ public enum Thing {
 	RAIL,
 	NATURAL("grass, leaf or log block", "grass, leaf or log blocks"),
 	DUMMY("armor stand or target", "armor stands or targets"),
-	FURNACE;
+	FURNACE,
+	/** A wooden fence with a pressure plate on it (#116, the Tavern). Appended. */
+	TABLE,
+	NOTE_BLOCK,
+	JUKEBOX;
 
 	private final String one;
 	private final String many;

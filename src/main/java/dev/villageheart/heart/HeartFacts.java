@@ -206,6 +206,7 @@ public final class HeartFacts {
 						case WORKER_SLOTS -> DetailKind.WORKER_SLOTS;
 						case HOMES -> DetailKind.HOMES;
 						case CONTAINERS -> DetailKind.CONTAINERS;
+						case NONE -> DetailKind.NONE;
 					};
 			int count = verdict.map(Verdict::slots).orElse(0);
 			if (status == RowStatus.VALID && b.type() == BuildingType.HOUSE) beds += count;

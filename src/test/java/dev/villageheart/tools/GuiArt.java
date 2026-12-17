@@ -245,6 +245,8 @@ public final class GuiArt {
 		put8(m, "heart/building_smithy", anvil());
 		put8(m, "heart/building_mineshaft", new String[] {
 				"t.t.t.t.", "tttttttt", ".cCcCcCc", "tttttttt", "t.t.t.t.", "tttttttt", ".cCcCcCc", "........"});
+		put8(m, "heart/building_tavern", new String[] {
+				".wwww...", "wwwwww..", "YYYYYoo.", "YGYGYo.o", "YGYGYo.o", "YYYYYoo.", ".YYYY...", "........"});
 		put8(m, "heart/building_pen", new String[] {
 				"a..a..a.", "CCCCCCCC", "a..a..a.", "a..a..a.", "CCCCCCCC", "a..a..a.", "pPp.pPp.", "........"});
 		put8(m, "heart/building_chopping_flag", new String[] {

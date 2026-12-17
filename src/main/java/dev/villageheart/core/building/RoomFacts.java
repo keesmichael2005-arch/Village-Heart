@@ -23,6 +23,8 @@ public record RoomFacts(boolean enclosed, List<Reason> structural, int floorArea
 	public static RoomFacts of(RoomScan scan) {
 		Map<String, Integer> counts = new TreeMap<>();
 		scan.contents().forEach((key, positions) -> counts.put(key, positions.size()));
+		int tables = dev.villageheart.core.tavern.TavernTables.find(scan.contents()).size();
+		if (tables > 0) counts.put(dev.villageheart.core.room.RoomContents.TABLE, tables);
 		return new RoomFacts(scan.enclosed(), scan.problems().stream().map(Reason::room).toList(), scan.floorArea(), counts);
 	}
 

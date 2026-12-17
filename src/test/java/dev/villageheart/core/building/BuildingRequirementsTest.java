@@ -39,7 +39,15 @@ class BuildingRequirementsTest {
 		EXPECTED.put(BuildingType.MARKET, new Row(9, needs("villageheart:market_stall", Thing.MARKET_STALL, "#chest", Thing.CHEST), 1));
 		EXPECTED.put(BuildingType.SMITHY, new Row(12, needs("minecraft:blast_furnace", Thing.BLAST_FURNACE, "#anvil", Thing.ANVIL,
 				"#chest", Thing.CHEST), 1));
+		// #116: nobody works in a tavern, so it has no slots
+		EXPECTED.put(BuildingType.TAVERN, new Row(16, needs("#table", Thing.TABLE, "minecraft:note_block", Thing.NOTE_BLOCK,
+				"minecraft:jukebox", Thing.JUKEBOX, "#light", Thing.LIGHT), 0));
 	}
+
+	/** Keys whose minimum is more than one (the tavern's two tables); every other key needs one. */
+	static final Map<String, Integer> MIN = Map.of("#table", 2);
+
+	static int min(String key) { return MIN.getOrDefault(key, 1); }
 
 	static final CheckContext TOWN = new CheckContext(Tier.TOWN, null, null, 1);
 
@@ -47,7 +55,7 @@ class BuildingRequirementsTest {
 
 	static Map<String, Integer> minimal(Row r) {
 		Map<String, Integer> m = new HashMap<>();
-		for (String k : r.needs().keySet()) m.put(k, 1);
+		for (String k : r.needs().keySet()) m.put(k, min(k));
 		return m;
 	}
 
@@ -79,7 +87,7 @@ class BuildingRequirementsTest {
 				Map<String, Integer> counts = minimal(r);
 				counts.put(need.getKey(), 0);
 				Verdict v = BuildingRules.checkRoom(t, facts(r.floor(), counts), TOWN);
-				assertEquals(List.of(Reason.needsMore(1, need.getValue())), v.reasons(), t + " without " + need.getKey());
+				assertEquals(List.of(Reason.needsMore(min(need.getKey()), need.getValue())), v.reasons(), t + " without " + need.getKey());
 				assertEquals(BuildingStatus.INVALID, v.status());
 			}
 
