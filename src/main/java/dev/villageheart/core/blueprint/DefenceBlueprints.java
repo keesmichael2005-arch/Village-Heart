@@ -41,7 +41,7 @@ public final class DefenceBlueprints {
 
 	private static final String LAMP_POST_TEXT = header(LAMP_POST_ID, "Lamp Post", "VILLAGE", null, "1 3 1", "0 0") + """
 			palette
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall +#wooden_fence
 			L minecraft:lantern[hanging=false] <- minecraft:lantern "lantern" pass=attached +#light
 			layer 0
 			f
@@ -58,7 +58,7 @@ public final class DefenceBlueprints {
 			_ air
 			C minecraft:cobblestone <- minecraft:cobblestone "cobblestone" "cobblestone"
 			P minecraft:oak_planks <- #minecraft:planks "planks" "planks"
-			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall
+			f minecraft:oak_fence <- #minecraft:wooden_fences "fence" +#tall +#wooden_fence
 			H minecraft:ladder[facing=north] <- minecraft:ladder "ladder" pass=attached
 			layer 0
 			.....

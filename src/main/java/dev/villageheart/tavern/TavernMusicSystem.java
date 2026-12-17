@@ -94,6 +94,10 @@ public final class TavernMusicSystem implements VillageSystem {
 
 	@Override
 	public void tick(MinecraftServer server, VillageState village) {
+		// outside the tavern hours there is nothing to do, unless a jukebox this system started is still to be stopped
+		long tod = Math.floorMod(server.overworld().getDayTime(), (long) Balance.DAY_TICKS);
+		boolean hours = tod >= Balance.TAVERN_MEET_END && tod < Balance.TAVERN_LEAVE;
+		if (!hours && NIGHTS.values().stream().noneMatch(n -> n.jukeboxOn)) return;
 		List<Taverns.Site> sites = Taverns.sites(server);
 		if (sites.isEmpty() && NIGHTS.isEmpty()) return;
 		try (var t = VillageTicker.section()) {

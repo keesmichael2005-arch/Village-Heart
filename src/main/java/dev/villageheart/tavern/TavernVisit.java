@@ -29,7 +29,7 @@ public final class TavernVisit extends Behavior<Villager> {
 	private static final double AT_SPOT = 0.6;
 	/** A walk that gave up this many times in a row, with the goer still outside the room: no way to the tavern tonight. */
 	private static final int FAILS_TO_GIVE_UP = 3;
-	/** The look at the table is renewed this often (the look sink forgets it after a while). */
+	/** The look at the table is renewed this often, and at once when the look sink has let it go. */
 	private static final int LOOK_TICKS = 40;
 
 	private final WalkTo walk = new WalkTo();
@@ -80,9 +80,9 @@ public final class TavernVisit extends Behavior<Villager> {
 				if (s == WalkTo.State.UNREACHABLE) {
 					walk.release(v);
 					if (site.inside(v)) {
-						// in the room but this spot cannot be reached (someone stands in the way): mill about instead for a while
+						// in the room but this cell cannot be reached (someone stands in the way): somewhere else in the room for a while
 						milling = true;
-						millUntil = 0;
+						target = null; // the next target is a detour cell
 					} else if (++fails >= FAILS_TO_GIVE_UP) {
 						Taverns.markNoRoute(v, day);
 					}
@@ -113,19 +113,19 @@ public final class TavernVisit extends Behavior<Villager> {
 	private BlockPos target(ServerLevel level, Villager v, Taverns.Site site, long day, long now) {
 		BlockPos stage = TavernMusicSystem.stage(level, v, site);
 		if (stage != null) return stage;
-		if (!milling) {
-			Optional<BlockPos> spot = Taverns.spot(site, v, day);
-			if (spot.isPresent()) return target = spot.get();
-			milling = true;
-			millUntil = 0;
+		Optional<BlockPos> spot = Taverns.spot(site, v, day);
+		// a goer with a spot goes back to it once a detour (its spot could not be reached) is over; one without mills about all evening
+		boolean detour = milling && (target == null || now < millUntil);
+		if (spot.isPresent() && !detour) {
+			milling = false;
+			return target = spot.get();
 		}
-		if (target == null || now >= millUntil || !site.floor().contains(target)) {
+		if (!milling || target == null || now >= millUntil || !site.floor().contains(target)) {
 			List<BlockPos> floor = site.floor();
 			if (floor.isEmpty()) return null;
+			milling = true;
 			target = floor.get(v.getRandom().nextInt(floor.size()));
 			millUntil = now + 100 + v.getRandom().nextInt(140);
-			// back to the own spot after milling about (a spot that could not be reached may be free now)
-			if (Taverns.spot(site, v, day).isPresent() && v.getRandom().nextInt(3) == 0) milling = false;
 		}
 		return target;
 	}
@@ -138,7 +138,7 @@ public final class TavernVisit extends Behavior<Villager> {
 
 	/** Faces the performer while one plays, else the nearest table. */
 	private void face(Villager v, Taverns.Site site, BlockPos at, long now) {
-		if (now < lookAt) return;
+		if (now < lookAt && v.getBrain().hasMemoryValue(MemoryModuleType.LOOK_TARGET)) return;
 		lookAt = now + LOOK_TICKS;
 		Villager performer = TavernMusicSystem.performer(site);
 		if (performer == v && site.noteBlock() != null) {

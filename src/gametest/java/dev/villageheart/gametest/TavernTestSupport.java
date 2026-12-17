@@ -80,14 +80,16 @@ public final class TavernTestSupport {
 	}
 
 	/**
-	 * The evening scene: claim, a plank floor over the yard, Village tier, the tavern ({@code tavern} false: none), a bed per villager. The
-	 * day clock stops. Ends when the tavern's marker is green.
+	 * The evening scene: claim, a plank floor over the yard, Village tier, the tavern ({@code tavern} false: none), a bed per villager, no
+	 * performer tonight. The day clock stops. Ends when the tavern's marker is green.
 	 */
 	public static net.minecraft.gametest.framework.GameTestSequence evening(GameTestHelper h, boolean tavern) {
 		WorkerTestSupport.begin(h);
 		BlockPos[] marker = new BlockPos[1];
 		var seq = BuildingTestSupport.begin(h).thenExecute(() -> {
 			dev.villageheart.worker.job.WalkTo.setRouteAllForTest(false);
+			// no performer unless a test asks for one: on a performer night (1 in 3) a lone goer would leave its table for the note block
+			dev.villageheart.tavern.TavernMusicSystem.setPerformerNightForTest(false);
 			h.getLevel().getGameRules().set(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
 			WorkerTestSupport.floor(h, 0, 2, 31, 31);
 			WorkerTestSupport.floor(h, 5, 0, 31, 1);
@@ -97,13 +99,23 @@ public final class TavernTestSupport {
 			at(h, 3000);
 		});
 		if (tavern) seq = seq.thenWaitUntil(() -> BuildingTestSupport.assertStatus(h, marker[0], dev.villageheart.block.MarkerStatus.VALID));
+		seq = seq.thenWaitUntil(() -> {
+			for (BlockPos b : BEDS) h.assertTrue(WorkerTestSupport.poiPresent(h, b.south()), "the bed's POI at " + b.south());
+		});
 		return seq;
 	}
 
-	/** A hired farmer at {@link #STARTS}[i] who goes to the tavern tonight ({@code goes}) or home. */
+	/**
+	 * A hired farmer at {@link #STARTS}[i] who goes to the tavern tonight ({@code goes}) or home. Its home is bed {@link #BEDS}[i], taken at
+	 * once: left to find a bed by itself it may take one of a neighbouring test's structure, out of reach.
+	 */
 	public static net.minecraft.world.entity.npc.villager.Villager worker(GameTestHelper h, int i, boolean goes) {
 		var v = WorkerTestSupport.spawnVillager(h, STARTS[i]);
 		WorkerTestSupport.hireDirect(h, v, dev.villageheart.core.worker.JobType.FARMER, JOB_BLOCKS[i]);
+		BlockPos head = h.absolutePos(BEDS[i].south());
+		h.assertTrue(dev.villageheart.needs.BedPoi.take(h.getLevel(), head), "bed " + i + " taken");
+		v.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME,
+				net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), head));
 		dev.villageheart.tavern.Taverns.setGoesForTest(v.getUUID(), goes);
 		return v;
 	}
