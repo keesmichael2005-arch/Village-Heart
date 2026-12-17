@@ -128,7 +128,7 @@ public final class HeartFacts {
 				// a striker is on strike wherever it stands; its paid flag comes from the payroll, so it is right while it is unloaded
 				villagers.add(new VillagerFact(rec.villager(), "", index++, rec.jobId(), "", rec.level(), 0, striker ? NeedsFlags.of(true, true, false) : NeedsFlags.UNKNOWN,
 						striker ? ActivityKind.ON_STRIKE : ActivityKind.AWAY, status == WorkerStatus.WORKPLACE_INVALID, false, false, false,
-						dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager()))));
+						dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager())), state.guardRole(rec.villager())));
 				if (!loaded.containsKey(rec.villager())) adults++;
 				continue;
 			}
@@ -174,7 +174,7 @@ public final class HeartFacts {
 			activity = activity.withMood(data.map(d -> d.needs().cheerful()).orElse(false)); // #116: "Cheerful" while it works
 			villagers.add(new VillagerFact(v.getUUID(), name(v), index++, rec.jobId(), professionOf(v), level, xp, needs, activity,
 					status == WorkerStatus.WORKPLACE_INVALID, false, false, true,
-					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager()))));
+					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager())), state.guardRole(rec.villager())));
 			if (!v.isBaby()) adults++;
 		}
 		for (Villager v : census) {

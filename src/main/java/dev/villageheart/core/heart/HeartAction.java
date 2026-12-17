@@ -52,13 +52,15 @@ public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire
 		}
 	}
 
-	/** #52: a guard's role, {@code role} 0 Sword, 1 Bow ({@code GuardRole} ordinal). Stub: the check comes in the next commit. */
+	/** #52: a guard's role, {@code role} 0 Sword, 1 Bow ({@code GuardRole} ordinal); any other int is BAD_ROLE. Steward and above, like the shift. */
 	record SetGuardRole(UUID villager, int role) implements HeartAction {
 		public SetGuardRole { Objects.requireNonNull(villager, "villager"); }
 
 		@Override public Permission permission() { return Permission.SET_GUARD_SHIFT; }
 
-		@Override public Optional<Rejection> malformed() { return Optional.empty(); }
+		@Override public Optional<Rejection> malformed() {
+			return role >= 0 && role < dev.villageheart.core.guard.GuardRole.values().length ? Optional.empty() : Optional.of(Rejection.BAD_ROLE);
+		}
 	}
 
 	/** Pin a guard to a shift (M18): {@code choice} 0 auto (keeps the side it is on), 1 day, 2 night. Any int decodes; only 0..2 pass the gate. */

@@ -491,7 +491,11 @@ A guard is hired at a grindstone in a valid Barracks, by day only. From dusk to 
 
 A new guard starts with a **wooden sword and no armour**, and with **20 health**, the same as any villager. They take better gear from their own Barracks chest and from Storage: leather, then copper, then chainmail and gold, then iron, then diamond, then netherite, and swords by their attack damage. Enchantments are not compared. They pick up better gear at the start of duty and again every 1200 ticks. A night guard hands the sword and armour back to their own chest at dawn, and a day guard at dusk. Armour does not show on the villager. The sword does. A guard who dies drops that gear. A converted guard drops it too.
 
-There are no archers. Guards do not use bows.
+### Archers
+
+A Steward or the Owner can make any guard an **archer** with the **Role** button (Sword / Bow) beside the Shift button on the Villagers tab. An archer is still a guard: the same shifts, beds, training day, alarm, food and falling back. At the start of its shift it takes the best **bow** from its Barracks chest or from Storage (enchantments count: Power most) and hands it back off shift, like a sword. **Arrows are unlimited**; the bow wears a little with every shot. With no bow it fights with a sword, and the Villagers tab says **No bow**.
+
+On duty an archer mans the village's **Watchtowers and lamp posts** first, a minute at each; with none it patrols with the guards. It shoots any mob that is after a villager (guards count) or has just hurt one, whatever hurts the archer, and every raider during a raid. **Never creepers.** In a fight it keeps 8–16 blocks back. It holds its arrows while a villager, a player or an iron golem stands in the line, and its arrows never hurt them anyway. Arrows hit harder with the archer's level: +1 at level 2, +2 at level 3. Kills give XP as a guard's do.
 
 ### Shifts
 

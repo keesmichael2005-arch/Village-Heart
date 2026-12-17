@@ -471,7 +471,20 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
   near eats one point per 2 seconds and heals 1 health per point. No food in storage means no healing.
 - **Retreat**: a guard below 50 % health falls back behind a healthy guard (at least 70 %), eats there and heals, and rejoins the fight at 80 %.
 - **Gear**: at the start of each shift it equips the best armour and weapon available in the stockpile
-  and Barracks chest (leather < chainmail < iron < diamond), and returns damaged gear when off shift. There is no bow combat in v1; **archers are not built** (a later milestone).
+  and Barracks chest (leather < chainmail < iron < diamond), and returns damaged gear when off shift. Archers: see below (#52).
+- **Archers** (#52, Kees 2026-12-18, `docs/plans/archers.md`): no new job, a guard with role **Bow** (`core.guard.GuardRole`, Sword by default),
+  set with the Role button beside the Shift button (Steward and above, `SetGuardRole`, the shift's permission). The role is saved in the village
+  (`guard_roles`, a flat optional RAW_B key; a save without it is all Swords) and goes with a fired guard. Shifts, beds, training, alarm, food and
+  retreat are the guards'. **Bow:** for an archer a bow is its weapon and beats any sword (`GuardGear`, ranked by `ArcherRules.bowScore`: Power x3,
+  Flame x2, the rest x1, then durability), taken at the start of duty from the Barracks chest or Storage and returned off shift; arrows are unlimited
+  (none to pick up) and the bow wears 1 per shot; with no bow it fights with its sword and the tab says "No bow" (a warning). **Position:** it mans
+  the Watchtowers and lamp posts (`PatrolPoints.defences`, `ARCHER_MAN_TICKS` 1200 each, also during the alarm); with none it patrols with the
+  guards. In a fight it keeps `ARCHER_STANDOFF_MIN`..`_MAX` (8..16) blocks back (`ArcherRules.move`; on its post it only moves to see the target)
+  and shoots a mob arrow every `ARCHER_SHOT_TICKS` (30), velocity 1.6, spread 2, base damage 2 + `ARCHER_LEVEL_ARROW_DAMAGE` (0/1/2 by level).
+  **Targets** (`ArcherRules.choose`, within `ARCHER_SIGHT` 24 and seen): what hurt it, then a mob that targets or hit (the last 100 ticks) a
+  villager, then the nearest; every raider of the village's raid; **never a creeper** (owner rule); fliers too. It holds fire while a villager,
+  player or iron golem is on the line (`ArcherRules.clearShot`), and `ArcherArrowFriendlyMixin` cancels an archer's arrow that hits one (no damage,
+  no fire). Kills give XP as a guard's.
 
 #### Rules as built (M18)
 - **Shifts** (`core.guard.GuardSchedule`): day shift on duty `[0, 12000)`, off `[12000, 13000)` (hand in gear, spar), asleep `[13000, 24000)`; night

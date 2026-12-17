@@ -103,7 +103,7 @@ public final class HeartActions {
 			case HeartAction.Deposit d -> deposit(player, containerId);
 			case HeartAction.Withdraw w -> withdraw(player, containerId, w);
 			case HeartAction.SetGuardShift g -> setGuardShift(player, containerId, server, state, g);
-			case HeartAction.SetGuardRole g -> false; // #52 stub: the next commit sets the role
+			case HeartAction.SetGuardRole g -> setGuardRole(player, containerId, server, state, g);
 			case HeartAction.SetReserves r -> setReserves(player, containerId, server, r);
 			case HeartAction.SetExportRule e -> setExportRule(player, containerId, server, e);
 			case HeartAction.ToggleOrder o -> toggleOrder(player, containerId, server, o);
@@ -229,6 +229,16 @@ public final class HeartActions {
 		};
 		VillageClaims.data(server).update(s -> s.withGuardPin(g.villager(), pin));
 		reply(player, containerId, true, "message.villageheart.heart.shift_set", "Shift set.", List.of());
+		return true;
+	}
+
+	/** #52: Sword or Bow. The gate checked the rank and the range. */
+	private static boolean setGuardRole(ServerPlayer player, int containerId, MinecraftServer server, VillageState state, HeartAction.SetGuardRole g) {
+		boolean guard = state.worker(g.villager()).filter(r -> r.jobId().equals(JobType.GUARD.id())).isPresent();
+		if (!guard) return reject(player, containerId, Rejection.NOT_A_GUARD, server.getTickCount());
+		dev.villageheart.core.guard.GuardRole role = dev.villageheart.core.guard.GuardRole.values()[g.role()];
+		VillageClaims.data(server).update(s -> s.withGuardRole(g.villager(), role));
+		reply(player, containerId, true, "message.villageheart.heart.role_set", "Role set.", List.of());
 		return true;
 	}
 

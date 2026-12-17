@@ -479,6 +479,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 					int next = r.shift().nextChoice();
 					addAction(Button.builder(Component.translatable(HeartTexts.key("shift.button"), Component.translatable(HeartTexts.key("shift.choice." + (r.shift().pinned() ? (r.shift() == dev.villageheart.core.heart.GuardShiftView.DAY_PINNED ? 1 : 2) : 0)))),
 							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardShiftPayload(menu.containerId, sid, next))).bounds(MARGIN + 76, y, 110, 20).build());
+					// #52: Sword or Bow, beside the Shift button
+					int nextRole = r.role().next().ordinal();
+					addAction(Button.builder(Component.translatable(HeartTexts.key("role.button"), Component.translatable(HeartTexts.key("role." + r.role().id()))),
+							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardRolePayload(menu.containerId, sid, nextRole))).bounds(MARGIN + 190, y, 80, 20).build());
 				}
 				if (allows(Permission.FIRE)) {
 					UUID id = r.id();

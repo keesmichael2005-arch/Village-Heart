@@ -54,6 +54,9 @@ public final class HeartNetwork {
 		PayloadTypeRegistry.playC2S().register(TransferOwnershipPayload.TYPE, TransferOwnershipPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(TreasuryActionPayload.TYPE, TreasuryActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SetGuardShiftPayload.TYPE, SetGuardShiftPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(SetGuardRolePayload.TYPE, SetGuardRolePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(SetGuardRolePayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
+				p.containerId(), new HeartAction.SetGuardRole(p.villager(), p.role())));
 		PayloadTypeRegistry.playC2S().register(OpenHeartPayload.TYPE, OpenHeartPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenHeartPayload.TYPE, (p, ctx) -> dev.villageheart.heart.HeartScreens.openFromAfar(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(SetGuardShiftPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
