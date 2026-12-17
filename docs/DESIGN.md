@@ -186,7 +186,7 @@ building behaves exactly as in vanilla.
   profession again, but their old trades are not restored.
 - **Workers are vanilla villager entities** with mod data attached. Vanilla models only: job
   identity comes from the profession texture or held item, plus particles.
-- **Day shape** *(tunable, ticks of the 24000-tick day)*: 0–1000 wake and eat, 1000–9000 work, 9000–11000 meet at the
+- **Day shape** *(tunable, ticks of the 24000-tick day)*: 0–1000 wake and eat (a hired worker strolls within `MORNING_STROLL_RADIUS`, 8 blocks flat, of its job block, else its bed, and walks back there first when farther; not vanilla's village-bound stroll, which drifted workers 40 blocks and more, #29), 1000–9000 work, 9000–11000 meet at the
   bell (arrive at an own spot, then mill about near the bell: §Walking, the bell meeting), 11000–12000 go home and eat dinner, 12000+ sleep in a bed. A villager already asleep stays in bed through the meeting
   and the walk home. Guards follow shifts instead (§5.6): a guard on duty does not attend, and a night guard sleeps through the
   day and wakes at dusk for patrol.

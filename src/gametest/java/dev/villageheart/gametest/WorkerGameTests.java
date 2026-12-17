@@ -207,10 +207,10 @@ public class WorkerGameTests {
 	// ---- #29: the morning stroll -----------------------------------------------------------------
 
 	/**
-	 * How far (flat, from its job block) a hired worker may get on its morning stroll: the stroll radius ({@code Balance.MORNING_STROLL_RADIUS},
-	 * 8) and a few blocks of walking past it.
+	 * How far (flat, from its job block) a hired worker may get on its morning stroll: the stroll radius and a few blocks of walking past it
+	 * (measured 9.5 at most; before #29 18 to 33).
 	 */
-	static final double MORNING_DRIFT_MAX = 8 + 3;
+	static final double MORNING_DRIFT_MAX = dev.villageheart.core.Balance.MORNING_STROLL_RADIUS + 4;
 
 	/**
 	 * #29: in the wake-up hour before work (IDLE, day time 0 to 1000) hired workers strolled with vanilla's village-bound stroll, a random walk

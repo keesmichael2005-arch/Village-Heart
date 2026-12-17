@@ -42,12 +42,10 @@ import net.minecraft.world.entity.ai.behavior.RunOne;
 import net.minecraft.world.entity.ai.behavior.SetClosestHomeAsWalkTarget;
 import net.minecraft.world.entity.ai.behavior.SetEntityLookTarget;
 import net.minecraft.world.entity.ai.behavior.SetLookAndInteract;
-import net.minecraft.world.entity.ai.behavior.SetWalkTargetFromLookTarget;
 import net.minecraft.world.entity.ai.behavior.ShowTradesToPlayer;
 import net.minecraft.world.entity.ai.behavior.SleepInBed;
 import net.minecraft.world.entity.ai.behavior.Swim;
 import net.minecraft.world.entity.ai.behavior.ValidateNearbyPoi;
-import net.minecraft.world.entity.ai.behavior.VillageBoundRandomStroll;
 import net.minecraft.world.entity.ai.behavior.VillagerGoalPackages;
 import net.minecraft.world.entity.ai.behavior.VillagerMakeLove;
 import net.minecraft.world.entity.ai.behavior.WakeUp;
@@ -180,8 +178,9 @@ public final class WorkerBrain {
 				p(50, new dev.villageheart.worker.pocket.ToolErrand()),
 				p(2, new RunOne<>(ImmutableList.of(
 						Pair.of(InteractWith.of(EntityType.VILLAGER, 8, AgeableMob::canBreed, AgeableMob::canBreed, MemoryModuleType.BREED_TARGET, SPEED, 2), 1),
-						Pair.of(VillageBoundRandomStroll.create(SPEED), 1),
-						Pair.of(SetWalkTargetFromLookTarget.create(SPEED, 2), 1),
+						// #29: a stroll near the job block, not vanilla's village-bound one (and not after whoever it looks at): the random walk
+						// over the whole village took workers 40 blocks and more from their workplace before work began
+						Pair.of(new MorningStrollBehaviour(), 2),
 						Pair.of(new DoNothing(30, 60), 1)))),
 				p(3, SetLookAndInteract.create(EntityType.PLAYER, 4)),
 				p(3, new GateBehavior<>(ImmutableMap.of(), ImmutableSet.of(MemoryModuleType.BREED_TARGET),

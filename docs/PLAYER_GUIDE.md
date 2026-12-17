@@ -170,7 +170,7 @@ For every job except the guard:
 
 | Day time | What they do |
 |---|---|
-| 0–1000 | Wake |
+| 0–1000 | Wake, and stroll about near their workplace (within 8 blocks of the job block) |
 | 1000–9000 | Work |
 | 9000–11000 | Meeting at the bell: each walks to its own spot round the bell, then mills about near it, strolling, walking up to each other to chat, and looking at you. Someone more than 8 blocks from the bell walks back. Nothing changes hands. Someone already in bed stays there. A guard on duty does not attend |
 | 11000 | Dinner, taken from Storage wherever they stand |
