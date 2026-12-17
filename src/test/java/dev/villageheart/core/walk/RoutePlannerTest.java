@@ -162,6 +162,160 @@ class RoutePlannerTest {
 		assertOnTheSurface(g, r);
 	}
 
+	// ---- each walker's own line across a wide way (#93; replaces keep right)
+
+	/** The costs of hired walker {@code i} (1, 2, ...): its own line and its own preference among roads, fixed by its id. */
+	private static WalkCosts walker(int i) {
+		return WalkCosts.hired().forWalker(WalkCosts.seedOf(new java.util.UUID(i * 0x9E3779B97F4A7C15L, i)));
+	}
+
+	private static final int WALKERS = 5;
+
+	/** A cobble road five wide (z 0..4) from x -10 to 99. */
+	private static FakeGrid fiveWide() {
+		return new FakeGrid(-10, -10, 110, 30, Y).fill(-10, 0, 99, 4, Ground.ROAD);
+	}
+
+	/** The z each walker's route is at when it passes x {@code at}. */
+	private static int zAt(List<RoutePlanner.Step> r, int at) {
+		return r.stream().filter(s -> s.x() == at).mapToInt(RoutePlanner.Step::z).findFirst().orElseThrow(() -> new AssertionError("never at x " + at + ": " + r));
+	}
+
+	/** The flat length of a route: a straight step is 1, a diagonal one 1.41. */
+	private static double length(List<RoutePlanner.Step> r) {
+		double len = 0;
+		for (int i = 1; i < r.size(); i++) len += Math.hypot(r.get(i).x() - r.get(i - 1).x(), r.get(i).z() - r.get(i - 1).z());
+		return len;
+	}
+
+	/**
+	 * Five walkers going the same way along a road five wide, all from its middle to its middle, spread over the road's width: over the
+	 * middle stretch they use at least three different lines (under keep right they all walked the one right-hand lane, nose to tail).
+	 */
+	@Test
+	void fiveWalkersOnAFiveWideRoadUseAtLeastThreeLines() {
+		FakeGrid g = fiveWide();
+		java.util.Set<Integer> lines = new java.util.TreeSet<>();
+		StringBuilder seen = new StringBuilder();
+		for (int i = 1; i <= WALKERS; i++) {
+			List<RoutePlanner.Step> r = route(g, 0, 2, 80, 2, walker(i));
+			assertTrue(r.stream().allMatch(s -> g.kind(s.x(), s.z()) == Ground.ROAD), "on the road: " + r);
+			for (int x = 24; x <= 56; x += 16) lines.add(zAt(r, x));
+			seen.append(" walker ").append(i).append(": ").append(zAt(r, 24)).append('/').append(zAt(r, 40)).append('/').append(zAt(r, 56));
+		}
+		assertTrue(lines.size() >= 3, "lines used over the middle stretch " + lines + ":" + seen);
+	}
+
+	@Test
+	void oneWalkerGetsTheSameRouteEveryTime() {
+		FakeGrid g = fiveWide();
+		RoutePlanner shared = new RoutePlanner();
+		for (int i = 1; i <= WALKERS; i++) {
+			List<RoutePlanner.Step> first = route(g, 0, 2, 80, 2, walker(i));
+			for (int k = 0; k < 3; k++) {
+				assertEquals(first, route(g, 0, 2, 80, 2, walker(i)), "walker " + i + ", a new planner");
+				assertEquals(first, shared.plan(g.map(), 0, Y, 2, 80, Y, 2, walker(i), NONE).steps(), "walker " + i + ", a reused planner");
+			}
+		}
+	}
+
+	/** The line is fixed by the walker and drifts only a little from one 16 x 16 square to the next. */
+	@Test
+	void theLineIsTheWalkersOwnAndDriftsGently() {
+		for (int i = 1; i <= WALKERS; i++) {
+			WalkCosts c = walker(i);
+			assertEquals(c.line(5, 5), walker(i).line(5, 5), "fixed by the walker");
+			assertEquals(c.line(0, 0), c.line(15, 15), "one line in a square");
+			for (int sq = 0; sq < 20; sq++) {
+				int here = c.line(sq * 16, 0), next = c.line(sq * 16 + 16, 0);
+				assertTrue(here >= 0 && here <= 1000, "a fraction of the width: " + here);
+				assertTrue(Math.abs(here - next) <= 2 * WalkCosts.LINE_DRIFT, "drifts gently: " + here + " -> " + next);
+			}
+		}
+		java.util.Set<Integer> lines = new java.util.HashSet<>();
+		for (int i = 1; i <= 16; i++) lines.add(walker(i).line(0, 0) / 100);
+		assertTrue(lines.size() >= 5, "different walkers, different lines: " + lines);
+	}
+
+	@Test
+	void walkingTheOwnLineCostsLittle() {
+		WalkCosts c = walker(1);
+		for (int left = 0; left <= WalkCosts.LINE_CAP; left++) for (int right = 0; right <= WalkCosts.LINE_CAP; right++) {
+			int extra = c.offLine(left, right, 0, 0);
+			assertTrue(extra >= 0 && extra <= Balance.WALK_LANE_COST, "a few tenths of a road step at most: " + extra);
+			if (left + right == 0) assertEquals(0, extra, "a way one wide has no line");
+		}
+		assertEquals(0, WalkCosts.guard().offLine(2, 2, 0, 0), "a guard on patrol has no line");
+	}
+
+	/** Walking its own line, a route is at most 5% longer than the same walker's route with no line (lane price 0). */
+	@Test
+	void theLineAddsAtMostFivePercentToARoute() {
+		FakeGrid straight = fiveWide();
+		// an L of road five wide: east along z 0..4, then south along x 60..64
+		FakeGrid bend = new FakeGrid(-10, -10, 90, 90, Y).fill(-10, 0, 64, 4, Ground.ROAD).fill(60, 0, 64, 69, Ground.ROAD);
+		for (int i = 1; i <= WALKERS; i++) {
+			double with = length(route(straight, 0, 2, 80, 2, walker(i))), without = length(route(straight, 0, 2, 80, 2, walker(i).withLane(0)));
+			assertTrue(with <= without * 1.05, "walker " + i + " on the straight road: " + with + " against " + without);
+			with = length(route(bend, 0, 2, 62, 60, walker(i)));
+			without = length(route(bend, 0, 2, 62, 60, walker(i).withLane(0)));
+			assertTrue(with <= without * 1.05, "walker " + i + " round the bend: " + with + " against " + without);
+		}
+	}
+
+	/** A road that connects still beats a short cut over the grass, whatever the walker's line (the road is two wide and goes 30 round). */
+	@Test
+	void aRoadStillBeatsAGroundShortCut() {
+		FakeGrid g = new FakeGrid(-10, 0, 40, 60, Y).fill(-1, 10, 0, 40, Ground.ROAD).fill(-1, 9, 13, 10, Ground.ROAD).fill(12, 10, 13, 40, Ground.ROAD);
+		for (int i = 1; i <= WALKERS; i++) {
+			List<RoutePlanner.Step> r = route(g, 0, 44, 12, 44, walker(i));
+			assertTrue(r.size() > 60, "walker " + i + " follows the whole road: " + r.size());
+			assertTrue(count(g, r.subList(5, r.size() - 5), Ground.GROUND) == 0, "walker " + i + " never leaves the road: " + r);
+		}
+		FakeGrid u = uRoad(45);
+		for (int i = 1; i <= WALKERS; i++) assertTrue(route(u, 0, 0, 10, 0, walker(i)).stream().anyMatch(s -> s.z() == -45), "walker " + i + " round by the road");
+	}
+
+	/** A bridge one wide over a lake is still crossed, never swum round, by every walker. */
+	@Test
+	void aBridgeOneWideIsStillUsed() {
+		FakeGrid g = new FakeGrid(0, 0, 32, 32, Y).fill(12, 8, 19, 28, Ground.WATER).height(12, 8, 19, 28, Y - 1)
+				.fill(12, 14, 19, 14, Ground.BRIDGE).height(12, 14, 19, 14, Y + 1);
+		FakeGrid river = hillAndRiver(40);
+		for (int i = 1; i <= WALKERS; i++) {
+			List<RoutePlanner.Step> r = route(g, 4, 18, 27, 18, walker(i));
+			assertEquals(0, count(g, r, Ground.WATER), "walker " + i + " over the bridge: " + r);
+			assertEquals(8, count(g, r, Ground.BRIDGE), "walker " + i + " over the whole bridge: " + r);
+			List<RoutePlanner.Step> far = route(river, 0, 0, 100, 0, walker(i));
+			assertEquals(0, count(river, far, Ground.WATER), "walker " + i + " over the river's bridge");
+			assertEquals(6, count(river, far, Ground.BRIDGE), "walker " + i + " over the whole bridge 40 off the line");
+		}
+	}
+
+	/** A way one wide is walked exactly as with no line: there is one position across it. */
+	@Test
+	void aWayOneWideIsWalkedAsWithNoLine() {
+		FakeGrid g = new FakeGrid(-10, -10, 70, 30, Y).fill(-10, 0, 59, 0, Ground.ROAD);
+		for (int i = 1; i <= WALKERS; i++) {
+			List<RoutePlanner.Step> r = route(g, 0, 0, 48, 0, walker(i));
+			assertEquals(route(g, 0, 0, 48, 0, walker(i).withLane(0)), r, "walker " + i + ": the same route with or without lines");
+			assertTrue(r.stream().allMatch(s -> s.z() == 0), "never onto the grass beside it: " + r);
+		}
+	}
+
+	/** The line never takes a walker off the road's kind or up or down a block (cells of another kind or height are not across the way). */
+	@Test
+	void theLineNeverLeavesTheRoadNorChangesHeight() {
+		// the road is one wide; south of it is grass at the same height, and a raised road strip one block up beyond that
+		FakeGrid g = new FakeGrid(-10, -10, 70, 30, Y).fill(-10, 0, 59, 0, Ground.ROAD).fill(-10, 2, 59, 2, Ground.ROAD).height(-10, 2, 59, 2, Y + 1);
+		// a road two wide whose south lane is a block higher
+		FakeGrid h = new FakeGrid(-10, -10, 70, 30, Y).fill(-10, 0, 59, 1, Ground.ROAD).height(-10, 1, 59, 1, Y + 1);
+		for (int i = 1; i <= WALKERS; i++) {
+			assertTrue(route(g, 0, 0, 48, 0, walker(i)).stream().allMatch(s -> s.z() == 0 && s.y() == Y), "walker " + i + " on the road at its own height");
+			assertTrue(route(h, 0, 0, 48, 0, walker(i)).stream().allMatch(s -> s.z() == 0 && s.y() == Y), "walker " + i + " never up onto the raised lane");
+		}
+	}
+
 	// ---- blocked spots
 
 	/** A wall with two gaps: the route takes the near gap; with that gap blocked it goes round by the far one; with both blocked there is none. */

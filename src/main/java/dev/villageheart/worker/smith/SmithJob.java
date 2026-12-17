@@ -465,6 +465,7 @@ public final class SmithJob {
 	}
 
 	private static void idleAt(ServerLevel level, Villager v, SmithRuntime.State st, BlockPos furnace, long now) {
+		if (dev.villageheart.worker.job.IdleFidget.tick(level, v, furnace, now)) return; // a fidget step near the stand (#94)
 		if (dev.villageheart.worker.job.WorkstationStand.at(v, furnace)) st.walk.release(v);
 		else {
 			BlockPos spot = dev.villageheart.worker.job.WorkstationStand.spot(level, furnace, v.position());

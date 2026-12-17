@@ -500,6 +500,47 @@ public class VillageWalkGameTests {
 		return v;
 	}
 
+	/**
+	 * Same, with its id fixed before it joins the world (a walker's own line across a road and its own preference among roads come from its
+	 * id, #93): a test that needs two walkers on known lines picks their ids with {@link #idWithLine}.
+	 */
+	static Villager walker(GameTestHelper h, BlockPos rel, java.util.UUID id) {
+		ServerLevel level = h.getLevel();
+		Villager v = net.minecraft.world.entity.EntityType.VILLAGER.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		BlockPos a = h.absolutePos(rel);
+		v.snapTo(a.getX() + 0.5, a.getY(), a.getZ() + 0.5, 0, 0);
+		v.setUUID(id);
+		v.setPersistenceRequired();
+		level.addFreshEntity(v);
+		WorkerTestSupport.track(v);
+		v.setNoAi(false);
+		v.getBrain().removeAllBehaviors();
+		v.getNavigation().stop();
+		return v;
+	}
+
+	/**
+	 * The first id (from a fixed list, never one in {@code taken}) whose own line across a way ({@code WalkCosts#line}) lies on the given side
+	 * of the travel direction, at least 650 thousandths of the width from the other side, in every 16 x 16 square the relative columns x0..x1
+	 * at z0..z1 touch here. On a road two wide that walker keeps to that side's lane all the way.
+	 */
+	static java.util.UUID idWithLine(GameTestHelper h, boolean right, int x0, int z0, int x1, int z1, java.util.Set<java.util.UUID> taken) {
+		BlockPos a = h.absolutePos(new BlockPos(x0, 0, z0)), b = h.absolutePos(new BlockPos(x1, 0, z1));
+		int ax0 = Math.min(a.getX(), b.getX()), ax1 = Math.max(a.getX(), b.getX()), az0 = Math.min(a.getZ(), b.getZ()), az1 = Math.max(a.getZ(), b.getZ());
+		for (long i = 1; i < 100_000; i++) {
+			java.util.UUID id = new java.util.UUID(0x51DE_0000_0000_0000L + i, 0x0A11_0000_0000_0000L + i);
+			if (taken.contains(id)) continue;
+			dev.villageheart.core.walk.WalkCosts c = dev.villageheart.core.walk.WalkCosts.hired().forWalker(dev.villageheart.core.walk.WalkCosts.seedOf(id));
+			boolean ok = true;
+			for (int x = ax0 & ~15; x <= ax1 && ok; x += 16) for (int z = az0 & ~15; z <= az1 && ok; z += 16) {
+				int line = c.line(x, z);
+				ok = right ? line >= 650 : line <= 350;
+			}
+			if (ok) return id;
+		}
+		throw new IllegalStateException("no id with its line on the " + (right ? "right" : "left"));
+	}
+
 	static BlockPos rel(GameTestHelper h, Villager v) { return VillageTestSupport.rel(h, v.blockPosition()); }
 
 	static boolean onRoad(GameTestHelper h, BlockPos rel) {

@@ -87,6 +87,11 @@ public final class Balance {
 	/** Work stops and the meeting starts. Late-day job deadlines ({@code *_DONE_BY}, last descent, last fetch) are counted from here. */
 	public static final int WORK_END = 9000;
 	public static final int MEET_START = WORK_END;
+	/**
+	 * At the bell meeting a villager within this many blocks (across) of the bell mills about with Minecraft's own meeting behaviour
+	 * (strolls near the bell, walks up to another villager and chats); one farther off is walked back to its spot on the route planner (#92).
+	 */
+	public static final int MEET_RADIUS = 8;
 	public static final int HOME_START = 11000;
 	public static final int SLEEP_START = 12000;
 	/** Players who must be in bed to skip the night (or a thunderstorm). One, whatever the server's sleep percentage says (Kees, 2026-12-05). */
@@ -175,11 +180,12 @@ public final class Balance {
 	 */
 	public static final int WALK_CAVE_COST = 2000;
 	/**
-	 * Keep right (#79 phase 3): a level step onto a road or bridge cell that has another cell of its kind at its height to its right costs
-	 * this many tenths of a road step more, so a walker keeps to the right-hand lane of a road two or more wide and two walkers going
-	 * opposite ways pass in different lanes. Small beside {@link #WALK_GROUND_COST}: a road that connects still wins.
+	 * Each walker's own line (#93, replacing keep right): a level step onto a road or bridge cell of a way two or more wide costs up to this
+	 * many tenths of a road step more, the farther the cell is from the walker's own line across the way (a share of its width, fixed by the
+	 * villager's id and drifting gently square by square: {@code WalkCosts#offLine}). So walkers going the same way spread over the width
+	 * instead of walking nose to tail. Small beside {@link #WALK_GROUND_COST}: a road that connects still wins.
 	 */
-	public static final int WALK_LANE_COST = 2;
+	public static final int WALK_LANE_COST = 4;
 	/**
 	 * Each hired villager's own small preference among roads (#79 phase 3): up to this many tenths of a road step more on the road cells of
 	 * each 8 x 8 square, fixed by the villager's id, so villagers spread over parallel roads of about the same length.
@@ -187,6 +193,27 @@ public final class Balance {
 	public static final int WALK_VARY_COST = 1;
 	/** Extra price for each block a step climbs. */
 	public static final int WALK_CLIMB_COST = 1;
+	/**
+	 * Each hired villager's own walk speed (#94): the base walk speed times a factor from 1 - this to 1 + this, fixed by the villager's id.
+	 * Work paces (the builder's 3.5 s a block) are not walk speed and stay as they are.
+	 */
+	public static final double WALK_SPEED_SPREAD = 0.08;
+	/** On a walk, a hired villager's head turns to a villager or player this many blocks away or nearer (#94). */
+	public static final double WALK_LOOK_RANGE = 6.0;
+	/** Two hired walkers passing this many blocks apart or nearer may stop and greet each other (#94). */
+	public static final double GREET_RANGE = 3.0;
+	/** The chance two passing walkers greet each other, once per encounter. */
+	public static final double GREET_CHANCE = 0.25;
+	/** A greeting stops both walkers for this many ticks, from the first to the second (2 to 3 seconds). */
+	public static final int GREET_TICKS_MIN = 40;
+	public static final int GREET_TICKS_MAX = 60;
+	/** A villager greets at most once in this many ticks (2 minutes). */
+	public static final int GREET_COOLDOWN = 2400;
+	/** A villager standing idle at its workstation fidgets every this many ticks, from the first to the second (6 to 15 seconds; #94). */
+	public static final int FIDGET_MIN = 120;
+	public static final int FIDGET_MAX = 300;
+	/** A fidget step goes to a free cell at most this many blocks (across, each way) from the stand, and back. */
+	public static final int FIDGET_STEP = 2;
 	/** A route is walked in hops about this many blocks long, each by Minecraft's own walker. */
 	public static final int WALK_HOP_BLOCKS = 10;
 	/** A spot a hop failed on is gone round for this many ticks (3 minutes). */

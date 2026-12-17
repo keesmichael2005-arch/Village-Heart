@@ -51,6 +51,7 @@ final class GoToJobBlock extends Behavior<Villager> {
 		try (var t = VillageTicker.section()) {
 			if (Workers.shouldWander(level, villager)) return false; // a stroll owns the walk; do not head for the job block
 			if (Workers.tripRunning(villager)) return false; // a deposit trip owns the walk target
+			if (dev.villageheart.worker.job.IdleFidget.busy(villager, level.getGameTime())) return false; // a fidget step near the stand (#94)
 			Optional<BlockPos> block = jobBlockIn(level, villager);
 			if (block.isEmpty()) return false;
 			if (WorkstationStand.at(villager, block.get())) return false;
