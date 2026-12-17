@@ -298,6 +298,7 @@ public final class LumberJob {
 		ToolRequirement req = JobType.LUMBERJACK.tool().orElseThrow();
 		double mult = WorkSpeed.multiplier(Optional.of(ws.lease.lease().tier()), req, data.level(), data.needs());
 		int units = ws.clock.tick(mult);
+		if (mult > 0) ws.workTicks++;
 		showCrack(level, v, ws, next, units > 0 ? -1 : (int) (ws.clock.progress() * 10));
 		if (units <= 0) return;
 		// re-read the tool right before the cut: the player may have taken it out
