@@ -1376,6 +1376,55 @@ public class LumberjackGameTests {
 		});
 	}
 
+	/**
+	 * #33: villagers died of suffocation ({@code in_wall}) in the 30-day {@code full} simulation, with births and the builder active. The
+	 * rescue above was for hired workers only: an unhired villager or a baby walled in the same way (a trunk grown round it, a block put where
+	 * it stood) stayed inside until it died. Every villager in the claim is moved out now. Two of them, an adult and a baby, are each walled
+	 * into a solid block of logs; both are moved out within {@link #UNSTICK_BOUND} ticks, alive (suffocation takes about 200).
+	 */
+	@GameTest(environment = "villageheart-gametest:lumber_unstick_unhired", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void unhiredVillagerAndBabyWalledInAreMovedOut(GameTestHelper h) {
+		begin(h);
+		Villager[] v = new Villager[2];
+		BlockPos[] inside = new BlockPos[2];
+		long[] t0 = {0};
+		GameTestSequence seq = scene(h, false, true).thenExecute(() -> {
+			h.getLevel().setDayTime(1000);
+			v[0] = WorkerTestSupport.spawnVillager(h, new BlockPos(24, 0, 24));
+			v[1] = WorkerTestSupport.spawnVillager(h, new BlockPos(24, 0, 16));
+			v[1].setAge(-24000);
+		});
+		seq = seq.thenIdle(5).thenExecute(() -> {
+			for (int i = 0; i < 2; i++) {
+				v[i].getNavigation().stop();
+				inside[i] = v[i].blockPosition();
+				for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 2; dy++) {
+					h.getLevel().setBlock(inside[i].offset(dx, dy, dz), Blocks.OAK_LOG.defaultBlockState(), 3);
+				}
+				h.assertTrue(!h.getLevel().noBlockCollision(v[i], v[i].getBoundingBox()), "villager " + i + " is inside the logs");
+				h.assertFalse(dev.villageheart.worker.WorkerAttachments.isWorker(v[i]), "not a worker");
+			}
+			h.assertTrue(v[1].isBaby(), "the second one is a baby");
+			t0[0] = h.getTick();
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, UNSTICK_BOUND, "both moved out of the logs", () -> {
+			for (int i = 0; i < 2; i++) {
+				h.assertTrue(v[i].isAlive() && h.getLevel().noBlockCollision(v[i], v[i].getBoundingBox()),
+						"villager " + i + " is still inside at " + v[i].blockPosition() + " (hp " + v[i].getHealth() + ")");
+			}
+		});
+		seq.thenExecute(() -> {
+			for (int i = 0; i < 2; i++) {
+				h.assertTrue(v[i].blockPosition().distSqr(inside[i]) <= 3 * 3 * 3 + 9, "moved only a few blocks: " + v[i].blockPosition() + " from " + inside[i]);
+			}
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** The rescue runs once a second (the worker system's interval): a walled-in villager is out well before it suffocates. */
+	static final int UNSTICK_BOUND = 60;
+
 	/** The mobGriefing gamerule off: a worker boxed in by natural leaves breaks none of them (like vanilla villager farming); its trip just fails. */
 	@GameTest(environment = "villageheart-gametest:lumber_leaf_griefing", structure = YARD, skyAccess = true, maxTicks = 1500)
 	public void lumberjackBreaksNoLeavesWhenMobGriefingIsOff(GameTestHelper h) {
