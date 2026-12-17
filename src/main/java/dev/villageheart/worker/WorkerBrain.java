@@ -75,6 +75,10 @@ public final class WorkerBrain {
 	public static final Activity SHELTER = Registry.register(BuiltInRegistries.ACTIVITY,
 			Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "shelter"), new Activity("shelter"));
 
+	/** #112, #118: at the bell after a won raid or a siege, hired and unhired villagers alike. Not a guard activity. */
+	public static final Activity CELEBRATE = Registry.register(BuiltInRegistries.ACTIVITY,
+			Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "celebrate"), new Activity("celebrate"));
+
 	/** Beside the workstation while it is precipitating during work time. Not a guard activity. */
 	public static final Activity RAIN = Registry.register(BuiltInRegistries.ACTIVITY,
 			Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "rain"), new Activity("rain"));
