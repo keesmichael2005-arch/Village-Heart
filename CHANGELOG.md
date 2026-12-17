@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Two villagers meeting at a door, one going in and one coming out, no longer both stand and wait for the other for twelve seconds (again and again, in a mine): the one that goes first comes through and the other waits beside the doorway. This happened most after loading a world. A villager jumping at a step it cannot get up no longer keeps at it all day: it goes round, backs off, or tries again later.
 - In the morning before work, hired workers stroll about near their workplace (within 8 blocks of the job block) instead of drifting 40 blocks or more across the village, so they are close by when work starts.
 - A stuck villager no longer sends a "cannot reach that place" line to chat. The Villagers tab still says when a worker cannot reach where it is going.
 - **Merchant caravans** replace the stall sales. Every 4 days the merchants load a caravan: on the prep day each one moves the village's surplus into its own Market chest ("The caravan leaves tomorrow: check its chest"), you add or take out goods, and the next morning they walk out of the village with it and leave. Three days later they come back with emeralds for the treasury and the goods you ordered in their chests. One chest per merchant per trip; hire more merchants to trade more.

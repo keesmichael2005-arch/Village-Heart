@@ -611,7 +611,12 @@ finds a door 10 blocks round. The covered deck's only way on is more than 48 blo
 scenes fail; the basement, two-storey and lake scenes pass there too. `outOfACornerBoxedInByChests` fails without the path node one block up
 for a cell whose floor is inside its block (Minecraft's walker never jumps onto the chest). Two scenes walk two walkers at once, opposite
 ways (#79 phase 3, `Walk3dGameTests.Pair`): `twoWalkersPassOnATwoWideRoad` (neither may stand still for `PAIR_STALL_TICKS`, 30) and
-`twoWalkersMeetAtABridgeOneWide` (both get across dry); each logs `[walk3d] two walkers ...: arrived after N ticks` for both. The walk log of
+`twoWalkersMeetAtABridgeOneWide` (both get across dry); each logs `[walk3d] two walkers ...: arrived after N ticks` for both.
+`reloadedWorkerAndAnotherMeetInDoorwayOneStepUp` (#59/#67) walks one walker out of a room one step up and one in through its door; the one
+inside is spawned first and reloaded (`Pair.walk(..., reloadB)`: saved and loaded again, so its id becomes the higher one, as a world load
+or rejoin does). On origin/main both waited out the 240-tick wait at the door (standing still 220 and 246 ticks); neither may stand still
+for `DOOR_PAIR_STALL` (100). `WorkerGameTests.morningStrollStaysNearTheJobBlock` (#29) stops the clock at day time 500 (IDLE) for 3000
+ticks and logs `[m29] morningStroll: farthest from the job block [...]`. The walk log of
 a simulation counts blocking contacts between walkers (`BlockingContacts`) and the passes (`pass` lines). Turn the walk log on for a GameTest run with
 `-Dvillageheart.walklog=<file>` in `JAVA_TOOL_OPTIONS` (the file is flushed only by the simulation's sweep, so the end of a short run may be
 missing).

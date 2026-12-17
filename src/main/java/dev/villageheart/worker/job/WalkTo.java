@@ -44,8 +44,8 @@ import net.minecraft.world.phys.Vec3;
  * the walker backs up along the trail it came by (its last {@link Balance#WALK_TRAIL_BLOCKS} blocks) to the last spot on the map and plans
  * again.
  *
- * <p>There is no total walk time cap. A walk whose villager has not moved a block in {@link Balance#WALK_STALL_TICKS} is stalled and said so
- * in chat. A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk
+ * <p>There is no total walk time cap. A walk whose villager has not moved a block in {@link Balance#WALK_STALL_TICKS} is stalled (no chat
+ * line since #100). A walk to a job target then returns {@link State#UNREACHABLE}, so the job tries another target or tries again later. A walk
  * with no other place to go ({@link #keepTrying}: home, Storage, the bell, the tool chest) keeps walking. Not saved. WALK_TARGET is never
  * set, so it does not collide with {@code DepositTrip}.
  *
