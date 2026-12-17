@@ -1376,4 +1376,131 @@ public class GuardGameTests {
 
 
 
+
+	// ---- #19: the alarm ignores hostiles with no path to a villager, and one hostile holds it at most 2 minutes ----------------
+
+	/** A cobblestone ring two high, x 4..14 by z 16..26, south of the rooms; with {@code gap} a three-wide hole in its east side. */
+	private static void alarmRing(GameTestHelper h, boolean gap) {
+		clearAlarmYard(h);
+		for (int x = 4; x <= 14; x++) for (int z = 16; z <= 26; z++) {
+			if (x != 4 && x != 14 && z != 16 && z != 26) continue;
+			boolean hole = gap && x == 14 && z >= 20 && z <= 22;
+			for (int y = 0; y <= 1; y++) h.setBlock(new BlockPos(x, y, z), hole ? net.minecraft.world.level.block.Blocks.AIR : net.minecraft.world.level.block.Blocks.COBBLESTONE);
+		}
+	}
+
+	/** Air over the south part of the yard, where the alarm scenes stand. */
+	private static void clearAlarmYard(GameTestHelper h) {
+		for (int x = 2; x <= 30; x++) for (int z = 14; z <= 30; z++) for (int y = 0; y <= 2; y++) h.setBlock(new BlockPos(x, y, z), net.minecraft.world.level.block.Blocks.AIR);
+	}
+
+	/**
+	 * The ring scene: a day guard held still ({@code setNoAi}, so it neither fights nor walks) inside the ring, the only villager near,
+	 * and a zombie 10 blocks east of the ring that hunts it. Every tick records whether the alarm was up and whether the guard was hurt.
+	 */
+	private static GameTestSequence alarmRingScene(GameTestHelper h, boolean gap, Villager[] g, net.minecraft.world.entity.monster.zombie.Zombie[] z, long[] firstAlarm, long[] firstHit) {
+		installRecorders();
+		clearRecords();
+		dev.villageheart.worker.guard.GuardAlarm.resetForTests();
+		firstAlarm[0] = -1;
+		firstHit[0] = -1;
+		h.onEachTick(() -> {
+			if (firstAlarm[0] < 0 && dev.villageheart.worker.guard.GuardAlarm.active(h.getLevel())) firstAlarm[0] = h.getTick();
+			if (firstHit[0] < 0 && g[0] != null && z[0] != null && damaged(g[0], z[0])) firstHit[0] = h.getTick();
+		});
+		GameTestSequence seq = scene(h, 1).thenExecute(() -> {
+			setTime(h, 6000);
+			alarmRing(h, gap);
+			g[0] = hireGuard(h, new BlockPos(8, 0, 21), Optional.of(Shift.DAY));
+			g[0].setNoAi(true);
+			g[0].getNavigation().stop();
+			z[0] = zombie(h, new BlockPos(24, 0, 21));
+			// A zombie only picks a villager it can see, and the wall hides the guard. In play it saw the villager earlier (through the
+			// gate, from higher ground) and a zombie keeps hunting what it cannot see. The test starts from that state.
+			z[0].setTarget(g[0]);
+		});
+		return BuildingTestSupport.awaitWithin(h, seq, 200, "the zombie hunts the guard", () -> h.assertTrue(z[0].getTarget() == g[0], "target " + z[0].getTarget()));
+	}
+
+	/** Ends an alarm test. Its zombie is persistent and the next test's village is a few dozen blocks away, so it goes with the test. */
+	private static void finishAlarm(GameTestHelper h, net.minecraft.world.entity.monster.zombie.Zombie z) {
+		if (z != null) z.discard();
+		VillageTestSupport.done(h);
+		end(h);
+	}
+
+	/** #19: a zombie outside a closed wall ring, hunting the guard inside, cannot reach it: no alarm. */
+	@GameTest(environment = "villageheart-gametest:guards_alarm_walled", structure = YARD, skyAccess = true, maxTicks = 1200)
+	public void alarmIgnoresAZombieOutsideAClosedRing(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		var z = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+		long[] firstAlarm = new long[1], firstHit = new long[1];
+		alarmRingScene(h, false, g, z, firstAlarm, firstHit).thenIdle(400).thenExecute(() -> {
+			h.assertTrue(z[0].isAlive() && z[0].getTarget() == g[0], "the zombie still hunts the guard: " + z[0].getTarget());
+			h.assertTrue(z[0].distanceTo(g[0]) < 24.0, "and is within 24 blocks of it: " + z[0].distanceTo(g[0]));
+			h.assertTrue(firstHit[0] < 0, "the wall kept it out");
+			h.assertTrue(firstAlarm[0] < 0, "no alarm for a zombie with no way in, raised at tick " + firstAlarm[0]);
+			finishAlarm(h, z[0]);
+		});
+	}
+
+	/** #19 control: the same ring with a gap in it. The zombie has a way in, so the alarm rises before it reaches anyone. */
+	@GameTest(environment = "villageheart-gametest:guards_alarm_gap", structure = YARD, skyAccess = true, maxTicks = 1200)
+	public void alarmRisesForAZombieThatCanGetIn(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		var z = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+		long[] firstAlarm = new long[1], firstHit = new long[1];
+		GameTestSequence seq = alarmRingScene(h, true, g, z, firstAlarm, firstHit);
+		seq = BuildingTestSupport.awaitWithin(h, seq, 400, "the alarm rises", () -> h.assertTrue(firstAlarm[0] >= 0, "no alarm yet"));
+		seq.thenExecute(() -> {
+			h.assertTrue(firstHit[0] < 0 || firstAlarm[0] < firstHit[0], "raised by the zombie that can get in, before it hit: alarm " + firstAlarm[0] + ", hit " + firstHit[0]);
+			finishAlarm(h, z[0]);
+		});
+	}
+
+	/**
+	 * #19: one hostile holds the alarm at most {@code GUARD_ALARM_HOSTILE_CAP_TICKS} (2 minutes). A zombie on open ground hunts the guard
+	 * but cannot move (slowness), so it never arrives and nobody kills it; the alarm it holds ends after the cap and the hold time.
+	 */
+	@GameTest(environment = "villageheart-gametest:guards_alarm_cap", structure = YARD, skyAccess = true, maxTicks = 4200)
+	public void alarmHeldByOneHostileAtMostTwoMinutes(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		var z = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+		long[] firstAlarm = {-1}, dropped = {-1};
+		installRecorders();
+		clearRecords();
+		dev.villageheart.worker.guard.GuardAlarm.resetForTests();
+		h.onEachTick(() -> {
+			if (z[0] == null) return;
+			boolean up = dev.villageheart.worker.guard.GuardAlarm.active(h.getLevel());
+			if (firstAlarm[0] < 0 && up) firstAlarm[0] = h.getTick();
+			if (firstAlarm[0] >= 0 && dropped[0] < 0 && !up) dropped[0] = h.getTick();
+		});
+		GameTestSequence seq = scene(h, 1).thenExecute(() -> {
+			setTime(h, 6000);
+			clearAlarmYard(h);
+			g[0] = hireGuard(h, new BlockPos(8, 0, 21), Optional.of(Shift.DAY));
+			g[0].setNoAi(true);
+			g[0].getNavigation().stop();
+			z[0] = zombie(h, new BlockPos(24, 0, 21));
+			z[0].addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, -1, 10, false, false));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 300, "the zombie hunts the guard and holds the alarm", () -> {
+			h.assertTrue(z[0].getTarget() == g[0], "target " + z[0].getTarget());
+			h.assertTrue(firstAlarm[0] >= 0, "no alarm yet");
+		});
+		int cap = dev.villageheart.core.Balance.GUARD_ALARM_HOSTILE_CAP_TICKS, hold = dev.villageheart.core.Balance.GUARD_ALARM_HOLD_TICKS;
+		seq = BuildingTestSupport.awaitWithin(h, seq, cap + hold + 200, "the alarm drops after the cap", () -> h.assertTrue(dropped[0] >= 0, "still up"));
+		seq.thenExecute(() -> {
+			long held = dropped[0] - firstAlarm[0];
+			System.out.println("[#19] one zombie held the alarm for " + held + " ticks");
+			h.assertTrue(held >= cap - 40 && held <= cap + hold + 60, "held " + held + " ticks, the cap is " + cap + " plus the hold " + hold);
+			h.assertTrue(z[0].isAlive() && z[0].getTarget() == g[0] && z[0].distanceTo(g[0]) < 24.0, "the zombie is still there and still hunts the guard");
+			h.assertTrue(hits(g[0], z[0]).isEmpty(), "it never reached the guard");
+			finishAlarm(h, z[0]);
+		});
+	}
 }

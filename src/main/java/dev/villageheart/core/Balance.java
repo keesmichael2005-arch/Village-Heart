@@ -345,6 +345,14 @@ public final class Balance {
 	public static final double GEAR_MIN_DURABILITY = 0.1;
 	/** The guard alarm (a hostile hurt a villager in the claim) stays up this long after the last attack or hostile that hunts a villager. */
 	public static final int GUARD_ALARM_HOLD_TICKS = 600;
+	/** #19: one hostile raises or holds the alarm for at most this long (2 minutes), counted from when it first held it. A hit still raises it. */
+	public static final int GUARD_ALARM_HOSTILE_CAP_TICKS = 2400;
+	/** #19: a hostile's path to its villager is planned again after this long (or at once when its target changes). */
+	public static final int GUARD_ALARM_PATH_RECHECK_TICKS = 100;
+	/** #19: at most this many hostiles' paths are planned in one alarm refresh (every 20 ticks); the rest wait for the next. */
+	public static final int GUARD_ALARM_PATHS_PER_REFRESH = 4;
+	/** #19: a hostile not seen near a guard for this long is forgotten, so its cap starts afresh if it comes back. */
+	public static final int GUARD_ALARM_FORGET_TICKS = 2400;
 	public static final int PATROL_DWELL_TICKS = 100;
 	public static final int PATROL_SKIP_TICKS = 1200;
 
