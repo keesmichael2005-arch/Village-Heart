@@ -150,6 +150,12 @@ public final class ZombieSiege {
 			if (nextGroup < groupTotal) spawnDue(server, level, village);
 			return;
 		}
+		// Begun, and no zombie yet: the first group waits for an entity-ticking cell. The pending day is already spent and the record
+		// only comes with the first zombie, so nothing else would try again (#85).
+		if (nextGroup < groupTotal) {
+			spawnDue(server, level, village);
+			return;
+		}
 		int owed = threats.pendingSiegeDay();
 		if (owed == ThreatState.NO_DAY) return;
 		int time = ThreatRoll.dayTime(level.getDayTime());

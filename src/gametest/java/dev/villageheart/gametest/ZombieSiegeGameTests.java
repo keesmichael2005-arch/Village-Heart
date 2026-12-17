@@ -336,7 +336,8 @@ public class ZombieSiegeGameTests {
 		int x0 = heart.getX() - radius, x1 = heart.getX() + radius;
 		int z0 = heart.getZ() - radius, z1 = heart.getZ() + radius;
 		int y = -1;
-		// The west and south faces sit outside the 32-block yard. Lay stone and clear the barrier there first.
+		// Faces sit outside the 32-block yard, on whatever earlier tests left there (#85). Lay stone and clear the air on each line and on
+		// the rows either side of it, where the builder stands.
 		prepare(h, x0, z0, x1, z0);
 		prepare(h, x0, z1, x1, z1);
 		prepare(h, x0, z0 + 1, x0, z1 - 1);
@@ -366,10 +367,16 @@ public class ZombieSiegeGameTests {
 	/** The 32 by 32 test structure, in test coordinates. */
 	private static boolean inYard(int x, int z) { return x >= 0 && x < 32 && z >= 0 && z < 32; }
 
+	/**
+	 * Stone under and air over a line, and over the stand rows round it (one block either side and past each end). The stand rows are
+	 * prepared only outside the yard: inside it the scene is the test's own.
+	 */
 	private static void prepare(GameTestHelper h, int x0, int z0, int x1, int z1) {
 		int xa = Math.min(x0, x1), xb = Math.max(x0, x1);
 		int za = Math.min(z0, z1), zb = Math.max(z0, z1);
-		for (int x = xa; x <= xb; x++) for (int z = za; z <= zb; z++) {
+		for (int x = xa - 1; x <= xb + 1; x++) for (int z = za - 1; z <= zb + 1; z++) {
+			boolean line = x >= xa && x <= xb && z >= za && z <= zb;
+			if (!line && inYard(x, z)) continue;
 			h.setBlock(new BlockPos(x, -1, z), Blocks.STONE.defaultBlockState());
 			for (int y = 0; y <= 3; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
 		}
