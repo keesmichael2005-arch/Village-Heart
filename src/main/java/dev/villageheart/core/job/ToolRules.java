@@ -28,4 +28,7 @@ public final class ToolRules {
 	}
 
 	public static double multiplier(ToolTier t) { return Balance.TOOL_SPEED[t.ordinal()]; }
+
+	/** #37: the rank tools are given out by (higher first). Stub: the enum order, as before; the rule comes in the next commit. */
+	public static int rank(ToolTier t) { return t.ordinal(); }
 }
