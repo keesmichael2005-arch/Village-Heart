@@ -29,4 +29,18 @@ class VillagerNamesTest {
 	@Test void longestPossibleNameFitsTheColumn() {
 		assertTrue(VillagerNames.maxLength() <= 10, "max " + VillagerNames.maxLength());
 	}
+
+	@Test void shownNameIsTheCustomNameElseTheMadeUpOne() {
+		UUID id = new UUID(0, 77);
+		assertEquals("Ada", VillagerNames.shown("Ada", id));
+		assertEquals(VillagerNames.of(id), VillagerNames.shown("", id));
+		assertEquals(VillagerNames.of(id), VillagerNames.shown("  ", id));
+		assertEquals(VillagerNames.of(id), VillagerNames.shown(null, id));
+	}
+
+	/** #111: the trade window reads the Villagers tab's name, a middle dot, then the profession. */
+	@Test void tradeTitleIsNameThenProfession() {
+		assertEquals("Bramda \u00b7 Farmer", VillagerNames.tradeTitle("Bramda", "Farmer"));
+		assertEquals(" \u00b7 ", VillagerNames.TRADE_SEPARATOR);
+	}
 }
