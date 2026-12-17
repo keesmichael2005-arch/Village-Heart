@@ -24,6 +24,8 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.worker.guard.Guards.register();
 		dev.villageheart.worker.WorkerCommands.register();
 		dev.villageheart.market.MarketCommands.register();
+		dev.villageheart.market.ItemValueBook.register();
+		dev.villageheart.market.Caravans.register();
 		dev.villageheart.room.RoomCells.register();
 		dev.villageheart.heart.ModMenus.register();
 		dev.villageheart.heart.net.HeartNetwork.register();

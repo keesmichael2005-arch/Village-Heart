@@ -517,6 +517,7 @@ public final class StarterActions {
 	private static void sampleNotTicking(Host ctx, VillageState village) {
 		long n = 0;
 		for (var w : village.workers()) {
+			if (dev.villageheart.market.Caravans.isAway(ctx.server(), w.villager())) continue; // #91: out of the world with the caravan, by design
 			Villager v = Workers.findLoaded(ctx.server(), w.villager()).orElse(null);
 			if (v == null || !(v.level() instanceof ServerLevel l) || !l.isPositionEntityTicking(v.blockPosition())) n++;
 		}
@@ -539,8 +540,10 @@ public final class StarterActions {
 			for (var w : village.get().workers()) {
 				Villager v = Workers.findLoaded(ctx.server(), w.villager()).orElse(null);
 				if (v == null || v.level() != ctx.level()) continue;
+				boolean leaving = dev.villageheart.market.Caravans.isAway(ctx.server(), w.villager());
 				at.put(w.villager(), SimTickets.chunkOf(v.blockPosition()));
-				if (ctx.heart() != null) far = Math.max(far, Math.sqrt(v.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(ctx.heart()))));
+				// #91: a merchant walking out with the caravan goes past the claim by design; it is not a lost worker
+				if (!leaving && ctx.heart() != null) far = Math.max(far, Math.sqrt(v.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(ctx.heart()))));
 			}
 		}
 		tickets.follow(at);

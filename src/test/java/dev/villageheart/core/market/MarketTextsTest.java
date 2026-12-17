@@ -13,17 +13,18 @@ import org.junit.jupiter.api.Test;
 class MarketTextsTest {
 	@Test
 	void oneEmeraldIsSingularAndTheRestArePlural() throws Exception {
-		assertLine("Market: sold 1 emerald today", MarketTexts.soldToday(1));
-		assertLine("Market: sold 0 emeralds today", MarketTexts.soldToday(0));
-		assertLine("Market: sold 2 emeralds today", MarketTexts.soldToday(2));
-		assertEquals("Market: sold 1 emerald today, 2 merchants, keeps 3 days of food and 4 of every other item",
-				MarketTexts.status(1, 2, 3, 4).english());
-		assertEquals("Market: sold 5 emeralds today, 1 merchant, keeps 0 days of food and 64 of every other item",
-				MarketTexts.status(5, 1, 0, 64).english());
+		// #91: the line names what the last caravan brought home
+		assertLine("Last caravan brought 1 emerald", MarketTexts.lastTrip(1));
+		assertLine("Last caravan brought 0 emeralds", MarketTexts.lastTrip(0));
+		assertLine("Last caravan brought 2 emeralds", MarketTexts.lastTrip(2));
+		assertEquals("Caravan: prep day, trip 2, last trip 1 emerald, 2 merchants, keeps 3 days of food and 4 of every other item",
+				MarketTexts.status("prep day, trip 2", 1, 2, 3, 4).english());
+		assertEquals("Caravan: away, back in 2 days, last trip 5 emeralds, 1 merchant, keeps 0 days of food and 64 of every other item",
+				MarketTexts.status("away, back in 2 days", 5, 1, 0, 64).english());
 		@SuppressWarnings("unchecked")
 		Map<String, Object> lang = (Map<String, Object>) Json.parse(langJson());
 		assertEquals(MarketTexts.STATUS_FALLBACK, lang.get(MarketTexts.STATUS));
-		assertEquals(MarketTexts.soldToday(2).fallback(), lang.get(MarketTexts.soldToday(2).key()));
+		assertEquals(MarketTexts.lastTrip(2).fallback(), lang.get(MarketTexts.lastTrip(2).key()));
 	}
 
 	private static void assertLine(String english, TextLine line) {

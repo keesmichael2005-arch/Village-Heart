@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /** A change a player asks for through the Heart screen. M18 adds SetGuardShift. */
 public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire, HeartAction.Recheck, HeartAction.SetRank,
-		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift {
+		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift, HeartAction.SetExportRule,
+		HeartAction.ToggleOrder, HeartAction.SetSendGuard, HeartAction.AcceptContract, HeartAction.PostContract, HeartAction.CancelPosted {
 	Permission permission();
 
 	/** Checked by the gate after the village checks and before the permission: a value no honest client sends. */
@@ -102,5 +103,58 @@ public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire
 
 		/** Only valid after {@link #malformed()} passed. */
 		public dev.villageheart.core.market.Reserves reserves() { return new dev.villageheart.core.market.Reserves(foodDays, itemReserve); }
+	}
+
+	/** The caravan's rule for one item (#91): {@code kind} 0 back to the default, 1 Keep {@code keep} (0 = Sell all), 2 Never. */
+	record SetExportRule(String item, int kind, int keep) implements HeartAction {
+		public SetExportRule { Objects.requireNonNull(item, "item"); }
+
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() {
+			boolean ok = kind >= 0 && kind <= 2 && keep >= 0 && keep <= Balance.MAX_ITEM_RESERVE && !item.isEmpty() && item.length() <= HeartLimits.MAX_ID
+					&& item.indexOf(':') > 0;
+			return ok ? Optional.empty() : Optional.of(Rejection.BAD_RULE);
+		}
+	}
+
+	/** Put a town listing on the shopping list, or take it off (#91). */
+	record ToggleOrder(int listing) implements HeartAction {
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() { return listing >= 0 ? Optional.empty() : Optional.of(Rejection.NOT_LISTED); }
+	}
+
+	/** "Send a guard" with the caravan (#91). */
+	record SetSendGuard(boolean on) implements HeartAction {
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+	}
+
+	/** Accept a town's contract (#91 phase 2). */
+	record AcceptContract(int contract) implements HeartAction {
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() { return contract >= 0 ? Optional.empty() : Optional.of(Rejection.NO_CONTRACT); }
+	}
+
+	/** Post a contract to the towns (#91 phase 2): {@code count} of {@code item} for {@code held} emeralds in all, due {@code ahead} caravans ahead. */
+	record PostContract(String item, int count, int held, int ahead) implements HeartAction {
+		public PostContract { Objects.requireNonNull(item, "item"); }
+
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() {
+			boolean ok = !item.isEmpty() && item.length() <= HeartLimits.MAX_ID && item.indexOf(':') > 0 && count >= 1
+					&& count <= Balance.CARAVAN_SLOTS_PER_MERCHANT * 64 * 16 && held >= 1 && held <= Balance.MAX_TREASURY && ahead >= 1
+					&& ahead <= Balance.CARAVAN_POSTED_AHEAD_MAX;
+			return ok ? Optional.empty() : Optional.of(Rejection.BAD_POST);
+		}
+	}
+
+	/** Cancel a posted contract before the caravan leaves (#91 phase 2). */
+	record CancelPosted(int posted) implements HeartAction {
+		@Override public Permission permission() { return Permission.SET_TRADE; }
+
+		@Override public Optional<Rejection> malformed() { return posted >= 0 ? Optional.empty() : Optional.of(Rejection.CANNOT_CANCEL); }
 	}
 }

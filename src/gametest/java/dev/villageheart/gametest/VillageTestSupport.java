@@ -99,7 +99,6 @@ public final class VillageTestSupport {
 		dev.villageheart.siege.LureSlots.resetForTests();
 		dev.villageheart.siege.TrackedRaids.restoreDifficulty(server);
 		dev.villageheart.market.Markets.clearRuntime(); // M22
-		dev.villageheart.market.Markets.withdrawLimitForTest = null;
 		dev.villageheart.economy.VillageDawn.removeTestListeners(); // M12: a failed wage test never closed its dawn listener
 		dev.villageheart.economy.WageStats.setTestListener(null);
 		dev.villageheart.growth.Growth.reset(); // M23: no gate, no courtship left from a test whose claim is cleared below

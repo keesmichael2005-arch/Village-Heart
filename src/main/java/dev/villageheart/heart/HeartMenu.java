@@ -100,8 +100,12 @@ public class HeartMenu extends AbstractContainerMenu {
 		Rank rank = VillageClaims.current(server).map(v -> v.rankOf(player.getUUID())).orElse(Rank.VISITOR);
 		var guide = VillageClaims.data(server).guide();
 		var signals = dev.villageheart.guide.GuideSystem.latest();
-		return Optional.of(HeartSnapshotBuilder.build(facts.get(), rank, dev.villageheart.core.guide.GuideBook.doneInOrder(guide),
-				dev.villageheart.core.guide.GuideBook.needs(signals)));
+		HeartSnapshot snap = HeartSnapshotBuilder.build(facts.get(), rank, dev.villageheart.core.guide.GuideBook.doneInOrder(guide),
+				dev.villageheart.core.guide.GuideBook.needs(signals));
+		if (dev.villageheart.core.heart.Permissions.allows(rank, dev.villageheart.core.heart.Permission.VIEW_DETAILS)) {
+			snap = snap.withTrade(dev.villageheart.market.Caravans.tradeView(server));
+		}
+		return Optional.of(snap);
 	}
 
 	@Override

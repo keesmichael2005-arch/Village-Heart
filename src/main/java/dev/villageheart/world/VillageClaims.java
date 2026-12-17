@@ -82,6 +82,7 @@ public final class VillageClaims {
 		java.util.Set<HeartLocation> held = data(level.getServer()).reservedJobBlocks();
 		// M19a: committed self-crafts are refunded before the claim (and its records) goes
 		current(level.getServer()).filter(v -> v.isHeartAt(locate(level, pos))).ifPresent(v -> {
+			dev.villageheart.market.Caravans.comeHome(level.getServer(), true); // #91: the caravan is called home before the claim goes
 			dev.villageheart.worker.gear.SelfCrafts.refundAll(level.getServer());
 			dev.villageheart.worker.smith.SmithCrafts.refundAll(level.getServer());
 			dev.villageheart.worker.smith.GolemBuilds.refundAll(level.getServer());

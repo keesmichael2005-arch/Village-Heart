@@ -608,6 +608,85 @@ public final class Balance {
 
 	public static int merchantDailyCap(int level) { return MERCHANT_DAILY_CAP[Math.max(1, Math.min(level, MERCHANT_DAILY_CAP.length)) - 1]; }
 
+	// ---- Caravans (#91, all first guesses for playtest) ----------------------------------------------
+
+	/** A made item is worth its ingredients times (1 + this). Packing 2x2 or 3x3 of one item gets no bonus. */
+	public static final double CARAVAN_CRAFT_BONUS = 0.10;
+	/** Smelting adds the value of one coal divided by this (a coal smelts 8 items). */
+	public static final double CARAVAN_SMELTS_PER_COAL = 8;
+	/** Most relaxation passes of the recipe valuer (recipe chains are never this deep). */
+	public static final int CARAVAN_VALUE_PASSES = 32;
+	/** Exchange fee on sales by merchant level 1, 2, 3 (the best level in the caravan). Read through {@link #caravanFee}. */
+	private static final double[] CARAVAN_FEE = {0.02, 0.015, 0.01};
+	/**
+	 * Market depth: trading this many emeralds' worth of one item moves its price by a factor e (per-item steps clamped to 1/16 .. 1/2048).
+	 * The village's pressure is clamped to +-{@link #CARAVAN_PRESSURE_MAX} (0.22x .. 4.5x) and keeps this share each day.
+	 */
+	public static final double CARAVAN_MARKET_DEPTH_EMERALDS = 32, CARAVAN_MARKET_DEPTH_MIN = 16, CARAVAN_MARKET_DEPTH_MAX = 2048;
+	public static final double CARAVAN_PRESSURE_MAX = 1.5, CARAVAN_PRESSURE_FADE = 0.7, CARAVAN_PRESSURE_FORGET = 0.001;
+	/** Rival-town events per cycle, and the price factor of a glut (a sale) or a shortage. */
+	public static final int CARAVAN_EVENTS_MIN = 2, CARAVAN_EVENTS_MAX = 4;
+	public static final double CARAVAN_GLUT_MIN = 0.6, CARAVAN_GLUT_MAX = 0.8, CARAVAN_SHORTAGE_MIN = 1.3, CARAVAN_SHORTAGE_MAX = 1.6;
+	/** Pressure at which an item is tagged Flooded or In demand; a price change under this share shows no arrow. */
+	public static final double CARAVAN_TAG_PRESSURE = 0.15, CARAVAN_ARROW_TOLERANCE = 0.02;
+
+	/** Rival towns per cycle, goods each (plus this many per merchant level above 1), and what one listing is worth in emeralds. */
+	public static final int CARAVAN_TOWNS_MIN = 4, CARAVAN_TOWNS_MAX = 6, CARAVAN_GOODS_MIN = 6, CARAVAN_GOODS_MAX = 12, CARAVAN_GOODS_PER_LEVEL = 1;
+	public static final double CARAVAN_LISTING_EMERALDS_MIN = 3, CARAVAN_LISTING_EMERALDS_MAX = 16;
+
+	/** Days the caravan is away; it is back on the morning of the next day, which is the next prep day (a 4-day cycle). */
+	public static final int CARAVAN_TRIP_DAYS = 3;
+	/** Stacks one merchant's caravan chest carries per trip (one chest). */
+	public static final int CARAVAN_SLOTS_PER_MERCHANT = 27;
+	/** The leaving spot is this many blocks past the claim edge; a walker within the reach of it leaves; one that cannot get there leaves after the ticks. */
+	public static final int CARAVAN_LEAVE_DISTANCE = 50, CARAVAN_LEAVE_TICKS = 2400;
+	public static final double CARAVAN_LEAVE_REACH = 4;
+	/** The share of unguarded trips that are robbed. */
+	public static final double CARAVAN_ROB_CHANCE = 0.25;
+
+	public static double caravanFee(int level) { return CARAVAN_FEE[Math.max(1, Math.min(level, CARAVAN_FEE.length)) - 1]; }
+
+	// ---- Caravan contracts (#91 phase 2, first guesses for playtest) -----------------------------------
+
+	/** Contracts the towns offer at each return, and how many the village may have accepted at once. */
+	public static final int CARAVAN_CONTRACT_OFFERS = 3, CARAVAN_CONTRACTS_ACCEPTED_MAX = 2;
+	/** An offered contract is due on the caravan this many trips ahead (the next caravan is 1 ahead). */
+	public static final int CARAVAN_CONTRACT_AHEAD_MIN = 2, CARAVAN_CONTRACT_AHEAD_MAX = 3;
+	/** Reward = the goods' value at today's price x this, by difficulty: easy (Hamlet), medium (Village), hard (Town). */
+	private static final double[] CARAVAN_CONTRACT_REWARD = {1.5, 2.0, 2.5};
+	/** Goods per contract, and what each good is worth in emeralds, by difficulty. */
+	private static final int[] CARAVAN_CONTRACT_GOODS_MIN = {1, 2, 2}, CARAVAN_CONTRACT_GOODS_MAX = {2, 3, 4};
+	private static final double[] CARAVAN_CONTRACT_GOOD_EMERALDS_MIN = {4, 8, 12}, CARAVAN_CONTRACT_GOOD_EMERALDS_MAX = {10, 16, 24};
+	/** One good of a contract is at most this many stacks. */
+	public static final int CARAVAN_CONTRACT_MAX_STACKS = 2;
+	/** The obscure blocks a Town's hard contracts ask for are worth at most this many emeralds each (so a contract asks a few of them). */
+	public static final double CARAVAN_CONTRACT_OBSCURE_VALUE_MAX = 4;
+	/** Part delivered: this share of the reward rate for the share delivered. Nothing delivered: a charge of this share of the reward. */
+	public static final double CARAVAN_CONTRACT_PART_RATE = 0.5, CARAVAN_CONTRACT_MISS_CHARGE = 0.25;
+	/** Posted contracts (the village asks the towns): at most this many at once, due at most this many caravans ahead. */
+	public static final int CARAVAN_POSTED_MAX = 3, CARAVAN_POSTED_AHEAD_MAX = 3;
+	/**
+	 * A posted contract below today's price fills (offer / price)^this of what is open per caravan (half price: a quarter). Rare goods (the
+	 * Town-tier trade goods) need this times today's price to fill in full.
+	 */
+	public static final double CARAVAN_POSTED_FILL_EXPONENT = 2, CARAVAN_POSTED_RARE_PREMIUM = 1.5;
+
+	private static int tierIndex(int difficulty, int len) { return Math.max(0, Math.min(difficulty, len - 1)); }
+
+	public static double contractReward(int difficulty) { return CARAVAN_CONTRACT_REWARD[tierIndex(difficulty, CARAVAN_CONTRACT_REWARD.length)]; }
+
+	public static int contractGoodsMin(int difficulty) { return CARAVAN_CONTRACT_GOODS_MIN[tierIndex(difficulty, CARAVAN_CONTRACT_GOODS_MIN.length)]; }
+
+	public static int contractGoodsMax(int difficulty) { return CARAVAN_CONTRACT_GOODS_MAX[tierIndex(difficulty, CARAVAN_CONTRACT_GOODS_MAX.length)]; }
+
+	public static double contractGoodEmeraldsMin(int difficulty) {
+		return CARAVAN_CONTRACT_GOOD_EMERALDS_MIN[tierIndex(difficulty, CARAVAN_CONTRACT_GOOD_EMERALDS_MIN.length)];
+	}
+
+	public static double contractGoodEmeraldsMax(int difficulty) {
+		return CARAVAN_CONTRACT_GOOD_EMERALDS_MAX[tierIndex(difficulty, CARAVAN_CONTRACT_GOOD_EMERALDS_MAX.length)];
+	}
+
 	// ---- M19: Blacksmith / Smithy (all tunable) ------------------------------------------------------
 
 	/** Blast-furnace ticks per ingot at level 1 (vanilla blasting cooking time). */

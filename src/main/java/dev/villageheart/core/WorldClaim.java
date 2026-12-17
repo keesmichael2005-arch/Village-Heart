@@ -27,6 +27,9 @@ public final class WorldClaim {
 	/** The market's reserve settings and today's sales (M22); belongs to the village, so a new claim starts with the defaults. */
 	private dev.villageheart.core.market.MarketState market = dev.villageheart.core.market.MarketState.initial();
 
+	/** The merchants' caravan (#91): cycle, export rules, shopping list, prices, the trip and who is away with it. Belongs to the village. */
+	private dev.villageheart.core.market.CaravanState caravan = dev.villageheart.core.market.CaravanState.initial();
+
 	/** Population growth (M23): today's breeding licence, the last birth and the pairs that could not meet; belongs to the village. */
 	private dev.villageheart.core.growth.GrowthState growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 
@@ -90,6 +93,10 @@ public final class WorldClaim {
 
 	public void setGrowth(dev.villageheart.core.growth.GrowthState g) { growth = Objects.requireNonNull(g, "growth"); }
 
+	public dev.villageheart.core.market.CaravanState caravan() { return caravan; }
+
+	public void setCaravan(dev.villageheart.core.market.CaravanState c) { caravan = Objects.requireNonNull(c, "caravan"); }
+
 	public dev.villageheart.core.market.MarketState market() { return market; }
 
 	public void setMarket(dev.villageheart.core.market.MarketState m) { market = Objects.requireNonNull(m, "market"); }
@@ -133,6 +140,7 @@ public final class WorldClaim {
 			lastDinnerDay = null;
 			payroll = null;
 			market = dev.villageheart.core.market.MarketState.initial();
+			caravan = dev.villageheart.core.market.CaravanState.initial();
 			growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 			guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 		}
@@ -147,6 +155,7 @@ public final class WorldClaim {
 		lastDinnerDay = null;
 		payroll = null;
 		market = dev.villageheart.core.market.MarketState.initial();
+		caravan = dev.villageheart.core.market.CaravanState.initial();
 		growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 		guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 		return Optional.of(released);
@@ -170,6 +179,7 @@ public final class WorldClaim {
 		lastDinnerDay = null;
 		payroll = null;
 		market = dev.villageheart.core.market.MarketState.initial();
+		caravan = dev.villageheart.core.market.CaravanState.initial();
 		growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 		guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 	}
@@ -177,7 +187,7 @@ public final class WorldClaim {
 	@Override public boolean equals(Object o) {
 		return o instanceof WorldClaim w && Objects.equals(village, w.village) && reservedJobBlocks.equals(w.reservedJobBlocks)
 				&& pendingTicketReleases.equals(w.pendingTicketReleases) && Objects.equals(lastDinnerDay, w.lastDinnerDay)
-				&& Objects.equals(payroll, w.payroll) && market.equals(w.market) && growth.equals(w.growth) && guide.equals(w.guide);
+				&& Objects.equals(payroll, w.payroll) && market.equals(w.market) && caravan.equals(w.caravan) && growth.equals(w.growth) && guide.equals(w.guide);
 	}
 
 	@Override public int hashCode() {

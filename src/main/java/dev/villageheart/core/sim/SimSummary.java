@@ -16,4 +16,25 @@ public final class SimSummary {
 		}
 		return sb.toString();
 	}
+
+	/**
+	 * Money and caravans (#91), one row per day: the treasury at the record, the wage bill and what was paid, the strikers, and the caravan's
+	 * counters (trips that left, items sold, emeralds brought home, robbed trips).
+	 */
+	public static String money(List<DayMetrics> days) {
+		StringBuilder sb = new StringBuilder("\n## Money and caravans\n\n");
+		sb.append("| day | treasury | wage bill | wages paid | strikers | caravans left | items sold | caravan emeralds | robbed |\n");
+		sb.append("|---|---|---|---|---|---|---|---|---|\n");
+		long trips = 0, emeralds = 0, robbed = 0;
+		for (DayMetrics d : days) {
+			long t = d.work().getOrDefault("merchant.trips", 0L), e = d.work().getOrDefault("merchant.emeralds", 0L), r = d.work().getOrDefault("merchant.robbed", 0L);
+			trips += t;
+			emeralds += e;
+			robbed += r;
+			sb.append(String.format("| %d | %d | %d | %d | %d | %d | %d | %d | %d |%n", d.day(), d.treasury(), d.wages().bill(), d.wages().spent(), d.wages().strikers(), t,
+					d.work().getOrDefault("merchant.items_sold", 0L), e, r));
+		}
+		sb.append(String.format("%nCaravans: %d left, %d emeralds brought home, %d robbed.%n", trips, emeralds, robbed));
+		return sb.toString();
+	}
 }

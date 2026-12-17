@@ -92,6 +92,20 @@ public final class Treasury {
 		return settled;
 	}
 
+	/** Takes {@code n} emeralds out of the treasury for the village's own spending (the caravan's shopping list, #91). Never below 0. */
+	public static int spend(MinecraftServer server, int n) {
+		if (n < 0) throw new IllegalArgumentException("spend must be >= 0: " + n);
+		VillageSavedData data = VillageClaims.data(server);
+		Optional<VillageState> village = data.village();
+		if (village.isEmpty() || n == 0) return 0;
+		int taken = Math.min(n, village.get().treasury());
+		data.update(v -> v.withTreasury(v.treasury() - taken));
+		writes++;
+		VillageHeart.LOG.info("[treasury] the village spent {} emeralds, treasury {} -> {}", taken, village.get().treasury(), village.get().treasury() - taken);
+		changed(server);
+		return taken;
+	}
+
 	/** An admin write ({@code /villageheart treasury set}): the value, clamped to the cap, then the strikers are settled too. */
 	public static int set(MinecraftServer server, int value) {
 		int clamped = Math.max(0, Math.min(value, dev.villageheart.core.Balance.MAX_TREASURY));

@@ -104,6 +104,31 @@ public final class HeartActions {
 			case HeartAction.Withdraw w -> withdraw(player, containerId, w);
 			case HeartAction.SetGuardShift g -> setGuardShift(player, containerId, server, state, g);
 			case HeartAction.SetReserves r -> setReserves(player, containerId, server, r);
+			case HeartAction.SetExportRule e -> setExportRule(player, containerId, server, e);
+			case HeartAction.ToggleOrder o -> toggleOrder(player, containerId, server, o);
+			case HeartAction.AcceptContract c -> {
+				if (!dev.villageheart.market.Caravans.acceptContract(server, c.contract())) yield reject(player, containerId, Rejection.NO_CONTRACT, server.getTickCount());
+				reply(player, containerId, true, "message.villageheart.caravan.contract_accepted", "Contract accepted", List.of());
+				yield true;
+			}
+			case HeartAction.PostContract p -> {
+				if (!dev.villageheart.market.Caravans.postContract(server, p.item(), p.count(), p.held(), p.ahead())) {
+					yield reject(player, containerId, Rejection.BAD_POST, server.getTickCount());
+				}
+				reply(player, containerId, true, "message.villageheart.caravan.contract_posted", "Contract posted: %s held", List.of(Plural.emeralds(p.held())));
+				yield true;
+			}
+			case HeartAction.CancelPosted c -> {
+				if (!dev.villageheart.market.Caravans.cancelPosted(server, c.posted())) yield reject(player, containerId, Rejection.CANNOT_CANCEL, server.getTickCount());
+				reply(player, containerId, true, "message.villageheart.caravan.contract_cancelled", "Contract cancelled: the money is back", List.of());
+				yield true;
+			}
+			case HeartAction.SetSendGuard g -> {
+				dev.villageheart.market.Caravans.setSendGuard(server, g.on());
+				reply(player, containerId, true, g.on() ? "message.villageheart.caravan.guard_on" : "message.villageheart.caravan.guard_off",
+						g.on() ? "A guard goes with the caravan" : "The caravan goes with no guard", List.of());
+				yield true;
+			}
 		};
 		if (ok) {
 			HeartFacts.invalidate();
@@ -203,6 +228,24 @@ public final class HeartActions {
 		};
 		VillageClaims.data(server).update(s -> s.withGuardPin(g.villager(), pin));
 		reply(player, containerId, true, "message.villageheart.heart.shift_set", "Shift set.", List.of());
+		return true;
+	}
+
+	/** The caravan's rule for one item (#91). The gate checked the rank and the range. */
+	private static boolean setExportRule(ServerPlayer player, int containerId, MinecraftServer server, HeartAction.SetExportRule e) {
+		dev.villageheart.core.market.ExportRule rule = switch (e.kind()) {
+			case 1 -> dev.villageheart.core.market.ExportRule.keep(e.keep());
+			case 2 -> dev.villageheart.core.market.ExportRule.NEVER;
+			default -> null;
+		};
+		dev.villageheart.market.Caravans.setRule(server, e.item(), rule);
+		reply(player, containerId, true, "message.villageheart.caravan.rule_set", "Export rule set", List.of());
+		return true;
+	}
+
+	private static boolean toggleOrder(ServerPlayer player, int containerId, MinecraftServer server, HeartAction.ToggleOrder o) {
+		if (!dev.villageheart.market.Caravans.toggleListing(server, o.listing())) return reject(player, containerId, Rejection.NOT_LISTED, server.getTickCount());
+		reply(player, containerId, true, "message.villageheart.caravan.order_set", "Shopping list changed", List.of());
 		return true;
 	}
 

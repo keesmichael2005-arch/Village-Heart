@@ -299,7 +299,7 @@ Needs a Barracks. Shifts, training, rations, and the alarm are in [Guards](#guar
 
 ### Merchant
 
-Needs a Market and a Market Stall. Prices and caps are in [The market](#the-market).
+Needs a Market with a Market Stall and a chest for each merchant: that chest is the caravan chest. Trips, prices and guards are in [Caravans](#caravans).
 
 ### Blacksmith
 
@@ -345,11 +345,11 @@ Wages are paid at **dawn**, once, while the Heart's chunk is loaded. There is no
 | 2 | 1 |
 | 3 | 2 |
 
-If the treasury is short, workers are paid in hiring order. A worker who cannot be paid **strikes for that day**, and the pay run continues, so a later worker with a smaller wage can still be paid. A striker's row says **On strike**, and that wins even when the workplace is also missing. The emerald warning stays. During the work day they wander inside the claim the same way as a worker with no workstation: no work and no delivery. They still go home and sleep. A missing workplace does not take them off the payroll. Any new emeralds (a deposit, or a merchant sale) pay today's strikers immediately, at the wage they were owed at dawn, in hiring order.
+If the treasury is short, workers are paid in hiring order. A worker who cannot be paid **strikes for that day**, and the pay run continues, so a later worker with a smaller wage can still be paid. A striker's row says **On strike**, and that wins even when the workplace is also missing. The emerald warning stays. During the work day they wander inside the claim the same way as a worker with no workstation: no work and no delivery. They still go home and sleep. A missing workplace does not take them off the payroll. Any new emeralds (a deposit, or a caravan coming home) pay today's strikers immediately, at the wage they were owed at dawn, in hiring order.
 
 A villager you hire is charged at once. Hiring when the treasury is empty puts them on strike. Firing at dusk and hiring again at dawn is not a free day. Hiring someone who was already paid today costs nothing more that day.
 
-**The merchant never strikes.** Their sales pay every wage, their own first, so a village with an empty treasury can still earn its way out.
+**The merchant never strikes.** Their caravans pay every wage, their own first, so a village with an empty treasury can still earn its way out, but the first emeralds come about 4 days after the first merchant is hired.
 
 The Overview shows the treasury, "Wages tomorrow", in red when the purse is short, and a line when workers are on strike.
 
@@ -371,44 +371,48 @@ Babies count toward population and eat half a meal.
 
 **Growth.** Inside the claim, feeding villagers does not make babies. At each dawn the village starts at most one birth, and only if there is a free bed in a valid House, at least **3 days of food**, and two adults who are fed and housed. The two adults who are closest to each other get a licence for the day, walk to each other, and the baby is born into the free bed. A parent rests for a while after a birth. Outside the claim, vanilla breeding is unchanged. Babies grow up and can be hired like anyone else.
 
-## The market
+## Caravans
 
-A merchant stands at a Market Stall during work hours (day time 1000–9000) and sells **surplus** from Storage. About every **30 seconds** at level 1 (600 ticks of work; 480 at level 2, 400 at level 3) they sell one lot for **1 emerald**, straight into the treasury. The goods leave Storage in that same moment. Nothing is carried. A stall they cannot reach for 600 ticks of work shows "Can't reach its stall".
+Your merchants are the village's traders. Every 4 days they take a caravan to other towns: they sell the goods you chose and bring back emeralds and the goods you ordered. The towns are made up; nobody comes to your village.
 
-Surplus for ordinary items is the count above **64**, and above anything a build or a cook has already reserved. Food is different: the village keeps **3 days** of nutrition (the same adults × 10 + children × 5 as the Overview), and anything above that may be sold. Food is not also held to the 64 reserve. With nobody to feed, the food reserve is 0.
+**The cycle.** It runs on the start of work (day time 1000):
+1. **Prep day.** Each merchant moves the village's surplus from Storage into its own Market chest, and you get "The caravan leaves tomorrow: check its chest." Add goods to that chest or take some out, all day.
+2. **Departure, the next morning.** The merchants load everything in their chests that has a price (one chest each, 27 stacks: hire another merchant to carry more), pay for your orders from the treasury, and walk out of the village, through a gate if you have walls, until they are about 50 blocks past the edge of the claim. There they leave the world. A merchant that cannot get out in about 2 minutes leaves from where it is.
+3. **Away for 3 days.** Away villagers are still hired, still paid, still count toward population and the tier, and do not eat the village's food.
+4. **Back on the 4th morning.** They come back (the same villagers, with their names, levels and inventory), the emeralds go into the treasury, and the goods you ordered are in the caravan chests. That day is the next prep day. Take your orders out of the chest: goods left there are kept back from the next trip once, then sold.
 
-The Owner and Stewards change the two reserves on the Stockpile tab. Food days can be 0 to 30. The other-items reserve can be 0 to 1024, in steps of 16 on the screen. Defaults are 3 days and 64.
+**What is sold.** Anything you can get in survival has a price: raw blocks and drops from a table, made items from their recipe, so tools, armour and other crafted goods sell for more than their ingredients. Only plain items sell: renamed, enchanted or damaged ones stay in the chest. On the prep day the merchant takes, for each item:
+- **Keep N**: everything above N (64 unless you change it). **Sell all** is Keep 0. **Never**: none.
+- Food without a rule of its own keeps **3 days** of the village's food, shared by all food.
+- Tools, weapons and armour are never taken unless you give them a rule.
+- Goods a build or a cook has claimed are never taken.
+- When there is more than fits, the most valuable goods per slot go first.
 
-One lot is one emerald:
+The two defaults (3 days of food, 64 of other items) are set at the bottom of the Stockpile tab; per-item rules are on the Trade tab.
 
-| Goods | Count in one lot |
-|---|---|
-| Any natural log | 8 |
-| Wheat | 20 |
-| Carrots | 22 |
-| Potatoes | 26 |
-| Beetroot | 15 |
-| Cobblestone or cobbled deepslate | 16 |
-| Coal | 10 |
-| Raw iron | 6 |
-| Raw copper | 14 |
-| Iron ingot | 4 |
-| Leather | 4 |
-| Any cooked meat or cooked fish | 10 |
+**Prices live.** Each item has one price, for buying and for selling. What your caravans sell floods the market and lowers that price; what you buy pushes it up; both fade back over a few days. Selling a big pile goes at a falling price, lot by lot. Selling pays the price minus an **exchange fee** of 2% (1.5% at merchant level 2, 1% at level 3). Rival towns move prices too: a rumour on the Trade tab says when a town flooded the market with something (**Sale**) or is short of it (**In demand**). Buying on sale and selling later when the price is back up is a profit. Arrows show how a price moved since the last caravan. The Trade tab shows what a full stack of each of your goods is worth (one item for tools and other goods that do not stack); hover a row for the price of one item.
 
-Not bought: bread, raw meat and raw fish, gold, diamonds, redstone, lapis, saplings, seeds, tools, and anything renamed, enchanted, or damaged.
+**Orders.** On the prep day 4 to 6 rival towns list what they have in their own caravans, one stack each. Common raws (logs, stone kinds, sand, crops, meat, coal, iron ...) come up nearly every cycle; rare goods (diamonds, name tags, saddles) only for a Town or a level 3 merchant. Click a listing and **Order** to put it on the list. It is paid when the caravan leaves; what the treasury cannot pay, or the chests cannot carry, is left off. A bought listing is gone.
 
-They sell whichever item has the most whole lots of surplus. The Villagers tab says why they stopped: "Sold today's limit", "Treasury full", or "Nothing to sell (all stock is within the reserve)".
+**Guards.** With **Guard: on** (the default) the lowest-level day-shift guard goes along, and the caravan is never robbed. With no guard, **1 trip in 4 is robbed**: the goods sold and the goods ordered are lost, and the merchants come home safe with nothing.
 
-Caps, reset when the day index changes:
+**Breaking the Heart** while the caravan is away calls it home at once: the merchants come back, the unsold goods go back into the chests, and the order money goes back into the treasury (which then drops as emeralds, as always).
 
-| | Emeralds per day |
-|---|---|
-| A merchant at level 1 / 2 / 3 | 16 / 20 / 24 |
-| That same stall | the same 16 / 20 / 24, so firing and rehiring does not reset it |
-| The whole village | **32** |
+### Contracts
 
-Each sale is 2 XP. Unemployed villagers keep their vanilla trades. The Stockpile tab shows how many emeralds were sold today, and item counts that can still be sold are marked.
+Click **Contracts** above the right column of the Trade tab.
+
+**The towns ask.** Every prep day three towns offer a contract: some goods by a given caravan (2 or 3 trips ahead) for a reward in emeralds. A Hamlet gets easy ones (common raws, reward 1.5x the goods' value), a Village medium ones (2x), a Town hard ones (2.5x) with rarer goods and an obscure block or two. Select one and **Accept**; you can hold 2 at once, and an accepted contract cannot be dropped. When a caravan leaves, the contract goods go first: from the caravan chests, then from Storage (export rules do not hold them back, but goods a build or the cook has claimed stay). They may go early, on any caravan up to the due one.
+- Everything arrived: the full reward, when that caravan comes home.
+- Part of it by the due caravan: half the reward rate for the share that arrived.
+- Nothing by the due caravan: a quarter of the reward is taken from the treasury.
+- A robbed caravan delivers nothing.
+
+**You ask.** Select goods in the price list on the left (type in the search box to find goods you have none of), then set **Qty**, your price as a share of today's price (**100%** = today's price) and **Due** (the caravan it is due on: 1 is the next), and **Post**. The whole price is held from the treasury. At or above today's price it fills on the next caravan; below it fills slower, about a quarter per caravan at half price. Rare goods (diamonds and the like) need about 1.5x the price to fill at once. The goods come home in the caravan chests. After the due caravan, the money for what did not fill comes back. **Cancel** before the caravan leaves gives it all back. Up to 3 posted at once. A robbed caravan loses that trip's goods, but the money for what did not fill still comes back.
+
+Breaking the Heart gives back the money your posted contracts hold; the towns' contracts lapse with no charge.
+
+Merchants earn XP for every emerald they trade. Unemployed villagers keep their vanilla trades; a hired merchant has none.
 
 ## The builder and blueprints
 
@@ -570,7 +574,8 @@ Right-click the claimed Heart, or press J from anywhere, in any dimension. Every
 - **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. An invalid workplace with someone still hired reads "No slots" instead of "Slots 1/0". Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
-- **Stockpile.** Totals across Storage, food nutrition, what the market sold today, and the reserve settings. Item counts are green only while a merchant is hired.
+- **Stockpile.** Totals across Storage, food nutrition, what the last caravan brought, and the default export rules. An item count is green when the next caravan would take some of it (only while a merchant is hired).
+- **Trade.** The caravan: prep day or away (and for how long), the guard switch, your orders and their cost, the last trip, and a rumour. Left: your goods with their price, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand) and its rule; search with the box at the bottom, then -16 / +16, Sell all, Never or Reset. Right: the towns' listings; Order or Cancel. Click **Contracts** over the right column for the contracts: the towns' offers (Accept) and yours (Qty, price, Due, Post for the goods selected on the left; Cancel). The Owner and Stewards change it; Residents can look.
 - **Ranks.** Owner and Stewards. Others see the tab greyed out ("Only the Owner and Stewards can manage ranks").
 - **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (cobble or similar, unbroken from one to the other). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 

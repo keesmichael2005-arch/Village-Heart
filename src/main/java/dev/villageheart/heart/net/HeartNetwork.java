@@ -59,6 +59,8 @@ public final class HeartNetwork {
 		ServerPlayNetworking.registerGlobalReceiver(SetGuardShiftPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
 				p.containerId(), new HeartAction.SetGuardShift(p.villager(), p.choice())));
 		PayloadTypeRegistry.playC2S().register(SetReservesPayload.TYPE, SetReservesPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(TradeActionPayload.TYPE, TradeActionPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(TradeActionPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(), p.action()));
 		ServerPlayNetworking.registerGlobalReceiver(SetReservesPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
 				p.containerId(), p.action()));
 		ServerPlayNetworking.registerGlobalReceiver(TreasuryActionPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
