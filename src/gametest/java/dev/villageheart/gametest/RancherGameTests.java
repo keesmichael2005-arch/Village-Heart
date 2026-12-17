@@ -184,7 +184,8 @@ public class RancherGameTests {
 	/**
 	 * Eight cows, a limit of 9 and a stone sword: all four pairs are fed first (12 animals), then three adults are culled, so the pen is back
 	 * at 9 with all four calves. The drops go to Storage and the sword wears 5 per cull. A pair can have twins (vanilla's BreedGoal can breed
-	 * a pair twice in one tick), so the calves are counted as born: every one is still there, and one more adult goes per extra calf.
+	 * a pair twice in one tick), so the calves are counted as born: every one is still there, and one more adult goes per extra calf. No calf
+	 * is born after the first cull, even one bred by a parent whose BreedGoal is still running (#90: the rancher calms the lone ones first).
 	 */
 	@GameTest(environment = "villageheart-gametest:ranch_cull", structure = YARD, skyAccess = true, maxTicks = 4800)
 	public void cullsAdultsAfterBreedingLeavesBabies(GameTestHelper h) {
@@ -193,8 +194,11 @@ public class RancherGameTests {
 		long[] t0 = new long[1];
 		long[] peak = new long[1];
 		long[] born = new long[1];
+		java.util.Set<Animal> seen = new java.util.HashSet<>();
 		h.onEachTick(() -> {
-			peak[0] = Math.max(peak[0], inYard(h).size());
+			List<Animal> yard = inYard(h);
+			seen.addAll(yard);
+			peak[0] = Math.max(peak[0], yard.size());
 			born[0] = Math.max(born[0], yardBabies(h));
 		});
 		logCensus(h, "cull");
@@ -224,7 +228,11 @@ public class RancherGameTests {
 			var chest = StockpileTestSupport.container(h, barnChest());
 			for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(Items.STONE_SWORD)) damage = chest.getItem(i).getDamageValue();
 			for (int i = 0; i < v[0].getInventory().getContainerSize(); i++) if (v[0].getInventory().getItem(i).is(Items.STONE_SWORD)) damage = v[0].getInventory().getItem(i).getDamageValue();
-			h.assertValueEqual((int) (5 * (8 + born[0] - 9)), damage, "the sword wore 5 per cull (" + born[0] + " calves)");
+			// the culls are the animals that died: an adult can end up outside the pen (pushed out of the gate), and the cull stops when the pen
+			// is at its limit, so 8 + calves - 9 is not always the count
+			long killed = seen.stream().filter(Animal::isDeadOrDying).count();
+			h.assertTrue(killed >= 1, "the rancher culled: " + census(h));
+			h.assertValueEqual((int) (5 * killed), damage, "the sword wore 5 per cull (" + killed + " culled, " + born[0] + " calves)");
 			finish(h);
 		});
 	}
