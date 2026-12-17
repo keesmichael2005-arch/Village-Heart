@@ -478,7 +478,11 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
   `GuardSystem` re-ranks every 20 ticks with the XP the village state does not hold.
 - **Alarm** (`GuardAlarm`): raised when a hostile hurts a villager in the claim, or when a guard dies (so every sleeping or off-duty guard wakes and
   comes). `refresh` keeps it up every 20 ticks while a hostile that hunts a villager is within 24 blocks of a guard; it ends 600 ticks after the last
-  sign of a threat (no flapping). Wounded guards stay in bed. While it is up the guards gather at its spot. The state is static, so it is cleared when
+  sign of a threat (no flapping). #19 (Kees, 2026-12-18, `core.guard.GuardAlarmRule`): in `refresh` a hostile counts only when it has a walkable
+  path to the villager it hunts (planned on a fresh ground navigation with its own door and fence settings, accuracy 1; a zombie outside a closed
+  wall ring or across water does not count; a flyer, a swimmer or a spider is taken to reach it), and one hostile counts for at most 2 minutes
+  (`GUARD_ALARM_HOSTILE_CAP_TICKS` 2400) from when it first held the alarm. The path answer is kept per hostile for 100 ticks or until its target
+  changes, at most 4 paths are planned per refresh, and a hostile unseen for 2400 ticks is forgotten. A villager actually hit still raises it. Wounded guards stay in bed. While it is up the guards gather at its spot. The state is static, so it is cleared when
   a server stops or starts, and the spot is kept with its dimension.
 - **Brain**: a guard has its own brain (`GuardBrain`): no panic trigger, no bell reaction, no raid hiding, no HOME acquisition. Activities
   `GUARD_DUTY`, `GUARD_OFF` (the default) and vanilla REST; combat runs in CORE so a guard that is attacked wakes up and fights even when it

@@ -534,7 +534,7 @@ On duty they patrol the Heart, a point just outside each valid building's door, 
 
 They attack hostile mobs and raiders inside the claim, within 24 blocks. A neutral mob is attacked when it is hunting a villager. **Creepers are ignored**, because guards are melee. Flying mobs are not chosen. A sword wears down per hit. Armour wears down when they are hit.
 
-The **alarm** is raised when a hostile hurts a villager inside the claim, or when a guard dies. It stays up while a hostile that is hunting a villager is within 24 blocks of a guard, and it ends **600 ticks** (30 seconds) after the last sign of a threat. While it is up, every guard who is not wounded and not still training comes on duty, including guards who were asleep, and they gather at that spot. A wounded guard stays in bed.
+The **alarm** is raised when a hostile hurts a villager inside the claim, or when a guard dies. It stays up while a hostile that is hunting a villager is within 24 blocks of a guard and can walk to that villager, and it ends **600 ticks** (30 seconds) after the last sign of a threat. A zombie outside a closed wall, or across water, that cannot get to anyone does not keep the guards up all night. One hostile keeps the alarm up for 2 minutes at most; if it hurts someone, the alarm goes up again. While it is up, every guard who is not wounded and not still training comes on duty, including guards who were asleep, and they gather at that spot. A wounded guard stays in bed.
 
 A vanilla raid whose centre, or one of whose raiders, is inside the claim does the same call-up. See [Raids and sieges](#raids-and-sieges) for what happens when a raid or a siege comes.
 

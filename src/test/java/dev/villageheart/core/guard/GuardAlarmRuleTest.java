@@ -119,8 +119,8 @@ class GuardAlarmRuleTest {
 	void aHostileGoneLongEnoughIsForgotten() {
 		var rule = new GuardAlarmRule();
 		var check = new Check(Reach.YES);
-		assertTrue(refreshAndHold(rule, 0, ZOMBIE, VILLAGER, check));
-		assertFalse(refreshAndHold(rule, Balance.GUARD_ALARM_HOSTILE_CAP_TICKS, ZOMBIE, VILLAGER, check), "capped");
+		for (long t = 0; t < Balance.GUARD_ALARM_HOSTILE_CAP_TICKS; t += 20) assertTrue(refreshAndHold(rule, t, ZOMBIE, VILLAGER, check), "tick " + t);
+		assertFalse(refreshAndHold(rule, Balance.GUARD_ALARM_HOSTILE_CAP_TICKS, ZOMBIE, VILLAGER, check), "capped while it stays near");
 		long back = Balance.GUARD_ALARM_HOSTILE_CAP_TICKS + 20 + Balance.GUARD_ALARM_FORGET_TICKS;
 		rule.beginRefresh(back - 1); // nobody seen in between: the entry is dropped once it is FORGET ticks old
 		assertTrue(refreshAndHold(rule, back, ZOMBIE, VILLAGER, check), "a hostile that went away and came back later holds again");
