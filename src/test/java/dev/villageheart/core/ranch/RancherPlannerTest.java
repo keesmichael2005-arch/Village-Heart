@@ -57,6 +57,7 @@ class RancherPlannerTest {
 					assertTrue(pen.removeIf(a -> a.id() == id && !a.baby()), "culled an adult of the pen: " + id);
 				}
 				case CULL_DONE -> culled = true;
+				case CALM -> pen.replaceAll(Animal::calmed);
 				case NOTHING -> {
 					return log;
 				}
@@ -184,16 +185,43 @@ class RancherPlannerTest {
 	void theRancherWaitsForThePairsAndForBabiesAboutToGrowUp() {
 		List<Animal> fed = List.of(Animal.adult(1).fed(), Animal.adult(2).fed(), Animal.adult(3), Animal.adult(4));
 		assertEquals(Action.WAIT_BREED, RancherPlanner.decide(afterFeeding(2, fed, 100), READY).action());
-		assertEquals(Action.CULL, RancherPlanner.decide(afterFeeding(2, fed, Balance.RANCHER_BREED_WAIT_TICKS), READY).action(),
-				"pairs that never breed are not waited for all day");
+		assertEquals(Action.CALM, RancherPlanner.decide(afterFeeding(2, fed, Balance.RANCHER_BREED_WAIT_TICKS), READY).action(),
+				"pairs that never breed are not waited for all day: they are calmed, then the cull starts (#90)");
 		List<Animal> lone = List.of(Animal.adult(1).fed(), Animal.parent(2), Animal.parent(3), Animal.baby(4, 20000));
-		assertEquals(Action.CULL, RancherPlanner.decide(afterFeeding(2, lone, 100), READY).action(),
-				"a lone animal in love has nobody to breed with: the cull is not held up for it");
+		assertEquals(Action.CALM, RancherPlanner.decide(afterFeeding(2, lone, 100), READY).action(),
+				"a lone animal in love is not waited for: its love is ended so the cull can start (#90)");
 		List<Animal> growing = List.of(Animal.adult(1), Animal.adult(2), Animal.baby(3, Balance.RANCHER_GROW_WAIT_TICKS));
 		assertEquals(Action.WAIT_GROW, RancherPlanner.decide(morning(AnimalKind.COW, 8, growing), READY).action(),
 				"yesterday's calf grows up before the feeding");
 		List<Animal> young = List.of(Animal.adult(1), Animal.adult(2), Animal.baby(3, Balance.RANCHER_GROW_WAIT_TICKS + 1));
 		assertEquals(Action.FEED, RancherPlanner.decide(morning(AnimalKind.COW, 8, young), READY).action());
+	}
+
+	/**
+	 * #90: vanilla's BreedGoal keeps running a few ticks after its animal has bred, so a parent can still breed with an animal left in love.
+	 * When the wait ends with anyone still in love (a lone one, or pairs that took too long), their love is ended before the first cull,
+	 * so no calf can come after the cull has started.
+	 */
+	@Test
+	void loveIsEndedBeforeTheFirstCull() {
+		List<Animal> lone = List.of(Animal.adult(1).fed(), Animal.parent(2), Animal.parent(3), Animal.parent(4), Animal.parent(5),
+				Animal.baby(6, 20000), Animal.baby(7, 20000));
+		Decision d = RancherPlanner.decide(afterFeeding(4, lone, 100), READY);
+		assertEquals(Action.CALM, d.action(), "the lone one in love is calmed before any cull");
+		List<Animal> calmed = new ArrayList<>(lone);
+		calmed.replaceAll(Animal::calmed);
+		assertFalse(calmed.stream().anyMatch(Animal::inLove));
+		assertEquals(Action.CULL, RancherPlanner.decide(afterFeeding(4, calmed, 100), READY).action(), "then the cull");
+
+		List<Animal> slow = List.of(Animal.adult(1).fed(), Animal.adult(2).fed(), Animal.adult(3), Animal.adult(4));
+		assertEquals(Action.CALM, RancherPlanner.decide(afterFeeding(2, slow, Balance.RANCHER_BREED_WAIT_TICKS), READY).action(),
+				"pairs that did not breed in time are calmed too");
+
+		List<Animal> underLimit = List.of(Animal.adult(1).fed(), Animal.parent(2), Animal.parent(3));
+		assertEquals(Action.CULL_DONE, RancherPlanner.decide(afterFeeding(9, underLimit, 100), READY).action(), "no cull, nothing to calm");
+		Rancher unarmed = new Rancher(64, 64, false, true);
+		assertEquals(Note.NEEDS_WEAPON, RancherPlanner.decide(afterFeeding(4, lone, 100), unarmed).note(),
+				"no weapon, no cull: the lone one keeps its love (a calf then is harmless)");
 	}
 
 	@Test

@@ -23,7 +23,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The Heart screen's menu: no slots (nothing is moved by slot clicks; every write is one of our own payloads). The server side
- * sends this viewer's snapshot at most once a second and only when it changed; the client side holds the latest one.
+ * sends this viewer's snapshot at most once a second and only when it changed; the client side holds the latest one. It also keeps the
+ * viewer's own inventory in sync every tick, which vanilla does only for the open menu's slots (#55).
  */
 public class HeartMenu extends AbstractContainerMenu {
 	// server side (null on the client)
@@ -112,6 +113,9 @@ public class HeartMenu extends AbstractContainerMenu {
 	public void broadcastChanges() {
 		super.broadcastChanges();
 		if (level == null || viewer == null) return;
+		// this menu has no slots, and the server only syncs the open menu's: without this a pickup, /give or a gift reached the client's
+		// inventory only once the screen closed (#55)
+		viewer.inventoryMenu.broadcastChanges();
 		long now = level.getGameTime();
 		if (!dirty && now - lastRefresh < Balance.HEART_REFRESH_TICKS) return;
 		try (var t = VillageTicker.section()) {

@@ -35,7 +35,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * The miner on the surface (M16 plan 3.2 #10): every 20 ticks it asks {@link MinerPlanner} what to do and carries it out: wait at the
@@ -138,15 +137,7 @@ public final class MinerJob {
 
 	private static void dropPending(ServerLevel level, Villager v, AwayState st) {
 		VillageHeart.LOG.warn("Miner {} cannot take its haul (inventory full of kept items): dropping it", v.getUUID());
-		for (Map.Entry<String, Integer> e : st.pending().entrySet()) {
-			var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(e.getKey()));
-			int left = e.getValue();
-			while (left > 0) {
-				ItemStack stack = new ItemStack(item, Math.min(left, item.getDefaultMaxStackSize()));
-				left -= stack.getCount();
-				v.spawnAtLocation(level, stack);
-			}
-		}
+		AwayTrips.dropPending(level, v, st.pending());
 		AwayTrips.set(v, st.withPending(new LinkedHashMap<>()));
 	}
 

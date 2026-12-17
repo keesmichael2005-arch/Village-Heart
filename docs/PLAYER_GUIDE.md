@@ -241,7 +241,7 @@ They harvest until the field is done, then wait at the Farmhouse. During work th
 
 ### Miner
 
-Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them and other villagers walk through them. There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
+Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them, other villagers walk through them, and lightning down the shaft leaves them alone. If they cannot get back up (every spot around the shaft top is blocked), the Villagers tab says "Can't reach the Mineshaft". There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
 
 The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wooden pickaxe uses the same table, more slowly. Diamonds need an iron pickaxe or better, and Y below 0.
 
@@ -251,7 +251,7 @@ The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wo
 | 0 ≤ Y < 40 | 18 cobblestone, 2 coal, 2 raw copper, 2 raw iron, 20% redstone, 10% lapis |
 | Y < 0 | 18 cobbled deepslate, 1 coal, 3 raw iron, 30% redstone, 20% lapis, 20% raw gold, 2% diamond (iron pickaxe or better) |
 
-A redstone or lapis hit is 4 of that item. Gold and diamond hits are 1. What does not fit is delivered later, never dropped on the ground. If the rails are removed, the miner comes up and the Mine goes invalid until a Mineshaft is linked again.
+A redstone or lapis hit is 4 of that item. Gold and diamond hits are 1. What does not fit is delivered later, never dropped on the ground (unless the miner dies: then it drops with the rest of its load). If the rails are removed, the miner comes up and the Mine goes invalid until a Mineshaft is linked again.
 
 ### Rancher
 
@@ -261,11 +261,11 @@ Needs a **Barn** with a Feed Trough and a chest, and at least one valid **Pen** 
 
 1. A baby about to grow up is waited for, so yesterday's calves are adults this morning.
 2. **Breed first.** The rancher feeds every adult that can breed, **in pairs**, whatever the limit. An odd one out waits. The feed comes from Storage, with no reserve kept: wheat for cows and sheep; carrots, potatoes, or beetroot for pigs; wheat, beetroot, melon, or pumpkin seeds for chickens. With nothing to feed them, that pen does not breed today ("Needs feed").
-3. **Then cull.** Once the pairs have bred and the babies are born, the rancher culls **adults only** until the pen is back at its limit. Babies are never culled, and a pen never drops below 2.
+3. **Then cull.** Once the pairs have bred and the babies are born, the rancher calms any animal still in love (so no calf comes mid-cull), then culls **adults only** until the pen is back at its limit. Babies are never culled, and a pen never drops below 2.
 
 Example: a pen with a limit of 8 holds 8 cows. In the morning the 8 breed and 4 calves are born, making 12. The rancher culls 4 cows, leaving 4 cows and 4 calves. Next morning the calves are grown, the 8 breed again, and so on.
 
-Culling needs an **axe or a sword** in the Barn chest. It wears 5 per animal. Without one the rancher still feeds, shears, and collects, but culls nobody ("Needs axe or sword"); like the other tool jobs it makes itself a stone sword from Storage, or the blacksmith makes one. With **shears** in the chest it shears the sheep (the shears wear out). It picks up the meat, leather, wool, feathers, and eggs lying in its pens, also on top of or against the pen's fence, and takes them to Storage, where the cook finds the meat. No milking. The rancher only touches animals in its own pens.
+Culling needs an **axe or a sword** in the Barn chest. It wears 5 per animal. Without one the rancher still feeds, shears, and collects, but culls nobody ("Needs axe or sword"); like the other tool jobs it makes itself a stone sword from Storage, or the blacksmith makes one. With **shears** in the chest it shears the sheep (the shears wear out). It picks up the meat, leather, wool, feathers, and eggs lying in its pens, also on top of or against the pen's fence, and takes them to Storage, where the cook finds the meat. No milking. The rancher only touches animals in its own pens. While it holds a pen's gate open, the pen's animals still cannot get out through it, even when a cull knocks one back; you can still lead an animal in or out on a lead.
 
 The Hunter is gone. A hunter hired in an older world comes back as an ordinary villager at its spot; hire it again as a Rancher. Hunting Lodge and Hunting Flag markers disappear.
 
@@ -569,7 +569,7 @@ The ready-made Wall, Gate, Lamp Post and Watchtower plans are gone. Ones already
 
 ## The Heart screen
 
-Right-click the claimed Heart, or press J from anywhere, in any dimension. Everything on the screen works from far away: hire, fire, ranks, shifts, reserves, and emeralds in and out. Walking away does not close it. Far from home, villagers in unloaded chunks are not in the hire list, while your workers still show. With no village, J says "You have no village yet."
+Right-click the claimed Heart, or press J from anywhere, in any dimension. Everything on the screen works from far away: hire, fire, ranks, shifts, reserves, and emeralds in and out. Walking away does not close it, and what you pick up meanwhile shows in your inventory at once. Far from home, villagers in unloaded chunks are not in the hire list, while your workers still show. With no village, J says "You have no village yet."
 
 - **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
 - **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.

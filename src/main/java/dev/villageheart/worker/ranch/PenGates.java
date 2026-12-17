@@ -10,8 +10,9 @@ import net.minecraft.world.level.Level;
 
 /**
  * The fence gates of the valid pens (#61): the gates in a pen's fence, as its last survey found them. An animal never plans a path through
- * one, open or closed ({@code WalkNodeEvaluatorMixin}), so a pen's animals do not wander out while a worker holds the gate open. A player
- * leading an animal on a lead still can. Runtime only, rebuilt by the surveys after a restart. Server thread only.
+ * one, open or closed ({@code WalkNodeEvaluatorMixin}), so a pen's animals do not wander out while a worker holds the gate open, and an
+ * open one still collides with them ({@code PenGateCollisionMixin}, #97), so a cull hit or a shove cannot carry one out. A player leading an
+ * animal on a lead still can. Runtime only, rebuilt by the surveys after a restart. Server thread only.
  */
 public final class PenGates {
 	private PenGates() {}

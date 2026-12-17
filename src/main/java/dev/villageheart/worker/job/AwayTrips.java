@@ -33,6 +33,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -143,7 +144,8 @@ public final class AwayTrips {
 			return false;
 		}
 		PriorFlags p = trip.prior();
-		v.setInvisible(p.invisible());
+		// a villager is invisible only under the potion (vanilla's rule; the flag is not saved): one that wore off underground is over (#24)
+		v.setInvisible(v.hasEffect(MobEffects.INVISIBILITY));
 		v.setInvulnerable(p.invulnerable());
 		v.setSilent(p.silent());
 		v.setNoAi(p.noAi());
@@ -217,7 +219,15 @@ public final class AwayTrips {
 			return false;
 		}
 		st = state(v);
-		for (Map.Entry<String, Integer> e : st.pending().entrySet()) {
+		dropPending(level, v, st.pending());
+		// the daily trip counter is kept too (M17): a worker fired and re-hired the same day does not get its trips back
+		set(v, AwayState.NONE.withRolls(st.rolls()).withLastReason(st.lastReason()).withDone(st.doneDay(), st.doneToday()));
+		return true;
+	}
+
+	/** Drops {@code pending} (item id to count) at the villager's feet, in stacks. */
+	public static void dropPending(ServerLevel level, Villager v, Map<String, Integer> pending) {
+		for (Map.Entry<String, Integer> e : pending.entrySet()) {
 			Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(e.getKey()));
 			int left = e.getValue();
 			while (left > 0) {
@@ -226,9 +236,17 @@ public final class AwayTrips {
 				v.spawnAtLocation(level, stack);
 			}
 		}
-		// the daily trip counter is kept too (M17): a worker fired and re-hired the same day does not get its trips back
-		set(v, AwayState.NONE.withRolls(st.rolls()).withLastReason(st.lastReason()).withDone(st.doneDay(), st.doneToday()));
-		return true;
+	}
+
+	/**
+	 * The villager died or was converted (#24): the part of a haul still waiting for room in its pockets drops where it is, like its
+	 * pockets do ({@code Pockets.onDeath}), instead of going with the entity.
+	 */
+	public static void onDeath(ServerLevel level, Villager v) {
+		AwayState st = state(v);
+		if (st.pending().isEmpty()) return;
+		dropPending(level, v, st.pending());
+		set(v, st.withPending(Map.of()));
 	}
 
 	// ---- events -------------------------------------------------------------------------------------

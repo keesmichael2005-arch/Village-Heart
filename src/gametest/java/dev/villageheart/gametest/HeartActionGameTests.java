@@ -294,17 +294,27 @@ public class HeartActionGameTests {
 
 	// ---- T-L2-10 --------------------------------------------------------------------------------
 
+	/**
+	 * Rate limits and the permission WARN (at most one per player per minute). The WARN counter is global and other tests (or another
+	 * player here) may have logged one before, so the test counts the WARNs its own 50 requests add (#86).
+	 */
 	@GameTest(environment = "villageheart-gametest:heart_rate", structure = YARD, skyAccess = true, maxTicks = 700)
 	public void rateLimited(GameTestHelper h) {
-		ServerPlayer[] p = new ServerPlayer[2];
+		ServerPlayer[] p = new ServerPlayer[3];
 		List<Sent>[] sent = new List[1];
+		int[] warnsBefore = new int[1];
 		GameTestSequence seq = seed(h).thenExecute(() -> {
 			sent[0] = recorder();
 			Villager target = villager(h);
 			p[0] = player(h, "stew", Rank.STEWARD);
 			p[1] = player(h, "vis", Rank.VISITOR);
+			p[2] = player(h, "early", Rank.VISITOR);
 			open(h, p[0]);
 			open(h, p[1]);
+			open(h, p[2]);
+			// a WARN logged before the requests under test, as an earlier test on the same server may leave one
+			assign(p[2], target, "farmer", Optional.empty());
+			warnsBefore[0] = HeartActions.warnCount;
 			for (int i = 0; i < 20; i++) recheck(p[0], farmMarker(h));
 			List<HeartActionResultPayload> res = resultsTo(sent[0], p[0]);
 			h.assertValueEqual(8L, res.stream().filter(HeartActionResultPayload::ok).count(), "ok replies");
@@ -315,7 +325,7 @@ public class HeartActionGameTests {
 			for (int i = 0; i < 50; i++) assign(p[1], target, "farmer", Optional.empty());
 		});
 		seq.thenIdle(6).thenExecute(() -> {
-			h.assertValueEqual(1, HeartActions.warnCount, "one WARN for 50 forbidden requests");
+			h.assertValueEqual(warnsBefore[0] + 1, HeartActions.warnCount, "one WARN for 50 forbidden requests (counted from " + warnsBefore[0] + ")");
 			List<HeartActionResultPayload> vis = resultsTo(sent[0], p[1]);
 			h.assertTrue(vis.stream().filter(r -> r.key().equals(Rejection.NO_PERMISSION.langKey())).count() <= 8, "at most 8 NO_PERMISSION replies");
 			int before = resultsTo(sent[0], p[0]).size();

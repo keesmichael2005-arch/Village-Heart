@@ -137,7 +137,9 @@ public final class HeartFacts {
 			int xp = data.map(WorkerData::xp).orElse(0);
 			NeedsFlags needs = data.map(d -> NeedsFlags.of(d.needs().fed(), d.needs().housed(), d.needs().paid() && !striker))
 					.orElse(NeedsFlags.UNKNOWN);
-			ActivityKind activity = striker ? ActivityKind.ON_STRIKE : dev.villageheart.worker.job.AwayTrips.isAway(v) ? ActivityKind.AWAY_WORKING : switch (status) {
+			// a hidden miner that cannot come up (no free cell) says so, not "Away (mining)" (#24)
+			boolean awayWorking = dev.villageheart.worker.job.AwayTrips.isAway(v) && status != WorkerStatus.SITE_UNREACHABLE;
+			ActivityKind activity = striker ? ActivityKind.ON_STRIKE : awayWorking ? ActivityKind.AWAY_WORKING : switch (status) {
 				case STORAGE_FULL -> ActivityKind.STORAGE_FULL;
 				case STORAGE_UNREACHABLE -> ActivityKind.STORAGE_UNREACHABLE;
 				case NEEDS_TOOL -> switch (dev.villageheart.worker.gear.SelfCraftRuntime.blockOf(server, rec.villager())) {

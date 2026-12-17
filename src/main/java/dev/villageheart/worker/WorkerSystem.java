@@ -75,6 +75,7 @@ public final class WorkerSystem implements VillageSystem {
 			if (entity instanceof Villager v && v.level() instanceof ServerLevel level) {
 				dev.villageheart.worker.pocket.Pockets.onDeath(level, v);
 				dev.villageheart.worker.smith.SmithJob.dropCarried(level, v);
+				dev.villageheart.worker.job.AwayTrips.onDeath(level, v);
 				Workers.fireById(level.getServer(), v.getUUID());
 			}
 		});
@@ -82,6 +83,7 @@ public final class WorkerSystem implements VillageSystem {
 			if (previous instanceof Villager v && v.level() instanceof ServerLevel level) {
 				dev.villageheart.worker.pocket.Pockets.onDeath(level, v);
 				dev.villageheart.worker.smith.SmithJob.dropCarried(level, v);
+				dev.villageheart.worker.job.AwayTrips.onDeath(level, v);
 				Workers.fireById(level.getServer(), v.getUUID());
 			}
 			// unconditional on the namespace, no record lookup: the result of a conversion never keeps a mod profession

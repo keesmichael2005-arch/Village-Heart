@@ -184,7 +184,8 @@ public class RancherGameTests {
 	/**
 	 * Eight cows, a limit of 9 and a stone sword: all four pairs are fed first (12 animals), then three adults are culled, so the pen is back
 	 * at 9 with all four calves. The drops go to Storage and the sword wears 5 per cull. A pair can have twins (vanilla's BreedGoal can breed
-	 * a pair twice in one tick), so the calves are counted as born: every one is still there, and one more adult goes per extra calf.
+	 * a pair twice in one tick), so the calves are counted as born: every one is still there, and one more adult goes per extra calf. No calf
+	 * is born after the first cull, even one bred by a parent whose BreedGoal is still running (#90: the rancher calms the lone ones first).
 	 */
 	@GameTest(environment = "villageheart-gametest:ranch_cull", structure = YARD, skyAccess = true, maxTicks = 4800)
 	public void cullsAdultsAfterBreedingLeavesBabies(GameTestHelper h) {
@@ -193,8 +194,11 @@ public class RancherGameTests {
 		long[] t0 = new long[1];
 		long[] peak = new long[1];
 		long[] born = new long[1];
+		java.util.Set<Animal> seen = new java.util.HashSet<>();
 		h.onEachTick(() -> {
-			peak[0] = Math.max(peak[0], inYard(h).size());
+			List<Animal> yard = inYard(h);
+			seen.addAll(yard);
+			peak[0] = Math.max(peak[0], yard.size());
 			born[0] = Math.max(born[0], yardBabies(h));
 		});
 		logCensus(h, "cull");
@@ -224,7 +228,55 @@ public class RancherGameTests {
 			var chest = StockpileTestSupport.container(h, barnChest());
 			for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(Items.STONE_SWORD)) damage = chest.getItem(i).getDamageValue();
 			for (int i = 0; i < v[0].getInventory().getContainerSize(); i++) if (v[0].getInventory().getItem(i).is(Items.STONE_SWORD)) damage = v[0].getInventory().getItem(i).getDamageValue();
-			h.assertValueEqual((int) (5 * (8 + born[0] - 9)), damage, "the sword wore 5 per cull (" + born[0] + " calves)");
+			// the culls are the animals that died: an adult can end up outside the pen (pushed out of the gate), and the cull stops when the pen
+			// is at its limit, so 8 + calves - 9 is not always the count
+			long killed = seen.stream().filter(Animal::isDeadOrDying).count();
+			h.assertTrue(killed >= 1, "the rancher culled: " + census(h));
+			h.assertValueEqual((int) (5 * killed), damage, "the sword wore 5 per cull (" + killed + " culled, " + born[0] + " calves)");
+			finish(h);
+		});
+	}
+
+	/**
+	 * #97: an adult hit next to the open gate stays in the pen. The rancher holds the gate open while it walks through, and a cull hit knocks
+	 * the animal back about 2.7 blocks (a hop: vanilla's knockback of 0.4 with the air drag), so a cow one block in from the gate, hit from
+	 * inside, flew out through the open gateway and was a lost animal (CI on PR #96: "1 out of the pen"). The pen's gate now stops the pen's
+	 * animals even when it is open; the hit is the cull's own call from a villager standing in the pen.
+	 */
+	@GameTest(environment = "villageheart-gametest:ranch_gate_knockback", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void adultHitByTheOpenGateStaysInThePen(GameTestHelper h) {
+		begin(h);
+		Animal[] cow = new Animal[1];
+		Villager[] hitter = new Villager[1];
+		GameTestSequence seq = scene(h, EntityType.COW, 2).thenExecute(() -> {
+			h.assertTrue(dev.villageheart.worker.ranch.PenGates.isPenGate(h.getLevel(), h.absolutePos(GATE)), "the pen's gate is known");
+			// the pen's two cows go to the far corner, so nothing but the hit moves the one by the gate
+			List<Animal> two = penned(h);
+			for (int i = 0; i < two.size(); i++) {
+				BlockPos corner = h.absolutePos(inPen(5, 4 + i));
+				two.get(i).snapTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 0.5, 0, 0);
+			}
+			var gate = h.getBlockState(GATE);
+			h.setBlock(GATE, gate.setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true)); // held open, as for the rancher
+			cow[0] = h.spawn(EntityType.COW, inPen(2, 1)); // one block in from the gate (x 11)
+			cow[0].setPersistenceRequired();
+			cow[0].setAge(0);
+			hitter[0] = WorkerTestSupport.spawnVillager(h, inPen(2, 3));
+			hitter[0].setNoAi(true);
+		}).thenIdle(5).thenExecute(() -> {
+			Villager v = hitter[0];
+			cow[0].hurtServer(h.getLevel(), h.getLevel().damageSources().mobAttack(v), 1.0f);
+		});
+		long[] out = new long[] {-1};
+		h.onEachTick(() -> {
+			if (cow[0] != null && out[0] < 0 && cow[0].isAlive() && !penned(h).contains(cow[0])) out[0] = h.getTick();
+		});
+		seq = seq.thenIdle(60);
+		seq.thenExecute(() -> {
+			h.assertTrue(cow[0].isAlive(), "the cow lives (one hit of 1)");
+			h.assertTrue(out[0] < 0, "the cow left the pen through the open gate on tick " + out[0] + ": now at " + VillageTestSupport.rel(h, cow[0].blockPosition()).toShortString()
+					+ " (the pen floor is x 9..14, z 16..21; the gate is at " + GATE.toShortString() + ")");
+			hitter[0].discard();
 			finish(h);
 		});
 	}
