@@ -28,6 +28,7 @@
 		"VillagerMakeLoveMixin",
 		"VillagerBreedingGateMixin",
 		"VillagerFoodAccess",
+		"VillagerTradeTitleMixin",
 		"SandboxPortalMixin",
 		"SandboxGrowthMixin"
 	],

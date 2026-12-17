@@ -161,6 +161,8 @@ The Mineshaft's deepest point picks the ore table in the miner section. A light 
 
 Hire on the Heart screen's Villagers tab. Pick an adult villager inside the claim, then a job with a free slot. Steward and Owner can hire and fire. A baby cannot be hired.
 
+A villager you have not hired shows its name in its trade window: "Bramda · Farmer", the same name as on the Villagers tab. Hire the ones you do not trade with, so you keep the trades you like.
+
 A hired villager drops its old profession and **does not trade** while it works for you. Firing makes it unemployed. It can take a vanilla profession again. Its old trades are not given back.
 
 A worker you fire puts its tool back in its own chest, then walks to Storage and empties its pockets there, so it starts any new job with nothing left over from the old one. If you hire it again before it gets there, for any job, it still goes to Storage first and then starts work. Anything Storage has no room for is dropped at its feet, and so is what it still carries if it cannot get to Storage within 5 minutes.

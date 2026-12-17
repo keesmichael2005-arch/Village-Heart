@@ -26,12 +26,12 @@ public final class VillagerNames {
 
 	/** The name the Heart's Villagers tab shows: the custom name when it has one, else {@link #of}. */
 	public static String shown(String customName, UUID id) {
-		return customName == null ? "" : customName; // TODO #111
+		return customName == null || customName.isBlank() ? of(id) : customName;
 	}
 
 	/** An unhired villager's trade window title, {@code <name> · <profession>} (#111). */
 	public static String tradeTitle(String name, String profession) {
-		return profession; // TODO #111
+		return name + TRADE_SEPARATOR + profession;
 	}
 
 	/** Length of the longest name {@link #of} can return. */

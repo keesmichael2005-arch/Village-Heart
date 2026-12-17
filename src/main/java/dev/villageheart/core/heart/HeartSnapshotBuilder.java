@@ -169,8 +169,7 @@ public final class HeartSnapshotBuilder {
 	// ---- villagers ----------------------------------------------------------------------------------------------------
 
 	private static String nameOf(VillagerFact v) {
-		String n = v.customName().isBlank() ? VillagerNames.of(v.id()) : v.customName();
-		return HeartLimits.cut(n, HeartLimits.MAX_NAME);
+		return HeartLimits.cut(VillagerNames.shown(v.customName(), v.id()), HeartLimits.MAX_NAME);
 	}
 
 	private static List<VillagerRow> villagerRows(List<VillagerFact> facts, Tier tier) {

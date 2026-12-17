@@ -189,6 +189,10 @@ building behaves exactly as in vanilla.
   a free slot. Ranks Steward and above can do this. The villager loses its vanilla profession and
   **trades while employed**. Firing them makes them unemployed. They can then pick up a vanilla
   profession again, but their old trades are not restored.
+- **Trade window name** (#111): an unhired villager's trade window is titled `<name> · <profession>` (for example
+  "Bramda · Farmer - Apprentice"), the name being the one the Villagers tab shows (its name tag, else the made-up name), so the
+  player can tell which villager they trade with and not hire it. Only the title changes: the trades, the level and vanilla's
+  level text are untouched.
 - **Workers are vanilla villager entities** with mod data attached. Vanilla models only: job
   identity comes from the profession texture or held item, plus particles.
 - **Day shape** *(tunable, ticks of the 24000-tick day)*: 0–1000 wake and eat (a hired worker strolls within `MORNING_STROLL_RADIUS`, 8 blocks flat, of its job block, else its bed, and walks back there first when farther; not vanilla's village-bound stroll, which drifted workers 40 blocks and more, #29), 1000–9000 work, 9000–11000 meet at the
