@@ -15,7 +15,7 @@ import java.util.OptionalInt;
  *   <li><b>Breed first.</b> Every adult that can breed is fed, in pairs, whatever the limit; one odd adult left over waits. Feed comes from
  *   Storage with no reserve; with none, the pen does not breed today ("Needs feed") and the routine goes on.</li>
  *   <li><b>Wait</b> until every fed pair has bred and its baby is born (at most {@link Balance#RANCHER_BREED_WAIT_TICKS}).</li>
- *   <li><b>Then cull</b> adults only, until the pen is back at its limit: babies count toward it and are never culled, the pen never drops
+ *   <li><b>Then cull</b> adults only (any animal still in love, a lone one or a pair that never bred, is calmed first: {@link Action#CALM}), until the pen is back at its limit: babies count toward it and are never culled, the pen never drops
  *   below {@link Balance#PEN_MIN_ANIMALS} animals and keeps {@link Balance#RANCHER_MIN_ADULTS} adults. Without an axe or a sword there is no
  *   cull ("Needs axe or sword"); it happens later that day if one turns up.</li>
  * </ol>
@@ -31,6 +31,9 @@ public final class RancherPlanner {
 		public static Animal baby(int id, int ticksToGrow) { return new Animal(id, true, ticksToGrow, false, false, false); }
 
 		public Animal fed() { return new Animal(id, baby, ticksToGrow, false, true, woolReady); }
+
+		/** Its love ended ({@link Action#CALM}): no longer in love; an adult off its cooldown could be fed again. */
+		public Animal calmed() { return inLove ? new Animal(id, baby, ticksToGrow, !baby && !canBreed && ticksToGrow == 0, false, woolReady) : this; }
 
 		public Animal withWool() { return new Animal(id, baby, ticksToGrow, canBreed, inLove, true); }
 
@@ -87,7 +90,13 @@ public final class RancherPlanner {
 		/** Pick up what lies in the pen. */
 		PICK_UP,
 		/** Nothing to do at this pen now. */
-		NOTHING
+		NOTHING,
+		/**
+		 * End the love of every animal of this pen still in love, before the first cull (#90). The glue does it at once (no walk). Vanilla's
+		 * BreedGoal keeps running a few ticks after its animal has bred and can breed that parent again with an animal left in love, so
+		 * without this a calf could be born after the cull has started.
+		 */
+		CALM
 	}
 
 	/** What the glue should show for this pen besides the action. */
@@ -116,6 +125,8 @@ public final class RancherPlanner {
 			int n = cullCount(pen);
 			if (n == 0) return Decision.of(Action.CULL_DONE);
 			if (r.weapon()) {
+				// nobody may still be in love when the first adult goes, or a parent can breed again after the cull has started (#90)
+				if (lovers(pen) > 0) return Decision.of(Action.CALM);
 				OptionalInt t = cullTarget(pen);
 				if (t.isPresent()) return Decision.at(Action.CULL, t.getAsInt());
 				return Decision.of(Action.CULL_DONE);

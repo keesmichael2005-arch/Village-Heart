@@ -259,7 +259,7 @@ Needs a **Barn** with a Feed Trough and a chest, and at least one valid **Pen** 
 
 1. A baby about to grow up is waited for, so yesterday's calves are adults this morning.
 2. **Breed first.** The rancher feeds every adult that can breed, **in pairs**, whatever the limit. An odd one out waits. The feed comes from Storage, with no reserve kept: wheat for cows and sheep; carrots, potatoes, or beetroot for pigs; wheat, beetroot, melon, or pumpkin seeds for chickens. With nothing to feed them, that pen does not breed today ("Needs feed").
-3. **Then cull.** Once the pairs have bred and the babies are born, the rancher culls **adults only** until the pen is back at its limit. Babies are never culled, and a pen never drops below 2.
+3. **Then cull.** Once the pairs have bred and the babies are born, the rancher calms any animal still in love (so no calf comes mid-cull), then culls **adults only** until the pen is back at its limit. Babies are never culled, and a pen never drops below 2.
 
 Example: a pen with a limit of 8 holds 8 cows. In the morning the 8 breed and 4 calves are born, making 12. The rancher culls 4 cows, leaving 4 cows and 4 calves. Next morning the calves are grown, the 8 breed again, and so on.
 

@@ -369,7 +369,7 @@ meat except what the player brings in; nothing else changes for it.
     wheat, beetroot, melon or pumpkin seeds for chickens. It fetches exactly what the pairs need. With nothing to feed them, the pen does
     not breed today ("Needs feed"), but the cull still runs. A feed is a real one: the item is used up and the animal falls in love
     (vanilla breeding then does the rest).
-  - **Then cull.** Once every fed pair has bred and the babies are born (it waits at most `RANCHER_BREED_WAIT_TICKS`, 700, and never for a lone animal in love), the rancher
+  - **Then cull.** Once every fed pair has bred and the babies are born (it waits at most `RANCHER_BREED_WAIT_TICKS`, 700, and never for a lone animal in love; any animal still in love then has its love ended first, so no calf is born once the cull has begun: vanilla's breeding can otherwise pair a parent that has just bred with a lone one, #90), the rancher
     culls **adults only** until the pen is back at its **limit** (1 per 4 floor blocks, 2 to 12, babies counted). Babies are never
     culled, the pen never drops below 2 animals, and 2 adults always stay so the pen breeds again tomorrow. Example: a pen with a limit
     of 8 holds 8 cows; in the morning the 8 breed and 4 calves are born (12); the rancher culls 4 adults, leaving 4 cows and 4 calves;

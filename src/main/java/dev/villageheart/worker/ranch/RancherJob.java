@@ -267,8 +267,10 @@ public final class RancherJob {
 				}
 				trace("{} @{} animals{}", v.getId(), now, all);
 			}
-			for (int i = 0; i < 3 && (d.action() == Action.FEEDING_DONE || d.action() == Action.CULL_DONE); i++) {
-				if (d.action() == Action.FEEDING_DONE) {
+			for (int i = 0; i < 3 && (d.action() == Action.FEEDING_DONE || d.action() == Action.CULL_DONE || d.action() == Action.CALM); i++) {
+				if (d.action() == Action.CALM) {
+					for (Animal a : PenAnimals.animals(level, pen.scan())) if (PenAnimals.kindOf(a).orElse(null) == kind.get() && a.isInLove()) a.resetLove();
+				} else if (d.action() == Action.FEEDING_DONE) {
 					day.feedingDone = true;
 					day.fedAt = now;
 					if (d.note() == Note.NEEDS_FEED) day.needsFeed = true;
