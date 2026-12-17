@@ -381,6 +381,11 @@ public final class GuardCombat {
 		}
 	}
 
+	/** #52: arrows this archer shot, and shots it held because a friend stood in the line (tests). Stub: archers come in the next commit. */
+	public static int shots(UUID guard) { return 0; }
+
+	public static int heldFire(UUID guard) { return 0; }
+
 	/** Forget everything about a guard that left (fired, unloaded, died). */
 	public static void forget(UUID guard) { FIGHTS.remove(guard); }
 }
