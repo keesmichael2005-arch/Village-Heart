@@ -216,4 +216,128 @@ public class TavernGameTests {
 		seq = awaitWithin(h, seq, 100, "back to the tavern after the raid", () -> h.assertTrue(active(v[0], WorkerBrain.TAVERN), "TAVERN: " + what(h, v[0])));
 		seq.thenExecute(() -> finish(h));
 	}
+
+	// ---- the music (step 5) ---------------------------------------------------------------------
+
+	private static net.minecraft.world.level.block.entity.JukeboxBlockEntity jukebox(GameTestHelper h) {
+		return (net.minecraft.world.level.block.entity.JukeboxBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(JUKEBOX));
+	}
+
+	private static BlockPos marker(GameTestHelper h) { return h.absolutePos(BuildingTestSupport.markerPos(ORIGIN, W)); }
+
+	private static boolean stalPlays(GameTestHelper h) {
+		var p = jukebox(h).getSongPlayer();
+		var stal = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.JUKEBOX_SONG)
+				.getOrThrow(net.minecraft.world.item.JukeboxSongs.STAL).value();
+		return p.isPlaying() && stal.equals(p.getSong());
+	}
+
+	/** A performer night: at 11300 one of the goers walks to the note block and plays; the other faces it. */
+	@GameTest(environment = "villageheart-gametest:tavern_performer", structure = Y, skyAccess = true, maxTicks = 2400)
+	public void performerPlaysAtTheNoteBlock(GameTestHelper h) {
+		Villager[] v = new Villager[2];
+		Villager[] performer = new Villager[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			dev.villageheart.tavern.TavernMusicSystem.setPerformerNightForTest(true);
+			v[0] = worker(h, 0, true);
+			v[1] = worker(h, 1, true);
+			at(h, Balance.TAVERN_MEET_END);
+		});
+		seq = awaitWithin(h, seq, WALK + 40, "both at a table", () -> {
+			for (Villager x : v) h.assertTrue(spotOf(h, x) != null, "at a table: " + what(h, x));
+		});
+		seq = seq.thenExecute(() -> {
+			h.assertValueEqual(0, dev.villageheart.tavern.TavernMusicSystem.notesPlayed(marker(h)), "nobody plays before 11300");
+			at(h, Balance.TAVERN_PERFORM_START);
+		});
+		seq = awaitWithin(h, seq, 40, "a performer picked", () -> {
+			java.util.UUID p = dev.villageheart.tavern.TavernMusicSystem.performerOf(marker(h));
+			h.assertTrue(p != null, "a performer");
+			performer[0] = p.equals(v[0].getUUID()) ? v[0] : v[1];
+			h.assertTrue(p.equals(performer[0].getUUID()), "the performer is a goer");
+		});
+		seq = awaitWithin(h, seq, 400, "the performer plays at the note block", () -> {
+			h.assertTrue(performer[0].distanceToSqr(Vec3.atCenterOf(h.absolutePos(NOTE_BLOCK))) <= 2.6 * 2.6, "beside the note block: " + what(h, performer[0]));
+			h.assertTrue(dev.villageheart.tavern.TavernMusicSystem.notesPlayed(marker(h)) >= 4, "notes played: "
+					+ dev.villageheart.tavern.TavernMusicSystem.notesPlayed(marker(h)));
+		});
+		seq = seq.thenIdle(60).thenExecute(() -> {
+			Villager listener = performer[0] == v[0] ? v[1] : v[0];
+			h.assertTrue(spotOf(h, listener) != null, "the listener stays at its table: " + what(h, listener));
+			var look = listener.getBrain().getMemory(MemoryModuleType.LOOK_TARGET);
+			h.assertTrue(look.isPresent() && look.get() instanceof net.minecraft.world.entity.ai.behavior.EntityTracker et && et.getEntity() == performer[0],
+					"the listener faces the performer: " + look);
+			h.assertFalse(dev.villageheart.tavern.TavernMusicSystem.jukeboxOn(marker(h)), "the jukebox is quiet");
+		});
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_LEAVE));
+		seq = seq.thenIdle(40).thenExecute(() -> {
+			h.assertTrue(!active(performer[0], WorkerBrain.TAVERN), "the performer left at 13000: " + what(h, performer[0]));
+			h.assertFalse(stalPlays(h), "no Stal after 13000");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** A night without a performer: the empty jukebox plays Stal from 10000 and stops at 13000. */
+	@GameTest(environment = "villageheart-gametest:tavern_jukebox", structure = Y, skyAccess = true, maxTicks = 1200)
+	public void jukeboxPlaysStalWhenNobodyPerforms(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			dev.villageheart.tavern.TavernMusicSystem.setPerformerNightForTest(false);
+			v[0] = worker(h, 0, true);
+			at(h, 9_500);
+		});
+		seq = seq.thenIdle(20).thenExecute(() -> {
+			h.assertFalse(stalPlays(h), "quiet during the meeting");
+			at(h, Balance.TAVERN_MEET_END);
+		});
+		seq = awaitWithin(h, seq, 20, "Stal from 10000", () -> {
+			h.assertTrue(stalPlays(h), "Stal plays");
+			h.assertTrue(dev.villageheart.tavern.TavernMusicSystem.jukeboxOn(marker(h)), "the tavern started it");
+			h.assertTrue(jukebox(h).getTheItem().isEmpty(), "no disc needed");
+		});
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_PERFORM_START + 200));
+		seq = seq.thenIdle(20).thenExecute(() -> h.assertTrue(stalPlays(h), "still playing at 11500: nobody performs tonight"));
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_LEAVE));
+		seq = awaitWithin(h, seq, 20, "stops at 13000", () -> {
+			h.assertFalse(stalPlays(h), "quiet after 13000");
+			h.assertFalse(dev.villageheart.tavern.TavernMusicSystem.jukeboxOn(marker(h)), "off");
+		});
+		// a player's disc: vanilla plays it and the tavern leaves that jukebox alone
+		seq = seq.thenExecute(() -> {
+			at(h, 10_500);
+			jukebox(h).setTheItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MUSIC_DISC_CAT));
+		});
+		seq = seq.thenIdle(20).thenExecute(() -> {
+			h.assertFalse(stalPlays(h), "the player's disc, not Stal");
+			h.assertTrue(jukebox(h).getSongPlayer().isPlaying(), "the disc plays");
+			h.assertFalse(dev.villageheart.tavern.TavernMusicSystem.jukeboxOn(marker(h)), "the tavern does not drive it");
+			at(h, Balance.TAVERN_LEAVE);
+		});
+		seq = seq.thenIdle(20).thenExecute(() -> {
+			h.assertTrue(jukebox(h).getSongPlayer().isPlaying(), "the player's disc is not stopped at 13000");
+			jukebox(h).setTheItem(net.minecraft.world.item.ItemStack.EMPTY);
+		});
+		seq.thenExecute(() -> finish(h));
+	}
+
+	/** A performer night: Stal plays until the performer starts at the note block, then the jukebox is quiet. */
+	@GameTest(environment = "villageheart-gametest:tavern_jukebox_quiet", structure = Y, skyAccess = true, maxTicks = 2400)
+	public void jukeboxStopsWhileSomeonePerforms(GameTestHelper h) {
+		Villager[] v = new Villager[1];
+		GameTestSequence seq = evening(h, true).thenExecute(() -> {
+			dev.villageheart.tavern.TavernMusicSystem.setPerformerNightForTest(true);
+			v[0] = worker(h, 0, true);
+			at(h, Balance.TAVERN_MEET_END);
+		});
+		seq = awaitWithin(h, seq, WALK + 40, "at a table, Stal playing", () -> {
+			h.assertTrue(spotOf(h, v[0]) != null, "at a table: " + what(h, v[0]));
+			h.assertTrue(stalPlays(h), "Stal before the performer");
+		});
+		seq = seq.thenExecute(() -> at(h, Balance.TAVERN_PERFORM_START));
+		seq = awaitWithin(h, seq, 400, "the performer plays and the jukebox is quiet", () -> {
+			h.assertTrue(dev.villageheart.tavern.TavernMusicSystem.notesPlayed(marker(h)) > 0, "notes: " + what(h, v[0]));
+			h.assertFalse(stalPlays(h), "Stal stopped");
+		});
+		seq.thenExecute(() -> finish(h));
+	}
 }

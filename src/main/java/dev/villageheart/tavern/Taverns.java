@@ -78,6 +78,7 @@ public final class Taverns {
 		tickSitesAt = Long.MIN_VALUE;
 		tickSitesServer = null;
 		TavernShow.resetForTests();
+		TavernMusicSystem.resetForTests();
 	}
 
 	/** Every valid tavern of the village (the same list all tick). */

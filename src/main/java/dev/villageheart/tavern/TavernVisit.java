@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The evening at the tavern (#116), the one behaviour of the TAVERN activity: walk to the tavern on the route planner, to this goer's own
  * spot at a table (or, with every spot taken, about the room), and stand there facing the table: through dinner (the eating show of
- * {@link TavernShow}) and the music ({@link TavernMusic}: the performer walks to the note block and plays, the others face it and hop now
+ * {@link TavernShow}) and the music ({@link TavernMusicSystem}: the performer walks to the note block and plays, the others face it and hop now
  * and then). A goer that finds no way to the tavern goes home for the evening ({@link Taverns#markNoRoute}). A deposit trip owns the walk while
  * it runs, and a goer already asleep stays asleep.
  */
@@ -97,7 +97,7 @@ public final class TavernVisit extends Behavior<Villager> {
 				standing = true;
 			}
 			face(v, site, want, gameTime);
-			TavernMusic.listen(level, v, site, gameTime);
+			TavernMusicSystem.listen(level, v, site, gameTime);
 		}
 	}
 
@@ -105,14 +105,13 @@ public final class TavernVisit extends Behavior<Villager> {
 	protected void stop(ServerLevel level, Villager v, long gameTime) {
 		walk.release(v);
 		TavernShow.stop(v);
-		TavernMusic.leave(v);
 		target = null;
 		standing = false;
 	}
 
 	/** Where this goer should be now: the note block while it performs, its spot at a table, else somewhere about the room. */
 	private BlockPos target(ServerLevel level, Villager v, Taverns.Site site, long day, long now) {
-		BlockPos stage = TavernMusic.stage(level, v, site);
+		BlockPos stage = TavernMusicSystem.stage(level, v, site);
 		if (stage != null) return stage;
 		if (!milling) {
 			Optional<BlockPos> spot = Taverns.spot(site, v, day);
@@ -141,7 +140,11 @@ public final class TavernVisit extends Behavior<Villager> {
 	private void face(Villager v, Taverns.Site site, BlockPos at, long now) {
 		if (now < lookAt) return;
 		lookAt = now + LOOK_TICKS;
-		Villager performer = TavernMusic.performer(site);
+		Villager performer = TavernMusicSystem.performer(site);
+		if (performer == v && site.noteBlock() != null) {
+			v.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(site.noteBlock()));
+			return;
+		}
 		if (performer != null && performer != v) {
 			v.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(performer, true));
 			return;
