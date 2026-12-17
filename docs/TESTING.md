@@ -185,6 +185,16 @@ the day, run due actions, write, halt), restarts on the same world and finishes 
 ## Raid and siege GameTests (M25)
 GameTests share one overworld clock. A test that sets the time of day stays inside the current day (`atTime` in `ZombieSiegeGameTests` and `RaidLayoutGameTests`). `setDayTime` across a 24000 boundary looks like missed dawns to `WageGameTests.frozenWhileHeartUnloaded`. A filter that matches nothing exits 0 with zero tests; `scripts/check-gametest-log.sh` fails that. Pass the filter with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter=...`, not `./gradlew -D...`.
 
+**Zombie siege GameTests** (`ZombieSiegeGameTests`, #85, #62). Test structures stand next to each other and nothing clears the ground between them, so
+whatever an earlier test left outside the 32 by 32 yard is still there. `ring` lays stone under and air over each wall line and over the
+rows either side of it (the builder's stand points), outside the yard only; `siegeSpawnsOutsideAndCallsGuards` fills those rows with
+cobblestone first (`leftovers`), which refused a line ("No place to stand") before. `siegeWaitsForSpawnChunksToTick` makes the first three cell
+searches find nothing entity-ticking (`ZombieSiege.missTickingForTest`) and expects the three zombies: before the fix the first group was never
+tried again (pending day spent, no record yet). `vanillaSiegeSuppressedInClaim` forces the control village's chunks (7 by 7 round it) until it
+ends: a chunk loaded only with `getChunk` unloads a few ticks later (0 of 49 loaded at 17999), vanilla's siege reads the ground with
+`getHeight`, which gives the bottom of the world in an unloaded chunk, and the control night then spawns nothing. The test asserts the control
+is loaded before its night.
+
 `RaidLayoutGameTests.raidLayoutValid` (`villageheart-gametest:raid_layout`, structure `raid_yard`) builds `sim/scenarios/raid.json` without the site finder or the raid: grass, the prefabs, the `build` action's walls and gates, the hires. It asserts 438 defence cells, the wall lengths, four guard slots, and a threat score in 400..800.
 
 Layer 3: `scripts/simulate.sh raid` (6 days, seed 1, a 44 by 32 ring, one scripted raid on day 3). `scripts/simulate.sh raid 0` builds day 0 and stops. `scripts/simulate.sh raid_reload --reload-at 3` is the same town with the raid at day 3 tick 20000, and it asserts the raid is active on day 3 and starts once. The resumed process seeds its raid meter from the live raid and the saved in-claim death count, so that raid is not a second start and the deaths from before the reload are not counted again. The raid town's guards are level 3. A chase that cannot path straight to the raider walks to the nearest gate first, and the chase reaches 32 blocks past the claim. `scripts/simulate.sh siege` (4 days, 8 zombies on day 2 at tick 18000, which is night on seed 1) is reported, not a roadmap gate. The roll switch stays off; a siege the action started still runs. `siege.started`, `siege.villager_deaths` and `lure.max_lured` reset when the day is recorded, so those assertions are scoped `from day 1`. The new `build` action takes a blueprint and a site-relative `from`/`to` and advances the line to the end. Prefab words `blast_furnace`, `anvil` and `builders_table` place the Smithy and the Builder's Hut.
