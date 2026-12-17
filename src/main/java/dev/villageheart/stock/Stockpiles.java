@@ -117,6 +117,16 @@ public final class Stockpiles {
 		return key != null && c.level() == level && view(server, c).hasSpaceFor(key);
 	}
 
+	/**
+	 * #117: every valid Storage has been read (no Storage without a scan, no listed chest unreadable now), so "no chest takes it" really means
+	 * Storage cannot take it. True with no Storage at all.
+	 */
+	public static boolean allRead(MinecraftServer server) {
+		requireServerThread(server);
+		StorageSites.Collected c = StorageSites.collect(server);
+		return c.unknownSites() == 0 && c.unreadContainers() == 0;
+	}
+
 	/** #25: true when Storage in {@code level} would take every one of these stacks at once. Nothing is moved. */
 	public static boolean canTakeAll(ServerLevel level, ItemStack... stacks) {
 		MinecraftServer server = level.getServer();

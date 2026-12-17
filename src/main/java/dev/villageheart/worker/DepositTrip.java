@@ -34,8 +34,8 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>The clean-out trip ({@link #cleanOut}, #117) is the same walk for a villager the player fired, in the brain of {@link CleanOut}: it hands in
  * everything it carries (nothing kept, the tool slot too), at any time of day and in any weather. A carried stack that no Storage chest it can
- * stand beside will take is dropped at its feet (#25); so is what it still carries after {@link Balance#CLEAN_OUT_WALK_MAX_TICKS} of walking
- * without getting there. When the pockets are empty the mark goes ({@link CleanOut#finish}).
+ * stand beside will take is dropped at its feet (#25), once every Storage has been read; so is what it still carries when it is still on the
+ * way, or still waiting for Storage to be read, {@link Balance#CLEAN_OUT_MAX_TICKS} after the errand began. When the pockets are empty the mark goes ({@link CleanOut#finish}).
  */
 public final class DepositTrip extends Behavior<Villager> {
 	private static final int COOLDOWN = 200;
@@ -55,6 +55,8 @@ public final class DepositTrip extends Behavior<Villager> {
 	private final WalkTo walk = new WalkTo();
 	/** The clean-out trip of a fired villager (#117) rather than a worker's deposit trip. */
 	private final boolean cleanOut;
+	/** Clean-out: the game time of the errand's first start check in this brain, or -1. */
+	private long errandSince = -1;
 
 	DepositTrip() { this(false); }
 
@@ -210,9 +212,17 @@ public final class DepositTrip extends Behavior<Villager> {
 				CleanOut.finish(villager);
 				return false;
 			}
+			if (errandSince < 0) errandSince = level.getGameTime();
+			if (level.getGameTime() - errandSince > Balance.CLEAN_OUT_MAX_TICKS) {
+				giveUp(level, villager);
+				return false;
+			}
+			boolean read = Stockpiles.allRead(level.getServer());
 			for (int[] d : depositable(villager)) {
 				ItemStack s = villager.getInventory().getItem(d[0]);
-				if (Stockpiles.receivingChest(level, villager.blockPosition(), s, reachable(level)).isEmpty()) CleanOut.drop(level, villager, d[0]);
+				if (Stockpiles.receivingChest(level, villager.blockPosition(), s, reachable(level)).isPresent()) continue;
+				if (!read) return false; // a Storage not read yet (just loaded) may well have room: wait for it
+				CleanOut.drop(level, villager, d[0]);
 			}
 			if (load(villager) <= 0) {
 				CleanOut.finish(villager);
@@ -225,6 +235,14 @@ public final class DepositTrip extends Behavior<Villager> {
 			stand = spot.get();
 			return true;
 		}
+	}
+
+	/** Clean-out overdue: what is still carried is dropped at the villager's feet and the errand ends (#117). */
+	private void giveUp(ServerLevel level, Villager villager) {
+		dev.villageheart.VillageHeart.LOG.info("[trip] fired villager at {} has not emptied its pockets at Storage in {} ticks: the rest is dropped at its feet",
+				villager.blockPosition().toShortString(), level.getGameTime() - errandSince);
+		CleanOut.dropAll(level, villager);
+		CleanOut.finish(villager);
 	}
 
 	@Override
@@ -254,12 +272,9 @@ public final class DepositTrip extends Behavior<Villager> {
 			// first dead end, and a lumberjack comes back from 30 blocks away, from the side of the Storage that has no door
 			Workers.setTripRunning(villager, true); // refreshes the flag's clock: see Workers.tripRunning
 			if (!arrived) {
-				if (cleanOut && gameTime - started > Balance.CLEAN_OUT_WALK_MAX_TICKS) {
-					dev.villageheart.VillageHeart.LOG.info("[trip] fired villager at {} did not reach Storage in {} ticks: what it carries is dropped at its feet",
-							villager.blockPosition().toShortString(), gameTime - started);
-					CleanOut.dropAll(level, villager);
+				if (cleanOut && gameTime - errandSince > Balance.CLEAN_OUT_MAX_TICKS) {
+					giveUp(level, villager);
 					delivered = true;
-					CleanOut.finish(villager);
 					return;
 				}
 				WalkTo.State st = walk.tick(villager, gameTime);
