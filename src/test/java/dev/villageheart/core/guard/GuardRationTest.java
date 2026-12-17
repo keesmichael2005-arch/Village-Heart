@@ -93,4 +93,26 @@ class GuardRationTest {
 		assertThrows(IllegalArgumentException.class, () -> new GuardData(false, 0, -1));
 		assertEquals(new GuardData(true, 5, 3), GuardData.FRESH.withWounded(true).withTrainingUntil(5).withRation(3));
 	}
+
+	// ---- #113: the walk to Storage for the ration ----
+
+	@Test
+	void offDutyAGuardFetchesFoodWheneverItIsLow() {
+		assertTrue(GuardRation.fetchesFood(Balance.GUARD_RATION_REFILL_BELOW - 1, false, false, false));
+		assertTrue(GuardRation.fetchesFood(0, false, true, false), "off duty: whenever it is low");
+		assertFalse(GuardRation.fetchesFood(Balance.GUARD_RATION_REFILL_BELOW, false, false, false), "not low");
+	}
+
+	@Test
+	void onDutyOnlyWhenEmptyAndNoHostileNear() {
+		assertTrue(GuardRation.fetchesFood(0, true, false, false));
+		assertFalse(GuardRation.fetchesFood(1, true, false, false), "one point left: it stays on duty");
+		assertFalse(GuardRation.fetchesFood(0, true, true, false), "a hostile within 10 blocks");
+	}
+
+	@Test
+	void neverWhileTheAlarmIsUp() {
+		assertFalse(GuardRation.fetchesFood(0, true, false, true));
+		assertFalse(GuardRation.fetchesFood(0, false, false, true));
+	}
 }

@@ -1503,4 +1503,91 @@ public class GuardGameTests {
 			finishAlarm(h, z[0]);
 		});
 	}
+
+	// ---- #113: the guard walks to Storage for its ration ----------------------------------------------------------------------
+
+	/** The Storage chest that holds the bread in the ration tests. */
+	private static BlockPos rationChest() { return BuildingTestSupport.inside(STORE, 0, 0, 3); }
+
+	/** Distance from the guard to the bread chest's centre. */
+	private static double toRationChest(GameTestHelper h, Villager g) {
+		return g.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(h.absolutePos(rationChest())));
+	}
+
+	/**
+	 * A guard with {@code ration} points, the given shift at {@code dayTime}, bread in a Storage chest. Records the first tick its ration
+	 * goes up and how far it then stood from the chest ({@code filled[0]} tick, {@code at[0]} distance).
+	 */
+	private static GameTestSequence rationScene(GameTestHelper h, Villager[] g, Shift shift, long dayTime, int ration, long[] filled, double[] at) {
+		filled[0] = -1;
+		h.onEachTick(() -> {
+			if (g[0] == null || filled[0] >= 0) return;
+			if (data(g[0]).ration() > ration) {
+				filled[0] = h.getTick();
+				at[0] = toRationChest(h, g[0]);
+			}
+		});
+		return sceneWithStorage(h, 1).thenExecute(() -> {
+			LumberTestSupport.putInChest(h, rationChest(), 0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 10));
+			setTime(h, dayTime);
+			g[0] = hireGuard(h, spawnSpot(), Optional.of(shift));
+			setData(g[0], data(g[0]).withRation(ration));
+			h.assertTrue(toRationChest(h, g[0]) > 4.0, "the guard starts away from the chest: " + toRationChest(h, g[0]));
+		});
+	}
+
+	/** #113: off duty, a guard whose ration is low walks to Storage and takes its food from the chest it stands beside. */
+	@GameTest(environment = "villageheart-gametest:guards_ration_walk_off", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void rationOffDutyGuardWalksToTheStorageChest(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		long[] filled = new long[1];
+		double[] at = new double[1];
+		GameTestSequence seq = rationScene(h, g, Shift.NIGHT, 100, 2, filled, at); // a night guard is off duty and awake until 1000
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the ration was filled", () -> h.assertTrue(filled[0] >= 0, "ration " + data(g[0]).ration()
+				+ " guard " + VillageTestSupport.rel(h, g[0].blockPosition()) + " activity " + g[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq.thenExecute(() -> {
+			h.assertTrue(at[0] <= 3.0, "beside the Storage chest when the ration filled, was " + at[0] + " blocks from it");
+			h.assertTrue(data(g[0]).ration() >= dev.villageheart.core.Balance.GUARD_RATION_REFILL_BELOW, "ration " + data(g[0]).ration());
+			h.assertTrue(StockpileTestSupport.container(h, rationChest()).getItem(0).getCount() < 10, "the bread came out of Storage (food days)");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** #113: on duty with 1 point left the guard stays on duty: no walk, no refill. */
+	@GameTest(environment = "villageheart-gametest:guards_ration_walk_one", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void rationOnDutyGuardWithOnePointStays(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		long[] filled = new long[1];
+		double[] at = new double[1];
+		GameTestSequence seq = rationScene(h, g, Shift.DAY, 2000, 1, filled, at);
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "on duty", () -> h.assertTrue(g[0].getBrain().isActive(GuardActivities.DUTY), "activity " + g[0].getBrain().getActiveActivities()));
+		seq = seq.thenIdle(600).thenExecute(() -> {
+			h.assertTrue(filled[0] < 0, "the ration was filled on duty at tick " + filled[0] + ", " + at[0] + " from the chest");
+			h.assertValueEqual(1, data(g[0]).ration(), "ration");
+			h.assertValueEqual(10, StockpileTestSupport.container(h, rationChest()).getItem(0).getCount(), "bread in Storage");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** #113: on duty with an empty ration and no hostile near, the guard walks to Storage for food. */
+	@GameTest(environment = "villageheart-gametest:guards_ration_walk_empty", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void rationOnDutyGuardWithNothingLeftGoes(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		long[] filled = new long[1];
+		double[] at = new double[1];
+		GameTestSequence seq = rationScene(h, g, Shift.DAY, 2000, 0, filled, at);
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the ration was filled", () -> h.assertTrue(filled[0] >= 0, "ration " + data(g[0]).ration()
+				+ " guard " + VillageTestSupport.rel(h, g[0].blockPosition()) + " activity " + g[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq.thenExecute(() -> {
+			h.assertTrue(at[0] <= 3.0, "beside the Storage chest when the ration filled, was " + at[0] + " blocks from it");
+			h.assertTrue(g[0].getBrain().isActive(GuardActivities.DUTY), "still on duty");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
 }
