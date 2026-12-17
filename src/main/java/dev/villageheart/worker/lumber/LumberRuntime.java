@@ -82,6 +82,12 @@ public final class LumberRuntime {
 		return ws == null ? null : ws.action;
 	}
 
+	/** Test hook: the ticks the worker has spent felling (its felling clock running at its tree) since it was first seen (#99). */
+	public long workTicksOf(UUID villager) {
+		WorkerState ws = workers.get(villager);
+		return ws == null ? 0 : ws.workTicks;
+	}
+
 	/** Every "cannot reach this tree" verdict so far (tree base and why), so a test can insist that open trees never get one. */
 	final java.util.List<String> giveUps = new ArrayList<>();
 
@@ -133,6 +139,8 @@ public final class LumberRuntime {
 		long idleBackoffUntil;
 		final WalkTo walk = new WalkTo();
 		final WorkClock clock = new WorkClock(Balance.BASE_TICKS_PER_LOG);
+		/** Ticks the felling clock ran (tests: logs per tick of work, #99). */
+		long workTicks;
 		@Nullable HeartLocation clockKey;
 		CampTools.Held lease;
 
