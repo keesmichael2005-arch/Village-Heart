@@ -212,7 +212,12 @@ public class SelfCraftLifecycleGameTests {
 			if (v[0] == null || h.getTick() % 25 != 0) return;
 			var st = SelfCraftRuntime.get(h.getLevel().getServer()).peek(v[0].getUUID());
 			trace.add("t" + h.getTick() + " day" + h.getLevel().getDayTime() % 24000 + " " + v[0].blockPosition().toShortString() + " entityTicking=" + h.getLevel().isPositionEntityTicking(v[0].blockPosition()) + " away=" + dev.villageheart.worker.job.AwayTrips.isAway(v[0])
-					+ (st == null ? " nostate" : " dec=" + st.decision + " prog=" + st.progress + " owning=" + st.owning));
+					+ (st == null ? " nostate" : " dec=" + st.decision + " prog=" + st.progress + " owning=" + st.owning)
+					// #67: the other miner too (where it is, what it does, whether it walks), and the mine's door
+					+ " other=" + (v[1] == null ? "-" : VillageTestSupport.rel(h, v[1].blockPosition()).toShortString() + " "
+							+ v[1].getBrain().getActiveNonCoreActivity().map(Object::toString).orElse("-") + (v[1].getNavigation().isDone() ? "" : " walking"))
+					+ " door=" + (h.getBlockState(MINE.offset(3, 1, 0)).getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+							? h.getBlockState(MINE.offset(3, 1, 0)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN) : "?"));
 		});
 		GameTestSequence seq = scene(h, 0, true, SHAFT1).thenExecute(() -> {
 			lightYard(h, 0);
