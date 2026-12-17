@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An unhired villager or a baby that ends up inside a block (a tree grown round it, a block put where it stood) is moved out, as hired workers already were, instead of suffocating there.
 - Two villagers meeting at a door, one going in and one coming out, no longer both stand and wait for the other for twelve seconds (again and again, in a mine): the one that goes first comes through and the other waits beside the doorway. This happened most after loading a world. A villager jumping at a step it cannot get up no longer keeps at it all day: it goes round, backs off, or tries again later.
 - In the morning before work, hired workers stroll about near their workplace (within 8 blocks of the job block) instead of drifting 40 blocks or more across the village, so they are close by when work starts.
 - A stuck villager no longer sends a "cannot reach that place" line to chat. The Villagers tab still says when a worker cannot reach where it is going.

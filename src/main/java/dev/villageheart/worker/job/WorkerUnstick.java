@@ -7,10 +7,10 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A worker whose body is inside a solid block (a sapling it stood in grew into a trunk, a player built around it) cannot path anywhere: every
- * trip and walk fails. Like vanilla's push-out for a suffocating player, it is moved to the nearest cell where it fits and has ground below,
- * within {@link #RADIUS} blocks. Called for every worker by the worker system, except hidden away workers (their position belongs to
- * {@link AwayTrips}).
+ * A villager whose body is inside a solid block (a sapling it stood in grew into a trunk, a player built around it) cannot path anywhere:
+ * every trip and walk fails, and it suffocates. Like vanilla's push-out for a suffocating player, it is moved to the nearest cell where it fits
+ * and has ground below, within {@link #RADIUS} blocks. Called by the worker system once a second for every worker, except hidden away workers
+ * (their position belongs to {@link AwayTrips}), and for every other villager in the claim, unhired ones and babies (#33).
  */
 public final class WorkerUnstick {
 	private WorkerUnstick() {}
@@ -25,7 +25,8 @@ public final class WorkerUnstick {
 		BlockPos best = findFree(level, v, base, RADIUS, 0);
 		if (best == null) return true;
 		move(v, best);
-		dev.villageheart.VillageHeart.LOG.info("[unstick] worker {} was inside a block at {}: moved to {}", v.getUUID(), base.toShortString(), best.toShortString());
+		dev.villageheart.VillageHeart.LOG.info("[unstick] {} {} was inside a block at {}: moved to {}", dev.villageheart.worker.WorkerAttachments.isWorker(v) ? "worker" : v.isBaby() ? "baby" : "villager",
+				v.getUUID(), base.toShortString(), best.toShortString());
 		return true;
 	}
 
