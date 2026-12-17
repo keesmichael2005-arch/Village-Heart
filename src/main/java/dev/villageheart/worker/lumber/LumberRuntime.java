@@ -76,6 +76,12 @@ public final class LumberRuntime {
 				+ " backoff=" + ws.idleBackoffUntil + " giveUps=" + giveUps;
 	}
 
+	/** Test hook: what the worker is doing now (its planner action), or null before its first tick. */
+	public @Nullable LumberjackPlanner.Action actionOf(UUID villager) {
+		WorkerState ws = workers.get(villager);
+		return ws == null ? null : ws.action;
+	}
+
 	/** Every "cannot reach this tree" verdict so far (tree base and why), so a test can insist that open trees never get one. */
 	final java.util.List<String> giveUps = new ArrayList<>();
 

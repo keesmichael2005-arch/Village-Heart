@@ -487,8 +487,11 @@ public class LevelGameTests {
 		final java.util.List<String> problems = new java.util.ArrayList<>();
 		final java.util.List<String> diag = new java.util.ArrayList<>();
 		final int[] lastWear = new int[3];
+		@SuppressWarnings("unchecked")
+		final java.util.Map<String, Integer>[] phases = new java.util.Map[] {new java.util.TreeMap<>(), new java.util.TreeMap<>(), new java.util.TreeMap<>()};
 		final java.util.Set<BlockPos>[] sets = new java.util.Set[3];
 		long windowStartDay = 1000, windowEndDay = 5000;
+		static final long RAIN_FROM = 2000, RAIN_UNTIL = 3000;
 		boolean active;
 
 		SideSampler(SideBySide.Grove[] groves, Villager[] workers, int[][] startDamage, int[] maxDamageByLevel, int baseY) {
@@ -543,6 +546,19 @@ public class LevelGameTests {
 				}
 			}
 			if (h.getTick() % 100 == 0) checkWear(h);
+			// #99: time a worker loses away from its work (here the iron lumberjack waits out rain for 1000 ticks; on CI it was lost to
+			// something the window could not see) must not decide the verdict on the axes
+			dev.villageheart.worker.WorkWeather.force(workers[0], day >= RAIN_FROM && day < RAIN_UNTIL);
+			if (day >= windowStartDay && day < windowEndDay) {
+				var rt = dev.villageheart.worker.lumber.LumberRuntime.get(h.getLevel().getServer());
+				for (int k = 0; k < 3; k++) {
+					var st = LumberTestSupport.status(h, workers[k]);
+					String phase = dev.villageheart.worker.Workers.tripRunning(workers[k]) ? "deposit"
+							: st == dev.villageheart.core.worker.WorkerStatus.MAKING_WOODEN_TOOL || st == dev.villageheart.core.worker.WorkerStatus.MAKING_STONE_TOOL ? "craft"
+							: String.valueOf(rt.actionOf(workers[k].getUUID()));
+					phases[k].merge(phase, 1, Integer::sum);
+				}
+			}
 		}
 
 		void checkWear(GameTestHelper h) {
@@ -618,6 +634,7 @@ public class LevelGameTests {
 			try {
 				SideSampler s = sampler[0];
 				s.active = false;
+				dev.villageheart.worker.WorkWeather.force(w[0], false);
 				s.checkWear(h);
 				int iron = s.window[0], stone = s.window[1], wood = s.window[2];
 				double ironStone = iron / (double) Math.max(1, stone), ironWood = iron / (double) Math.max(1, wood);
@@ -629,6 +646,7 @@ public class LevelGameTests {
 				System.out.println(String.format("[m15] side-by-side wood=%d stone=%d iron=%d ratios iron/stone=%.3f iron/wood=%.3f stone/wood=%.3f overhead(ticks per log)%s felled-total=%s",
 						wood, stone, iron, ironStone, ironWood, stone / (double) Math.max(1, wood), wlog, java.util.Arrays.toString(s.total)));
 				System.out.println("[m15] side-by-side diag: " + s.diag + " totals " + java.util.Arrays.toString(s.total) + " xp " + data(w[0]).xp() + "/" + data(w[1]).xp() + "/" + data(w[2]).xp());
+				System.out.println("[m15] side-by-side window ticks by phase " + java.util.Arrays.toString(s.phases));
 				h.assertTrue(s.problems.isEmpty(), "measurement problems: " + s.problems + " per-tick mismatches: " + s.diag);
 				for (int k = 0; k < 3; k++) {
 					int standing = LumberTestSupport.standing(h, s.sets[k]);
