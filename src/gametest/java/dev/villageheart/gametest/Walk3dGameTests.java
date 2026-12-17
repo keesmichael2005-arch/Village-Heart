@@ -336,9 +336,10 @@ public class Walk3dGameTests {
 	static final int ROAD_PAIR_BOUND = 800, BRIDGE_PAIR_BOUND = 820;
 	/**
 	 * The doorway one step up (#59/#67): the ticks until both are through, and the longest either may stand still (the waiter beside the
-	 * way while the other comes through). Before the fix 371 ticks, standing still 220 and 246 (both waited out the 240-tick wait).
+	 * way while the other comes through). Measured 174 ticks, standing still 20 and 35 (2026-12-18); before the fix 371 ticks, standing still
+	 * 220 and 246 (both waited out the 240-tick wait).
 	 */
-	static final int DOOR_PAIR_BOUND = 300, DOOR_PAIR_STALL = 150;
+	static final int DOOR_PAIR_BOUND = 270, DOOR_PAIR_STALL = 100;
 	/** A walker that has not moved 0.3 blocks for this many ticks has stalled (head-on against the other one). */
 	static final int PAIR_STALL_TICKS = 30;
 
