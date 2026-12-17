@@ -580,9 +580,9 @@ public class ThreatShelterGameTests {
 	 * outside, 12 to 25 blocks from a House with two beds. The siege starts: the bell rings once, both are in the House and in the mod's
 	 * shelter activity ({@link WorkerBrain#SHELTER}, held by {@link ShelterHold}), and for 650 ticks after the bell they never leave it or
 	 * drop the hold. Vanilla's own hide after a bell is short, so only {@code UnhiredShelter} keeps them in for a siege that lasts the
-	 * night. The siege ends: nobody is held any more.
+	 * night. The siege ends: they celebrate at the bell (#118), then nobody is held any more.
 	 */
-	@GameTest(environment = "villageheart-gametest:threat_shelter_siege_hold", structure = YARD, skyAccess = true, maxTicks = 7000)
+	@GameTest(environment = "villageheart-gametest:threat_shelter_siege_hold", structure = YARD, skyAccess = true, maxTicks = 9000)
 	public void siegeKeepsUnhiredVillagersIndoors(GameTestHelper h) {
 		begin(h);
 		BlockPos house = new BlockPos(18, 0, 4);
@@ -665,9 +665,14 @@ public class ThreatShelterGameTests {
 				z.kill(h.getLevel());
 			}
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, 400, "the siege ended and nobody is held", () -> {
+		// #118 (Kees, 2026-12-18): when the siege ends they come out and celebrate at the bell first, then nobody is held any more
+		seq = BuildingTestSupport.awaitWithin(h, seq, 400, "the siege ended and nobody shelters", () -> {
 			h.assertTrue(VillageClaims.current(h.getLevel().getServer()).orElseThrow().threats().siege().isEmpty(), "the siege is still recorded");
 			for (Villager v : plain) h.assertTrue(!v.getBrain().isActive(WorkerBrain.SHELTER), "unhired still sheltering");
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, dev.villageheart.core.Balance.CELEBRATE_WALK_TICKS + dev.villageheart.core.Balance.CELEBRATE_TICKS + 200,
+				"the celebration is over and nobody is held", () -> {
+			for (Villager v : plain) h.assertTrue(!v.getBrain().isActive(WorkerBrain.CELEBRATE), "unhired still celebrating");
 			h.assertValueEqual(0, ShelterHold.count(), "held brains");
 		});
 		seq.thenExecute(() -> finish(h));

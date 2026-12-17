@@ -64,10 +64,16 @@ public final class Celebrations {
 			PARTY.put(v.getUUID(), new Party(now, bell));
 			COUNTS.remove(v.getUUID());
 		}
+		// #118: the unhired villagers that sheltered celebrate too
+		for (Villager v : dev.villageheart.worker.shelter.UnhiredShelter.shelteringNow()) {
+			if (v.level() != level || !v.isAlive() || !v.getBrain().isActive(WorkerBrain.SHELTER)) continue;
+			PARTY.put(v.getUUID(), new Party(now, bell));
+			COUNTS.remove(v.getUUID());
+		}
 	}
 
 	/** True while this worker celebrates. A celebration the rule ends (time up, a new threat, bedtime) is forgotten for good. */
-	static boolean celebrating(Villager v, ServerLevel level, boolean underAttack) {
+	public static boolean celebrating(Villager v, ServerLevel level, boolean underAttack) {
 		if (PARTY.isEmpty()) return false;
 		Party p = PARTY.get(v.getUUID());
 		if (p == null) return false;

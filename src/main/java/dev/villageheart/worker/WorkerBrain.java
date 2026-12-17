@@ -113,7 +113,7 @@ public final class WorkerBrain {
 		DayPhase phase = phaseFor(v, level);
 		if (shouldShelter(v, level, phase)) return SHELTER;
 		// #112: out of shelter after a won raid or a siege: to the bell to celebrate, then back to the day
-		if (Celebrations.celebrating(v, level, VillageThreats.underAttack(level.getServer()))) return Activity.CELEBRATE;
+		if (Celebrations.celebrating(v, level, VillageThreats.underAttack(level.getServer()))) return CELEBRATE;
 		if (MeetingRules.stayAsleep(phase, v.isSleeping())) return Activity.REST;
 		// Rain stands them at the workplace during work only. A drop-off already walking finishes first.
 		// A striker or someone with no workplace keeps wandering, and the meeting and the walk home stay on the clock.
@@ -140,6 +140,12 @@ public final class WorkerBrain {
 	private static boolean shouldShelter(Villager v, ServerLevel level, DayPhase phase) {
 		boolean siege = dev.villageheart.world.VillageClaims.current(level.getServer()).map(s -> s.threats().siege().isPresent()).orElse(false);
 		return RaidActivity.shelter(VillageThreats.nearRaid(level, v.blockPosition()) || siege, phase, AwayTrips.isAway(v), Housing.home(v).isPresent());
+	}
+
+	/** #118: a raid is near this villager, or a siege is on: it shelters (a miner underground comes up first). */
+	public static boolean threatened(Villager v, ServerLevel level) {
+		boolean siege = dev.villageheart.world.VillageClaims.current(level.getServer()).map(s -> s.threats().siege().isPresent()).orElse(false);
+		return siege || VillageThreats.nearRaid(level, v.blockPosition());
 	}
 
 	/** The activity a worker should be in at this day time. */
@@ -264,7 +270,7 @@ public final class WorkerBrain {
 		brain.addActivity(SHELTER, ImmutableList.of(
 				p(2, new ShelterBehaviour()),
 				p(99, new UpdateWorkerActivity())));
-		brain.addActivity(Activity.CELEBRATE, ImmutableList.of(
+		brain.addActivity(CELEBRATE, ImmutableList.of(
 				p(2, new CelebrateAtBell()),
 				look(),
 				p(99, new UpdateWorkerActivity())));

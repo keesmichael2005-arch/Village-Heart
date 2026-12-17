@@ -1,17 +1,42 @@
 package dev.villageheart.core.raid;
 
 import dev.villageheart.core.room.Pos;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** #118: walking about inside the shelter room. Stub: the rules come in the next commit. */
+/**
+ * #118 (Kees, 2026-12-18): a sheltering villager is not frozen at the bed: it walks about inside the room it sheltered in, from one floor
+ * cell of the room to another, and never out of it. The door stays shut while villagers shelter, unless someone is in the doorway.
+ */
 public final class ShelterStroll {
 	private ShelterStroll() {}
 
-	public static List<Pos> cells(Set<Long> interior) { return List.of(); }
+	/** The cells a villager can stand in: an air cell of the room with an air cell of the room above it and none below (the floor, a bed). */
+	public static List<Pos> cells(Set<Long> interior) {
+		List<Pos> out = new ArrayList<>();
+		for (long packed : interior) {
+			Pos p = Pos.unpack(packed);
+			if (!interior.contains(new Pos(p.x(), p.y() + 1, p.z()).pack())) continue;
+			if (interior.contains(new Pos(p.x(), p.y() - 1, p.z()).pack())) continue;
+			out.add(p);
+		}
+		out.sort(Comparator.comparingInt(Pos::y).thenComparingInt(Pos::x).thenComparingInt(Pos::z));
+		return out;
+	}
 
-	public static Optional<Pos> next(List<Pos> cells, Pos me, int roll) { return Optional.empty(); }
+	/** The next cell to walk to: another cell of the room, picked by {@code roll}; empty when there is no other. */
+	public static Optional<Pos> next(List<Pos> cells, Pos me, int roll) {
+		List<Pos> others = new ArrayList<>();
+		for (Pos c : cells) if (!c.equals(me)) others.add(c);
+		if (others.isEmpty()) return Optional.empty();
+		return Optional.of(others.get(Math.floorMod(roll, others.size())));
+	}
 
-	public static boolean closeDoor(boolean open, boolean sheltering, boolean someoneInTheDoorway) { return false; }
+	/** Close the room's door: it is open, villagers shelter there, and nobody stands in the doorway (one still coming in). */
+	public static boolean closeDoor(boolean open, boolean sheltering, boolean someoneInTheDoorway) {
+		return open && sheltering && !someoneInTheDoorway;
+	}
 }

@@ -875,7 +875,7 @@ Rules as built (M23):
   walks to the nearest gate first. The walk out to a gate still counts as closing, and a kill inside that margin
   counts as the guard's.
   As built (step 3): a worker shelters in its own House bed, else the nearest free House bed, else the nearest
-  valid room's inside door. A worker who is already asleep at home stays there. Someone away does not turn back.
+  valid room's inside door. A worker who is already asleep at home stays there. *(Changed by #118, below: a miner underground now comes up.)*
   Owner decisions of 2026-11-11: **everyone shelters.** When a raid or a zombie siege starts the village bell is rung and
   every villager in the claim, hired or not, goes indoors (own House bed, a free House bed, the nearest valid room, and as a last
   resort its own bed anywhere). Guards that are not training and not wounded stay out and fight; hired workers go back to work
@@ -899,6 +899,17 @@ Rules as built (M23):
   **After a threat ends** (#112, Kees 2026-12-18, `core.raid.Celebration`): when the tracker closes a raid as a VICTORY, or a siege ends,
   every loaded hired worker of the village still in SHELTER (never a guard) celebrates: vanilla's CELEBRATE activity in the worker brain
   (`worker/CelebrateAtBell`, `worker/Celebrations`). It walks to its own meeting spot round the village bell (beside the bell if that cannot be
+  **Shelter at home** (#118, Kees 2026-12-18; this changes the owner rule "everyone shelters" of 2026-11-11, with his yes): when a raid or a
+  siege starts every villager in the claim, hired or not, runs **straight** to its house (own House bed's room, else a free House bed's room,
+  else the nearest valid room, else its own bed anywhere, as before): nothing is taken to Storage first, and a miner underground comes up at once
+  (its progress kept, as at the end of the day) and goes home too. **Inside it walks about** from one floor cell of that room to another every
+  3 to 7 seconds (`core.raid.ShelterStroll`, `SHELTER_STROLL_TICKS`), never out of the room, and **the door stays shut** while it shelters
+  (closed again whenever nobody stands in the doorway). An unhired villager's brain is held in the shelter, and later the celebration, so its
+  schedule does not pull it out (sleep is let through). Guards and archers that are not training or wounded still fight.
+  **After a threat ends** (#112, Kees 2026-12-18, `core.raid.Celebration`; widened to unhired villagers by #118): when the tracker closes a raid
+  as a VICTORY, or a siege ends, every loaded villager of the village still in SHELTER, hired or not (never a guard), celebrates: the mod's
+  `villageheart:celebrate` activity (`worker/CelebrateAtBell`, `worker/Celebrations`; an unhired villager's brain gets the same behaviour,
+  held by `UnhiredShelter`); then hired workers go back to work and the rest to their day. It walks to its own meeting spot round the village bell (beside the bell if that cannot be
   reached, else where it stands); within the meeting radius its `CELEBRATE_TICKS` (600, about 30 s) begin, during which it jumps (1 in 20 a tick),
   plays the villager's celebrate sound (1 in 100) and, under open sky, lets off a firework (1 in 200), as vanilla villagers do after a raid. A
   worker that has not reached the bell `CELEBRATE_WALK_TICKS` (1200) after the end gives up. A new threat, the walk home (11000) or bedtime, or

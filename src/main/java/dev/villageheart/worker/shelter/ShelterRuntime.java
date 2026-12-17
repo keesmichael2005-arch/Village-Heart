@@ -5,6 +5,8 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.building.BuildingKind;
 import dev.villageheart.core.building.BuildingStatus;
 import dev.villageheart.core.raid.ShelterPlanner;
+import dev.villageheart.core.raid.ShelterStroll;
+import dev.villageheart.core.room.RoomScan;
 import dev.villageheart.core.room.Pos;
 import dev.villageheart.needs.Housing;
 import dev.villageheart.worker.job.WalkTo;
@@ -46,6 +48,12 @@ public final class ShelterRuntime {
 
 	public static void tick(ServerLevel level, Villager v, long now) {
 		Walk w = WALKS.computeIfAbsent(v.getUUID(), id -> new Walk());
+		// #118: inside its shelter room it walks about within the room and never leaves; the door stays shut
+		if (w.room != null && inside(v, w.room)) {
+			stroll(level, v, w, now);
+			return;
+		}
+		w.strolling = false;
 		// Choosing scans every building and villager near this one, and every sheltering villager asks each tick: ask again every
 		// SHELTER_PICK_TICKS (at once the first time, and after a target turned out to be unreachable), and keep walking in between.
 		if (now - w.picked >= Balance.SHELTER_PICK_TICKS) {
@@ -61,6 +69,8 @@ public final class ShelterRuntime {
 			BlockPos chosen = new BlockPos(at.x(), at.y(), at.z());
 			if (w.goal == null || !w.goal.equals(chosen)) {
 				w.goal = chosen;
+				w.room = roomOf(level, choice.get());
+				w.cells = w.room == null ? List.of() : ShelterStroll.cells(w.room.interior());
 				w.look = lookAt(level, choice.get());
 				w.begun = now;
 				w.walk.begin(chosen, Balance.SHELTER_ARRIVE, now).purpose("shelter");
@@ -86,6 +96,50 @@ public final class ShelterRuntime {
 			return;
 		}
 		if (state == WalkTo.State.ARRIVED) v.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(w.look));
+	}
+
+	/** True when the villager's feet (or the cell above, a villager on a bed or a slab) are in the room. */
+	private static boolean inside(Villager v, RoomScan room) {
+		Pos feet = new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ());
+		return room.contains(feet) || room.contains(new Pos(feet.x(), feet.y() + 1, feet.z()));
+	}
+
+	/** #118: in the room, from one cell of it to another every so often; the door is kept shut. */
+	private static void stroll(ServerLevel level, Villager v, Walk w, long now) {
+		keepDoorShut(level, w.room);
+		if (!w.strolling || now >= w.nextStroll) {
+			w.nextStroll = now + Balance.SHELTER_STROLL_TICKS + v.getRandom().nextInt(Balance.SHELTER_STROLL_SPREAD);
+			Optional<Pos> next = ShelterStroll.next(w.cells, new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ()), v.getRandom().nextInt(1 << 16));
+			if (next.isPresent()) {
+				w.walk.begin(new BlockPos(next.get().x(), next.get().y(), next.get().z()), 1.0, now).purpose("shelter stroll");
+				w.strolling = true;
+			}
+		}
+		if (w.strolling && w.walk.active()) {
+			WalkTo.State st = w.walk.tick(v, now);
+			if (st != WalkTo.State.WALKING) w.walk.release(v);
+		}
+	}
+
+	/** #118: the shelter room's door stays shut while villagers shelter, unless someone stands in the doorway (one still coming in). */
+	private static void keepDoorShut(ServerLevel level, RoomScan room) {
+		if (room.door() == null) return;
+		BlockPos door = new BlockPos(room.door().x(), room.door().y(), room.door().z());
+		var state = level.getBlockState(door);
+		if (!(state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock block) || !state.hasProperty(net.minecraft.world.level.block.DoorBlock.OPEN)) return;
+		boolean inDoorway = !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(door).inflate(0.6, 0.0, 0.6),
+				e -> e.isAlive() && (e instanceof Villager || e instanceof net.minecraft.world.entity.player.Player)).isEmpty();
+		if (ShelterStroll.closeDoor(state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN), true, inDoorway)) block.setOpen(null, level, state, door, false);
+	}
+
+	/** The valid room the shelter target is in: the room whose door it is, or the House that holds the bed. Null for a bed outside any room. */
+	private static RoomScan roomOf(ServerLevel level, ShelterPlanner.ShelterTarget target) {
+		for (Buildings.BuildingView b : Buildings.all(level.getServer())) {
+			if (b.level() != level || b.status() != BuildingStatus.VALID || b.type().kind() != BuildingKind.ROOM || b.latestScan().isEmpty()) continue;
+			RoomScan scan = b.latestScan().get();
+			if (target.kind() == ShelterPlanner.Kind.ROOM ? target.pos().equals(scan.start()) : scan.positions(dev.villageheart.core.room.RoomContents.BED).contains(target.pos())) return scan;
+		}
+		return null;
 	}
 
 	private static Optional<ShelterPlanner.ShelterTarget> pick(ServerLevel level, Villager v, Set<Long> rejected) {
@@ -131,6 +185,11 @@ public final class ShelterRuntime {
 		final Set<Long> rejected = new HashSet<>();
 		BlockPos goal;
 		BlockPos look;
+		/** #118: the room of the shelter, the cells of it to walk about in, and when it walks to the next one. */
+		RoomScan room;
+		List<Pos> cells = List.of();
+		boolean strolling;
+		long nextStroll;
 		long begun;
 		long picked = Long.MIN_VALUE / 2;
 	}

@@ -274,6 +274,9 @@ public final class Balance {
 	public static final int SHELTER_REPATH_TICKS = 100;
 	/** A sheltering villager chooses its shelter again this often. Choosing scans every building and nearby villager. */
 	public static final int SHELTER_PICK_TICKS = 20;
+	/** #118: inside its shelter room a villager walks to another cell of the room every this many ticks, plus up to the spread. */
+	public static final int SHELTER_STROLL_TICKS = 60;
+	public static final int SHELTER_STROLL_SPREAD = 80;
 	/** Total XP at which a worker reaches level 2 and 3 (DESIGN section 4; {@code JobLevels.xpForNext} and {@code TierRules.levelFromXp} read them). */
 	public static final int LEVEL_2_XP = 100;
 	public static final int LEVEL_3_XP = 300;
