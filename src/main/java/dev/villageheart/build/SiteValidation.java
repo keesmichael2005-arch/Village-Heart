@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class SiteValidation {
 	private SiteValidation() {}
 
-	/** A registered room that has no scan yet (after a restart) is assumed to reach at most this far from its marker (a 4096-cell room). */
+	/** A registered room that has no scan yet (after a restart) is assumed to reach at most this far from its marker (a room up to about 32 blocks across each way; a 15000-air hall is 30 x 25 x 20). */
 	private static final int UNKNOWN_ROOM_RADIUS = 64;
 
 	/** Null when the site is fine, else the first problem. */

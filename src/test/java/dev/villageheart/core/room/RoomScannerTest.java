@@ -180,27 +180,45 @@ class RoomScannerTest {
 		assertProblem(scan(g), Kind.WALL_GAP, new Pos(0, 3, 3));
 	}
 
-	/** T-L1-4 */
+	/** T-L1-4. The cap was 4096 air until the Tavern (#116): Kees raised it to 15000 for every room. */
 	@Test
 	void tooBigFails() {
-		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 17, 17, 17, STONE).door(8, 1, 0);
+		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 31, 26, 21, STONE).door(8, 1, 0);
 		Pos marker = new Pos(8, 3, -1);
 		RoomScan ok = RoomScanner.scanFromMarker(g, marker, Dir.NORTH);
 		assertTrue(ok.enclosed(), ok.problems().toString());
-		assertEquals(4096, ok.volume());
+		assertEquals(15000, ok.volume());
 
 		g.set(-1, 5, 5, STONE).clear(0, 5, 5); // an alcove in the west wall: one more air cell, still closed
 		RoomScan big = RoomScanner.scanFromMarker(g, marker, Dir.NORTH);
 		assertProblem(big, Kind.TOO_BIG, null);
-		assertEquals("Room too big (max 4096 air)", big.problems().get(0).message());
-		assertEquals(4097, big.volume());
+		assertEquals("Room too big (max 15000 air)", big.problems().get(0).message());
+		assertEquals(15001, big.volume());
+	}
+
+	/** #116: a hall of 12000 air (30 x 20 x 20) is a valid room. */
+	@Test
+	void roomOf12000AirIsValid() {
+		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 31, 21, 21, STONE).door(8, 1, 0);
+		RoomScan s = RoomScanner.scanFromMarker(g, new Pos(8, 3, -1), Dir.NORTH);
+		assertTrue(s.valid(), s.problems().toString());
+		assertEquals(12000, s.volume());
+	}
+
+	/** #116: 15000 air is the most; a closed hall of 15360 (32 x 20 x 24) is too big. */
+	@Test
+	void roomOver15000AirIsTooBig() {
+		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 33, 21, 25, STONE).door(8, 1, 0);
+		RoomScan s = RoomScanner.scanFromMarker(g, new Pos(8, 3, -1), Dir.NORTH);
+		assertProblem(s, Kind.TOO_BIG, null);
+		assertEquals("Room too big (max 15000 air)", s.problems().get(0).message());
 	}
 
 	@Test
 	void tooBigUndergroundHasNoSkyReason() {
-		FakeGrid g = new FakeGrid().box(0, 0, 0, 39, 39, 39, STONE);
+		FakeGrid g = new FakeGrid().box(0, 0, 0, 59, 39, 39, STONE);
 		carve(g, 5, 5, 5, 14, 9, 14);
-		carve(g, 18, 5, 5, 37, 24, 24);
+		carve(g, 18, 5, 5, 57, 24, 24); // 16000 air: over the 15000 cap (#116)
 		carve(g, 15, 7, 10, 17, 7, 10);
 		g.door(9, 5, 4);
 		RoomScan s = RoomScanner.scanFromMarker(g, new Pos(9, 7, 3), Dir.NORTH);

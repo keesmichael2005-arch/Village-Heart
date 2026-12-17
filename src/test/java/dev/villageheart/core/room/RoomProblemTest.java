@@ -20,7 +20,7 @@ class RoomProblemTest {
 		assertEquals("Room too big (max " + Balance.ROOM_MAX_AIR + " air)", new RoomProblem(Kind.TOO_BIG, null).message());
 		assertEquals("Room reaches an unloaded area at (12, 70, -4)", new RoomProblem(Kind.NOT_LOADED, P).message());
 		assertEquals("Room is shared with the marker at (12, 70, -4)", new RoomProblem(Kind.SHARED, P).message());
-		assertEquals(4096, Balance.ROOM_MAX_AIR);
+		assertEquals(15000, Balance.ROOM_MAX_AIR); // 4096 until the Tavern (#116)
 		for (Kind k : Kind.values()) assertNotNull(new RoomProblem(k, P).message());
 	}
 }
