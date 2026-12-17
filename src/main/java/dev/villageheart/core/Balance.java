@@ -345,6 +345,14 @@ public final class Balance {
 	public static final double GEAR_MIN_DURABILITY = 0.1;
 	/** The guard alarm (a hostile hurt a villager in the claim) stays up this long after the last attack or hostile that hunts a villager. */
 	public static final int GUARD_ALARM_HOLD_TICKS = 600;
+	/** #112: after a raid victory or a siege, sheltered workers celebrate at the bell this long (30 s) from when they get there. */
+	public static final int CELEBRATE_TICKS = 600;
+	/** #112: a worker that has not reached the bell this long after the threat ended gives up the celebration and goes back to its day. */
+	public static final int CELEBRATE_WALK_TICKS = 1200;
+	/** #112: at the bell, each tick a celebrating worker jumps with a chance of 1 in this (when on the ground), cheers 1 in this, and lets off a firework 1 in this under open sky. */
+	public static final int CELEBRATE_JUMP_ONE_IN = 20;
+	public static final int CELEBRATE_SOUND_ONE_IN = 100;
+	public static final int CELEBRATE_FIREWORK_ONE_IN = 200;
 	/** #19: one hostile raises or holds the alarm for at most this long (2 minutes), counted from when it first held it. A hit still raises it. */
 	public static final int GUARD_ALARM_HOSTILE_CAP_TICKS = 2400;
 	/** #19: a hostile's path to its villager is planned again after this long (or at once when its target changes). */

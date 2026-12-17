@@ -172,6 +172,92 @@ public class ThreatShelterGameTests {
 		seq.thenExecute(() -> finish(h));
 	}
 
+	/**
+	 * #112: a harvesting farmer shelters in the House for a raid, then the raid is won (every wave done, no raider alive). The farmer comes
+	 * out, walks to the bell, celebrates there (a jump or a cheer is recorded) for about {@code CELEBRATE_TICKS}, and is back at work
+	 * within that window plus its walk.
+	 */
+	@GameTest(environment = "villageheart-gametest:threat_shelter_celebrate", structure = YARD, skyAccess = true, maxTicks = 8000)
+	public void raidWonShelteredWorkerCelebratesAtTheBell(GameTestHelper h) {
+		begin(h);
+		dev.villageheart.worker.Celebrations.clearForTests();
+		BlockPos house = new BlockPos(18, 0, 4);
+		BlockPos farm = WorkerTestSupport.ORIGIN_A;
+		Villager[] farmer = new Villager[1];
+		RoomScan[] scan = new RoomScan[1];
+		Raid[] raid = new Raid[1];
+		long[] won = {-1}, arrived = {-1}, backAtWork = {-1};
+		int cap = dev.villageheart.core.Balance.CELEBRATE_TICKS, walk = dev.villageheart.core.Balance.CELEBRATE_WALK_TICKS;
+		h.onEachTick(() -> {
+			Villager f = farmer[0];
+			if (f == null || won[0] < 0) return;
+			BlockPos bell = h.absolutePos(BuildingTestSupport.BELL);
+			boolean atBell = f.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(bell)) <= dev.villageheart.core.Balance.MEET_RADIUS;
+			if (arrived[0] < 0 && atBell && f.getBrain().isActive(Activity.CELEBRATE)) arrived[0] = h.getTick();
+			if (arrived[0] >= 0 && backAtWork[0] < 0 && f.getBrain().isActive(Activity.WORK)) backAtWork[0] = h.getTick();
+		});
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			nearHeart(h);
+			atTime(h, 3000);
+			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
+			LumberTestSupport.grass(h, 0, 0, 31, 31);
+			apron(h);
+			WorkerTestSupport.farmhouse(h, farm, 1);
+			BuildingTestSupport.room(h, house, 5, 4);
+			WorkerTestSupport.bed(h, BuildingTestSupport.inside(house, 0, 0, 1));
+			h.setBlock(BuildingTestSupport.inside(house, 4, 0, 3), Blocks.TORCH);
+			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, BuildingTestSupport.markerPos(farm, 5), Direction.NORTH);
+			BuildingTestSupport.placeMarker(h, BuildingType.HOUSE, BuildingTestSupport.markerPos(house, 5), Direction.NORTH);
+			FarmTestSupport.field(h, 8, 14, 12, 17, CropKind.WHEAT, 7, false);
+		});
+		seq = seq.thenWaitUntil(() -> {
+			BuildingTestSupport.assertStatus(h, BuildingTestSupport.markerPos(farm, 5), dev.villageheart.block.MarkerStatus.VALID);
+			BuildingTestSupport.assertStatus(h, BuildingTestSupport.markerPos(house, 5), dev.villageheart.block.MarkerStatus.VALID);
+		});
+		seq = village(h, seq).thenExecute(() -> {
+			farmer[0] = FarmTestSupport.hire(h, new BlockPos(6, 1, 16));
+			farmer[0].getInventory().addItem(new ItemStack(Items.IRON_HOE));
+			var houses = Buildings.valid(h.getLevel().getServer(), BuildingType.HOUSE);
+			h.assertTrue(houses.size() == 1 && houses.get(0).latestScan().isPresent(), "the house has a cached scan");
+			scan[0] = houses.get(0).latestScan().get();
+			Pos p = scan[0].positions(RoomContents.BED).get(0);
+			farmer[0].getBrain().setMemory(MemoryModuleType.HOME, GlobalPos.of(h.getLevel().dimension(), new BlockPos(p.x(), p.y(), p.z())));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the farmer is working outdoors", () ->
+				h.assertTrue(farmer[0].getBrain().isActive(Activity.WORK), "farmer activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq = seq.thenExecute(() -> raid[0] = start(h));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 900, "the farmer shelters in the house", () -> {
+			RaidStart.holdWaves(raid[0]);
+			h.assertTrue(farmer[0].getBrain().isActive(WorkerBrain.SHELTER), "sheltering");
+			inside(h, farmer[0], scan[0], "farmer");
+		});
+		seq = seq.thenExecute(() -> {
+			// every wave is spawned and none is alive: the raid is won on its next tick
+			var access = (dev.villageheart.gametest.mixin.RaidTestAccess) raid[0];
+			access.villageheart$setStarted(true);
+			access.villageheart$setGroupsSpawned(((dev.villageheart.mixin.RaidGroups) raid[0]).villageheart$numGroups());
+			access.villageheart$setRaidCooldownTicks(0);
+			raid[0].setRaidOmenLevel(1);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the raid is won", () -> {
+			var last = VillageClaims.current(h.getLevel().getServer()).orElseThrow().threats().lastRaid();
+			h.assertTrue(last.isPresent() && last.get().outcome() == dev.villageheart.core.raid.RaidOutcome.VICTORY, "outcome " + last.map(r -> r.outcome().name()).orElse("none"));
+			if (won[0] < 0) won[0] = h.getTick();
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, walk, "the farmer celebrates at the bell", () ->
+				h.assertTrue(arrived[0] >= 0, "farmer at " + VillageTestSupport.rel(h, farmer[0].blockPosition()) + " activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq = BuildingTestSupport.awaitWithin(h, seq, cap, "it jumps or cheers", () ->
+				h.assertTrue(dev.villageheart.worker.Celebrations.jumps(farmer[0]) + dev.villageheart.worker.Celebrations.cheers(farmer[0]) > 0, "no jump or cheer yet"));
+		seq = BuildingTestSupport.awaitWithin(h, seq, cap + 200, "the farmer is back at work", () -> h.assertTrue(backAtWork[0] >= 0, "activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq.thenExecute(() -> {
+			long walked = arrived[0] - won[0], party = backAtWork[0] - arrived[0];
+			System.out.println("[#112] walked to the bell in " + walked + " ticks, celebrated " + party + " ticks, "
+					+ dev.villageheart.worker.Celebrations.jumps(farmer[0]) + " jumps, " + dev.villageheart.worker.Celebrations.cheers(farmer[0]) + " cheers");
+			h.assertTrue(party >= cap - 40 && party <= cap + 100, "celebrated for about " + cap + " ticks: " + party);
+			finish(h);
+		});
+	}
+
 	/** Guards that are not training and not wounded stay out and fight: on duty, awake, never in the shelter. The unhired villager hides. */
 	@GameTest(environment = "villageheart-gametest:threat_shelter_guards", structure = YARD, skyAccess = true, maxTicks = 5000)
 	public void raidGuardsStayOutAndUnhiredHide(GameTestHelper h) {
