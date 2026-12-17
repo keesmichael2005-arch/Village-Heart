@@ -17,6 +17,14 @@ public final class GolemRules {
 	}
 
 	/**
+	 * A golem may start, or keep on, its walk to the Smithy only when it has no target and no raid is on the village (#20). During a
+	 * raid it stays in the fight, even with no raider in sight yet.
+	 */
+	public static boolean freeForRepair(boolean hasTarget, boolean raidOn) {
+		return !hasTarget && !raidOn;
+	}
+
+	/**
 	 * Ingots to spend while the missing health is at least {@link Balance#GOLEM_REPAIR_MIN_MISSING}. 25 health per ingot, and the last 9
 	 * missing points are left (an ingot would overshoot them): {@code m < 10 ? 0 : ceil((m - 9) / 25)}.
 	 */

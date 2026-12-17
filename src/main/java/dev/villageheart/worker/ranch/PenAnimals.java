@@ -24,7 +24,11 @@ public final class PenAnimals {
 		return AnimalKind.byEntity(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString());
 	}
 
-	/** The box around the pen floor, one block wider and a few higher, for the entity lookup. */
+	/**
+	 * The box for the entity lookup: the pen floor and its fence ring (one block wider on every side), from one below the floor to three
+	 * above it. {@link #inside} counts the fence ring as the pen ({@code PenScan.holds}: wool popped by shearing lands on a fence post or in
+	 * a fence corner, a crowded calf is pushed up onto the fence), so the box must reach it too (#87).
+	 */
 	public static AABB box(PenScanner.PenScan scan) {
 		int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
 		int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -37,7 +41,7 @@ public final class PenAnimals {
 			maxZ = Math.max(maxZ, p.z());
 		}
 		if (minX == Integer.MAX_VALUE) return new AABB(0, 0, 0, 0, 0, 0);
-		return new AABB(minX, minY - 1, minZ, maxX + 1, maxY + 3, maxZ + 1);
+		return new AABB(minX - 1, minY - 1, minZ - 1, maxX + 2, maxY + 3, maxZ + 2);
 	}
 
 	public static boolean inside(PenScanner.PenScan scan, Entity e) {

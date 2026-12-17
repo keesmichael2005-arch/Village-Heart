@@ -35,7 +35,7 @@ final class SelfCraftClientTests {
 	/**
 	 * T-L4-1: the Villagers tab with a miner in the middle of making a stone pickaxe ("Making a stone pickaxe") and a lumberjack that has no
 	 * axe and nothing to make one from ("Needs axe (no wood)"). A real claim, a real Mine and Lumber Camp, real hires; the
-	 * miner's craft is a saved record at progress 1000 (the fetch and the 4800-tick craft are covered by Layer 2).
+	 * miner's craft is a saved record at progress 1000 (the fetch and the stone-time craft are covered by Layer 2).
 	 */
 	static void villagersTabMakingTool(ClientGameTestContext context) {
 		UUID miner = new UUID(0, 19), jack = new UUID(0, 20);

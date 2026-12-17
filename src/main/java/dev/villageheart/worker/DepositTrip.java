@@ -26,7 +26,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * A worker carries what it holds (the villager inventory, minus what its job keeps and up to 12 food points for itself and breeding) to Storage
  * when the cargo slots are full, or when work has ended (the meeting) or the walk home has started, with anything carried. The tool slot is
- * never handed in. It walks to a spot beside the chest that will take the goods and puts one item in every
+ * never handed in. It walks to a spot beside the chest that will take the goods (for the top chest of a two-high stack, the floor beside the
+ * stack; a chest with nowhere to stand beside it is skipped for one that can be reached, #76) and puts one item in every
  * {@link Balance#DEPOSIT_TICKS_PER_ITEM}. Whatever does not fit is kept. No Storage with space: status STORAGE_FULL (and the village's
  * "Storage full" alert is asked for). The walk has no time limit and is not given up when the worker is stuck: it keeps trying, breaks out of
  * a cage of natural leaves, and shows STORAGE_UNREACHABLE until it gets there. After a failed trip the worker waits 200 ticks before trying
@@ -157,21 +158,21 @@ public final class DepositTrip extends Behavior<Villager> {
 			}
 			if (!wanted(level, villager)) return false;
 			ItemStack first = firstCarried(villager);
-			Optional<BlockPos> box = Stockpiles.receivingChest(level, villager.blockPosition(), first);
-			if (box.isEmpty()) {
-				Stockpiles.deposit(level, villager.blockPosition(), first.copy()); // stores nothing; lets the village alert notice
-				Workers.setTripStatus(villager.getUUID(), WorkerStatus.STORAGE_FULL);
-				cooldownUntil = level.getGameTime() + COOLDOWN;
-				return false;
-			}
-			BlockPos spot = WorkstationStand.spot(level, box.get(), villager.position());
-			if (spot.equals(box.get())) {
-				Workers.setTripStatus(villager.getUUID(), WorkerStatus.STORAGE_UNREACHABLE);
+			Optional<BlockPos> box = Stockpiles.receivingChest(level, villager.blockPosition(), first, reachable(level));
+			Optional<BlockPos> spot = box.flatMap(b -> WorkstationStand.chestSpot(level, b));
+			if (spot.isEmpty()) {
+				if (Stockpiles.hasSpaceFor(level, first)) {
+					// #76: only chests nobody can stand beside have room
+					Workers.setTripStatus(villager.getUUID(), WorkerStatus.STORAGE_UNREACHABLE);
+				} else {
+					Stockpiles.deposit(level, villager.blockPosition(), first.copy()); // stores nothing; lets the village alert notice
+					Workers.setTripStatus(villager.getUUID(), WorkerStatus.STORAGE_FULL);
+				}
 				cooldownUntil = level.getGameTime() + COOLDOWN;
 				return false;
 			}
 			chest = box.get();
-			stand = spot;
+			stand = spot.get();
 			return true;
 		}
 	}
@@ -231,6 +232,11 @@ public final class DepositTrip extends Behavior<Villager> {
 		}
 	}
 
+	/** A chest a worker can put goods in: it has somewhere to stand beside it (#76). */
+	private static java.util.function.Predicate<BlockPos> reachable(ServerLevel level) {
+		return c -> WorkstationStand.chestSpot(level, c).isPresent();
+	}
+
 	/** Moves one carried item into {@link #chest}. False when the trip has ended (full, or walking on to the next chest). */
 	private boolean putOne(ServerLevel level, Villager villager) {
 		java.util.List<int[]> slots = depositable(villager);
@@ -245,20 +251,24 @@ public final class DepositTrip extends Behavior<Villager> {
 		moving.setCount(1);
 		int stored = Stockpiles.depositOne(level, chest, moving);
 		if (stored == 0) {
-			Optional<BlockPos> next = Stockpiles.receivingChest(level, villager.blockPosition(), stack);
+			Optional<BlockPos> next = Stockpiles.receivingChest(level, villager.blockPosition(), stack, reachable(level));
+			if (next.isEmpty() && Stockpiles.hasSpaceFor(level, stack)) {
+				failed = true; // only chests nobody can stand beside have room
+				return false;
+			}
 			if (next.isEmpty() || next.get().equals(chest)) {
 				delivered = true;
 				Workers.setTripStatus(villager.getUUID(), WorkerStatus.STORAGE_FULL);
 				cooldownUntil = level.getGameTime() + COOLDOWN;
 				return false;
 			}
-			BlockPos spot = WorkstationStand.spot(level, next.get(), villager.position());
-			if (spot.equals(next.get())) {
+			Optional<BlockPos> spot = WorkstationStand.chestSpot(level, next.get());
+			if (spot.isEmpty()) {
 				failed = true;
 				return false;
 			}
 			chest = next.get();
-			stand = spot;
+			stand = spot.get();
 			arrived = false;
 			started = level.getGameTime();
 			walk.begin(stand, dev.villageheart.worker.job.WorkstationStand.REACH, started).keepTrying().purpose("deposit");

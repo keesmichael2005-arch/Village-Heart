@@ -13,6 +13,7 @@ import dev.villageheart.core.worker.JobType;
 import dev.villageheart.worker.WorkerAttachments;
 import dev.villageheart.worker.Workers;
 import dev.villageheart.worker.gear.ToolCensus;
+import dev.villageheart.worker.guard.RaidCheck;
 import dev.villageheart.worker.smith.SmithyLayout;
 import dev.villageheart.world.VillageClaims;
 import java.util.EnumSet;
@@ -23,7 +24,8 @@ import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A hurt player-built golem walks to the nearest Smithy that can repair it and waits there. Combat wins: a target cancels the walk.
+ * A hurt player-built golem walks to the nearest Smithy that can repair it and waits there. Combat wins: a target, or a raid on the
+ * village ({@link RaidCheck}, #20), stops the walk or keeps it from starting.
  * One golem per Smithy. Server thread only.
  */
 public final class SmithyRepairGoal extends Goal {
@@ -42,9 +44,9 @@ public final class SmithyRepairGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (golem.getTarget() != null) return false;
 		if (!GolemRules.wantsRepair(golem.getHealth(), golem.getMaxHealth())) return false;
 		if (!(golem.level() instanceof ServerLevel level)) return false;
+		if (!GolemRules.freeForRepair(golem.getTarget() != null, raidOn(level))) return false;
 		if (level.getGameTime() < SmithyRepairs.cooldown(golem.getUUID())) return false;
 		offer = offer(level);
 		if (offer == null) return false;
@@ -56,8 +58,8 @@ public final class SmithyRepairGoal extends Goal {
 
 	@Override
 	public boolean canContinueToUse() {
-		if (golem.getTarget() != null) return false;
 		if (!(golem.level() instanceof ServerLevel level)) return false;
+		if (!GolemRules.freeForRepair(golem.getTarget() != null, raidOn(level))) return false;
 		if (offer == null) return false;
 		long now = level.getGameTime();
 		if (arrived >= 0 && now - arrived > Balance.GOLEM_WAIT_TIMEOUT) return false;
@@ -129,6 +131,11 @@ public final class SmithyRepairGoal extends Goal {
 			}
 		}
 		return best;
+	}
+
+	/** A raid is on the claimed village: the same answer the guards come on duty by. */
+	private static boolean raidOn(ServerLevel level) {
+		return VillageClaims.current(level.getServer()).map(v -> RaidCheck.active(level, v)).orElse(false);
 	}
 
 	private static boolean offerStands(ServerLevel level, SmithyRepairs.Offer offer) {

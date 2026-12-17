@@ -32,7 +32,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Markers and room validation (flood fill), open job sites (`OpenSiteScanner`, `GroundWalk`) | `room/`, `building/` | `room/`, `building/` | Room, Building, Marker |
 | Stockpile (Storage chests) | `stock/` | `stock/` | Stockpile, StockpileFacade |
 | Hiring, worker status, the work day | `worker/`, `job/` | `worker/`, `worker/job/` | Worker |
-| Village walking (3D walk map of cells and moves, route planner over regions then cells, hops, trail; #79) | `walk/` (`WalkMap`, `PieceBuilder`, `MoveRules`, `RoutePlanner`), `path/PathDrop` | `worker/walk/` (`MapBlocks` reads the blocks), `worker/job/WalkTo`, `worker/GoToJobBlock`, `mixin/ServerLevelWalkMapMixin`, `mixin/WalkNodeEvaluatorMixin`, `mixin/MobMaxFallMixin` | VillageWalk, Walk3d, Worker; L1 `WalkCellsTest`, `RouteThroughBuildingsTest`, `SurfaceFirstTest` |
+| Village walking (3D walk map of cells and moves, route planner over regions then cells, hops, trail; #79; idlers stepping aside, #26) | `walk/` (`WalkMap`, `PieceBuilder`, `MoveRules`, `RoutePlanner`, `StepAside`), `path/PathDrop` | `worker/walk/` (`MapBlocks` reads the blocks), `worker/job/WalkTo`, `worker/GoToJobBlock`, `mixin/ServerLevelWalkMapMixin`, `mixin/WalkNodeEvaluatorMixin`, `mixin/MobMaxFallMixin` | VillageWalk, Walk3d, DoorwayBlocker, Worker; L1 `WalkCellsTest`, `RouteThroughBuildingsTest`, `SurfaceFirstTest`, `StepAsideTest` |
 | Levels and XP | `job/`, `tier/` | `worker/` | Level |
 | Food, dinner, needs (fed, housed, paid) | `food/`, `needs/` | `food/`, `needs/` | Needs, NeedsHousing, NeedsWork |
 | Wages, treasury, strikes | `economy/` (`StrikeRules`) | `economy/`, `needs/PaidSource.java` | Wage |

@@ -117,19 +117,34 @@ public final class Stockpiles {
 		return key != null && c.level() == level && view(server, c).hasSpaceFor(key);
 	}
 
+	/** #25: true when Storage in {@code level} would take every one of these stacks at once. Nothing is moved. */
+	public static boolean canTakeAll(ServerLevel level, ItemStack... stacks) {
+		MinecraftServer server = level.getServer();
+		requireServerThread(server);
+		StorageSites.Collected c = StorageSites.collect(server);
+		if (c.level() != level) return false;
+		Map<StackKey, Integer> items = new java.util.LinkedHashMap<>();
+		for (ItemStack s : stacks) {
+			if (s.isEmpty()) continue;
+			StackKey key = StackKey.of(s);
+			if (key == null) return false;
+			items.merge(key, s.getCount(), Integer::sum);
+		}
+		return view(server, c).canTakeAll(items);
+	}
+
 	/**
-	 * The chest (or barrel) the nearest Storage with room would put {@code stack} into first. The worker stands beside this
-	 * block. Empty when nothing can take it.
+	 * The chest (or barrel) the nearest Storage with room would put {@code stack} into first, among the containers {@code reachable}
+	 * accepts (a worker can stand beside them): an unreachable one is skipped, in favour of the next Storage if need be. The worker stands
+	 * beside this block. Empty when no reachable container can take it ({@link #hasSpaceFor} tells "full" from "unreachable").
 	 */
-	public static Optional<BlockPos> receivingChest(ServerLevel level, BlockPos from, ItemStack stack) {
+	public static Optional<BlockPos> receivingChest(ServerLevel level, BlockPos from, ItemStack stack, Predicate<BlockPos> reachable) {
 		MinecraftServer server = level.getServer();
 		requireServerThread(server);
 		StackKey key = StackKey.of(stack);
 		StorageSites.Collected c = StorageSites.collect(server);
 		if (key == null || c.level() != level) return Optional.empty();
-		Stockpile<StackKey> sp = view(server, c);
-		return sp.nearestWithSpace(RoomScans.pos(from), key)
-				.flatMap(site -> sp.containerFor(site, key))
+		return view(server, c).receivingContainer(RoomScans.pos(from), key, p -> reachable.test(RoomScans.blockPos(p)))
 				.map(RoomScans::blockPos);
 	}
 

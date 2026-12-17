@@ -58,13 +58,13 @@ public class SelfCraftGameTests {
 			h.assertValueEqual("Making a stone pickaxe", dev.villageheart.core.heart.HeartTexts.EN.get(
 					dev.villageheart.core.heart.HeartTexts.activityKey(row.activity(), row.jobId())), "the row's words");
 		});
-		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(4800, 20), "a stone pickaxe in the Mine chest",
+		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(dev.villageheart.core.Balance.SELF_STONE_TICKS, 20), "a stone pickaxe in the Mine chest",
 				() -> h.assertTrue(countIn(h, chest(0), Items.STONE_PICKAXE) == 1, "no stone pickaxe yet: " + s.log));
 		seq = seq.thenExecute(() -> {
 			int clock = s.clock(v[0].getUUID());
 			System.out.println("[m19a] minerMakesStonePickaxe: commit tick " + s.commitTick(v[0].getUUID()) + ", gone " + s.goneTick(v[0].getUUID())
 					+ ", clock " + clock + ", made after " + (h.getTick() - t0[0]) + " ticks; " + s.log);
-			h.assertTrue(clock >= 4800 - 20 && clock <= 4800 + 100, "the craft clock is the stone time: " + clock);
+			h.assertTrue(clock >= dev.villageheart.core.Balance.SELF_STONE_TICKS - 20 && clock <= dev.villageheart.core.Balance.SELF_STONE_TICKS + 100, "the craft clock is the stone time: " + clock);
 			h.assertValueEqual("minecraft:stone_pickaxe", s.recipeOf(v[0].getUUID()), "the recipe");
 			h.assertValueEqual(0L, stored(h, Items.COBBLESTONE), "cobblestone used");
 			h.assertValueEqual(0L, stored(h, Items.OAK_PLANKS), "planks used");
@@ -87,12 +87,12 @@ public class SelfCraftGameTests {
 		Villager[] v = new Villager[1];
 		Sampler s = new Sampler();
 		GameTestSequence seq = mineScene(h, v, s, items(new ItemStack(Items.OAK_PLANKS, 5)));
-		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(2400, 20), "a wooden pickaxe in the Mine chest",
+		seq = BuildingTestSupport.awaitWithin(h, seq, selfBound(dev.villageheart.core.Balance.SELF_WOODEN_TICKS, 20), "a wooden pickaxe in the Mine chest",
 				() -> h.assertTrue(countIn(h, chest(0), Items.WOODEN_PICKAXE) == 1, "no wooden pickaxe yet: " + s.log));
 		seq = seq.thenExecute(() -> {
 			int clock = s.clock(v[0].getUUID());
 			System.out.println("[m19a] minerMakesWoodenWithPlanksOnly: " + s.log);
-			h.assertTrue(clock >= 2400 - 20 && clock <= 2400 + 100, "the craft clock is the wooden time: " + clock);
+			h.assertTrue(clock >= dev.villageheart.core.Balance.SELF_WOODEN_TICKS - 20 && clock <= dev.villageheart.core.Balance.SELF_WOODEN_TICKS + 100, "the craft clock is the wooden time: " + clock);
 			h.assertValueEqual(0L, stored(h, Items.OAK_PLANKS), "planks used");
 			h.assertValueEqual(2L, stored(h, Items.STICK), "the leftover sticks");
 		});

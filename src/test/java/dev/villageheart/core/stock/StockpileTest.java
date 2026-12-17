@@ -91,6 +91,24 @@ class StockpileTest {
 		assertEquals(0, s.depositOne(s.sites().get(0), new Pos(101, 0, 0), "wheat"));
 	}
 
+	/** #76: a chest the worker cannot stand beside is skipped for one it can reach, in the same Storage first, then the next. */
+	@Test void receivingContainerSkipsWhatCannotBeReached() {
+		FakeInventory near1 = new FakeInventory().set(0, "cobble", 10);
+		FakeInventory near2 = new FakeInventory();
+		FakeInventory far = new FakeInventory();
+		Stockpile<String> s = new Stockpile<>(List.of(site(1, 1, near1, near2), site(2, 50, far)));
+		Pos p100 = new Pos(100, 0, 0), p101 = new Pos(101, 0, 0), p200 = new Pos(200, 0, 0);
+		assertEquals(p100, s.receivingContainer(ORIGIN, "cobble", p -> true).orElseThrow(), "the partial stack first");
+		assertEquals(p101, s.receivingContainer(ORIGIN, "cobble", p -> !p.equals(p100)).orElseThrow(), "the next chest of the same Storage");
+		assertEquals(p200, s.receivingContainer(ORIGIN, "cobble", p -> p.equals(p200)).orElseThrow(), "the next Storage");
+		assertTrue(s.receivingContainer(ORIGIN, "cobble", p -> false).isEmpty(), "nothing reachable");
+		assertTrue(s.hasSpaceFor("cobble"), "full and unreachable are told apart by hasSpaceFor");
+		java.util.List<Pos> asked = new java.util.ArrayList<>();
+		for (int i = 0; i < near2.keys.length; i++) near2.set(i, "dirt", 64);
+		s.receivingContainer(ORIGIN, "wheat", p -> { asked.add(p); return false; });
+		assertEquals(List.of(p100, p200), asked, "only chests with room are asked about, once each");
+	}
+
 	@Test void fillOrderPartialsThenEmpties() {
 		FakeInventory first = new FakeInventory().set(0, "dirt", 5);
 		FakeInventory second = new FakeInventory().set(3, "cobble", 60);
@@ -259,5 +277,25 @@ class StockpileTest {
 		assertEquals(3, s.withdrawFrom(s.sites().get(1), "x", 3, null));
 		assertEquals(5, a.total("x"));
 		assertEquals(2, b.total("x"));
+	}
+
+	// ---- #25: a dry run before a refund ----------------------------------------------------------
+
+	@Test void canTakeAllIsADryRunThatCountsSharedSlots() {
+		FakeInventory a = new FakeInventory(3, Set.of()).set(0, "dirt", 64).set(1, "iron", 40);
+		Stockpile<String> s = one(a);
+		java.util.Map<String, Integer> golem = new java.util.LinkedHashMap<>();
+		golem.put("iron", 36);
+		golem.put("pumpkin", 1);
+		assertFalse(s.canTakeAll(golem), "24 ingots top up slot 1, the other 12 and the pumpkin both need the one empty slot");
+		assertEquals(40, a.count(1), "nothing changed");
+		assertNull(a.key(2), "nothing changed");
+		assertEquals(0, a.adds + a.changes, "a dry run does not touch the chest");
+		assertTrue(s.canTakeAll(java.util.Map.of("iron", 36)));
+		assertTrue(s.canTakeAll(java.util.Map.of("pumpkin", 1)));
+		Stockpile<String> two = new Stockpile<>(List.of(site(1, 1, a), site(2, 2, new FakeInventory(1, Set.of()))));
+		assertTrue(two.canTakeAll(golem), "a second site has the slot");
+		assertFalse(new Stockpile<String>(List.of()).canTakeAll(golem), "no Storage takes nothing");
+		assertTrue(new Stockpile<String>(List.of()).canTakeAll(java.util.Map.of()), "nothing always fits");
 	}
 }

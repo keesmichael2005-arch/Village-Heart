@@ -33,8 +33,8 @@ class ToolRecipesTest {
 		assertEquals(2, ToolRecipes.PLANKS_PER_STICK_BATCH);
 		assertEquals(4, ToolRecipes.STICKS_PER_BATCH);
 		assertEquals(4, ToolRecipes.PLANKS_PER_LOG);
-		assertEquals(2400, Balance.SELF_WOODEN_TICKS);
-		assertEquals(4800, Balance.SELF_STONE_TICKS);
+		assertEquals(1200, Balance.SELF_WOODEN_TICKS);
+		assertEquals(2400, Balance.SELF_STONE_TICKS);
 		assertTrue(CraftTier.WOODEN.selfTicks() < CraftTier.STONE.selfTicks());
 		assertTrue(CraftTier.WOODEN.rank() < CraftTier.STONE.rank());
 		assertEquals(GearNeed.SWORD, GearNeed.of(ToolKind.AXE_OR_SWORD));
