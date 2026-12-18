@@ -110,6 +110,12 @@ public record People(Map<UUID, Person> living, Map<Bond.Key, Bond> bonds, List<R
 		return with(new Person(id, p.name(), t, p.origin(), p.firstDay(), p.parents(), p.children(), p.story(), p.lastSeen()));
 	}
 
+	/** The same book with this score for the pair, as of {@code day}. Tests and repairs only: no story entries. */
+	public People withScore(UUID a, UUID b, int score, long day) {
+		Bond.Key k = Bond.key(a, b);
+		return withBond(new Bond(k.a(), k.b(), score * 10, day));
+	}
+
 	/** Adds a story entry to a living villager (a no-op for one the book does not know). */
 	public People tell(UUID id, StoryEntry e) {
 		Person p = living.get(id);

@@ -78,11 +78,42 @@ public final class PeopleBook {
 		VillageClaims.data(server).update(s -> s.withPeople(f.apply(s.people())));
 	}
 
-	/** Two villagers did something together (only while the switch is live). */
+	/** When each pair last had each kind of event (game time): one greeting or chat counts once, even when both sides report it. Runtime only. */
+	private static final java.util.Map<String, Long> RECENT = new java.util.HashMap<>();
+
+	/** Ticks within which the same event between the same two counts once: a chat or greeting, a Tavern evening, a raid. */
+	static int cooldown(RelationEvent e) {
+		return switch (e) {
+			case GREETING, BELL_CHAT -> 200;
+			case TAVERN_TABLE -> 6000;
+			case WORKED_TOGETHER, RAID_TOGETHER -> 12000;
+		};
+	}
+
+	public static void resetForTests() { RECENT.clear(); }
+
+	/** Two villagers did something together (only while the switch is live; the same event of the same pair counts once within its cooldown). */
 	public static void event(MinecraftServer server, UUID a, UUID b, RelationEvent e) {
 		if (!PeopleSwitch.live || a.equals(b)) return;
+		long now = server.overworld().getGameTime();
+		dev.villageheart.core.people.Bond.Key k = dev.villageheart.core.people.Bond.key(a, b);
+		String key = k.a() + "/" + k.b() + "/" + e.ordinal();
+		Long last = RECENT.get(key);
+		if (last != null && now >= last && now - last < cooldown(e)) return;
+		RECENT.put(key, now);
+		if (RECENT.size() > 4096) RECENT.values().removeIf(t -> now - t > 12000 || t > now);
 		long day = day(server);
 		update(server, p -> p.event(a, b, e, day));
+	}
+
+	/** Friends (score at least +30). */
+	public static boolean friends(MinecraftServer server, UUID a, UUID b) {
+		return dev.villageheart.core.people.RelationRules.friend(score(server, a, b));
+	}
+
+	/** Villagers who dislike each other (score at most -30). */
+	public static boolean dislike(MinecraftServer server, UUID a, UUID b) {
+		return dev.villageheart.core.people.RelationRules.dislike(score(server, a, b));
 	}
 
 	/** A life-story entry for a villager the book knows (written whatever the switch says: the story is no effect). */

@@ -113,4 +113,66 @@ public class PeopleGameTests {
 		var facts = dev.villageheart.heart.HeartFacts.collect(h.getLevel().getServer()).orElseThrow();
 		return dev.villageheart.core.heart.HeartSnapshotBuilder.build(facts, Rank.OWNER).overview().foodDaysTenths();
 	}
+
+	static void setScore(GameTestHelper h, Villager a, Villager b, int score) {
+		long day = PeopleBook.day(h.getLevel().getServer());
+		PeopleBook.update(h.getLevel().getServer(), p -> p.withScore(a.getUUID(), b.getUUID(), score, day));
+		NeedsSystem.mirror(h.getLevel().getServer(), NeedsTestSupport.village(h));
+	}
+
+	/**
+	 * Two liked coworkers out-work two who dislike each other: the same two lumberjacks of one Lumber Camp at +50 (each x1.05: 38.1 ticks a
+	 * log) and then at -50 (each x0.90: 44.4 ticks a log). Neutral traits for both, so only the team counts.
+	 */
+	@GameTest(environment = "villageheart-gametest:people_coworkers", structure = YARD, skyAccess = true, maxTicks = 6000)
+	public void likedCoworkersOutWorkOnesWhoDislikeEachOther(GameTestHelper h) {
+		WorkerTestSupport.begin(h);
+		LumberTestSupport.Watcher w = new LumberTestSupport.Watcher();
+		h.onEachTick(() -> w.sample(h));
+		BlockPos[] spots = {new BlockPos(3, 0, 12), new BlockPos(3, 0, 20)};
+		@SuppressWarnings("unchecked") Set<BlockPos>[] logs = new Set[2];
+		Villager[] v = new Villager[2];
+		double[] liked = new double[1];
+		GameTestSequence seq = scene(h, true, true).thenExecute(() -> {
+			NeedsTestSupport.sweepVillagers(h);
+			putInChest(h, chest(), 0, axe(ToolTier.STONE));
+			putInChest(h, chest2(), 0, axe(ToolTier.STONE));
+			PeopleSwitch.live = true;
+			morning(h);
+			lightYard(h);
+			v[0] = hire(h, spawnSpot());
+			v[1] = hire(h, BuildingTestSupport.inside(CAMP, 3, 0, 2));
+			for (Villager x : v) PeopleBook.update(h.getLevel().getServer(), p -> p.withTraits(x.getUUID(), Traits.of(Trait.STURDY, Trait.BRAVE)));
+			setScore(h, v[0], v[1], 50);
+			for (Villager x : v) h.assertValueEqual(1.05, NeedsTestSupport.needs(x).speed(), "a worker with a liked coworker");
+			h.assertValueEqual(5, PeopleBook.team(NeedsTestSupport.village(h), v[0].getUUID()).percent(), "Team +5%");
+			BlockPos base = growOak(h, spots[0], 2L);
+			logs[0] = logsOf(h, base);
+			w.start(h, logs[0]);
+		});
+		seq = seq.thenWaitUntil(() -> h.assertValueEqual(0, standing(h, logs[0]), "logs of tree 0 left; "
+				+ status(h, v[0]) + " / " + status(h, v[1])));
+		seq = seq.thenExecute(() -> {
+			var gaps = w.gaps();
+			liked[0] = mean(gaps);
+			NeedsTestSupport.log("likedCoworkers liked: gaps " + gaps + ", mean " + liked[0]);
+			h.assertTrue(gaps.size() >= 2, "enough logs to measure: " + gaps);
+			setScore(h, v[0], v[1], -50);
+			for (Villager x : v) h.assertValueEqual(0.90, NeedsTestSupport.needs(x).speed(), "a worker with a disliked coworker");
+			h.assertValueEqual(-10, PeopleBook.team(NeedsTestSupport.village(h), v[0].getUUID()).percent(), "Team -10%");
+			BlockPos base = growOak(h, spots[1], 3L);
+			logs[1] = logsOf(h, base);
+			w.start(h, logs[1]);
+		});
+		seq = seq.thenWaitUntil(() -> h.assertValueEqual(0, standing(h, logs[1]), "logs of tree 1 left"));
+		seq.thenExecute(() -> {
+			var gaps = w.gaps();
+			double disliked = mean(gaps);
+			NeedsTestSupport.log("likedCoworkers disliked: gaps " + gaps + ", mean " + disliked);
+			h.assertTrue(gaps.size() >= 2, "enough logs to measure: " + gaps);
+			h.assertTrue(liked[0] * 1.10 < disliked, "the liked pair fells faster: " + liked[0] + " vs " + disliked);
+			VillageTestSupport.done(h);
+			WorkerTestSupport.end(h);
+		});
+	}
 }

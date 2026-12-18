@@ -615,6 +615,12 @@ public final class WalkTo {
 	private static double greetChance(Villager v, Villager o) {
 		double f = dev.villageheart.core.people.TraitEffects.greet(dev.villageheart.people.PeopleBook.traits(v))
 				* dev.villageheart.core.people.TraitEffects.greet(dev.villageheart.people.PeopleBook.traits(o));
+		var server = v.level().getServer();
+		if (server != null) {
+			// friends greet twice as often; villagers who dislike each other never greet
+			if (dev.villageheart.people.PeopleBook.dislike(server, v.getUUID(), o.getUUID())) return 0.0;
+			if (dev.villageheart.people.PeopleBook.friends(server, v.getUUID(), o.getUUID())) f *= 2.0;
+		}
 		return Math.min(1.0, Balance.GREET_CHANCE * f);
 	}
 
@@ -670,6 +676,9 @@ public final class WalkTo {
 			LAST_GREET.put(v, now);
 			LAST_GREET.put(o, now);
 			v.playAmbientSound();
+			if (v.level().getServer() != null) {
+				dev.villageheart.people.PeopleBook.event(v.level().getServer(), v.getUUID(), o.getUUID(), dev.villageheart.core.people.RelationEvent.GREETING);
+			}
 			return greet(v, now);
 		}
 		return false;

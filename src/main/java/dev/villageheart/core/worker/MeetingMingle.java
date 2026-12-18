@@ -97,4 +97,22 @@ public final class MeetingMingle {
 		int i = (int) Math.floor(Math.max(0, Math.min(0.999999, roll)) * far.size());
 		return far.get(i);
 	}
+
+	/**
+	 * The stroll cell nearest to a friend standing at (fx, fz) but not on it (at least 1 block across): friends drift together at the meeting
+	 * (#132). {@link WalkMap#NONE} when there is no such cell.
+	 */
+	public static long nearestTo(List<Long> cells, double fx, double fz) {
+		long best = WalkMap.NONE;
+		double bestD = Double.MAX_VALUE;
+		for (long c : cells) {
+			double dx = dev.villageheart.core.walk.Trail.unpackX(c) + 0.5 - fx, dz = dev.villageheart.core.walk.Trail.unpackZ(c) + 0.5 - fz;
+			double d = dx * dx + dz * dz;
+			if (d >= 1.0 && d < bestD) {
+				bestD = d;
+				best = c;
+			}
+		}
+		return best;
+	}
 }

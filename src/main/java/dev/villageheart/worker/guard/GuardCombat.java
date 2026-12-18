@@ -505,6 +505,7 @@ public final class GuardCombat {
 		ItemStack weapon = guard.getMainHandItem();
 		traitDamage(level, guard);
 		boolean landed = guard.doHurtTarget(level, target);
+		if (landed && !target.isAlive() && target instanceof net.minecraft.world.entity.raid.Raider) dev.villageheart.people.PeopleHooks.raidKill(guard.getUUID()); // #132
 		if (TRACE) dev.villageheart.VillageHeart.LOG.info("[guard] {} @{} hits {}: landed {} (target hp {})", guard.getId(), now, target.getType(), landed, target.getHealth());
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.5), target.getZ(), 1, 0, 0, 0, 0);
 		level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 1.0F, 1.0F);

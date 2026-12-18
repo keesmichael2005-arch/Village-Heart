@@ -167,9 +167,16 @@ public final class Taverns {
 	/** The goer's spot at a table tonight, or empty: every spot is taken, it mills about in the room. */
 	public static Optional<BlockPos> spot(Site site, Villager v, long day) {
 		int index;
+		List<java.util.UUID> mates;
+		MinecraftServer server = site.level().getServer();
 		synchronized (SEATS) {
-			index = SEATS.computeIfAbsent(site.marker(), k -> new TavernSeats()).claim(v.getUUID(), day);
+			TavernSeats seats = SEATS.computeIfAbsent(site.marker(), k -> new TavernSeats());
+			// #132: friends take the same table, villagers who dislike each other never share one
+			index = seats.claim(v.getUUID(), day, (a, b) -> dev.villageheart.people.PeopleBook.score(server, a, b), site.spots().size());
+			mates = index < site.spots().size() ? seats.tablemates(v.getUUID()) : List.of();
 		}
+		// sharing a table (counted once an evening for each pair)
+		for (java.util.UUID m : mates) dev.villageheart.people.PeopleBook.event(server, v.getUUID(), m, dev.villageheart.core.people.RelationEvent.TAVERN_TABLE);
 		return TavernEvening.spotFor(index, site.spots());
 	}
 
