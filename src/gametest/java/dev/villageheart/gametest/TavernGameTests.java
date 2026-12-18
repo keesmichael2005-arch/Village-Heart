@@ -109,14 +109,18 @@ public class TavernGameTests {
 			for (Villager x : v) h.assertTrue(spotOf(h, x) != null && active(x, WorkerBrain.TAVERN), "at a table: " + what(h, x));
 		});
 		seq = seq.thenExecute(() -> {
-			// a recorded siege with one zombie still to kill: it stays on (no zombie is needed for the shelter rule)
+			// a recorded siege with one zombie still to kill: it stays on (no zombie is needed for the shelter rule) as long as sieges are on
+			// and the world is not peaceful, which an earlier test of the run may have left otherwise
+			h.getLevel().getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+			h.getLevel().getGameRules().set(dev.villageheart.siege.SiegeGamerules.SIEGES, true, h.getLevel().getServer());
 			int day = dev.villageheart.core.siege.ThreatRoll.day(h.getLevel().getGameTime());
 			VillageClaims.data(h.getLevel().getServer()).update(s -> s.withThreats(s.threats().withSiege(
 					java.util.Optional.of(new dev.villageheart.core.siege.SiegeRecord(day, List.of(), 1, 0, 0)))));
 		});
 		seq = awaitWithin(h, seq, 100, "both shelter", () -> {
 			for (Villager x : v) {
-				h.assertTrue(active(x, WorkerBrain.SHELTER) && !active(x, WorkerBrain.TAVERN), "sheltering: " + what(h, x));
+				h.assertTrue(active(x, WorkerBrain.SHELTER) && !active(x, WorkerBrain.TAVERN), "sheltering: " + what(h, x) + " siege "
+						+ VillageClaims.current(h.getLevel().getServer()).map(st -> st.threats().siege().toString()).orElse("no village"));
 				h.assertTrue(dev.villageheart.worker.shelter.ShelterRuntime.hasTarget(x), "with a shelter to go to: " + what(h, x));
 			}
 		});
