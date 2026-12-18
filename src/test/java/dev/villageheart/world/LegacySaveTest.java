@@ -82,7 +82,10 @@ class LegacySaveTest {
 	@Test
 	void ordinalCodedEnumsOnlyGrewAtTheEnd() {
 		ActivityKind[] a = ActivityKind.values();
-		assertEquals(ActivityKind.NEEDS_FEED, a[a.length - 1]);
+		// #116 appended AT_TAVERN and CHEERFUL after NEEDS_FEED
+		assertEquals(ActivityKind.CHEERFUL, a[a.length - 1]);
+		assertEquals(ActivityKind.NEEDS_FEED.ordinal() + 1, ActivityKind.AT_TAVERN.ordinal());
+		assertEquals(ActivityKind.AT_TAVERN.ordinal() + 1, ActivityKind.CHEERFUL.ordinal());
 		assertEquals(ActivityKind.NEEDS_CHEST.ordinal() + 1, ActivityKind.NEEDS_FEED.ordinal());
 		assertEquals(41, ActivityKind.NEEDS_CHEST.ordinal(), "NEEDS_CHEST keeps its index");
 		WorkerStatus[] s = WorkerStatus.values();

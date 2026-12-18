@@ -4,10 +4,13 @@ import dev.villageheart.core.Balance;
 
 /**
  * A worker's needs, a derived copy written by the needs system (M11): fed, hunger, housing and wages (paid is stubbed true until M12).
- * Invariant: {@code fed == (hungryDays == 0)}.
+ * {@code cheerful} (#116) is the morning after a dinner at the tavern: not a need, but a work speed factor like them (not saved: it is worked
+ * out again from the tavern attachment and the time of day). Invariant: {@code fed == (hungryDays == 0)}.
  */
-public record Needs(boolean fed, int hungryDays, boolean housed, boolean paid) {
+public record Needs(boolean fed, int hungryDays, boolean housed, boolean paid, boolean cheerful) {
 	public static final Needs DEFAULT = new Needs(true, 0, true, true);
+
+	public Needs(boolean fed, int hungryDays, boolean housed, boolean paid) { this(fed, hungryDays, housed, paid, false); }
 
 	public Needs {
 		if (hungryDays < 0) throw new IllegalArgumentException("hungryDays must be >= 0: " + hungryDays);
@@ -17,13 +20,15 @@ public record Needs(boolean fed, int hungryDays, boolean housed, boolean paid) {
 	/** Needs from the number of missed dinners. */
 	public static Needs of(int hungryDays, boolean housed, boolean paid) { return new Needs(hungryDays == 0, hungryDays, housed, paid); }
 
+	public Needs withCheerful(boolean c) { return c == cheerful ? this : new Needs(fed, hungryDays, housed, paid, c); }
+
 	/** Speed factor of hunger alone: x1 fed, x0.5 after one missed dinner, 0 after two or more. */
 	public static double fedFactor(int hungryDays) {
 		return Balance.HUNGER_SPEED[Math.max(0, Math.min(hungryDays, Balance.HUNGER_SPEED.length - 1))];
 	}
 
-	/** Work speed factor of these needs (DESIGN section 4). M9/M10 read it through WorkSpeed. Every need met: 1.0. */
+	/** Work speed factor of these needs (DESIGN section 4). M9/M10 read it through WorkSpeed. Every need met: 1.0; cheerful x1.25 on top. */
 	public double speed() {
-		return fedFactor(hungryDays) * (housed ? 1.0 : Balance.UNHOUSED_SPEED) * (paid ? 1.0 : 0.0);
+		return fedFactor(hungryDays) * (housed ? 1.0 : Balance.UNHOUSED_SPEED) * (paid ? 1.0 : 0.0) * (cheerful ? Balance.CHEERFUL_SPEED : 1.0);
 	}
 }

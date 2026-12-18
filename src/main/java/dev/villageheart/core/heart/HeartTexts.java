@@ -258,6 +258,8 @@ public final class HeartTexts {
 		EN.put(PREFIX + "activity.repairing", "Repairing");
 		EN.put(PREFIX + "activity.out_of_the_rain", "Out of the rain");
 		EN.put(PREFIX + "activity.needs_chest", "Needs a chest");
+		EN.put(PREFIX + "activity.at_tavern", "At the tavern");
+		EN.put(PREFIX + "activity.cheerful", "Cheerful");
 		EN.put(PREFIX + "rank.owner", "Owner");
 		EN.put(PREFIX + "rank.steward", "Steward");
 		EN.put(PREFIX + "rank.resident", "Resident");
@@ -288,6 +290,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "building.chopping_flag", "Chopping Flag");
 		EN.put(PREFIX + "building.barn", "Barn");
 		EN.put(PREFIX + "building.pen", "Pen");
+		EN.put(PREFIX + "building.tavern", "Tavern");
 		EN.put(PREFIX + "tab.guide", "Guide");
 		EN.put(PREFIX + "guide.next", "Next: %s");
 		EN.put(PREFIX + "guide.done_title", "Guide");

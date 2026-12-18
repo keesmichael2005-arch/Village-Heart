@@ -28,15 +28,15 @@ class RoomScannerCostTest {
 		assertTrue(v.sky <= 2048 + 16, "openToSky() calls " + v.sky);
 	}
 
-	/** The cap is enforced during the fill: an 8000-air cave stops after 4097 cells and does not read the rest. */
+	/** The cap is enforced during the fill: a 27000-air cave stops after 15001 cells (the cap is 15000 since #116) and does not read the rest. */
 	@Test
 	void capIsEnforcedDuringTheFill() {
-		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 21, 21, 21, STONE).door(8, 1, 0);
+		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 31, 31, 31, STONE).door(8, 1, 0);
 		CountingView v = new CountingView(g);
 		RoomScan s = RoomScanner.scanFromMarker(v, new Pos(8, 3, -1), Dir.NORTH);
-		assertEquals(4097, s.volume());
+		assertEquals(15001, s.volume());
 		assertEquals(RoomProblem.Kind.TOO_BIG, s.problems().get(0).kind());
-		assertTrue(v.cells <= 2 * 4097, "cell() calls " + v.cells);
-		assertTrue(v.sky <= 4097 + 16, "openToSky() calls " + v.sky);
+		assertTrue(v.cells <= 2 * 15001, "cell() calls " + v.cells);
+		assertTrue(v.sky <= 15001 + 16, "openToSky() calls " + v.sky);
 	}
 }

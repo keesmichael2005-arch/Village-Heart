@@ -14,8 +14,6 @@ import dev.villageheart.core.job.ToolTier;
 import dev.villageheart.core.room.Pos;
 import dev.villageheart.core.room.RoomContents;
 import dev.villageheart.core.room.RoomScan;
-import dev.villageheart.core.worker.DayPhase;
-import dev.villageheart.core.worker.DaySchedule;
 import dev.villageheart.core.worker.JobType;
 import dev.villageheart.core.worker.WorkerData;
 import dev.villageheart.worker.WorkerAttachments;
@@ -235,10 +233,14 @@ public final class Pockets {
 		return PocketRules.cargoFull(data.job(), occupied);
 	}
 
-	/** Evening, the tool is still in the pocket, and the chest can take it: the dump waits. */
+	/**
+	 * The worker's own evening ({@link ToolDay#returnsTool}: the walk home, or the tavern evening, #116), the tool is still in the pocket,
+	 * and the chest can take it: the dump waits. Not once this evening's errand gave up on a chest it could not reach.
+	 */
 	public static boolean mustReturnTool(ServerLevel level, Villager v) {
-		if (DaySchedule.phaseAt(level.getDayTime()) != DayPhase.GO_HOME) return false;
 		if (!holdingTool(v)) return false;
+		if (!ToolDay.returnsTool(dev.villageheart.worker.WorkerBrain.phaseFor(v, level))) return false;
+		if (ToolErrand.gaveUpTonight(level, v)) return false;
 		return chestHasFreeSlot(level.getServer(), v);
 	}
 

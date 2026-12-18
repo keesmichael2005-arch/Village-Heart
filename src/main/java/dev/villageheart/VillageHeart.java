@@ -19,6 +19,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.item.ModCreativeTab.register();
 		dev.villageheart.worker.ModProfessions.register();
 		dev.villageheart.worker.WorkerAttachments.register();
+		dev.villageheart.tavern.TavernAttachments.register();
 		dev.villageheart.food.DietAttachments.register();
 		dev.villageheart.worker.WorkerBrain.register();
 		dev.villageheart.worker.guard.Guards.register();
@@ -50,6 +51,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.world.VillageSystems.register("villageheart:self_craft", dev.villageheart.worker.gear.SelfCraftSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:builds", dev.villageheart.build.BuildSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:dinner", dev.villageheart.food.DinnerSystem.INSTANCE);
+		dev.villageheart.world.VillageSystems.register("villageheart:tavern_music", dev.villageheart.tavern.TavernMusicSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:needs", dev.villageheart.needs.NeedsSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:wages", dev.villageheart.economy.WageSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:kitchen", dev.villageheart.worker.cook.KitchenSystem.INSTANCE);

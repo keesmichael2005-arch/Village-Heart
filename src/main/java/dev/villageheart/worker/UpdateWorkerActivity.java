@@ -23,6 +23,8 @@ public final class UpdateWorkerActivity extends Behavior<Villager> {
 		Activity want;
 		try (var t = VillageTicker.section()) {
 			want = WorkerBrain.activityFor(villager, level);
+			// #116: the cheerful morning starts and ends on the clock, for every hired worker (one without a record too)
+			if ((level.getGameTime() + villager.getId()) % 20 == 0) dev.villageheart.tavern.Taverns.refreshMood(villager);
 		}
 		if (villager.getBrain().isActive(want)) return false;
 		// Rain starts and clears at once. The day clock keeps the 20-tick stagger.

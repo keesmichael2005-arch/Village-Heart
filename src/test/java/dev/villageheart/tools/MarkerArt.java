@@ -175,6 +175,18 @@ public final class MarkerArt {
 				"#.#.##.#.#",
 				"#.##..##.#",
 				"#.######.#");
+		// a foaming tankard with a handle on a warm oak plaque (#116)
+		put(BuildingType.TAVERN, 0x5A3418, 0xD9A441, 0xF6F1E3,
+				"..........",
+				".+++++....",
+				"+++++++...",
+				"#######...",
+				"#.#.#.####",
+				"#.#.#.#..#",
+				"#.#.#.#..#",
+				"#.#.#.####",
+				"#######...",
+				".#####....");
 		// a wooden fence on grass, with a tuft in front (#61)
 		put(BuildingType.PEN, 0xB8E68C, 0x6B4422, 0x2E6B1F,
 				"#..#..#..#",

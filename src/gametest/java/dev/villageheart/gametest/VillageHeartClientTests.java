@@ -121,6 +121,10 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			LivelyClientTests.greetPass(context);
 			return;
 		}
+		if ("tavern".equals(System.getProperty("villageheart.l4.only"))) {
+			TavernClientTests.tavernEvening(context);
+			return;
+		}
 		if ("art".equals(System.getProperty("villageheart.l4.only"))) {
 			placedHeart(context);
 			MarkerClientTests.markerWall(context);
@@ -174,6 +178,7 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		LivelyClientTests.meetingMingle(context);
 		LivelyClientTests.walkLanes(context);
 		LivelyClientTests.greetPass(context);
+		TavernClientTests.tavernEvening(context);
 	}
 
 	/**

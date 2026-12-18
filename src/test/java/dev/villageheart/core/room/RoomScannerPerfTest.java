@@ -68,15 +68,18 @@ class RoomScannerPerfTest {
 		assertTrue(best < 5_000_000L, "best batch median " + best / 1000 + " us; all batch medians (us): " + us(batches));
 	}
 
-	/** T-L1-17: wall-clock side (the call-count side is RoomScannerCostTest). */
+	/**
+	 * T-L1-17: wall-clock side (the call-count side is RoomScannerCostTest). The cap is 15000 air since #116 (was 4096 within 10 ms), so the
+	 * worst case reads about 3.7 times the cells: 30 ms.
+	 */
 	@Test
 	void capWorstCaseIsFast() throws InterruptedException {
-		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 21, 21, 21, STONE).door(8, 1, 0);
+		FakeGrid g = new FakeGrid().hollow(0, 0, 0, 31, 31, 31, STONE).door(8, 1, 0);
 		Pos marker = new Pos(8, 3, -1);
-		assertEquals(4097, RoomScanner.scanFromMarker(g, marker, Dir.NORTH).volume());
+		assertEquals(15001, RoomScanner.scanFromMarker(g, marker, Dir.NORTH).volume());
 		List<Long> batches = new ArrayList<>();
-		long best = bestBatchMedianNanos(g, marker, 10_000_000L, batches);
+		long best = bestBatchMedianNanos(g, marker, 30_000_000L, batches);
 		System.out.println("perf cap worst case: best batch median " + best / 1000 + " us after " + batches.size() + " batch(es)");
-		assertTrue(best < 10_000_000L, "best batch median " + best / 1000 + " us; all batch medians (us): " + us(batches));
+		assertTrue(best < 30_000_000L, "best batch median " + best / 1000 + " us; all batch medians (us): " + us(batches));
 	}
 }

@@ -17,6 +17,9 @@ public final class BuildingContentKeys {
 		if (state.is(Blocks.GRASS_BLOCK) || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)) keys.add(BuildingRequirements.NATURAL);
 		if (state.is(BlockTags.ANVIL)) keys.add(BuildingRequirements.ANVIL);
 		if (state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS)) keys.add(dev.villageheart.core.room.RoomContents.TALL);
+		// a tavern table (#116): a wooden fence with a pressure plate on it
+		if (state.is(BlockTags.WOODEN_FENCES)) keys.add(dev.villageheart.core.room.RoomContents.WOODEN_FENCE);
+		if (state.is(BlockTags.PRESSURE_PLATES)) keys.add(dev.villageheart.core.room.RoomContents.PRESSURE_PLATE);
 		return keys;
 	}
 }

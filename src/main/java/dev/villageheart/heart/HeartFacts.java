@@ -171,6 +171,7 @@ public final class HeartFacts {
 					yield repair.isPresent() ? repair.get() : activityOf(v);
 				}
 			};
+			activity = activity.withMood(data.map(d -> d.needs().cheerful()).orElse(false)); // #116: "Cheerful" while it works
 			villagers.add(new VillagerFact(v.getUUID(), name(v), index++, rec.jobId(), professionOf(v), level, xp, needs, activity,
 					status == WorkerStatus.WORKPLACE_INVALID, false, false, true,
 					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager()))));
@@ -206,6 +207,7 @@ public final class HeartFacts {
 						case WORKER_SLOTS -> DetailKind.WORKER_SLOTS;
 						case HOMES -> DetailKind.HOMES;
 						case CONTAINERS -> DetailKind.CONTAINERS;
+						case NONE -> DetailKind.NONE;
 					};
 			int count = verdict.map(Verdict::slots).orElse(0);
 			if (status == RowStatus.VALID && b.type() == BuildingType.HOUSE) beds += count;
@@ -352,6 +354,7 @@ public final class HeartFacts {
 		if (a == WorkerBrain.RAIN) return ActivityKind.OUT_OF_THE_RAIN;
 		if (a == Activity.HIDE || a == Activity.RAID || a == Activity.PRE_RAID) return ActivityKind.HIDING;
 		if (a == Activity.MEET) return ActivityKind.MEETING;
+		if (a == WorkerBrain.TAVERN) return ActivityKind.AT_TAVERN;
 		return ActivityKind.OTHER;
 	}
 }

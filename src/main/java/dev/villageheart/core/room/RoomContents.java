@@ -14,4 +14,13 @@ public final class RoomContents {
 	public static final String LIGHT = "#light";
 	/** A fence, fence gate or wall: too high to step onto, so it closes a pen or a camp whatever its own height (#61). */
 	public static final String TALL = "#tall";
+	/** Any wooden fence (#116: the leg of a tavern table). */
+	public static final String WOODEN_FENCE = "#wooden_fence";
+	/** Any pressure plate (#116: the top of a tavern table). */
+	public static final String PRESSURE_PLATE = "#pressure_plate";
+	/**
+	 * A tavern table (#116): a {@link #WOODEN_FENCE} with a {@link #PRESSURE_PLATE} directly on top. Not a cell key: the building rules
+	 * count it from the positions of the other two ({@code TavernTables}).
+	 */
+	public static final String TABLE = "#table";
 }

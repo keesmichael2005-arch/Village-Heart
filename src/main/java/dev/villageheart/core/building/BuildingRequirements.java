@@ -5,6 +5,7 @@ import static dev.villageheart.core.building.Requirements.ContentRule.need;
 import dev.villageheart.core.building.Requirements.ContentRule;
 import dev.villageheart.core.building.Requirements.DetailLine;
 import dev.villageheart.core.building.Requirements.SlotRule;
+import dev.villageheart.core.Balance;
 import dev.villageheart.core.room.RoomContents;
 import java.util.EnumMap;
 import java.util.List;
@@ -32,6 +33,9 @@ public final class BuildingRequirements {
 	public static final String BUILDERS_TABLE = "villageheart:" + JobBlockType.BUILDERS_TABLE.id();
 	public static final String MARKET_STALL = "villageheart:" + JobBlockType.MARKET_STALL.id();
 	public static final String FEED_TROUGH = "villageheart:" + JobBlockType.FEED_TROUGH.id();
+	public static final String NOTE_BLOCK = "minecraft:note_block";
+	public static final String JUKEBOX = "minecraft:jukebox";
+	public static final String TAVERN_TABLE = RoomContents.TABLE;
 
 	private static final Map<BuildingType, Requirements> TABLE = new EnumMap<>(BuildingType.class);
 
@@ -58,6 +62,10 @@ public final class BuildingRequirements {
 		put(BuildingType.BARRACKS, new Requirements(16, List.of(need(Thing.GRINDSTONE, 1, GRINDSTONE),
 				new ContentRule(Thing.BED, Set.of(BED), 1, GRINDSTONE), need(Thing.CHEST, 1, CHEST)),
 				GRINDSTONE, SlotRule.MIN_JOB_BLOCKS_AND_BEDS, null, DetailLine.WORKER_SLOTS));
+		// the Tavern (#116): where workers spend the evening; nobody is hired into it
+		put(BuildingType.TAVERN, new Requirements(Balance.TAVERN_MIN_FLOOR, List.of(need(Thing.TABLE, Balance.TAVERN_MIN_TABLES, TAVERN_TABLE),
+				need(Thing.NOTE_BLOCK, 1, NOTE_BLOCK), need(Thing.JUKEBOX, 1, JUKEBOX), need(Thing.LIGHT, 1, LIGHT)),
+				null, SlotRule.NONE, null, DetailLine.NONE));
 	}
 
 	private BuildingRequirements() {}

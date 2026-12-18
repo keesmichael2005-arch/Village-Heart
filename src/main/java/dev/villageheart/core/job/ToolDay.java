@@ -3,6 +3,7 @@ package dev.villageheart.core.job;
 import dev.villageheart.core.guard.GuardPhase;
 import dev.villageheart.core.guard.GuardSchedule;
 import dev.villageheart.core.guard.Shift;
+import dev.villageheart.core.worker.DayPhase;
 
 /**
  * What happens to the tool across the day. Morning (wake) it is taken out of the worker's chest. At the end of work it goes back, unless
@@ -27,6 +28,13 @@ public final class ToolDay {
 		if (!holdingTool) return Evening.DUMP;
 		return chestHasFreeSlot ? Evening.RETURN_THEN_DUMP : Evening.STAY_THEN_DUMP;
 	}
+
+	/**
+	 * True in the part of the worker's own day when the tool goes back into its chest: the walk home, or the evening at the tavern (#116:
+	 * a tavern-goer puts it back as soon as its meeting ends, at 10000, and then walks to the tavern). The phase is the worker's own
+	 * ({@code TavernEvening.phaseAt}), not the day clock's: with a tavern in the village the meeting ends at 10000 for everyone.
+	 */
+	public static boolean returnsTool(DayPhase ownPhase) { return ownPhase == DayPhase.GO_HOME || ownPhase == DayPhase.TAVERN; }
 
 	public static Death onDeath(boolean holdingTool) { return new Death(holdingTool, true); }
 

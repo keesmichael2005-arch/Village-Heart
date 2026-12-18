@@ -7,6 +7,20 @@ import java.util.Optional;
 public final class WorkSpeed {
 	private WorkSpeed() {}
 
+	/** The tavern day of a worker that never ate dinner at a tavern. */
+	public static final long NEVER_AT_TAVERN = Long.MIN_VALUE;
+
+	/**
+	 * The cheerful morning (#116): a worker that ate dinner at the tavern on day {@code ateAtTavernDay} works at {@link Balance#CHEERFUL_SPEED}
+	 * the next day from {@link Balance#CHEERFUL_START} until {@link Balance#CHEERFUL_END}. The needs carry it ({@link Needs#cheerful()}), so
+	 * it multiplies with every other factor.
+	 */
+	public static boolean cheerful(long dayTime, long ateAtTavernDay) {
+		if (ateAtTavernDay == NEVER_AT_TAVERN) return false;
+		long day = Math.floorDiv(dayTime, (long) Balance.DAY_TICKS), t = Math.floorMod(dayTime, (long) Balance.DAY_TICKS);
+		return day == ateAtTavernDay + 1 && t >= Balance.CHEERFUL_START && t < Balance.CHEERFUL_END;
+	}
+
 	/**
 	 * Tool x level x needs (DESIGN section 4). The tool factor is 0 when a required tool is missing and
 	 * {@link Balance#NO_TOOL_SPEED} when an optional one is.

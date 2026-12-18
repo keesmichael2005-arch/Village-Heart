@@ -69,4 +69,15 @@ class HeartTextsActivityTest {
 		assertEquals(ActivityKind.AWAY_WORKING, v[16]);
 		assertEquals(ActivityKind.SITE_UNREACHABLE, v[17]);
 	}
+
+	/** #116: the Villagers tab row of a worker on its cheerful morning reads "Cheerful" while it works; a problem still shows instead. */
+	@Test
+	void aCheerfulWorkerReadsCheerful() {
+		assertEquals("Cheerful", HeartTexts.EN.get(HeartTexts.activityKey(ActivityKind.CHEERFUL, "farmer")));
+		assertEquals("At the tavern", HeartTexts.EN.get(HeartTexts.activityKey(ActivityKind.AT_TAVERN, "farmer")));
+		assertEquals(ActivityKind.CHEERFUL, ActivityKind.WORKING.withMood(true));
+		assertEquals(ActivityKind.WORKING, ActivityKind.WORKING.withMood(false));
+		assertEquals(ActivityKind.NEEDS_TOOL, ActivityKind.NEEDS_TOOL.withMood(true));
+		assertEquals(ActivityKind.IDLE, ActivityKind.IDLE.withMood(true));
+	}
 }

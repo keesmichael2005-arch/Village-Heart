@@ -24,7 +24,8 @@ import net.minecraft.world.entity.schedule.Activity;
  * bed is in reach. Lying down is {@code SleepInBed}, which runs only at sleep time.
  *
  * <p>The walk keeps trying while it is time to go home or to rest, and no longer: a brain does not stop a running behaviour when the
- * activity changes, so a bed that cannot be reached would otherwise hold the worker at the nearest wall all through the next day.
+ * activity changes, so a bed that cannot be reached would otherwise hold the worker at the nearest wall all through the next day. It waits
+ * while a deposit trip or the evening tool errand ({@code ToolErrand}: the tool back into the worker's own chest first) walks.
  */
 public final class GoHomeWalk extends Behavior<Villager> {
 	private static final int RANGE = 48;
@@ -39,7 +40,7 @@ public final class GoHomeWalk extends Behavior<Villager> {
 
 	@Override
 	protected boolean checkExtraStartConditions(ServerLevel level, Villager villager) {
-		if (Workers.tripRunning(villager) || villager.isSleeping()) return false;
+		if (Workers.tripRunning(villager) || dev.villageheart.worker.pocket.ToolErrand.running(villager) || villager.isSleeping()) return false;
 		BlockPos bed = bed(level, villager);
 		return bed != null && WalkTo.distance(villager, bed) > REACH;
 	}
@@ -47,7 +48,7 @@ public final class GoHomeWalk extends Behavior<Villager> {
 	@Override
 	protected boolean canStillUse(ServerLevel level, Villager villager, long gameTime) {
 		var brain = villager.getBrain();
-		return walk.active() && !Workers.tripRunning(villager) && !villager.isSleeping()
+		return walk.active() && !Workers.tripRunning(villager) && !dev.villageheart.worker.pocket.ToolErrand.running(villager) && !villager.isSleeping()
 				&& (brain.isActive(WorkerBrain.GO_HOME) || brain.isActive(Activity.REST));
 	}
 

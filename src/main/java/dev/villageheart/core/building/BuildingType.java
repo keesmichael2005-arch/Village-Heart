@@ -32,7 +32,9 @@ public enum BuildingType {
 	/** The Rancher's workplace (#61): a Blank Marker with hay bales in the corners and leads on the edges. */
 	BARN("barn", "Barn", VILLAGE, ROOM, Ring.uniform("minecraft:hay_block", "minecraft:lead"), null),
 	/** A fenced pen of one kind of animal, linked to the nearest Barn (#61). */
-	PEN("pen", "Pen", VILLAGE, OUTDOOR_SITE, Ring.uniform("#minecraft:wooden_fences", "minecraft:wheat"), "barn");
+	PEN("pen", "Pen", VILLAGE, OUTDOOR_SITE, Ring.uniform("#minecraft:wooden_fences", "minecraft:wheat"), "barn"),
+	/** Where hired workers spend the evening (#116): tables, a note block, a jukebox. Nobody is hired into it. */
+	TAVERN("tavern", "Tavern", VILLAGE, ROOM, Ring.uniform("minecraft:oak_log", "minecraft:barrel"), null);
 
 	private final String id;
 	private final String displayName;
