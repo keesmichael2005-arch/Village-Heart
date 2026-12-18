@@ -312,7 +312,11 @@ public class WorkerGameTests {
 		breaker.gameMode.destroyBlock(h.absolutePos(marker));
 	}
 
-	/** T-L2-5 (roadmap): a reserved composter is not taken for a whole day; with the marker removed (control) it is. */
+	/**
+	 * T-L2-5 (roadmap): a reserved composter is not taken for a whole day; with the marker removed (control) it is. The villager spends
+	 * the day in the Farmhouse, a few blocks from the composter, behind an iron door it cannot open (#102): left to stroll the yard, the
+	 * control timed where the stroll ended (13 ticks at the door, up to 909 from the far corner, never from off the yard's edge).
+	 */
 	@GameTest(environment = "villageheart-gametest:workers_reserved", structure = YARD, skyAccess = true, maxTicks = 28000)
 	public void reservedComposterNotTaken(GameTestHelper h) {
 		begin(h);
@@ -321,6 +325,7 @@ public class WorkerGameTests {
 		Villager[] v = new Villager[1];
 		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
 			farmhouse(h, ORIGIN_A, 1);
+			ironDoor(h, ORIGIN_A);
 			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, marker, Direction.NORTH);
 		});
 		seq = seq.thenWaitUntil(() -> {
@@ -336,7 +341,7 @@ public class WorkerGameTests {
 		for (int i = 0; i < 120; i++) {
 			seq = seq.thenExecuteAfter(200, () -> {
 				h.assertTrue(v[0].isAlive() && !v[0].isBaby(), "the villager is alive and adult");
-				h.assertTrue(v[0].distanceToSqr(h.absoluteVec(Vec3.atBottomCenterOf(comp))) < 44 * 44, "the villager is within the job-site search range (48) of the composter");
+				h.assertTrue(insideRoom(h, v[0], ORIGIN_A), "the villager is in the Farmhouse with the composter, at " + v[0].blockPosition());
 				h.assertTrue(isUnemployed(v[0]), "the villager is unemployed, not " + v[0].getVillagerData().profession().getRegisteredName());
 				h.assertFalse(claims(h, v[0], comp), "the villager does not claim the reserved composter");
 				h.assertTrue(isHeld(h, comp), "still reserved");
@@ -355,10 +360,6 @@ public class WorkerGameTests {
 					+ (v[0].getNavigation().isDone() ? "" : " moving") + " day " + h.getLevel().getDayTime() % 24000);
 		});
 		seq = seq.thenExecute(() -> {
-			// #102: where a day's stroll can leave it. The checks above allow anywhere within 44 blocks; this spot is 27 blocks from the
-			// composter, just off the yard's east edge, where the ground is two blocks lower than the yard.
-			Vec3 off = h.absoluteVec(new Vec3(36.5, -2, 10.5));
-			v[0].teleportTo(off.x, off.y, off.z);
 			c0[0] = h.getTick();
 			breakMarker(h, marker);
 		});
