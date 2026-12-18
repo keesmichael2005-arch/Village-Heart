@@ -28,9 +28,12 @@ public final class PeopleBook {
 
 	public static long day(MinecraftServer server) { return day(server.overworld().getDayTime()); }
 
-	/** The name a villager goes by: its name tag, else the village's name for it. */
+	/**
+	 * The name a villager goes by: its name tag, else the village's name for it. The same {@link VillagerNames#shown} the Villagers tab and
+	 * the trade window title (#111) use, so the book and the trade window agree.
+	 */
 	public static String name(Villager v) {
-		return v.hasCustomName() ? v.getCustomName().getString() : VillagerNames.of(v.getUUID());
+		return VillagerNames.shown(v.hasCustomName() ? v.getCustomName().getString() : "", v.getUUID());
 	}
 
 	/** The traits that act on this villager: its saved ones, or {@link Traits#NONE} while the test switch is off or there is no village. */

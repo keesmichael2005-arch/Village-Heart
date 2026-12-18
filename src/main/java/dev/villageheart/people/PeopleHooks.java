@@ -27,6 +27,9 @@ public final class PeopleHooks {
 	/** A guard killed a raider. */
 	public static void raidKill(UUID guard) { RAID_KILLS.merge(guard, 1, Integer::sum); }
 
+	/** Raiders this guard killed in the raid now running (tests). */
+	public static int raidKills(UUID guard) { return RAID_KILLS.getOrDefault(guard, 0); }
+
 	/**
 	 * A raid ended: every villager in the claim survived it, the guards fought in it together (each pair +5), and each guard's kills go in
 	 * its story.

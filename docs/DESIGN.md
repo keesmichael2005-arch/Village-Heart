@@ -291,7 +291,8 @@ relationships" line of §11. Couples are parked (#141), mood and wishes are #133
   Quick Learner ×1.25 job XP; Early Riser starts work 500 ticks earlier and leaves the Tavern at 12000; Night Owl starts 500 later and, as
   a guard on the night shift, does +10% damage; Glutton eats ×1.2 and Light Eater ×0.8 (dinner and the Overview's food days); Sturdy +4
   max health; Brave: a guard does +10% damage and falls back below 30% health (others 50%); Timid: a guard falls back below 70% and walks
-  to shelter ×1.15; Chatty greets ×2 and friendships build ×1.5; Shy greets ×0.5 and builds ×0.5; Social goes to the Tavern every
+  to shelter ×1.15 (home or the nearest room, #118); the guard damage counts for a sword's hit and an archer's arrow alike (#52), and an
+  archer's arrow kills of raiders count in its story; Chatty greets ×2 and friendships build ×1.5; Shy greets ×0.5 and builds ×0.5; Social goes to the Tavern every
   night, Homebody 1 night in 4. The work speed factor multiplies with the others in `Needs.speed` (hunger, housing, pay, cheerful).
 - **Relationships** (`RelationRules`): one score per pair, -100 to +100, kept in tenths, pairs at 0 not stored. Events: a greeting on the
   road +1, a chat at the bell +2, a shared Tavern table +2 (once an evening), each day in the same building +1, a raid fought together

@@ -602,11 +602,11 @@ Each villager has two traits, for life. Hover the (i) beside a trait on its page
 | Lazy | works 10% slower |
 | Quick Learner | gains job XP 25% faster |
 | Early Riser | starts work 500 ticks earlier; leaves the Tavern at 12000 |
-| Night Owl | starts work 500 ticks later; a guard on the night shift does 10% more damage |
+| Night Owl | starts work 500 ticks later; a guard on the night shift does 10% more damage (sword or bow) |
 | Glutton | eats 20% more food (the Overview's food days count it) |
 | Light Eater | eats 20% less food |
 | Sturdy | 4 more health (2 hearts) |
-| Brave | a guard does 10% more damage and falls back only below 30% health |
+| Brave | a guard does 10% more damage (sword or bow) and falls back only below 30% health |
 | Timid | a guard falls back below 70% health; walks to shelter 15% faster |
 | Chatty | greets twice as often; friendships (and grudges) build 1.5 times as fast |
 | Shy | greets half as often; friendships (and grudges) build half as fast |

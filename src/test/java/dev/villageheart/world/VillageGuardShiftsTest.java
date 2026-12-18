@@ -102,9 +102,14 @@ class VillageGuardShiftsTest {
 		assertEquals(Shift.NIGHT, loaded.guardShift(G2).orElseThrow().shift());
 	}
 
+	/** A book of people with one villager in it (#132). */
+	private static final dev.villageheart.core.people.People BOOK = dev.villageheart.core.people.People.EMPTY.start(2).see(new UUID(6, 6), "Bo", 2, false);
+
 	@Test
 	void everyWithMethodKeepsGuardShifts() throws Exception {
-		VillageState v = withGuards().withGuardPin(G1, Optional.of(Shift.DAY));
+		// #52 and #132: the guard roles and the book of people ride along too
+		VillageState v = withGuards().withGuardPin(G1, Optional.of(Shift.DAY)).withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK);
+		assertFalse(v.guardRoles().isEmpty());
 		VillageState c = v;
 		DefenceSite lamp = new DefenceSite(new UUID(1, 1), "lamp_post", new HeartLocation(DIM, 5, 64, 6), Rotation4.NONE, 7L);
 		BuildJob job = new BuildJob(new UUID(5, 1), "wall_segment", new BlueprintParams(20), new HeartLocation(DIM, 10, 64, 3), Rotation4.NONE, 1L,
@@ -176,7 +181,10 @@ class VillageGuardShiftsTest {
 			assertTrue(calls.containsKey(name), "VillageState." + name + " is new: add it to this sweep so it keeps guardShifts");
 		}
 		for (var e : calls.entrySet()) {
-			assertEquals(v.guardShifts(), e.getValue().apply(c).guardShifts(), e.getKey() + " dropped the guard shifts");
+			VillageState out = e.getValue().apply(c);
+			assertEquals(v.guardShifts(), out.guardShifts(), e.getKey() + " dropped the guard shifts");
+			if (!e.getKey().startsWith("withGuardRole")) assertEquals(v.guardRoles(), out.guardRoles(), e.getKey() + " dropped the guard roles (#52)");
+			if (!e.getKey().equals("withPeople")) assertEquals(BOOK, out.people(), e.getKey() + " dropped the book of people (#132)");
 		}
 	}
 
@@ -184,9 +192,11 @@ class VillageGuardShiftsTest {
 	void splitCodecKeepsEveryKeyFlatAndReadsOldSaves() {
 		// a state with every optional key non-default: all keys are top level (the split into two map codecs does not nest or rename anything)
 		VillageState v = withGuards().withTier(Tier.VILLAGE).withTreasury(5).withSmokerHeat(BARRACKS, 4)
-				.withTierProgress(new dev.villageheart.core.tier.TierProgress(2, 7L, 9));
+				.withTierProgress(new dev.villageheart.core.tier.TierProgress(2, 7L, 9))
+				.withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK); // #52, #132
 		JsonObject json = VillageCodecs.VILLAGE_STATE.encodeStart(JsonOps.INSTANCE, v).getOrThrow().getAsJsonObject();
-		for (String key : List.of("heart", "owner", "owner_name", "claimed_at", "treasury", "tier", "workers", "tier_progress", "smoker_heat", "guard_shifts")) {
+		for (String key : List.of("heart", "owner", "owner_name", "claimed_at", "treasury", "tier", "workers", "tier_progress", "smoker_heat", "guard_shifts",
+				"guard_roles", "people")) {
 			assertTrue(json.has(key), "top-level key " + key + " in " + json.keySet());
 		}
 		assertEquals(v, VillageCodecs.VILLAGE_STATE.parse(JsonOps.INSTANCE, json).getOrThrow(), "a save with all keys loads field for field");
@@ -197,6 +207,8 @@ class VillageGuardShiftsTest {
 		assertTrue(loaded.workers().isEmpty() && loaded.guardShifts().isEmpty());
 		assertEquals(dev.villageheart.core.tier.TierProgress.INITIAL, loaded.tierProgress());
 		assertEquals(0, loaded.smokerHeat(BARRACKS));
+		assertTrue(loaded.guardRoles().isEmpty(), "no guard roles before #52");
+		assertEquals(dev.villageheart.core.people.People.EMPTY, loaded.people(), "an empty book before #132");
 	}
 
 	@Test
