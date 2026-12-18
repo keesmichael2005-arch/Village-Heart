@@ -56,6 +56,11 @@ class CelebrationTest {
 	}
 
 	@Test
+	void anEveningAtTheTavernIsFine() {
+		assertTrue(Celebration.goesOn(END, END + 10, END + 20, false, DayPhase.TAVERN, false), "#116: the tavern-goer celebrates, then goes on to the tavern");
+	}
+
+	@Test
 	void theMorningAndTheMeetingAreFine() {
 		assertTrue(Celebration.goesOn(END, END + 10, END + 20, false, DayPhase.WAKE, false));
 		assertTrue(Celebration.goesOn(END, END + 10, END + 20, false, DayPhase.MEET, false));

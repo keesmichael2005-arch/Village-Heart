@@ -74,10 +74,15 @@ public final class Celebrations {
 
 	/** True while this worker celebrates. A celebration the rule ends (time up, a new threat, bedtime) is forgotten for good. */
 	public static boolean celebrating(Villager v, ServerLevel level, boolean underAttack) {
+		return celebrating(v, level, underAttack, DaySchedule.phaseAt(level.getDayTime()));
+	}
+
+	/** As above with the villager's own part of the day (a worker's evening at the tavern is not its walk home, #116). */
+	public static boolean celebrating(Villager v, ServerLevel level, boolean underAttack, dev.villageheart.core.worker.DayPhase phase) {
 		if (PARTY.isEmpty()) return false;
 		Party p = PARTY.get(v.getUUID());
 		if (p == null) return false;
-		boolean on = Celebration.goesOn(p.endedAt, p.arrivedAt, level.getGameTime(), underAttack, DaySchedule.phaseAt(level.getDayTime()), v.isSleeping());
+		boolean on = Celebration.goesOn(p.endedAt, p.arrivedAt, level.getGameTime(), underAttack, phase, v.isSleeping());
 		if (!on) PARTY.remove(v.getUUID());
 		return on;
 	}

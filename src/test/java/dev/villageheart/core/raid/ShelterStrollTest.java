@@ -29,6 +29,16 @@ class ShelterStrollTest {
 		assertEquals(6, cells.size());
 	}
 
+	/** It walks about the floor: never onto the bed or a chest (#120 CI: a farmer standing on the bed was out of the room's air cells). */
+	@Test
+	void notOntoTheFurniture() {
+		Set<Long> bed = Set.of(new Pos(2, 1, 1).pack());
+		List<Pos> cells = ShelterStroll.cells(room(), bed);
+		assertFalse(cells.contains(new Pos(2, 2, 1)), "not on the bed");
+		assertTrue(cells.contains(new Pos(2, 1, 0)), "beside it");
+		assertEquals(5, cells.size());
+	}
+
 	@Test
 	void theNextCellIsAnotherOneInsideTheRoom() {
 		List<Pos> cells = ShelterStroll.cells(room());

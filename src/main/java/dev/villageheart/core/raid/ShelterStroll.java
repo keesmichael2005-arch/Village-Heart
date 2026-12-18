@@ -14,11 +14,19 @@ import java.util.Set;
 public final class ShelterStroll {
 	private ShelterStroll() {}
 
-	/** The cells a villager can stand in: an air cell of the room with an air cell of the room above it and none below (the floor, a bed). */
-	public static List<Pos> cells(Set<Long> interior) {
+	/** As {@link #cells(Set, Set)} with no furniture. */
+	public static List<Pos> cells(Set<Long> interior) { return cells(interior, Set.of()); }
+
+	/**
+	 * The cells a villager walks to: an air cell of the room with an air cell of the room above it and none below (the floor), never on or in a
+	 * piece of furniture (a bed, a chest, a workstation: {@code furniture}, packed): a sheltering villager walks about the floor, it does not
+	 * climb onto the bed.
+	 */
+	public static List<Pos> cells(Set<Long> interior, Set<Long> furniture) {
 		List<Pos> out = new ArrayList<>();
 		for (long packed : interior) {
 			Pos p = Pos.unpack(packed);
+			if (furniture.contains(packed) || furniture.contains(new Pos(p.x(), p.y() - 1, p.z()).pack())) continue;
 			if (!interior.contains(new Pos(p.x(), p.y() + 1, p.z()).pack())) continue;
 			if (interior.contains(new Pos(p.x(), p.y() - 1, p.z()).pack())) continue;
 			out.add(p);

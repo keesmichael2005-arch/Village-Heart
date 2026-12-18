@@ -70,7 +70,7 @@ public final class ShelterRuntime {
 			if (w.goal == null || !w.goal.equals(chosen)) {
 				w.goal = chosen;
 				w.room = roomOf(level, choice.get());
-				w.cells = w.room == null ? List.of() : ShelterStroll.cells(w.room.interior());
+				w.cells = w.room == null ? List.of() : ShelterStroll.cells(w.room.interior(), furniture(w.room));
 				w.look = lookAt(level, choice.get());
 				w.begun = now;
 				w.walk.begin(chosen, Balance.SHELTER_ARRIVE, now).purpose("shelter");
@@ -130,6 +130,13 @@ public final class ShelterRuntime {
 		boolean inDoorway = !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(door).inflate(0.6, 0.0, 0.6),
 				e -> e.isAlive() && (e instanceof Villager || e instanceof net.minecraft.world.entity.player.Player)).isEmpty();
 		if (ShelterStroll.closeDoor(state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN), true, inDoorway)) block.setOpen(null, level, state, door, false);
+	}
+
+	/** Every content cell of the room (beds, chests, workstations, torches): not a cell to walk to. */
+	private static Set<Long> furniture(RoomScan room) {
+		Set<Long> out = new HashSet<>();
+		for (List<Pos> ps : room.contents().values()) for (Pos p : ps) out.add(p.pack());
+		return out;
 	}
 
 	/** The valid room the shelter target is in: the room whose door it is, or the House that holds the bed. Null for a bed outside any room. */

@@ -113,7 +113,7 @@ public final class WorkerBrain {
 		DayPhase phase = phaseFor(v, level);
 		if (shouldShelter(v, level, phase)) return SHELTER;
 		// #112: out of shelter after a won raid or a siege: to the bell to celebrate, then back to the day
-		if (Celebrations.celebrating(v, level, VillageThreats.underAttack(level.getServer()))) return CELEBRATE;
+		if (Celebrations.celebrating(v, level, VillageThreats.underAttack(level.getServer()), phase)) return CELEBRATE;
 		if (MeetingRules.stayAsleep(phase, v.isSleeping())) return Activity.REST;
 		// Rain stands them at the workplace during work only. A drop-off already walking finishes first.
 		// A striker or someone with no workplace keeps wandering, and the meeting and the walk home stay on the clock.
