@@ -40,7 +40,6 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 
@@ -94,6 +93,10 @@ public final class ZombieSiege {
 			if (consider(server, level, village) && forced) ThreatRules.clearSiegeForce();
 		}
 		maintain(server, level);
+		// #107: the spawn cells' chunks stay loaded while a group is still to come or the siege runs, and no longer.
+		boolean running = nextGroup < groupTotal || VillageClaims.current(server).map(v -> v.threats().siege().isPresent()).orElse(false);
+		if (running) ThreatChunks.keep(level, ThreatChunks.Owner.SIEGE);
+		else ThreatChunks.release(ThreatChunks.Owner.SIEGE);
 	}
 
 	/** The {@code siege} action: this many zombies now, with the 3.12 spawn rule and no roll or size rule. */
@@ -245,10 +248,7 @@ public final class ZombieSiege {
 				lastMiss = "no surface at " + x + "," + z + " heartY " + heart.getY() + " floor " + level.getBlockState(new BlockPos(x, heart.getY() - 2, z));
 				continue;
 			}
-			if (!level.isPositionEntityTicking(feet)) {
-				level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true);
-				level.setChunkForced(x >> 4, z >> 4, true);
-			}
+			if (!level.isPositionEntityTicking(feet)) ThreatChunks.hold(level, ThreatChunks.Owner.SIEGE, x >> 4, z >> 4);
 			if (testMiss || !level.isPositionEntityTicking(feet)) {
 				lastMiss = "not ticking " + feet.toShortString();
 				continue;

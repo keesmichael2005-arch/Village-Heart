@@ -19,6 +19,7 @@ public final class SimulationBootstrap implements ModInitializer {
 		// Players have no stock plans. The tests and simulations still build their house, wall and gate fixtures with them.
 		dev.villageheart.core.blueprint.Blueprints.fixturesPlaceable = true;
 		SimTickets.register(); // also used by the L2 test of the follow tickets
+		dev.villageheart.gametest.TestChunks.register();
 		String request = System.getProperty(REQUEST_PROPERTY);
 		if (request == null) {
 			// One world for the whole suite. Rain now stops hired work. A test environment that sets

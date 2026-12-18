@@ -434,6 +434,13 @@ public final class Balance {
 	public static final int SIEGE_SPAWN_MIN = 32;
 	public static final int SIEGE_SPAWN_PAD = 12;
 	public static final int BREACH_NOTICE_TICKS = 1200;
+	/**
+	 * #107: a chunk the siege or the raid ring loads is held by a ticket that runs out this many loaded ticks after its last refresh,
+	 * so a hold the code forgets to let go still ends. Never saved with the world.
+	 */
+	public static final int THREAT_CHUNK_TICKET_TICKS = 1200;
+	/** How often a held threat chunk's ticket is refreshed while it is still needed. Well under {@link #THREAT_CHUNK_TICKET_TICKS}. */
+	public static final int THREAT_CHUNK_REFRESH_TICKS = 200;
 	// ---- raid and siege warnings (owner, 2026-11-11) ----
 	/** Chat warnings spread over this many ticks before a pending raid or siege starts. A raid is only rolled at {@link #RAID_ROLL_TICK}, so its window can be shorter. */
 	public static final int WARNING_LEAD_TICKS = 6000;

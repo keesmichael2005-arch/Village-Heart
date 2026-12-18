@@ -165,6 +165,50 @@ public class RandomRaidGameTests {
 		seq.thenExecute(() -> VillageTestSupport.done(h));
 	}
 
+	/**
+	 * #107: a pending raid loads the ring of chunks 100 blocks out where vanilla looks for a spawn, and lets them go once the raid is
+	 * over. Before, they stayed force-loaded for good, in real worlds too.
+	 */
+	@GameTest(environment = "villageheart-gametest:random_raid_chunks", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void raidRingChunksReleased(GameTestHelper h) {
+		Set<Long> before = new java.util.HashSet<>();
+		GameTestSequence seq = yard(h, 4).thenExecute(() -> {
+			before.addAll(h.getLevel().getForceLoadedChunks());
+			beginRaid(h);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, Balance.RAID_LOADED_TICKS + 80, "the random raid starts", () -> {
+			var rec = state(h).threats().raid();
+			h.assertTrue(rec.isPresent() && rec.get().origin() == RaidOrigin.RANDOM, "not random");
+			h.assertTrue(!dev.villageheart.siege.ThreatChunks.held(dev.villageheart.siege.ThreatChunks.Owner.RAID).isEmpty(),
+					"the running raid holds no ring chunk");
+		});
+		seq = seq.thenExecute(() -> stopTracked(h));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 100, "the raid is over and its ring let go", () -> {
+			h.assertTrue(state(h).threats().raid().isEmpty(), "the raid is still tracked");
+			h.assertTrue(state(h).threats().pending().isEmpty(), "a raid is still pending");
+			Set<Long> now = new java.util.HashSet<>(h.getLevel().getForceLoadedChunks());
+			now.removeAll(before);
+			h.assertTrue(now.isEmpty(), now.size() + " ring chunks still force-loaded");
+			h.assertTrue(dev.villageheart.siege.ThreatChunks.held(dev.villageheart.siege.ThreatChunks.Owner.RAID).isEmpty(), "the ring is still held");
+		});
+		seq.thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	/**
+	 * #115: the far village of {@link #randomRaidOnlyWhenLoaded} (a bell and a villager 90 blocks out) is that test's own, and the
+	 * clean-up every claim test ends with takes it. It was left behind: later tests run at the same corner, so the villager stood
+	 * inside their claims for the rest of the run and was counted (heart_screen snapshot_of_seeded_village: population 4, not 3).
+	 */
+	@GameTest(environment = "villageheart-gametest:random_raid_far_cleanup", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void farVillageLeavesNothingBehind(GameTestHelper h) {
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> placeFarVillage(h)).thenIdle(20);
+		seq = VillageTestSupport.assertNoVillagerLeftAt(h, seq, () -> farBell(h), "the far village");
+		seq.thenExecute(() -> {
+			h.assertTrue(!h.getLevel().getBlockState(farBell(h)).is(Blocks.BELL), "the far bell is still there");
+			VillageTestSupport.done(h);
+		});
+	}
+
 	/** T-L2-33. A random victory pays the T-L1-20 figure once. A stop and a Bad Omen victory pay nothing. */
 	@GameTest(environment = "villageheart-gametest:random_raid_reward", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void victoryPaysReward(GameTestHelper h) {
@@ -388,15 +432,37 @@ public class RandomRaidGameTests {
 
 	private static BlockPos farBell(GameTestHelper h) { return h.absolutePos(new BlockPos(0, 1, 90)); }
 
-	/** A bell 90 blocks out, with its meeting point taken, is a village vanilla will start a raid on. */
-	private static void placeFarVillage(GameTestHelper h) {
+	/** Far villages still standing: their bell and their villager, taken by {@link #clearFarVillages} (#115). */
+	private static final List<FarVillage> FAR_VILLAGES = new ArrayList<>();
+
+	private record FarVillage(BlockPos bell, java.util.UUID villager) {}
+
+	/**
+	 * A bell 90 blocks out, with its meeting point taken, is a village vanilla will start a raid on. It lies outside the structure, so
+	 * vanilla's clean-up never takes it: its chunk stays forced (so the villager cannot be saved away with an unloading chunk) until
+	 * {@code VillageTestSupport.reset} calls {@link #clearFarVillages}.
+	 */
+	private static Villager placeFarVillage(GameTestHelper h) {
 		ServerLevel level = h.getLevel();
 		BlockPos at = farBell(h);
 		level.getChunk(at);
+		TestChunks.force(level, at.getX() >> 4, at.getZ() >> 4);
 		level.setBlockAndUpdate(at, Blocks.BELL.defaultBlockState());
 		Villager villager = EntityType.VILLAGER.create(level, EntitySpawnReason.EVENT);
 		villager.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0, 0);
 		level.addFreshEntity(villager);
+		FAR_VILLAGES.add(new FarVillage(at.immutable(), villager.getUUID()));
+		return villager;
+	}
+
+	/** The far villages' villagers and bells go (#115). Called by {@code VillageTestSupport.reset} before it lets go of the forced chunks. */
+	static void clearFarVillages(ServerLevel level) {
+		for (FarVillage far : FAR_VILLAGES) {
+			var villager = level.getEntity(far.villager());
+			if (villager != null) villager.discard();
+			if (level.getBlockState(far.bell()).is(Blocks.BELL)) level.setBlockAndUpdate(far.bell(), Blocks.AIR.defaultBlockState());
+		}
+		FAR_VILLAGES.clear();
 	}
 
 	private static void claimFarBell(GameTestHelper h) {

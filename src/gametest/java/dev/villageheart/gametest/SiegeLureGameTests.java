@@ -582,7 +582,7 @@ public class SiegeLureGameTests {
 		BlockPos b = h.absolutePos(rel(x1, 0, z1));
 		int cx0 = Math.min(a.getX(), b.getX()) >> 4, cx1 = Math.max(a.getX(), b.getX()) >> 4;
 		int cz0 = Math.min(a.getZ(), b.getZ()) >> 4, cz1 = Math.max(a.getZ(), b.getZ()) >> 4;
-		for (int cx = cx0; cx <= cx1; cx++) for (int cz = cz0; cz <= cz1; cz++) h.getLevel().setChunkForced(cx, cz, true);
+		for (int cx = cx0; cx <= cx1; cx++) for (int cz = cz0; cz <= cz1; cz++) TestChunks.force(h.getLevel(), cx, cz);
 		for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
 			if (x >= 27) continue;
 			h.setBlock(rel(x, -1, z), Blocks.STONE.defaultBlockState());

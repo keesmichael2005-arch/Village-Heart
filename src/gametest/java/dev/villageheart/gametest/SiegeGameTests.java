@@ -506,7 +506,7 @@ public class SiegeGameTests {
 		BlockPos cornerB = h.absolutePos(rel(FLOOR_X1, 0, FLOOR_Z1));
 		int cx0 = Math.min(cornerA.getX(), cornerB.getX()) >> 4, cx1 = Math.max(cornerA.getX(), cornerB.getX()) >> 4;
 		int cz0 = Math.min(cornerA.getZ(), cornerB.getZ()) >> 4, cz1 = Math.max(cornerA.getZ(), cornerB.getZ()) >> 4;
-		for (int cx = cx0; cx <= cx1; cx++) for (int cz = cz0; cz <= cz1; cz++) h.getLevel().setChunkForced(cx, cz, true);
+		for (int cx = cx0; cx <= cx1; cx++) for (int cz = cz0; cz <= cz1; cz++) TestChunks.force(h.getLevel(), cx, cz);
 		for (int x = FLOOR_X0; x <= FLOOR_X1; x++) for (int z = FLOOR_Z0; z <= FLOOR_Z1; z++) {
 			h.setBlock(rel(x, -1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
 			for (int y = 0; y <= 4; y++) {

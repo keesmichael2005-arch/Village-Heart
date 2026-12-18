@@ -858,6 +858,14 @@ Rules as built (M23):
   later it flees (smoke, removed, counted as lost, not as a kill) so the wave can advance. A raider that moves closer, fights or
   has someone near is never removed, and nothing ever moves, pulls or kills a raider to finish a raid.
   The online owner, stewards and residents are the ones who hear a raid.
+  **Chunks the threats load** (#107): the siege loads the chunk of a spawn cell that is not entity-ticking yet, and a pending raid with
+  a player near loads the 3×3 chunks round 16 points 100 blocks from the Heart, where vanilla looks for its spawns. Each is held by the
+  mod's own ticket (`villageheart:threat_chunk`, `ThreatChunks`: the level of a force-load, never saved with the world). The siege lets
+  its chunks go when it ends (or when no group is left to spawn and no siege runs), the raid ring when no raid is pending with a player
+  near and no raid runs at the Heart. A ticket nobody refreshes for `THREAT_CHUNK_TICKET_TICKS` (1200 loaded ticks) runs out on its
+  own, so a claim broken mid-siege leaves nothing behind. Before, both used `/forceload`-style force-loading and never let go, so those
+  chunks stayed loaded and ticking for good and were saved with the world. Chunks an older version force-loaded cannot be told apart
+  from a player's `/forceload` (nothing recorded which were the mod's), so they are left alone.
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
 - **Out of a wall** (`WorkerUnstick`, once a second): a villager in the claim whose body is inside a solid block (a trunk grown round it, a block put where it stood) is moved to the nearest cell within 3 blocks where it fits and has ground below. Hired workers since M11 (not one hidden away on a trip); every other villager in the claim, unhired or a baby, since #33, when it is suffocating (its head inside a block; one only pressed against a block is left alone; they died there: the `in_wall` deaths of the 30-day `full` simulation). One riding something is left alone.
 - Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.

@@ -137,14 +137,19 @@ public class DeathLogGameTests {
 			Villager outsider = spawnVillager(h, BuildingTestSupport.inside(ORIGIN_A, 3, 0, 1));
 			outsider.setPos(heart.getX() + 0.5, heart.getY(), heart.getZ() + 90.5);
 			outsider.kill(level);
+			h.assertTrue(outsider.isDeadOrDying(), "the outsider 90 blocks out did not die (removed: " + outsider.getRemovalReason() + ")");
 			h.assertValueEqual(beforeOut, size(h), "an unemployed villager outside the claim is not logged");
 			h.assertTrue(rowFor(h, outsider.getUUID()) == null, "no row for the outsider");
+			// #115: its chunk 90 blocks out does not tick, so the body would lie there for good: this test's own leftover.
+			outsider.discard();
 
 			Villager traveller = hire(h);
 			traveller.setPos(heart.getX() + 90.5, heart.getY(), heart.getZ() + 0.5);
 			traveller.kill(level);
+			h.assertTrue(traveller.isDeadOrDying(), "the traveller 90 blocks out did not die (removed: " + traveller.getRemovalReason() + ")");
 			DeathEntry away = rowFor(h, traveller.getUUID());
 			h.assertTrue(away != null && !away.inClaim() && "farmer".equals(away.jobId()), "a hired worker outside is logged, not in the claim");
+			traveller.discard();
 
 			List<DeathEntry> recent = VillageClaims.current(level.getServer()).orElseThrow().deaths().recent(size(h));
 			h.assertTrue(recent.size() >= 2, "several rows");

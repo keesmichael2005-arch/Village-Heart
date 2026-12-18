@@ -16,6 +16,7 @@ import dev.villageheart.core.siege.ThreatRules;
 import dev.villageheart.core.siege.ThreatState;
 import dev.villageheart.raid.ThreatScheduler;
 import dev.villageheart.siege.LureSlots;
+import dev.villageheart.siege.ThreatChunks;
 import dev.villageheart.siege.SiegeGamerules;
 import dev.villageheart.siege.VanillaSiege;
 import dev.villageheart.siege.ZombieSiege;
@@ -23,8 +24,10 @@ import dev.villageheart.worker.guard.GuardActivities;
 import dev.villageheart.worker.guard.GuardAlarm;
 import dev.villageheart.world.VillageClaims;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -213,6 +216,75 @@ public class ZombieSiegeGameTests {
 	}
 
 	/**
+	 * #107: the siege loads the chunks of its spawn cells and lets them go when it ends. Before, they stayed force-loaded for good,
+	 * in real worlds too. The pad here is not forced, so the siege has to make its own cells tick. Its chunks are loaded beforehand
+	 * without being simulated ({@link TestChunks#loadOnly}): reading them and their neighbours from disk on a busy machine can take
+	 * longer than the siege's 20-tick wait (one run here: two of three groups gave up), and that wait is not what this test is about.
+	 * The last step checks the {@link #pad} helper the other siege tests use: the shared clean-up lets go of its forced chunks.
+	 */
+	@GameTest(environment = "villageheart-gametest:siege_chunks", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void siegeReleasesItsChunks(GameTestHelper h) {
+		BlockPos[] heart = new BlockPos[1];
+		Set<Long> before = new HashSet<>();
+		List<long[]> ring = new ArrayList<>();
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			heart[0] = heartRel(h);
+			int outer = padGround(h, heart[0], 44);
+			BlockPos abs = h.absolutePos(heart[0]);
+			for (int cx = (abs.getX() - outer) >> 4; cx <= (abs.getX() + outer) >> 4; cx++) {
+				for (int cz = (abs.getZ() - outer) >> 4; cz <= (abs.getZ() + outer) >> 4; cz++) {
+					TestChunks.loadOnly(h.getLevel(), cx, cz);
+					ring.add(new long[] {cx, cz});
+				}
+			}
+			hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
+			hireGuard(h, spawnSpot().east(), Optional.of(Shift.NIGHT));
+			arm(h);
+			atTime(h, 1000);
+			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
+			before.addAll(h.getLevel().getForceLoadedChunks());
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the ring's chunks are loaded", () -> {
+			for (long[] c : ring) h.assertTrue(TestChunks.ready(h.getLevel(), (int) c[0], (int) c[1]), "chunk " + c[0] + "," + c[1] + " not loaded yet");
+		});
+		seq = seq.thenIdle(10).thenExecute(() -> {
+			h.assertTrue(state(h).threats().pendingSiegeDay() != ThreatState.NO_DAY, "no roll yet " + debug(h));
+			atTime(h, 18000);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 60, "three siege zombies on cells the siege loaded", () -> {
+			h.assertValueEqual(3, tagged(h).size(), debug(h));
+			h.assertTrue(!ThreatChunks.held(ThreatChunks.Owner.SIEGE).isEmpty(), "the siege holds no chunk: the cells ticked anyway");
+		});
+		seq = seq.thenExecute(() -> {
+			BlockPos away = h.absolutePos(new BlockPos(3, 1, 200));
+			BuildingTestSupport.owner().teleportTo(away.getX() + 0.5, h.absolutePos(heart[0]).getY(), away.getZ() + 0.5);
+			atTime(h, 23000);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the siege ended", () -> {
+			h.assertTrue(state(h).threats().siege().isEmpty(), "still running");
+			h.assertTrue(state(h).threats().lastSiege().isPresent(), "no summary");
+		});
+		seq.thenIdle(2).thenExecute(() -> {
+			assertForced(h, before, "after the siege");
+			h.assertTrue(ThreatChunks.held(ThreatChunks.Owner.SIEGE).isEmpty(), "the siege still holds " + ThreatChunks.held(ThreatChunks.Owner.SIEGE).size() + " chunks");
+			pad(h, heart[0], 44);
+			VillageTestSupport.reset(h);
+			assertForced(h, before, "after the pad helper's clean-up");
+			VillageTestSupport.done(h);
+			WorkerTestSupport.end(h);
+		});
+	}
+
+	/** The force-loaded chunks are the ones there were before, none more. */
+	private static void assertForced(GameTestHelper h, Set<Long> before, String when) {
+		Set<Long> now = new HashSet<>(h.getLevel().getForceLoadedChunks());
+		now.removeAll(before);
+		List<String> extra = new ArrayList<>();
+		for (long k : now) extra.add(new net.minecraft.world.level.ChunkPos(k).toString());
+		h.assertTrue(extra.isEmpty(), extra.size() + " chunks still force-loaded " + when + ": " + extra);
+	}
+
+	/**
 	 * T-L2-35. Vanilla's siege does not spawn inside the claim, including for a player standing just outside it.
 	 * A village built 200 blocks away still does.
 	 */
@@ -300,8 +372,9 @@ public class ZombieSiegeGameTests {
 					+ " spotVillage " + level.isVillage(spot)
 					+ " monsters " + level.isSpawningMonsters());
 		});
+		// #115: the control village's villager is this test's own and goes with it.
+		seq = VillageTestSupport.assertNoVillagerLeftAt(h, seq, () -> control[0], "the control village");
 		seq.thenExecute(() -> {
-			releaseControl(h);
 			VillageTestSupport.done(h);
 			WorkerTestSupport.end(h);
 		});
@@ -383,8 +456,20 @@ public class ZombieSiegeGameTests {
 		}
 	}
 
-	/** Stone and air on the circle the spawner searches, plus torches so a natural zombie cannot appear there. */
+	/** Stone and air on the circle the spawner searches, and its chunks forced so they tick before the spawn (let go by the clean-up). */
 	static void pad(GameTestHelper h, BlockPos heartRel, int distance) {
+		ServerLevel level = h.getLevel();
+		BlockPos heart = h.absolutePos(heartRel);
+		int outer = padGround(h, heartRel, distance);
+		for (int cx = (heart.getX() - outer) >> 4; cx <= (heart.getX() + outer) >> 4; cx++) {
+			for (int cz = (heart.getZ() - outer) >> 4; cz <= (heart.getZ() + outer) >> 4; cz++) {
+				TestChunks.force(level, cx, cz);
+			}
+		}
+	}
+
+	/** The pad's stone and air only: nothing is forced, so the siege loads its own cells. Returns the outer radius. */
+	private static int padGround(GameTestHelper h, BlockPos heartRel, int distance) {
 		ServerLevel level = h.getLevel();
 		BlockPos heart = h.absolutePos(heartRel);
 		int floorY = h.absolutePos(BlockPos.ZERO).getY() - 1;
@@ -397,11 +482,7 @@ public class ZombieSiegeGameTests {
 			level.setBlock(new BlockPos(x, floorY + 1, z), Blocks.AIR.defaultBlockState(), 3);
 			level.setBlock(new BlockPos(x, floorY + 2, z), Blocks.AIR.defaultBlockState(), 3);
 		}
-		for (int cx = (heart.getX() - outer) >> 4; cx <= (heart.getX() + outer) >> 4; cx++) {
-			for (int cz = (heart.getZ() - outer) >> 4; cz <= (heart.getZ() + outer) >> 4; cz++) {
-				level.setChunkForced(cx, cz, true);
-			}
-		}
+		return outer;
 	}
 
 	private static void light(GameTestHelper h, BlockPos heart, int radius) {
@@ -434,13 +515,6 @@ public class ZombieSiegeGameTests {
 	 * Vanilla looks for a spawn on the world surface about 32 blocks from the player, and only inside a village section.
 	 * The yard sits below that surface, so the control village is built up there.
 	 */
-	private static final List<net.minecraft.world.level.ChunkPos> CONTROL_FORCED = new ArrayList<>();
-
-	private static void releaseControl(GameTestHelper h) {
-		for (var c : CONTROL_FORCED) h.getLevel().setChunkForced(c.x, c.z, false);
-		CONTROL_FORCED.clear();
-	}
-
 	private static BlockPos surfaceVillage(GameTestHelper h, BlockPos near) {
 		ServerLevel level = h.getLevel();
 		int cx = near.getX() >> 4, cz = near.getZ() >> 4;
@@ -448,11 +522,8 @@ public class ZombieSiegeGameTests {
 			level.getChunkSource().getChunk(cx + dx, cz + dz, ChunkStatus.FULL, true);
 		}
 		// #62: a chunk loaded with getChunk alone unloads a few ticks later, and vanilla's siege finds no ground in an unloaded chunk.
-		// Vanilla spawns up to 40 blocks from the player: the control stays forced until the test ends (releaseControl).
-		for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-			level.setChunkForced(cx + dx, cz + dz, true);
-			CONTROL_FORCED.add(new net.minecraft.world.level.ChunkPos(cx + dx, cz + dz));
-		}
+		// Vanilla spawns up to 40 blocks from the player: the control stays forced until the shared clean-up (TestChunks).
+		for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) TestChunks.force(level, cx + dx, cz + dz);
 		int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, near.getX(), near.getZ());
 		BlockPos feet = new BlockPos(near.getX(), y, near.getZ());
 		platform(h, feet, 48);
@@ -468,6 +539,8 @@ public class ZombieSiegeGameTests {
 		if (villager != null) {
 			villager.snapTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 2.5, 0, 0);
 			level.addFreshEntity(villager);
+			// #115: 200 blocks out, outside the structure, so vanilla's clean-up never takes it. The shared clean-up does, while its chunk is still forced.
+			WorkerTestSupport.track(villager);
 		}
 		BuildingTestSupport.owner().teleportTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
 		return feet;
