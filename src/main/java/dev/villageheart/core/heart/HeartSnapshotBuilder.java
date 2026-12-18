@@ -124,7 +124,7 @@ public final class HeartSnapshotBuilder {
 
 		return new Overview(HeartLimits.cut(f.ownerName(), HeartLimits.MAX_NAME), f.tier(), f.tierReport().next(), goals(f.tierReport()),
 				f.population(), f.adults(), f.babies(), f.beds(), workers, f.workerSlots(),
-				FoodDays.tenths(nutrition, f.adults(), f.babies()), f.treasury(), f.wageBill(), shown, more, deathRows(f),
+				FoodDays.tenths(nutrition, f.demand()), f.treasury(), f.wageBill(), shown, more, deathRows(f),
 				Math.max(0, f.deathsLogged()));
 	}
 

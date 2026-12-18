@@ -141,7 +141,8 @@ public final class Taverns {
 		if (!any) return Plan.NO_TAVERN;
 		long day = TavernEvening.day(level.getDayTime());
 		Boolean forced = GOES_FOR_TEST.get(v.getUUID());
-		boolean goes = forced != null ? forced : TavernEvening.goes(v.getUUID(), day);
+		double chance = dev.villageheart.core.people.TraitEffects.tavernChance(dev.villageheart.people.PeopleBook.traits(v)); // #132: Social, Homebody
+		boolean goes = forced != null ? forced : TavernEvening.goes(v.getUUID(), day, chance);
 		if (goes && noRoute(v, day)) goes = false;
 		return goes ? Plan.TAVERN : Plan.HOME;
 	}

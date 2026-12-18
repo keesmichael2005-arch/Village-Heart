@@ -848,4 +848,34 @@ public final class Balance {
 	/** The Tavern chance of a Social villager (every night) and a Homebody (1 night in 4). */
 	public static final double TRAIT_SOCIAL_TAVERN = 1.0;
 	public static final double TRAIT_HOMEBODY_TAVERN = 0.25;
+	/** Relationship events, in whole points before the Chatty/Shy factors. */
+	public static final int RELATION_GREETING = 1;
+	public static final int RELATION_BELL_CHAT = 2;
+	public static final int RELATION_TAVERN_TABLE = 2;
+	public static final int RELATION_WORKED_TOGETHER = 1;
+	public static final int RELATION_RAID_TOGETHER = 5;
+	/** About 1 pair in this many is a personality clash (fixed for life: their events count against them). */
+	public static final int RELATION_CLASH_ONE_IN = 6;
+	/** With no events a score moves 1 point toward 0 every this many days. */
+	public static final int RELATION_FADE_DAYS = 2;
+	/** A friend at this score or more; a dislike at this or less. */
+	public static final int RELATION_FRIEND = 30;
+	public static final int RELATION_DISLIKE = -30;
+	/** Parent and child start here (and fade back toward it). */
+	public static final int RELATION_FAMILY_START = 40;
+	/** Team work speed: each liked coworker in the same building, its cap; each disliked one, its cap. */
+	public static final double TEAM_LIKED_EACH = 0.05;
+	public static final double TEAM_LIKED_CAP = 0.10;
+	public static final double TEAM_DISLIKED_EACH = 0.10;
+	public static final double TEAM_DISLIKED_CAP = 0.20;
+	/** Life story entries kept per villager ("born" and "was here when the Heart was placed" always stay). */
+	public static final int STORY_MAX = 40;
+	/** Dead villagers the Population tab remembers. */
+	public static final int REMEMBERED_MAX = 32;
+	/** Villagers in the book; when it is full the one unseen the longest goes. */
+	public static final int PEOPLE_MAX = 300;
+	/** Pairs with a score; when full the weakest goes. */
+	public static final int BONDS_MAX = 6000;
+	/** How often (ticks) the people system looks for new villagers and their names. */
+	public static final int PEOPLE_CENSUS_TICKS = 100;
 }

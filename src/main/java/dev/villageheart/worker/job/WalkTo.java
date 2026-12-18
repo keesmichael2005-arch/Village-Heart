@@ -571,7 +571,12 @@ public final class WalkTo {
 	public static double speedFactor(Villager v) {
 		LivelyForTest t = LIVELY_FOR_TEST.get(v);
 		if (t != null) return t.speed();
-		return lively(v) ? LivelyRules.speedFactor(WalkCosts.seedOf(v.getUUID())) : 1.0;
+		double f = lively(v) ? LivelyRules.speedFactor(WalkCosts.seedOf(v.getUUID())) : 1.0;
+		// #132: a Timid villager hurries to shelter
+		if (v.getBrain().isActive(dev.villageheart.worker.WorkerBrain.SHELTER)) {
+			f *= dev.villageheart.core.people.TraitEffects.shelterSpeed(dev.villageheart.people.PeopleBook.traits(v));
+		}
+		return f;
 	}
 
 	private static float speed(Villager v) { return speedFor(v, SPEED); }
@@ -604,6 +609,13 @@ public final class WalkTo {
 		if (lookAt != null && lookAt.isAlive() && lookAt.level() == v.level() && lookAt.distanceToSqr(v) <= (r + 0.5) * (r + 0.5)) {
 			v.getLookControl().setLookAt(lookAt);
 		}
+	}
+
+	/** The chance that these two walkers greet (#132): {@link Balance#GREET_CHANCE} times both villagers' Chatty/Shy factor, at most 1. */
+	private static double greetChance(Villager v, Villager o) {
+		double f = dev.villageheart.core.people.TraitEffects.greet(dev.villageheart.people.PeopleBook.traits(v))
+				* dev.villageheart.core.people.TraitEffects.greet(dev.villageheart.people.PeopleBook.traits(o));
+		return Math.min(1.0, Balance.GREET_CHANCE * f);
 	}
 
 	/** The greeting as the rules see this walker ({@link LivelyRules.Greeter}). */
@@ -648,7 +660,9 @@ public final class WalkTo {
 			if (!ENCOUNTERS.close(v.getId(), o.getId(), now)) continue; // the same encounter: rolled already
 			if (!LivelyRules.mayGreet(me, greeter(o, ow, now), d, now)) continue;
 			LivelyForTest tv = LIVELY_FOR_TEST.get(v), to = LIVELY_FOR_TEST.get(o);
-			double chance = tv != null && to != null ? Math.min(tv.greet(), to.greet()) : tv != null ? tv.greet() : to != null ? to.greet() : Balance.GREET_CHANCE;
+			double chance = tv != null && to != null ? Math.min(tv.greet(), to.greet()) : tv != null ? tv.greet() : to != null ? to.greet()
+					: greetChance(v, o); // #132: Chatty and Shy
+
 			if (!LivelyRules.greets(v.getRandom().nextDouble(), chance)) continue;
 			long until = now + LivelyRules.greetTicks(v.getRandom().nextDouble());
 			GREETING.put(v, new Greeting(o, until));

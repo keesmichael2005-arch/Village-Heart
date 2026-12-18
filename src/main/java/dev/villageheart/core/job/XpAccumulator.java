@@ -13,9 +13,12 @@ public final class XpAccumulator {
 	private final Map<UUID, Long> milli = new HashMap<>();
 
 	/** Adds {@code units} of {@code unit} for the worker and returns the whole XP to award now; the remainder carries. */
-	public int add(UUID worker, WorkUnit unit, int units) {
+	public int add(UUID worker, WorkUnit unit, int units) { return add(worker, unit, units, 1.0); }
+
+	/** As {@link #add(UUID, WorkUnit, int)}, the XP scaled by {@code factor} (a Quick Learner's x1.25, #132). */
+	public int add(UUID worker, WorkUnit unit, int units, double factor) {
 		if (units < 0) throw new IllegalArgumentException("units must be >= 0: " + units);
-		long total = milli.getOrDefault(worker, 0L) + (long) Balance.milliXpPerUnit(unit) * units;
+		long total = milli.getOrDefault(worker, 0L) + Math.round((long) Balance.milliXpPerUnit(unit) * units * factor);
 		long whole = total / 1000;
 		long rest = total % 1000;
 		if (rest == 0) milli.remove(worker); else milli.put(worker, rest);

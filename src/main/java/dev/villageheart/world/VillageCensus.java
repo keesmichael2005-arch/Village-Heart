@@ -29,10 +29,17 @@ public final class VillageCensus {
 				v -> v.isAlive() && ClaimGeometry.inClaim(village.heart(), VillageClaims.locate(level, v.blockPosition())));
 	}
 
-	/** Who eats in the village: adults and babies (M22 plan A6). */
-	public record Headcount(int adults, int babies) {
-		/** Nutrition the village needs per day (adults 10, babies 5). */
-		public long demand() { return (long) adults * Balance.ADULT_NUTRITION + (long) babies * Balance.CHILD_NUTRITION; }
+	/** Who eats in the village: adults and babies (M22 plan A6), and what they eat a day with their appetites (#132). */
+	public record Headcount(int adults, int babies, long eats) {
+		public Headcount(int adults, int babies) { this(adults, babies, (long) adults * Balance.ADULT_NUTRITION + (long) babies * Balance.CHILD_NUTRITION); }
+
+		/** Nutrition the village needs per day (adults 10, babies 5, times each one's appetite, #132). */
+		public long demand() { return eats; }
+	}
+
+	/** What one villager eats a day (an adult 10, a baby 5, times its traits' appetite). */
+	public static long eats(MinecraftServer server, UUID villager, boolean baby) {
+		return dev.villageheart.core.people.TraitEffects.dailyNutrition(dev.villageheart.people.PeopleBook.traits(server, villager), baby);
 	}
 
 	/**
@@ -43,22 +50,37 @@ public final class VillageCensus {
 		List<Villager> census = of(server, village);
 		Set<UUID> inCensus = new HashSet<>();
 		int babies = 0, adults = 0;
+		long eats = 0;
 		for (Villager v : census) {
 			inCensus.add(v.getUUID());
-			if (v.isBaby()) babies++;
+			if (v.isBaby()) {
+				babies++;
+				eats += eats(server, v.getUUID(), true);
+			}
 		}
 		Set<UUID> workerIds = new HashSet<>();
 		for (WorkerRecord rec : village.workers()) {
 			workerIds.add(rec.villager());
 			if (inCensus.contains(rec.villager())) {
 				Villager v = census.stream().filter(c -> c.getUUID().equals(rec.villager())).findFirst().orElse(null);
-				if (v != null && !v.isBaby()) adults++;
+				if (v != null && !v.isBaby()) {
+					adults++;
+					eats += eats(server, rec.villager(), false);
+				}
 				continue;
 			}
 			Villager v = Workers.findLoaded(server, rec.villager()).orElse(null);
-			if (v == null || !v.isBaby()) adults++;
+			if (v == null || !v.isBaby()) {
+				adults++;
+				eats += eats(server, rec.villager(), false);
+			}
 		}
-		for (Villager v : census) if (!v.isBaby() && !workerIds.contains(v.getUUID())) adults++;
-		return new Headcount(adults, babies);
+		for (Villager v : census) {
+			if (!v.isBaby() && !workerIds.contains(v.getUUID())) {
+				adults++;
+				eats += eats(server, v.getUUID(), false);
+			}
+		}
+		return new Headcount(adults, babies, eats);
 	}
 }

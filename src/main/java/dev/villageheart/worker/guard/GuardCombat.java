@@ -310,7 +310,8 @@ public final class GuardCombat {
 		// fights again once it is back to GUARD_HEALED_AT (M18 r3). With nobody to fall back to it fights on.
 		double frac = guard.getHealth() / guard.getMaxHealth();
 		if (f.retreating && frac >= Balance.GUARD_HEALED_AT) f.retreating = false;
-		if (!f.retreating && frac < Balance.GUARD_RETREAT_BELOW) {
+		// #132: a Brave guard falls back later, a Timid one sooner
+		if (!f.retreating && frac < dev.villageheart.core.people.TraitEffects.retreatBelow(dev.villageheart.people.PeopleBook.traits(guard))) {
 			f.retreating = true;
 			if (healthyAlly(level, guard) != null) WorkStats.add("guard", "retreats", 1);
 		}
@@ -476,10 +477,33 @@ public final class GuardCombat {
 		return best;
 	}
 
+	private static final net.minecraft.resources.Identifier TRAIT_DAMAGE_ID =
+			net.minecraft.resources.Identifier.fromNamespaceAndPath("villageheart", "trait_damage");
+
+	/**
+	 * The guard's trait damage (#132) as a multiplier on its attack damage, set before each hit: Brave x1.10 always, a Night Owl x1.10 on
+	 * the night shift. Not saved (transient), worked out again at every hit.
+	 */
+	private static void traitDamage(ServerLevel level, Villager guard) {
+		var dmg = guard.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+		if (dmg == null) return;
+		boolean night = VillageClaims.current(level.getServer()).flatMap(s -> s.guardShift(guard.getUUID()))
+				.map(s -> s.shift() == dev.villageheart.core.guard.Shift.NIGHT).orElse(false);
+		double want = dev.villageheart.core.people.TraitEffects.guardDamage(dev.villageheart.people.PeopleBook.traits(guard), night) - 1.0;
+		var cur = dmg.getModifier(TRAIT_DAMAGE_ID);
+		if (Math.abs(want) < 1e-9) {
+			if (cur != null) dmg.removeModifier(TRAIT_DAMAGE_ID);
+		} else if (cur == null || cur.amount() != want) {
+			dmg.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(TRAIT_DAMAGE_ID, want,
+					net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		}
+	}
+
 	private static void hit(ServerLevel level, Villager guard, Fight f, Mob target, long now) {
 		f.lastHitAt = now;
 		guard.swing(InteractionHand.MAIN_HAND);
 		ItemStack weapon = guard.getMainHandItem();
+		traitDamage(level, guard);
 		boolean landed = guard.doHurtTarget(level, target);
 		if (TRACE) dev.villageheart.VillageHeart.LOG.info("[guard] {} @{} hits {}: landed {} (target hp {})", guard.getId(), now, target.getType(), landed, target.getHealth());
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.5), target.getZ(), 1, 0, 0, 0, 0);

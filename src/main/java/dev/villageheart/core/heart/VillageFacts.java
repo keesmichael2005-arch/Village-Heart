@@ -23,11 +23,21 @@ import java.util.UUID;
  * @param tierReport   the next tier's goals with progress (M14)
  * @param recentDeaths the newest death-log rows, newest first (M25)
  * @param deathsLogged {@code DeathLog.nextSeq}: deaths assigned a sequence, including ones the list has dropped
+ * @param foodDemand   nutrition the village eats a day with every villager's appetite (#132); -1: adults 10 and babies 5
  */
 public record VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
 		List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
 		List<AlertLine> extraAlerts, List<MemberFact> members, List<BuildRow> builds, int wageBill, int strikers,
-		int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged) {
+		int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged, long foodDemand) {
+	/** Without the appetites (the shape before #132). */
+	public VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
+			List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
+			List<AlertLine> extraAlerts, List<MemberFact> members, List<BuildRow> builds, int wageBill, int strikers,
+			int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged) {
+		this(ownerName, tier, treasury, adults, babies, beds, workerSlots, villagers, jobs, buildings, stock, extraAlerts, members, builds, wageBill,
+				strikers, population, tierReport, recentDeaths, deathsLogged, -1L);
+	}
+
 	/** Without the death rows (the shape before M25). */
 	public VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
 			List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
@@ -74,6 +84,9 @@ public record VillageFacts(String ownerName, Tier tier, int treasury, int adults
 		recentDeaths = List.copyOf(recentDeaths);
 		if (deathsLogged < 0) deathsLogged = 0;
 	}
+
+	/** What the village eats a day: {@code foodDemand}, or adults 10 and babies 5 when it was not given. */
+	public long demand() { return foodDemand >= 0 ? foodDemand : adults * 10L + babies * 5L; }
 
 	/**
 	 * @param customName  "" when the villager has no name tag

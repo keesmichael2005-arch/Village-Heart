@@ -1,0 +1,99 @@
+package dev.villageheart.people;
+
+import dev.villageheart.core.HeartLocation;
+import dev.villageheart.core.VillageState;
+import dev.villageheart.core.WorkerRecord;
+import dev.villageheart.core.heart.VillagerNames;
+import dev.villageheart.core.people.People;
+import dev.villageheart.core.people.RelationEvent;
+import dev.villageheart.core.people.StoryEntry;
+import dev.villageheart.core.people.StoryKind;
+import dev.villageheart.core.people.TraitEffects;
+import dev.villageheart.core.people.Traits;
+import dev.villageheart.world.VillageClaims;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.UnaryOperator;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.npc.villager.Villager;
+
+/** The glue of the village's book of people (#132): reads traits and teams for the game, and writes events into the saved book. Server thread. */
+public final class PeopleBook {
+	private PeopleBook() {}
+
+	/** The story day of a day time: day 1 is the first day (as the death log counts). */
+	public static long day(long dayTime) { return Math.floorDiv(dayTime, 24000L) + 1; }
+
+	public static long day(MinecraftServer server) { return day(server.overworld().getDayTime()); }
+
+	/** The name a villager goes by: its name tag, else the village's name for it. */
+	public static String name(Villager v) {
+		return v.hasCustomName() ? v.getCustomName().getString() : VillagerNames.of(v.getUUID());
+	}
+
+	/** The traits that act on this villager: its saved ones, or {@link Traits#NONE} while the test switch is off or there is no village. */
+	public static Traits traits(MinecraftServer server, UUID villager) {
+		if (!PeopleSwitch.live) return Traits.NONE;
+		Optional<VillageState> v = VillageClaims.current(server);
+		return v.map(s -> s.people().traits(villager)).orElse(Traits.NONE);
+	}
+
+	public static Traits traits(Villager v) {
+		return v.level().getServer() == null ? Traits.NONE : traits(v.level().getServer(), v.getUUID());
+	}
+
+	/** The coworkers of a worker: the other workers recorded at its building. */
+	public static List<UUID> coworkers(VillageState state, UUID worker) {
+		Optional<WorkerRecord> rec = state.worker(worker);
+		if (rec.isEmpty()) return List.of();
+		return coworkersAt(state, rec.get().building(), worker);
+	}
+
+	/** The workers recorded at {@code building}, without {@code self}. */
+	public static List<UUID> coworkersAt(VillageState state, HeartLocation building, UUID self) {
+		List<UUID> out = new ArrayList<>();
+		for (WorkerRecord w : state.workersAt(building)) if (!w.villager().equals(self)) out.add(w.villager());
+		return out;
+	}
+
+	/** A worker's team effect in its building (neutral while the switch is off). */
+	public static People.Team team(VillageState state, UUID worker) {
+		if (!PeopleSwitch.live) return People.Team.NONE;
+		return state.people().team(worker, coworkers(state, worker));
+	}
+
+	/** The work speed factor of traits and team, for {@code Needs.speed}: 1 while the switch is off. */
+	public static double workFactor(MinecraftServer server, UUID worker) {
+		if (!PeopleSwitch.live) return 1.0;
+		Optional<VillageState> v = VillageClaims.current(server);
+		if (v.isEmpty()) return 1.0;
+		return TraitEffects.workSpeed(v.get().people().traits(worker)) * team(v.get(), worker).factor();
+	}
+
+	/** Changes the saved book (a no-op without a village). */
+	public static void update(MinecraftServer server, UnaryOperator<People> f) {
+		if (VillageClaims.current(server).isEmpty()) return;
+		VillageClaims.data(server).update(s -> s.withPeople(f.apply(s.people())));
+	}
+
+	/** Two villagers did something together (only while the switch is live). */
+	public static void event(MinecraftServer server, UUID a, UUID b, RelationEvent e) {
+		if (!PeopleSwitch.live || a.equals(b)) return;
+		long day = day(server);
+		update(server, p -> p.event(a, b, e, day));
+	}
+
+	/** A life-story entry for a villager the book knows (written whatever the switch says: the story is no effect). */
+	public static void tell(MinecraftServer server, UUID villager, StoryKind kind, String... args) {
+		long day = day(server);
+		update(server, p -> p.tell(villager, StoryEntry.of(kind, day, args)));
+	}
+
+	/** How the two get on, -100 to +100 (0 while the switch is off). */
+	public static int score(MinecraftServer server, UUID a, UUID b) {
+		if (!PeopleSwitch.live) return 0;
+		return VillageClaims.current(server).map(s -> s.people().score(a, b)).orElse(0);
+	}
+}
