@@ -205,6 +205,14 @@ the helper's chunks must be gone too. `RandomRaidGameTests.raidRingChunksRelease
 stopped. **Rule:** a GameTest that force-loads a chunk does it with `TestChunks.force`; `VillageTestSupport.reset` lets go of all of them
 (`SmithTestSupport.force` and `WorkerGameTests`' far chunks keep their own release).
 
+**Leftovers outside the structure (#115).** Every batch starts its first test at the same corner, and vanilla clears only the
+finished test's structure box, so anything a test leaves outside its 32 by 32 yard is still there for the tests after it, inside
+their 80-block claim. `randomRaidOnlyWhenLoaded`'s far village (a bell and a villager 90 blocks out) stood on for about 28000 ticks
+and was counted in later claims (`heart_screen snapshot_of_seeded_village`: "Expected population to be 3: was 4"). Its villager and
+bell are recorded and taken by `RandomRaidGameTests.clearFarVillages` in `VillageTestSupport.reset`, with the chunk forced until then;
+`farVillageLeavesNothingBehind` guards it. **Rule:** a test that puts an entity or a block outside its structure takes it in the shared
+clean-up (`WorkerTestSupport.spawnVillager` or `track` for villagers in loaded chunks).
+
 `RaidLayoutGameTests.raidLayoutValid` (`villageheart-gametest:raid_layout`, structure `raid_yard`) builds `sim/scenarios/raid.json` without the site finder or the raid: grass, the prefabs, the `build` action's walls and gates, the hires. It asserts 438 defence cells, the wall lengths, four guard slots, and a threat score in 400..800.
 
 Layer 3: `scripts/simulate.sh raid` (6 days, seed 1, a 44 by 32 ring, one scripted raid on day 3). `scripts/simulate.sh raid 0` builds day 0 and stops. `scripts/simulate.sh raid_reload --reload-at 3` is the same town with the raid at day 3 tick 20000, and it asserts the raid is active on day 3 and starts once. The resumed process seeds its raid meter from the live raid and the saved in-claim death count, so that raid is not a second start and the deaths from before the reload are not counted again. The raid town's guards are level 3. A chase that cannot path straight to the raider walks to the nearest gate first, and the chase reaches 32 blocks past the claim. `scripts/simulate.sh siege` (4 days, 8 zombies on day 2 at tick 18000, which is night on seed 1) is reported, not a roadmap gate. The roll switch stays off; a siege the action started still runs. `siege.started`, `siege.villager_deaths` and `lure.max_lured` reset when the day is recorded, so those assertions are scoped `from day 1`. The new `build` action takes a blueprint and a site-relative `from`/`to` and advances the line to the end. Prefab words `blast_furnace`, `anvil` and `builders_table` place the Smithy and the Builder's Hut.

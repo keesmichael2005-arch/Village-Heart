@@ -447,16 +447,37 @@ public class RandomRaidGameTests {
 
 	private static BlockPos farBell(GameTestHelper h) { return h.absolutePos(new BlockPos(0, 1, 90)); }
 
-	/** A bell 90 blocks out, with its meeting point taken, is a village vanilla will start a raid on. */
+	/** Far villages still standing: their bell and their villager, taken by {@link #clearFarVillages} (#115). */
+	private static final List<FarVillage> FAR_VILLAGES = new ArrayList<>();
+
+	private record FarVillage(BlockPos bell, java.util.UUID villager) {}
+
+	/**
+	 * A bell 90 blocks out, with its meeting point taken, is a village vanilla will start a raid on. It lies outside the structure, so
+	 * vanilla's clean-up never takes it: its chunk stays forced (so the villager cannot be saved away with an unloading chunk) until
+	 * {@code VillageTestSupport.reset} calls {@link #clearFarVillages}.
+	 */
 	private static Villager placeFarVillage(GameTestHelper h) {
 		ServerLevel level = h.getLevel();
 		BlockPos at = farBell(h);
 		level.getChunk(at);
+		TestChunks.force(level, at.getX() >> 4, at.getZ() >> 4);
 		level.setBlockAndUpdate(at, Blocks.BELL.defaultBlockState());
 		Villager villager = EntityType.VILLAGER.create(level, EntitySpawnReason.EVENT);
 		villager.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0, 0);
 		level.addFreshEntity(villager);
+		FAR_VILLAGES.add(new FarVillage(at.immutable(), villager.getUUID()));
 		return villager;
+	}
+
+	/** The far villages' villagers and bells go (#115). Called by {@code VillageTestSupport.reset} before it lets go of the forced chunks. */
+	static void clearFarVillages(ServerLevel level) {
+		for (FarVillage far : FAR_VILLAGES) {
+			var villager = level.getEntity(far.villager());
+			if (villager != null) villager.discard();
+			if (level.getBlockState(far.bell()).is(Blocks.BELL)) level.setBlockAndUpdate(far.bell(), Blocks.AIR.defaultBlockState());
+		}
+		FAR_VILLAGES.clear();
 	}
 
 	private static void claimFarBell(GameTestHelper h) {

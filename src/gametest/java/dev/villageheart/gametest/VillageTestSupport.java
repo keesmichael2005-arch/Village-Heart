@@ -65,6 +65,7 @@ public final class VillageTestSupport {
 		dev.villageheart.golem.SmithyRepairs.reset();
 		dev.villageheart.golem.GolemGate.reset();
 		SmithTestSupport.releaseForced(h.getLevel());
+		RandomRaidGameTests.clearFarVillages(h.getLevel()); // #115: before its forced chunk is let go
 		TestChunks.releaseAll(h.getLevel()); // #107: chunks a test force-loaded (pad, floors, far villages)
 		dev.villageheart.build.BuildRuntime.resetForTests();
 		dev.villageheart.build.BuildersTableActions.reset();
