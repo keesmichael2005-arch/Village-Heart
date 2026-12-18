@@ -217,22 +217,35 @@ public class ZombieSiegeGameTests {
 
 	/**
 	 * #107: the siege loads the chunks of its spawn cells and lets them go when it ends. Before, they stayed force-loaded for good,
-	 * in real worlds too. The pad here is ground only, so the siege has to load its own cells (and the #85 retry waits for them). The
-	 * last step checks the {@link #pad} helper the other siege tests use: the shared clean-up lets go of its forced chunks.
+	 * in real worlds too. The pad here is not forced, so the siege has to make its own cells tick. Its chunks are loaded beforehand
+	 * without being simulated ({@link TestChunks#loadOnly}): reading them and their neighbours from disk on a busy machine can take
+	 * longer than the siege's 20-tick wait (one run here: two of three groups gave up), and that wait is not what this test is about.
+	 * The last step checks the {@link #pad} helper the other siege tests use: the shared clean-up lets go of its forced chunks.
 	 */
 	@GameTest(environment = "villageheart-gametest:siege_chunks", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void siegeReleasesItsChunks(GameTestHelper h) {
 		BlockPos[] heart = new BlockPos[1];
 		Set<Long> before = new HashSet<>();
+		List<long[]> ring = new ArrayList<>();
 		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
 			heart[0] = heartRel(h);
-			padGround(h, heart[0], 44);
+			int outer = padGround(h, heart[0], 44);
+			BlockPos abs = h.absolutePos(heart[0]);
+			for (int cx = (abs.getX() - outer) >> 4; cx <= (abs.getX() + outer) >> 4; cx++) {
+				for (int cz = (abs.getZ() - outer) >> 4; cz <= (abs.getZ() + outer) >> 4; cz++) {
+					TestChunks.loadOnly(h.getLevel(), cx, cz);
+					ring.add(new long[] {cx, cz});
+				}
+			}
 			hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
 			hireGuard(h, spawnSpot().east(), Optional.of(Shift.NIGHT));
 			arm(h);
 			atTime(h, 1000);
 			h.getLevel().getGameRules().set(GameRules.ADVANCE_TIME, false, h.getLevel().getServer());
 			before.addAll(h.getLevel().getForceLoadedChunks());
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the ring's chunks are loaded", () -> {
+			for (long[] c : ring) h.assertTrue(TestChunks.ready(h.getLevel(), (int) c[0], (int) c[1]), "chunk " + c[0] + "," + c[1] + " not loaded yet");
 		});
 		seq = seq.thenIdle(10).thenExecute(() -> {
 			h.assertTrue(state(h).threats().pendingSiegeDay() != ThreatState.NO_DAY, "no roll yet " + debug(h));

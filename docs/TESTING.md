@@ -199,7 +199,10 @@ ends: a chunk loaded only with `getChunk` unloads a few ticks later (0 of 49 loa
 is loaded before its night.
 
 **Chunks the threats load (#107).** `ZombieSiegeGameTests.siegeReleasesItsChunks` lays the spawn ring's ground without forcing it, so the
-siege loads its own cells (the #85 retry waits for them), and after the siege ends asserts `ServerLevel.getForceLoadedChunks()` is the
+siege has to make its own cells tick. The ring's chunks are first loaded without being simulated (`TestChunks.loadOnly`, a gametest
+ticket with `FLAG_LOADING` only, waited for with `TestChunks.ready`): read from disk on a busy machine, a cell and its neighbours took
+longer than the siege's 20-tick wait (one of five runs: two of three groups gave up). The test asserts the siege held chunks while it
+ran and, after it ends, `ServerLevel.getForceLoadedChunks()` is the
 set from before and `ThreatChunks` holds nothing. Its last step forces the ring with the `pad` helper and runs `VillageTestSupport.reset`:
 the helper's chunks must be gone too. `RandomRaidGameTests.raidRingChunksReleased` does the same for the raid ring once a started raid is
 stopped. **Rule:** a GameTest that force-loads a chunk does it with `TestChunks.force`; `VillageTestSupport.reset` lets go of all of them
