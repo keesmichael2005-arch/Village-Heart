@@ -8,8 +8,8 @@ A Fabric mod for **Minecraft 1.21.11** (Mojang mappings, Java 21 target). The pl
 
 ```
 Kees files an issue ──> /triage ──> ready ──> /work ──> PR into main ──> verify green ──> merged ──> playtest jar
-   (phone, or /bug)     reproduce             test first   ("Fixes #n")    (auto-merge for fixes)    v<next>-dev.<n>
-idea ──> needs-kees ──> /feature (interview, plan, his yes, implementer, PR + jar + screenshots) ──> Kees merges
+   (phone, or /bug)     reproduce             test first   ("Fixes #n")    (auto-merge)              v<next>-dev.<n>
+idea ──> needs-kees ──> /feature (interview, plan, his yes, implementer, PR + jar + screenshots) ──> auto-merge on green
 /release ──> release PR ──> merged ──> stable vX.Y.Z with the jar
 ```
 
@@ -30,8 +30,9 @@ A bug Kees reports straight in chat ("the farmer is stuck, fix it") is `bug`, th
 - **`main` is the only long-lived branch.** It is always green. Every merge publishes a playtest build (`.github/workflows/build.yml`).
 - Work happens on short branches: `fix/<issue>-<slug>`, `feat/<issue>-<slug>`, `release/<version>`. Each one lives in its own worktree off `origin/main` (`git worktree add ../vh-<n> -b fix/<n>-<slug> origin/main`). Never switch the branch of `/home/keesbryant/Village-Heart` itself.
 - Every PR targets `main` and is squash-merged. A PR merges only with `verify` green. Nobody pushes to `main` directly.
-- **Agents merge** fixes for `bug`, `flaky-test`, `tech-debt` and `main-red` issues, but only when a test failed before the fix (`gh pr merge --squash --auto`).
-- **Kees merges** features, balance changes, release PRs, and anything that touches a designed rule. Label those PRs `playtest` so he gets a jar.
+- **Agents merge every PR once `verify` is green** (`gh pr merge --squash --auto`): fixes, features, balance changes and test changes alike (Kees, 2026-12-18: "not that deep, nothing is connected to main, just merge"). Kees still decides *what* gets built: designed rules, balance numbers and plans need his yes before the work starts, not at merge time.
+- **Release PRs** (stable versions) still merge only when Kees says so.
+- Label a feature or balance PR `playtest` so he gets a jar while CI runs.
 - A PR labelled `playtest` gets a jar in about 3 minutes, without tests, as the pre-release `pr-<number>` (`.github/workflows/pr-jar.yml`). That is the "jar first, tests after" path.
 
 ## Role
