@@ -165,6 +165,32 @@ public class RandomRaidGameTests {
 		seq.thenExecute(() -> VillageTestSupport.done(h));
 	}
 
+	/**
+	 * #107: a pending raid loads the ring of chunks 100 blocks out where vanilla looks for a spawn, and lets them go once the raid is
+	 * over. Before, they stayed force-loaded for good, in real worlds too.
+	 */
+	@GameTest(environment = "villageheart-gametest:random_raid_chunks", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void raidRingChunksReleased(GameTestHelper h) {
+		Set<Long> before = new java.util.HashSet<>();
+		GameTestSequence seq = yard(h, 4).thenExecute(() -> {
+			before.addAll(h.getLevel().getForceLoadedChunks());
+			beginRaid(h);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, Balance.RAID_LOADED_TICKS + 80, "the random raid starts", () -> {
+			var rec = state(h).threats().raid();
+			h.assertTrue(rec.isPresent() && rec.get().origin() == RaidOrigin.RANDOM, "not random");
+		});
+		seq = seq.thenExecute(() -> stopTracked(h));
+		seq = BuildingTestSupport.awaitWithin(h, seq, 100, "the raid is over and its ring let go", () -> {
+			h.assertTrue(state(h).threats().raid().isEmpty(), "the raid is still tracked");
+			h.assertTrue(state(h).threats().pending().isEmpty(), "a raid is still pending");
+			Set<Long> now = new java.util.HashSet<>(h.getLevel().getForceLoadedChunks());
+			now.removeAll(before);
+			h.assertTrue(now.isEmpty(), now.size() + " ring chunks still force-loaded");
+		});
+		seq.thenExecute(() -> VillageTestSupport.done(h));
+	}
+
 	/** T-L2-33. A random victory pays the T-L1-20 figure once. A stop and a Bad Omen victory pay nothing. */
 	@GameTest(environment = "villageheart-gametest:random_raid_reward", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void victoryPaysReward(GameTestHelper h) {
