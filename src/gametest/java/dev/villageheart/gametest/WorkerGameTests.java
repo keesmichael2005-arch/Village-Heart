@@ -1071,7 +1071,7 @@ public class WorkerGameTests {
 			h.setBlock(storeChest, Blocks.CHEST);
 			h.setBlock(BuildingTestSupport.inside(store, 4, 0, 3), Blocks.CHEST);
 			BuildingTestSupport.placeMarker(h, BuildingType.STORAGE, storeMarker, Direction.NORTH);
-			house(h, house, 1);
+			house(h, house, 2);
 			BuildingTestSupport.placeMarker(h, BuildingType.HOUSE, houseMarker, Direction.NORTH);
 		});
 		seq = seq.thenWaitUntil(() -> {
@@ -1089,6 +1089,10 @@ public class WorkerGameTests {
 			striker[0] = spawnVillager(h, BuildingTestSupport.inside(ORIGIN_B, 2, 0, 1));
 			h.assertTrue(hire(h, farmer[0], JobType.FARMER) instanceof HireResult.Hired, "farmer hired and paid");
 			h.assertTrue(hire(h, striker[0], JobType.LUMBERJACK) instanceof HireResult.Hired, "lumberjack hired");
+			// A bed each. With one House bed for two workers, the paid farmer (no workstation, so it goes home at 11000 too) raced the
+			// striker for it: whoever lay down first had it, and the striker could lose its home (#120 CI).
+			homeIn(h, striker[0], bedHead);
+			homeIn(h, farmer[0], BuildingTestSupport.inside(house, 2, 0, 1).south());
 			guard[0] = GuardTestSupport.hireGuard(h, GuardTestSupport.spawnSpot(), java.util.Optional.of(dev.villageheart.core.guard.Shift.DAY));
 			h.assertFalse(dev.villageheart.economy.Wages.onStrike(h.getLevel().getServer(), farmer[0].getUUID()), "the farmer is paid");
 			h.assertTrue(dev.villageheart.economy.Wages.onStrike(h.getLevel().getServer(), striker[0].getUUID()), "the lumberjack is on strike");
@@ -1139,6 +1143,13 @@ public class WorkerGameTests {
 			VillageTestSupport.done(h);
 			end(h);
 		});
+	}
+
+	/** The bed whose head is {@code headRel} is this villager's home: its POI is taken and HOME points at it. */
+	private static void homeIn(GameTestHelper h, Villager v, BlockPos headRel) {
+		BlockPos head = h.absolutePos(headRel);
+		h.assertTrue(dev.villageheart.needs.BedPoi.take(h.getLevel(), head), "the bed at " + headRel.toShortString() + " is free");
+		v.getBrain().setMemory(MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(h.getLevel().dimension(), head));
 	}
 
 	private static void assertWandered(GameTestHelper h, Villager v, Vec3 start, String who) {

@@ -448,6 +448,9 @@ public final class WalkTo {
 		return away != null ? away : back;
 	}
 
+	/** Horizontal distance. */
+	private static double flat(Vec3 a, Vec3 b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+
 	/** True when a villager with the lower id within a block is walking itself (it can use the room this one makes). */
 	private static boolean walkingNeighbour(Villager v) {
 		for (Villager o : v.level().getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(1.0), x -> x != v && x.isAlive())) {
@@ -763,7 +766,9 @@ public final class WalkTo {
 			backedUp = false;
 			return State.WALKING;
 		}
-		if (jamAnchor == null || v.position().distanceTo(jamAnchor) >= 0.6) {
+		// flat: a walker that hops at a step in front of a doorway (pushed back by the one beside it) moves a block up and down without
+		// getting anywhere; counting the hop as a step reset the jam clock on every jump and the two stayed jammed for good
+		if (jamAnchor == null || flat(v.position(), jamAnchor) >= 0.6) {
 			jamAnchor = v.position();
 			jamAt = now;
 		} else if (now - jamAt >= JAM_TICKS) {

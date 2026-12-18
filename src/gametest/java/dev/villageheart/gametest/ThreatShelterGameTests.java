@@ -250,7 +250,7 @@ public class ThreatShelterGameTests {
 			// a raid ticks only while the chunk at its centre is loaded, and vanilla may move the centre to another village section (an earlier
 			// test's POIs a structure or two away): that chunk can be unloaded, and the raid then never ends (seen once in 12 runs)
 			forced[0] = new net.minecraft.world.level.ChunkPos(raid[0].getCenter());
-			h.getLevel().setChunkForced(forced[0].x, forced[0].z, true);
+			TestChunks.force(h.getLevel(), forced[0].x, forced[0].z); // let go of by VillageTestSupport.reset (#126), even when the test fails
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the raid is won", () -> {
 			var last = VillageClaims.current(h.getLevel().getServer()).orElseThrow().threats().lastRaid();
@@ -284,7 +284,6 @@ public class ThreatShelterGameTests {
 			System.out.println("[#112] walked to the bell in " + walked + " ticks, celebrated " + party + " ticks, "
 					+ dev.villageheart.worker.Celebrations.jumps(farmer[0]) + " jumps, " + dev.villageheart.worker.Celebrations.cheers(farmer[0]) + " cheers");
 			h.assertTrue(party >= cap - 40 && party <= cap + 100, "celebrated for about " + cap + " ticks: " + party);
-			if (forced[0] != null) h.getLevel().setChunkForced(forced[0].x, forced[0].z, false);
 			finish(h);
 		});
 	}
