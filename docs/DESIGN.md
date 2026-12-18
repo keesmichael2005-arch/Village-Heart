@@ -896,9 +896,6 @@ Rules as built (M23):
   own, so a claim broken mid-siege leaves nothing behind. Before, both used `/forceload`-style force-loading and never let go, so those
   chunks stayed loaded and ticking for good and were saved with the world. Chunks an older version force-loaded cannot be told apart
   from a player's `/forceload` (nothing recorded which were the mod's), so they are left alone.
-  **After a threat ends** (#112, Kees 2026-12-18, `core.raid.Celebration`): when the tracker closes a raid as a VICTORY, or a siege ends,
-  every loaded hired worker of the village still in SHELTER (never a guard) celebrates: vanilla's CELEBRATE activity in the worker brain
-  (`worker/CelebrateAtBell`, `worker/Celebrations`). It walks to its own meeting spot round the village bell (beside the bell if that cannot be
   **Shelter at home** (#118, Kees 2026-12-18; this changes the owner rule "everyone shelters" of 2026-11-11, with his yes): when a raid or a
   siege starts every villager in the claim, hired or not, runs **straight** to its house (own House bed's room, else a free House bed's room,
   else the nearest valid room, else its own bed anywhere, as before): nothing is taken to Storage first, and a miner underground comes up at once
