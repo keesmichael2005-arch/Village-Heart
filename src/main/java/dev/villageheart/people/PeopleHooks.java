@@ -62,4 +62,51 @@ public final class PeopleHooks {
 			return out;
 		});
 	}
+
+	/** A baby was born to these parents (#132: its story starts with them, they start at +40, each parent's story gets the child). */
+	public static void born(MinecraftServer server, Villager child, List<UUID> parents) {
+		long day = PeopleBook.day(server);
+		String name = PeopleBook.name(child);
+		PeopleBook.update(server, p -> p.born(child.getUUID(), name, parents, day));
+	}
+
+	/** A villager died: its story ends, it is remembered, its friends and family are told. */
+	public static void died(MinecraftServer server, UUID villager, String jobId, String cause) {
+		long day = PeopleBook.day(server);
+		PeopleBook.update(server, p -> p.died(villager, jobId, cause, day));
+	}
+
+	/** Tonight's performer: "played at the Tavern for the first time" when it never did. */
+	public static void played(MinecraftServer server, UUID performer) {
+		VillageState v = VillageClaims.current(server).orElse(null);
+		if (v == null) return;
+		var person = v.people().person(performer);
+		if (person.isPresent() && person.get().story().has(StoryKind.TAVERN_PLAY)) return;
+		PeopleBook.tell(server, performer, StoryKind.TAVERN_PLAY);
+	}
+
+	/** An unpaid worker at dawn: "went on strike", once a strike (not again while the last entry is a strike of yesterday). */
+	public static void struck(MinecraftServer server, UUID worker) {
+		VillageState v = VillageClaims.current(server).orElse(null);
+		if (v == null) return;
+		long day = PeopleBook.day(server);
+		var person = v.people().person(worker);
+		if (person.isEmpty()) return;
+		for (StoryEntry e : person.get().story().entries()) {
+			if (e.kind() == StoryKind.STRIKE && e.day() >= day - 1) return;
+			break;
+		}
+		PeopleBook.tell(server, worker, StoryKind.STRIKE);
+	}
+
+	/** Levelling up goes in the story (registered once at init). */
+	public static void register() {
+		dev.villageheart.worker.WorkerLevels.register(new dev.villageheart.worker.WorkerLevels.LevelListener() {
+			@Override
+			public void onLevelChanged(net.minecraft.server.level.ServerLevel level, Villager villager, dev.villageheart.core.job.XpChange change) {
+				String job = dev.villageheart.worker.WorkerAttachments.get(villager).map(dev.villageheart.core.worker.WorkerData::jobId).orElse("");
+				PeopleBook.tell(villager, StoryKind.LEVEL_UP, job, Integer.toString(change.after().level()));
+			}
+		});
+	}
 }

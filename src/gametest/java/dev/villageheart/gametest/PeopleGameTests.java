@@ -175,4 +175,60 @@ public class PeopleGameTests {
 			WorkerTestSupport.end(h);
 		});
 	}
+
+	private static dev.villageheart.core.people.People book(GameTestHelper h) { return NeedsTestSupport.village(h).people(); }
+
+	private static boolean told(GameTestHelper h, Villager v, dev.villageheart.core.people.StoryKind kind) {
+		return book(h).person(v.getUUID()).map(p -> p.story().has(kind)).orElse(false);
+	}
+
+	/**
+	 * A hire and a death write their entries: the hired lumberjack's story says so; when it dies it moves to the remembered with its cause,
+	 * and its friend's story gets "a friend died".
+	 */
+	@GameTest(environment = "villageheart-gametest:people_story_hire_death", structure = YARD, skyAccess = true, maxTicks = 1200)
+	public void aHireAndADeathWriteTheStory(GameTestHelper h) {
+		WorkerTestSupport.begin(h);
+		Villager[] v = new Villager[2];
+		scene(h, false, true).thenExecute(() -> {
+			NeedsTestSupport.sweepVillagers(h);
+			v[0] = hire(h, spawnSpot());
+			v[1] = WorkerTestSupport.spawnVillager(h, BuildingTestSupport.inside(CAMP, 3, 0, 2));
+			dev.villageheart.people.PeopleSystem.census(h.getLevel().getServer(), NeedsTestSupport.village(h));
+			h.assertTrue(told(h, v[0], dev.villageheart.core.people.StoryKind.HIRED), "hired is in the story");
+			h.assertValueEqual(java.util.List.of("lumberjack"), book(h).person(v[0].getUUID()).orElseThrow().story().entries().get(0).args(), "the job");
+			long day = PeopleBook.day(h.getLevel().getServer());
+			PeopleBook.update(h.getLevel().getServer(), p -> p.withScore(v[0].getUUID(), v[1].getUUID(), 45, day));
+			v[0].kill(h.getLevel());
+		}).thenWaitUntil(() -> h.assertTrue(book(h).remembered(v[0].getUUID()).isPresent(), "the dead lumberjack is remembered"))
+				.thenExecute(() -> {
+					var r = book(h).remembered(v[0].getUUID()).orElseThrow();
+					h.assertValueEqual(dev.villageheart.core.people.StoryKind.DIED, r.person().story().entries().get(0).kind(), "the story ends with died");
+					h.assertValueEqual("lumberjack", r.jobId(), "its last job");
+					h.assertTrue(book(h).person(v[0].getUUID()).isEmpty(), "no longer among the living");
+					h.assertTrue(told(h, v[1], dev.villageheart.core.people.StoryKind.FRIEND_DIED), "the friend is told");
+					VillageTestSupport.done(h);
+					WorkerTestSupport.end(h);
+				});
+	}
+
+	/** A raid ending writes "survived a raid" for everyone in the claim, the guards' kills, and the guards fought together (+5 a pair). */
+	@GameTest(environment = "villageheart-gametest:people_story_raid", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void aRaidWritesTheStory(GameTestHelper h) {
+		List<Villager>[] vs = new List[1];
+		NeedsTestSupport.storageScene(h).thenExecute(() -> {
+			NeedsTestHooks.disable();
+			PeopleSwitch.live = true;
+			vs[0] = NeedsTestSupport.spawn(h, 2);
+			var server = h.getLevel().getServer();
+			dev.villageheart.people.PeopleSystem.census(server, NeedsTestSupport.village(h));
+			dev.villageheart.people.PeopleHooks.raidKill(vs[0].get(0).getUUID());
+			dev.villageheart.people.PeopleHooks.raidKill(vs[0].get(0).getUUID());
+			dev.villageheart.people.PeopleHooks.raidEnded(server, NeedsTestSupport.village(h));
+			for (Villager v : vs[0]) h.assertTrue(told(h, v, dev.villageheart.core.people.StoryKind.SURVIVED_RAID), "survived a raid");
+			var kills = book(h).person(vs[0].get(0).getUUID()).orElseThrow().story().entries().stream()
+					.filter(e -> e.kind() == dev.villageheart.core.people.StoryKind.RAID_KILLS).findFirst().orElseThrow();
+			h.assertValueEqual(List.of("2"), kills.args(), "two raiders");
+		}).thenExecute(() -> VillageTestSupport.done(h)).thenSucceed();
+	}
 }

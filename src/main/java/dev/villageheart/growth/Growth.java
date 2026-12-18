@@ -308,6 +308,7 @@ public final class Growth {
 		}
 		License born = l.born(child.getUUID());
 		save(server, gs.afterBirth(l.day(), born));
+		dev.villageheart.people.PeopleHooks.born(server, child, java.util.List.of(l.pair().a(), l.pair().b())); // #132
 		GrowthStats.birth();
 		Courtship.forget();
 		VillageHeart.LOG.info("[growth] day {}: {} and {} had a baby {} (bed {})", l.day(), l.pair().a(), l.pair().b(), child.getUUID(), bed.toShortString());

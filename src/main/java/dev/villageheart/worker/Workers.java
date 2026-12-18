@@ -95,6 +95,7 @@ public final class Workers {
 		// a hungry villager stays hungry when hired, and an unhoused one starts unhoused (M11)
 		data = data.withNeeds(dev.villageheart.needs.NeedsSystem.needsFor(server, v, villager, data, record));
 		install(level, villager, data);
+		dev.villageheart.people.PeopleBook.tell(villager, dev.villageheart.core.people.StoryKind.HIRED, job.id()); // #132
 		return new HireResult.Hired(record);
 	}
 
@@ -104,8 +105,10 @@ public final class Workers {
 	 */
 	public static boolean fire(ServerLevel level, Villager villager) {
 		MinecraftServer server = level.getServer();
-		boolean registered = VillageClaims.current(server).flatMap(v -> v.worker(villager.getUUID())).isPresent();
+		Optional<WorkerRecord> was = VillageClaims.current(server).flatMap(v -> v.worker(villager.getUUID()));
+		boolean registered = was.isPresent();
 		if (registered) VillageClaims.data(server).update(s -> s.withoutWorker(villager.getUUID()));
+		if (registered && villager.isAlive()) dev.villageheart.people.PeopleBook.tell(villager, dev.villageheart.core.people.StoryKind.FIRED, was.get().jobId()); // #132
 		boolean attached = WorkerAttachments.isWorker(villager);
 		dev.villageheart.worker.job.WorkerStatuses.clear(villager.getUUID());
 		WorkXp.forget(villager.getUUID());

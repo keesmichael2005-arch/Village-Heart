@@ -319,6 +319,7 @@ public final class Caravans implements VillageSystem {
 			payContracts(server, st, false);
 			return;
 		}
+		for (Villager v : going) dev.villageheart.people.PeopleBook.tell(v, dev.villageheart.core.people.StoryKind.CARAVAN_TRIP); // #132
 		int level = 1;
 		for (Villager v : going) level = Math.max(level, Optional.ofNullable(v.getAttached(WorkerAttachments.WORKER)).map(WorkerData::level).orElse(1));
 

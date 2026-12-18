@@ -132,7 +132,10 @@ public final class TavernMusicSystem implements VillageSystem {
 			n.notesPlayed = 0;
 		}
 		boolean performs = TavernMusic.performs(dayTime, night(n)) && site.noteBlock() != null && stageOf(site) != null;
-		if (performs && n.performer == null) n.performer = pick(site, day).orElse(null);
+		if (performs && n.performer == null) {
+			n.performer = pick(site, day).orElse(null);
+			if (n.performer != null) dev.villageheart.people.PeopleHooks.played(level.getServer(), n.performer); // #132
+		}
 		Villager performer = n.performer == null ? null : PERFORMERS.get(n.performer);
 		n.playing = performs && performer != null && performer.isAlive() && performer.getBrain().isActive(dev.villageheart.worker.WorkerBrain.TAVERN)
 				&& atStage(performer, stageOf(site));

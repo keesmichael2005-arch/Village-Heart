@@ -68,6 +68,7 @@ public final class WageSystem implements VillageSystem {
 		VillageHeart.LOG.info("[wages] day {}: paid {}/{}, spent {}, treasury {} -> {}, strikers {}", day, result.paid().size(), payees.size(),
 				result.spent(), result.treasuryBefore(), result.treasuryAfter(), result.unpaidIds());
 		if (!result.unpaid().isEmpty()) tellManagers(server, village, result.unpaid().size());
+		for (var p : result.unpaid()) dev.villageheart.people.PeopleHooks.struck(server, p.villager()); // #132
 		WageStats.record(result);
 		VillageDawn.fire(server, VillageClaims.current(server).orElse(village), day, result);
 	}

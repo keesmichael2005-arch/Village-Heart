@@ -122,6 +122,15 @@ public final class PeopleBook {
 		update(server, p -> p.tell(villager, StoryEntry.of(kind, day, args)));
 	}
 
+	/** A story entry for this villager, adding it to the book first when it is new (a hire can come before the census saw it). */
+	public static void tell(Villager v, StoryKind kind, String... args) {
+		MinecraftServer server = v.level().getServer();
+		if (server == null) return;
+		long day = day(server);
+		String name = name(v);
+		update(server, p -> p.see(v.getUUID(), name, day, false).tell(v.getUUID(), StoryEntry.of(kind, day, args)));
+	}
+
 	/** How the two get on, -100 to +100 (0 while the switch is off). */
 	public static int score(MinecraftServer server, UUID a, UUID b) {
 		if (!PeopleSwitch.live) return 0;

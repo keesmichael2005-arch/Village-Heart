@@ -45,6 +45,7 @@ public final class DeathLogSystem {
 		String damage = source.typeHolder().unwrapKey().map(k -> k.identifier().toString()).orElse("unknown");
 		DeathCauses.Cause cause = DeathCauses.of(sourceId, source.getEntity() instanceof Enemy, damage);
 		remember(server, villager, worker, cause.cause(), cause.byMob(), inClaim, level);
+		dev.villageheart.people.PeopleHooks.died(server, villager.getUUID(), worker.map(WorkerData::jobId).orElse(""), cause.cause()); // #132
 		DeathFeedback.tell(villager, worker);
 	}
 
@@ -64,6 +65,7 @@ public final class DeathLogSystem {
 		boolean raid = state.get().threats().raid().isPresent();
 		VillageClaims.data(server).update(s -> s.withDeaths(s.deaths().markConverted(villager.getUUID(), level.getGameTime(),
 				cause.get(), name, job, day, inClaim, raid, false)));
+		dev.villageheart.people.PeopleHooks.died(server, villager.getUUID(), job, cause.get()); // #132
 		DeathFeedback.tell(villager, worker);
 	}
 
