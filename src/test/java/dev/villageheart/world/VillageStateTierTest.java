@@ -59,6 +59,9 @@ class VillageStateTierTest {
 		assertEquals(TierProgress.INITIAL, v.tierProgress());
 	}
 
+	/** A book of people with one villager in it (#132). */
+	static final dev.villageheart.core.people.People PEOPLE = dev.villageheart.core.people.People.EMPTY.start(1).see(new UUID(7, 7), "Ada", 1, true);
+
 	private static Object arg(Class<?> t) {
 		if (t == UUID.class) return new UUID(9, 9);
 		if (t == String.class) return "x";
@@ -88,12 +91,14 @@ class VillageStateTierTest {
 				new dev.villageheart.core.death.DeathEntry(0, new UUID(8, 8), "Ada", "farmer", "minecraft:zombie", true, 10, 1, true, false, false));
 		if (t == dev.villageheart.core.siege.ThreatState.class) return dev.villageheart.core.siege.ThreatState.EMPTY.withPending(
 				java.util.Optional.of(new dev.villageheart.core.siege.PendingRaid(3, 4000))); // withThreats (M25)
+		if (t == dev.villageheart.core.people.People.class) return PEOPLE; // withPeople (#132)
 		throw new AssertionError("add a fixture for " + t.getName() + " to VillageStateTierTest.arg");
 	}
 
 	/** Every method that rebuilds the state must carry the progress: a new with* that forgets it fails here. */
 	@Test void everyWithMethodKeepsTheProgress() throws Exception {
-		VillageState seed = base().withTierProgress(P).withTreasury(5);
+		dev.villageheart.core.people.People book = dev.villageheart.core.people.People.EMPTY.start(2).see(new UUID(6, 6), "Bo", 2, false);
+		VillageState seed = base().withTierProgress(P).withTreasury(5).withPeople(book);
 		List<String> checked = new ArrayList<>();
 		for (Method m : VillageState.class.getDeclaredMethods()) {
 			if (!Modifier.isPublic(m.getModifiers()) || Modifier.isStatic(m.getModifiers()) || m.getReturnType() != VillageState.class) continue;
@@ -111,6 +116,7 @@ class VillageStateTierTest {
 				throw e;
 			}
 			assertEquals(P, out.tierProgress(), m.getName());
+			if (!m.getName().equals("withPeople")) assertEquals(book, out.people(), m.getName() + " keeps the book of people (#132)");
 			checked.add(m.getName());
 		}
 		assertTrue(checked.containsAll(List.of("withTier", "tierUp", "withTreeTask", "withBuild", "withDefence", "withSelfCraft", "withTreasury", "withWorker")), checked.toString());

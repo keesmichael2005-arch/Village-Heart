@@ -161,6 +161,7 @@ class VillageGuardShiftsTest {
 				.withRaid(java.util.Optional.of(raid)).withLastRaid(java.util.Optional.of(last))
 				.withPending(Optional.of(new dev.villageheart.core.siege.PendingRaid(3, 4000)))));
 		calls.put("withRaid", s -> s.withRaid(java.util.Optional.of(raid)));
+		calls.put("withPeople", s -> s.withPeople(dev.villageheart.core.people.People.EMPTY.start(1).see(new UUID(7, 7), "Ada", 1, true))); // #132
 		calls.put("withLastRaid", s -> s.withLastRaid(java.util.Optional.of(last)));
 		// the names that rebuild the guard map on purpose are tested above
 		Set<String> special = Set.of("withWorker", "withoutWorker", "withGuardPin", "withGuardSeniority");
