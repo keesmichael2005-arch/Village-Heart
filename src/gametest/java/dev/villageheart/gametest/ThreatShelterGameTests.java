@@ -271,7 +271,9 @@ public class ThreatShelterGameTests {
 		seq = BuildingTestSupport.awaitWithin(h, seq, cap, "it jumps or cheers", () ->
 				h.assertTrue(dev.villageheart.worker.Celebrations.jumps(farmer[0]) + dev.villageheart.worker.Celebrations.cheers(farmer[0]) > 0, "no jump or cheer yet"));
 		seq = BuildingTestSupport.awaitWithin(h, seq, cap, "the unhired villager celebrates at the bell too", () -> {
-			h.assertTrue(plainArrived[0] >= 0, "unhired at " + VillageTestSupport.rel(h, plain[0].blockPosition()) + " activity " + plain[0].getBrain().getActiveNonCoreActivity().orElse(null));
+			h.assertTrue(plainArrived[0] >= 0, "unhired at " + VillageTestSupport.rel(h, plain[0].blockPosition()) + " activity " + plain[0].getBrain().getActiveNonCoreActivity().orElse(null)
+					+ " marked " + dev.villageheart.worker.Celebrations.marked(plain[0]) + " held " + ShelterHold.holds(plain[0].getBrain())
+					+ " jumps " + dev.villageheart.worker.Celebrations.jumps(plain[0]) + " sheltering list " + dev.villageheart.worker.shelter.UnhiredShelter.shelteringNow().contains(plain[0]));
 			h.assertTrue(dev.villageheart.worker.Celebrations.jumps(plain[0]) + dev.villageheart.worker.Celebrations.cheers(plain[0]) > 0, "the unhired villager has not jumped or cheered yet");
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, cap + 200, "the farmer is back at work", () -> h.assertTrue(backAtWork[0] >= 0, "activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null)));

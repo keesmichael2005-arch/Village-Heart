@@ -87,7 +87,10 @@ public final class UnhiredShelter implements VillageSystem {
 		for (Villager v : cache) {
 			if (!v.isAlive() || v.isRemoved()) continue;
 			if (!siege && !VillageThreats.nearRaid(level, v.blockPosition())) {
-				release(level, v);
+				// the raid closed in this very tick (the village state this system was handed is from before it): a villager marked for the
+				// celebration goes to the bell rather than back to its day (#118)
+				if (dev.villageheart.worker.Celebrations.celebrating(v, level, false)) celebrate(v);
+				else release(level, v);
 				continue;
 			}
 			hold(level, v);

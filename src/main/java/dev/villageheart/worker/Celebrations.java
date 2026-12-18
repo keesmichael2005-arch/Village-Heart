@@ -43,6 +43,9 @@ public final class Celebrations {
 	private Celebrations() {}
 
 	public static void register() {
+		// a celebration's firework bursts beside the villagers: it must not hurt anyone (a hurt villager panics and stays out of its work)
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+				!(source.is(net.minecraft.world.damagesource.DamageTypes.FIREWORKS) && source.getEntity() instanceof Villager));
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> clear());
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> clear());
 	}
@@ -86,6 +89,9 @@ public final class Celebrations {
 		if (!on) PARTY.remove(v.getUUID());
 		return on;
 	}
+
+	/** True while this villager has a celebration (tests). */
+	public static boolean marked(Villager v) { return PARTY.containsKey(v.getUUID()); }
 
 	/** The bell this worker celebrates at, if the village has one. */
 	static Optional<BlockPos> bell(Villager v) {

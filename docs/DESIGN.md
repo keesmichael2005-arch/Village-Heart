@@ -900,12 +900,13 @@ Rules as built (M23):
   siege starts every villager in the claim, hired or not, runs **straight** to its house (own House bed's room, else a free House bed's room,
   else the nearest valid room, else its own bed anywhere, as before): nothing is taken to Storage first, and a miner underground comes up at once
   (its progress kept, as at the end of the day) and goes home too. **Inside it walks about** from one floor cell of that room to another every
-  3 to 7 seconds (`core.raid.ShelterStroll`, `SHELTER_STROLL_TICKS`), never out of the room, and **the door stays shut** while it shelters
+  3 to 7 seconds (`core.raid.ShelterStroll`, `SHELTER_STROLL_TICKS`; never onto the furniture; Minecraft's own walker on a path that stays in the room,
+  so no way round a jam leads out of the door; another walker does not ask it to step aside), never out of the room, and **the door stays shut** while it shelters
   (closed again whenever nobody stands in the doorway). An unhired villager's brain is held in the shelter, and later the celebration, so its
   schedule does not pull it out (sleep is let through). Guards and archers that are not training or wounded still fight.
   **After a threat ends** (#112, Kees 2026-12-18, `core.raid.Celebration`; widened to unhired villagers by #118): when the tracker closes a raid
   as a VICTORY, or a siege ends, every loaded villager of the village still in SHELTER, hired or not (never a guard), celebrates: the mod's
-  `villageheart:celebrate` activity (`worker/CelebrateAtBell`, `worker/Celebrations`; an unhired villager's brain gets the same behaviour,
+  `villageheart:celebrate` activity (`worker/CelebrateAtBell`, `worker/Celebrations`; its fireworks hurt nobody; an unhired villager's brain gets the same behaviour,
   held by `UnhiredShelter`); then hired workers go back to work and the rest to their day. It walks to its own meeting spot round the village bell (beside the bell if that cannot be
   reached, else where it stands); within the meeting radius its `CELEBRATE_TICKS` (600, about 30 s) begin, during which it jumps (1 in 20 a tick),
   plays the villager's celebrate sound (1 in 100) and, under open sky, lets off a firework (1 in 200), as vanilla villagers do after a raid. A
