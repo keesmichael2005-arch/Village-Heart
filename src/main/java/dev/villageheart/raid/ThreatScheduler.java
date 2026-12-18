@@ -26,6 +26,7 @@ import dev.villageheart.core.worker.JobType;
 import dev.villageheart.economy.Treasury;
 import dev.villageheart.mixin.RaidAccessor;
 import dev.villageheart.siege.SiegeGamerules;
+import dev.villageheart.siege.ThreatChunks;
 import dev.villageheart.siege.ZombieSiege;
 import dev.villageheart.stock.Stockpiles;
 import dev.villageheart.worker.guard.GuardAttachments;
@@ -47,7 +48,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 
@@ -85,6 +85,7 @@ public final class ThreatScheduler implements VillageSystem {
 		warnSent = 0;
 		ThreatRules.clearForTest();
 		ZombieSiege.clearForTests();
+		ThreatChunks.releaseAll();
 	}
 
 	/** The siege wrote its first zombie, so dawn must not treat the roll as unspawned. */
@@ -117,6 +118,12 @@ public final class ThreatScheduler implements VillageSystem {
 		if (threats.pending().isPresent()) tryStart(server, level, village, threats);
 		else loadedStreak = 0;
 		spawnExtras(server, level, village);
+		// #107: the ring stays loaded while a pending raid waits on a nearby player and while the raid runs (vanilla spawns each wave
+		// out there; the tracker records a raid a tick after it starts, the level has it at once), and is let go after.
+		ThreatState latest = VillageClaims.current(server).map(VillageState::threats).orElse(threats);
+		boolean ringNeeded = (latest.pending().isPresent() && loadedStreak >= 1) || latest.raid().isPresent() || level.getRaidAt(heart(village)) != null;
+		if (ringNeeded) ThreatChunks.keep(level, ThreatChunks.Owner.RAID);
+		else ThreatChunks.release(ThreatChunks.Owner.RAID);
 		warn(server, level, VillageClaims.current(server).map(VillageState::threats).orElse(threats));
 		boolean forcedSiege = ThreatRules.siegeForced();
 		ZombieSiege.onTick(server, level, village, lateSiege || forcedSiege, clearUnspawned);
@@ -324,8 +331,7 @@ public final class ThreatScheduler implements VillageSystem {
 			if (!force) continue;
 			int cx = x >> 4, cz = z >> 4;
 			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-				level.getChunkSource().getChunk(cx + dx, cz + dz, ChunkStatus.FULL, true);
-				level.setChunkForced(cx + dx, cz + dz, true);
+				ThreatChunks.hold(level, ThreatChunks.Owner.RAID, cx + dx, cz + dz);
 			}
 		}
 		return ready;

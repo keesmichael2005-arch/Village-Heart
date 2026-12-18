@@ -16,6 +16,7 @@ import dev.villageheart.core.siege.ThreatRules;
 import dev.villageheart.core.siege.ThreatState;
 import dev.villageheart.raid.ThreatScheduler;
 import dev.villageheart.siege.LureSlots;
+import dev.villageheart.siege.ThreatChunks;
 import dev.villageheart.siege.SiegeGamerules;
 import dev.villageheart.siege.VanillaSiege;
 import dev.villageheart.siege.ZombieSiege;
@@ -239,6 +240,7 @@ public class ZombieSiegeGameTests {
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 60, "three siege zombies on cells the siege loaded", () -> {
 			h.assertValueEqual(3, tagged(h).size(), debug(h));
+			h.assertTrue(!ThreatChunks.held(ThreatChunks.Owner.SIEGE).isEmpty(), "the siege holds no chunk: the cells ticked anyway");
 		});
 		seq = seq.thenExecute(() -> {
 			BlockPos away = h.absolutePos(new BlockPos(3, 1, 200));
@@ -251,6 +253,7 @@ public class ZombieSiegeGameTests {
 		});
 		seq.thenIdle(2).thenExecute(() -> {
 			assertForced(h, before, "after the siege");
+			h.assertTrue(ThreatChunks.held(ThreatChunks.Owner.SIEGE).isEmpty(), "the siege still holds " + ThreatChunks.held(ThreatChunks.Owner.SIEGE).size() + " chunks");
 			pad(h, heart[0], 44);
 			VillageTestSupport.reset(h);
 			assertForced(h, before, "after the pad helper's clean-up");
@@ -439,14 +442,14 @@ public class ZombieSiegeGameTests {
 		}
 	}
 
-	/** Stone and air on the circle the spawner searches, and its chunks forced so they tick before the spawn. */
+	/** Stone and air on the circle the spawner searches, and its chunks forced so they tick before the spawn (let go by the clean-up). */
 	static void pad(GameTestHelper h, BlockPos heartRel, int distance) {
 		ServerLevel level = h.getLevel();
 		BlockPos heart = h.absolutePos(heartRel);
 		int outer = padGround(h, heartRel, distance);
 		for (int cx = (heart.getX() - outer) >> 4; cx <= (heart.getX() + outer) >> 4; cx++) {
 			for (int cz = (heart.getZ() - outer) >> 4; cz <= (heart.getZ() + outer) >> 4; cz++) {
-				level.setChunkForced(cx, cz, true);
+				TestChunks.force(level, cx, cz);
 			}
 		}
 	}

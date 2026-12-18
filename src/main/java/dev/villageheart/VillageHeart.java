@@ -65,6 +65,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.worker.gear.SmithService.CURRENT.set(dev.villageheart.worker.smith.SmithServiceImpl.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:smithy", dev.villageheart.worker.smith.SmithySystem.INSTANCE);
 		dev.villageheart.siege.SiegeGamerules.register();
+		dev.villageheart.siege.ThreatChunks.register();
 		dev.villageheart.siege.SiegeGoals.register();
 		dev.villageheart.world.VillageSystems.register("villageheart:raids", dev.villageheart.raid.VillageRaids.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:threats", dev.villageheart.raid.ThreatScheduler.INSTANCE);

@@ -179,6 +179,8 @@ public class RandomRaidGameTests {
 		seq = BuildingTestSupport.awaitWithin(h, seq, Balance.RAID_LOADED_TICKS + 80, "the random raid starts", () -> {
 			var rec = state(h).threats().raid();
 			h.assertTrue(rec.isPresent() && rec.get().origin() == RaidOrigin.RANDOM, "not random");
+			h.assertTrue(!dev.villageheart.siege.ThreatChunks.held(dev.villageheart.siege.ThreatChunks.Owner.RAID).isEmpty(),
+					"the running raid holds no ring chunk");
 		});
 		seq = seq.thenExecute(() -> stopTracked(h));
 		seq = BuildingTestSupport.awaitWithin(h, seq, 100, "the raid is over and its ring let go", () -> {
@@ -187,6 +189,7 @@ public class RandomRaidGameTests {
 			Set<Long> now = new java.util.HashSet<>(h.getLevel().getForceLoadedChunks());
 			now.removeAll(before);
 			h.assertTrue(now.isEmpty(), now.size() + " ring chunks still force-loaded");
+			h.assertTrue(dev.villageheart.siege.ThreatChunks.held(dev.villageheart.siege.ThreatChunks.Owner.RAID).isEmpty(), "the ring is still held");
 		});
 		seq.thenExecute(() -> VillageTestSupport.done(h));
 	}
