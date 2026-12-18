@@ -393,6 +393,11 @@ public class RancherGameTests {
 			{8.75, 0, 22.25}, // in the south-west corner post
 			{12.64, 1.5, 15.42}, // on top of the north fence
 		};
+		List<String> trace = new java.util.ArrayList<>();
+		h.onEachTick(() -> {
+			if (v[0] == null || h.getTick() % 20 != 0) return;
+			trace.add(woolTrace(h, v[0]));
+		});
 		GameTestSequence seq = scene(h, EntityType.SHEEP, 2).thenExecute(() -> {
 			putInBarnChest(h, 0, new ItemStack(Items.STONE_SWORD));
 			BlockPos base = h.absolutePos(BlockPos.ZERO);
@@ -406,11 +411,35 @@ public class RancherGameTests {
 			t0[0] = h.getTick();
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 1600, "the wool on the fence in Storage", () -> h.assertTrue(woolStored(h) >= spots.length,
-				woolReport(h, v[0]) + ", " + (h.getTick() - t0[0]) + " ticks into the morning"));
+				woolReport(h, v[0]) + ", " + (h.getTick() - t0[0]) + " ticks into the morning, trace " + trace.subList(Math.max(0, trace.size() - 30), trace.size())));
 		seq.thenExecute(() -> {
 			System.out.println("[rancher] picksUpWoolOnTheFence: wool in Storage " + (h.getTick() - t0[0]) + " ticks into the morning");
 			finish(h);
 		});
+	}
+
+	/**
+	 * One line of the wool test's trace (#108): the three markers, the pen's link, the sheep the pen counts and where every animal in the
+	 * yard stands, the rancher's place, decision and status, and the gate. A failure prints the last 30 (600 ticks).
+	 */
+	private static String woolTrace(GameTestHelper h, Villager v) {
+		var server = h.getLevel().getServer();
+		var scan = Buildings.penScan(server, BuildingTestSupport.loc(h, PEN_MARKER));
+		var link = BuildingTestSupport.record(h, PEN_MARKER).map(r -> r.link() == null ? "none" : r.link().equals(BuildingTestSupport.loc(h, barnMarker())) ? "barn" : "other " + r.link()).orElse("no record");
+		StringBuilder animals = new StringBuilder();
+		for (Animal a : inYard(h)) {
+			animals.append(' ').append(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(a.getType()).getPath()).append('@')
+					.append(VillageTestSupport.rel(h, a.blockPosition()).toShortString())
+					.append(scan.isPresent() && dev.villageheart.worker.ranch.PenAnimals.inside(scan.get(), a) ? "" : "(out)");
+		}
+		var gate = h.getBlockState(GATE);
+		return "t" + h.getTick() + " barn " + BuildingTestSupport.status(h, barnMarker()) + " store " + BuildingTestSupport.status(h, storeMarker())
+				+ " pen " + BuildingTestSupport.status(h, PEN_MARKER) + " link " + link + " fenced " + scan.map(s -> s.fencedIn()).orElse(null)
+				+ " counted " + scan.map(s -> dev.villageheart.worker.ranch.PenAnimals.count(h.getLevel(), s).toString()).orElse("-")
+				+ " animals[" + animals + " ] rancher@" + VillageTestSupport.rel(h, v.blockPosition()).toShortString()
+				+ " " + RancherJob.decisionOf(v.getUUID()) + " " + status(h, v) + " trip " + Workers.tripRunning(v)
+				+ " gate " + (gate.hasProperty(net.minecraft.world.level.block.FenceGateBlock.OPEN) ? (gate.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN) ? "open" : "shut") : gate.getBlock().toString())
+				+ " day " + h.getLevel().getDayTime() % 24000;
 	}
 
 	private static String looseEggs(GameTestHelper h) {

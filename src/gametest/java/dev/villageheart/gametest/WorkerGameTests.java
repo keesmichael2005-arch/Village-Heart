@@ -312,7 +312,11 @@ public class WorkerGameTests {
 		breaker.gameMode.destroyBlock(h.absolutePos(marker));
 	}
 
-	/** T-L2-5 (roadmap): a reserved composter is not taken for a whole day; with the marker removed (control) it is. */
+	/**
+	 * T-L2-5 (roadmap): a reserved composter is not taken for a whole day; with the marker removed (control) it is. The villager spends
+	 * the day in the Farmhouse, a few blocks from the composter, behind an iron door it cannot open (#102): left to stroll the yard, the
+	 * control timed where the stroll ended (13 ticks at the door, up to 909 from the far corner, never from off the yard's edge).
+	 */
 	@GameTest(environment = "villageheart-gametest:workers_reserved", structure = YARD, skyAccess = true, maxTicks = 28000)
 	public void reservedComposterNotTaken(GameTestHelper h) {
 		begin(h);
@@ -321,6 +325,7 @@ public class WorkerGameTests {
 		Villager[] v = new Villager[1];
 		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
 			farmhouse(h, ORIGIN_A, 1);
+			ironDoor(h, ORIGIN_A);
 			BuildingTestSupport.placeMarker(h, BuildingType.FARMHOUSE, marker, Direction.NORTH);
 		});
 		seq = seq.thenWaitUntil(() -> {
@@ -336,19 +341,34 @@ public class WorkerGameTests {
 		for (int i = 0; i < 120; i++) {
 			seq = seq.thenExecuteAfter(200, () -> {
 				h.assertTrue(v[0].isAlive() && !v[0].isBaby(), "the villager is alive and adult");
-				h.assertTrue(v[0].distanceToSqr(h.absoluteVec(Vec3.atBottomCenterOf(comp))) < 44 * 44, "the villager is within the job-site search range (48) of the composter");
+				h.assertTrue(insideRoom(h, v[0], ORIGIN_A), "the villager is in the Farmhouse with the composter, at " + v[0].blockPosition());
 				h.assertTrue(isUnemployed(v[0]), "the villager is unemployed, not " + v[0].getVillagerData().profession().getRegisteredName());
 				h.assertFalse(claims(h, v[0], comp), "the villager does not claim the reserved composter");
 				h.assertTrue(isHeld(h, comp), "still reserved");
 			});
 		}
 		// control, same layout: the marker is removed, the building is unregistered, the composter is free for vanilla again
-		seq = seq.thenExecute(() -> breakMarker(h, marker));
-		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the villager takes the freed composter", () -> {
-			h.assertFalse(isHeld(h, comp), "released");
-			h.assertTrue(isFarmer(v[0]), "farmer, not " + v[0].getVillagerData().profession().getRegisteredName());
+		long[] c0 = {-1};
+		List<String> trace = new ArrayList<>();
+		h.onEachTick(() -> {
+			if (c0[0] < 0 || h.getTick() % 50 != 0) return;
+			var b = v[0].getBrain();
+			trace.add("t+" + (h.getTick() - c0[0]) + " at " + VillageTestSupport.rel(h, v[0].blockPosition()).toShortString() + " " + b.getActiveNonCoreActivity().map(Object::toString).orElse("-")
+					+ " potential " + b.getMemory(MemoryModuleType.POTENTIAL_JOB_SITE).map(g -> VillageTestSupport.rel(h, g.pos()).toShortString()).orElse("-")
+					+ " job " + b.getMemory(MemoryModuleType.JOB_SITE).map(g -> VillageTestSupport.rel(h, g.pos()).toShortString()).orElse("-")
+					+ " walk " + b.getMemory(MemoryModuleType.WALK_TARGET).map(w -> VillageTestSupport.rel(h, w.getTarget().currentBlockPosition()).toShortString()).orElse("-")
+					+ (v[0].getNavigation().isDone() ? "" : " moving") + " day " + h.getLevel().getDayTime() % 24000);
 		});
+		seq = seq.thenExecute(() -> {
+			c0[0] = h.getTick();
+			breakMarker(h, marker);
+		});
+		// within 1200 ticks; a failure prints the villager's trace (where it stood, its activity, its job-site memories, its walk)
+		seq = seq.thenWaitUntil(() -> h.assertTrue((!isHeld(h, comp) && isFarmer(v[0])) || h.getTick() - c0[0] > 1200, "not yet"));
 		seq.thenExecute(() -> {
+			System.out.println("[m7] reservedComposterNotTaken: the control took " + (h.getTick() - c0[0]) + " ticks " + trace);
+			h.assertFalse(isHeld(h, comp), "released");
+			h.assertTrue(isFarmer(v[0]), "the villager takes the freed composter within 1200 ticks: still " + v[0].getVillagerData().profession().getRegisteredName() + " after " + (h.getTick() - c0[0]) + " ticks " + trace);
 			h.assertTrue(poiHasSpace(h, comp) || claims(h, v[0], comp), "the POI is free or claimed by the villager");
 			VillageTestSupport.done(h);
 			end(h);

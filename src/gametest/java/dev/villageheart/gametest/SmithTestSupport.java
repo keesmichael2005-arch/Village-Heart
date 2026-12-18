@@ -53,10 +53,18 @@ public final class SmithTestSupport {
 		return level.getEntities(EntityType.IRON_GOLEM, new AABB(centre).inflate(radius), IronGolem::isAlive).size();
 	}
 
-	/** Load and force every chunk the box touches. Released by {@link #releaseForced} and by {@code VillageTestSupport.reset}. */
+	/**
+	 * Load and force every chunk the box touches. Released by {@link #releaseForced} and by {@code VillageTestSupport.reset}. A chunk
+	 * ticks entities only once every chunk within 2 of it is generated, and that generation runs on worker threads: under a loaded full
+	 * suite it took 116 ticks here and over 380 on CI ({@code gateEdgeOfClaim} "the far chunks are not ticking yet on tick 402", #103).
+	 * So the ring 2 chunks round the box is generated here, on this thread, first (as {@code forcedChunkGrowsWithoutPlayer} does).
+	 */
 	public static void force(ServerLevel level, BlockPos centre, int radius) {
 		int x0 = (centre.getX() - radius) >> 4, x1 = (centre.getX() + radius) >> 4;
 		int z0 = (centre.getZ() - radius) >> 4, z1 = (centre.getZ() + radius) >> 4;
+		for (int cx = x0 - 2; cx <= x1 + 2; cx++) for (int cz = z0 - 2; cz <= z1 + 2; cz++) {
+			level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, true);
+		}
 		for (int cx = x0; cx <= x1; cx++) for (int cz = z0; cz <= z1; cz++) {
 			level.getChunk(cx, cz);
 			level.setChunkForced(cx, cz, true);

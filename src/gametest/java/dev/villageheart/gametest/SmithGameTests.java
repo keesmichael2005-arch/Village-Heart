@@ -150,7 +150,7 @@ public class SmithGameTests {
 				}
 			}
 			h.assertTrue(ready, "the far chunks are not ticking yet");
-		}).thenIdle(20).thenExecute(() -> {
+		}).thenExecute(() -> System.out.println("[m19] gateEdgeOfClaim: the far chunks tick from tick " + h.getTick())).thenIdle(20).thenExecute(() -> {
 			ServerLevel level = h.getLevel();
 			HeartLocation heart = VillageClaims.current(level.getServer()).orElseThrow().heart();
 			BlockPos near = new BlockPos(heart.x() + 84, heart.y(), heart.z());
@@ -203,12 +203,71 @@ public class SmithGameTests {
 		long t = Math.max(level.getGameTime(), 1200L) + 1201L;
 		assertWouldSpawn(h, pen, t);
 		int calls = GolemGate.calls();
+		// #103: the world's random is seeded first, so a failure can replay the spots vanilla tried (golemReplay)
+		long seed = level.getGameTime() * 31L + centre.asLong();
+		level.random.setSeed(seed);
 		pen.get(2).spawnGolemIfNeeded(level, t, 3);
 		h.assertTrue(GolemGate.calls() == calls + 1, "the panic call reached the gate at " + centre);
 		int found = SmithTestSupport.golemsNear(level, centre, 16);
-		if (expectGolem) h.assertTrue(found >= 1, "a golem spawns at " + centre);
+		if (expectGolem) h.assertTrue(found >= 1, "a golem spawns at " + centre + "; " + golemReport(level, pen, centre) + "; " + golemReplay(level, pen.get(2), seed));
 		else h.assertTrue(found == 0, "the margin still blocks at " + centre);
 		for (Villager v : pen) v.discard();
+	}
+
+	/**
+	 * #103: whether vanilla really made a golem (it marks every villager in range with GOLEM_DETECTED_RECENTLY only when its spawn
+	 * succeeded), and for each chunk a golem can land in (8 blocks round the asking villager), whether it is entity-ticking and whether
+	 * its entities are loaded.
+	 */
+	private static String golemReport(ServerLevel level, List<Villager> pen, BlockPos centre) {
+		long marked = pen.stream().filter(v -> v.getBrain().hasMemoryValue(MemoryModuleType.GOLEM_DETECTED_RECENTLY)).count();
+		StringBuilder chunks = new StringBuilder();
+		for (int cx = (centre.getX() - 9) >> 4; cx <= (centre.getX() + 9) >> 4; cx++) {
+			for (int cz = (centre.getZ() - 9) >> 4; cz <= (centre.getZ() + 9) >> 4; cz++) {
+				BlockPos p = new BlockPos(cx << 4, centre.getY(), cz << 4);
+				chunks.append(' ').append(cx - (centre.getX() >> 4)).append(',').append(cz - (centre.getZ() >> 4))
+						.append(level.isPositionEntityTicking(p) ? " ticking" : " NOT-ticking")
+						.append(level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(cx, cz)) ? "" : " entities-not-loaded");
+			}
+		}
+		return "villagers marked by a spawn " + marked + " of " + pen.size() + ", golems within 24 " + SmithTestSupport.golemsNear(level, centre, 24)
+				+ ", chunks (from the centre's)" + chunks;
+	}
+
+	/**
+	 * #103: the spots {@code SpawnUtil.trySpawnMob} tried for the villager's golem (10 tries, 8 blocks round, from 6 above down to 6
+	 * below), replayed from the seed: the ground found, and for a trial golem there whether the spawn rules and the obstruction check
+	 * pass and which entities are in its way. Exact for the first try; later tries are exact while vanilla draws nothing else.
+	 */
+	private static String golemReplay(ServerLevel level, Villager asker, long seed) {
+		var r = net.minecraft.util.RandomSource.create(seed);
+		StringBuilder out = new StringBuilder("tries:");
+		for (int i = 0; i < 10; i++) {
+			int m = net.minecraft.util.Mth.randomBetweenInclusive(r, -8, 8), n = net.minecraft.util.Mth.randomBetweenInclusive(r, -8, 8);
+			BlockPos top = asker.blockPosition().offset(m, 6, n);
+			BlockPos spot = null;
+			for (int y = 5; y >= -7 && spot == null; y--) {
+				BlockPos below = top.atY(asker.blockPosition().getY() + y);
+				if (net.minecraft.util.SpawnUtil.Strategy.LEGACY_IRON_GOLEM.canSpawnOn(level, below, level.getBlockState(below), below.above(), level.getBlockState(below.above()))) spot = below.above();
+			}
+			out.append(" (").append(m).append(',').append(n);
+			if (spot == null) {
+				out.append(" no ground)");
+				continue;
+			}
+			out.append(" y").append(spot.getY() - asker.blockPosition().getY());
+			var g = EntityType.IRON_GOLEM.create(level, null, spot, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED, false, false);
+			if (g == null) {
+				out.append(" not created)");
+				continue;
+			}
+			out.append(g.checkSpawnRules(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED) ? "" : " rules-refuse")
+					.append(g.checkSpawnObstruction(level) ? " ok" : " obstructed");
+			for (var e : level.getEntities(g, g.getBoundingBox(), e -> e.blocksBuilding)) out.append(" by ").append(e.getType().toShortString()).append('@').append(e.blockPosition().toShortString());
+			g.discard();
+			out.append(')');
+		}
+		return out.toString();
 	}
 
 	// ---- T-L2-10 tables -------------------------------------------------------------------------------
