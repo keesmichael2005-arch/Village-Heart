@@ -395,4 +395,79 @@ public class HeartActionGameTests {
 			done(h);
 		});
 	}
+
+	// ---- #132: Move ----------------------------------------------------------------------------
+
+	private static final BlockPos FARMHOUSE_2 = new BlockPos(18, 0, 14);
+
+	private static void move(ServerPlayer p, Villager v, BlockPos building) {
+		send(p, dev.villageheart.heart.net.MoveWorkerPayload.CODEC,
+				new dev.villageheart.heart.net.MoveWorkerPayload(p.containerMenu.containerId, v.getUUID(), building));
+	}
+
+	/**
+	 * A Steward moves a level 2 farmer to the other Farmhouse: it keeps its job, level, XP and pay, and the story says so. Moving it into a
+	 * building of another job, or into a full Farmhouse, is refused; a Visitor may not move anyone.
+	 */
+	@GameTest(environment = "villageheart-gametest:heart_move", structure = YARD, skyAccess = true, maxTicks = 900)
+	public void moveKeepsLevelAndPayAndRefusesAnotherJobOrAFullBuilding(GameTestHelper h) {
+		Villager[] v = new Villager[2];
+		ServerPlayer[] p = new ServerPlayer[2];
+		List<Sent>[] sent = new List[1];
+		BlockPos[] farm2 = new BlockPos[1];
+		int[] pay = new int[1];
+		GameTestSequence seq = seed(h).thenExecute(() -> {
+			BlockPos m = WorkerTestSupport.farmhouse(h, FARMHOUSE_2, 1);
+			placeMarker(h, dev.villageheart.core.building.BuildingType.FARMHOUSE, m, net.minecraft.core.Direction.NORTH);
+			farm2[0] = h.absolutePos(markerPos(FARMHOUSE_2, 5));
+		});
+		seq = awaitWithin(h, seq, bound(3, 0), "the second Farmhouse is valid",
+				() -> h.assertTrue(status(h, markerPos(FARMHOUSE_2, 5)) == dev.villageheart.block.MarkerStatus.VALID, "farmhouse 2 valid"));
+		seq = seq.thenExecute(() -> {
+			sent[0] = recorder();
+			v[0] = villager(h);
+			v[1] = WorkerTestSupport.spawnVillager(h, inside(FARMHOUSE_2, 2, 0, 1));
+			h.assertTrue(Workers.hire(h.getLevel(), v[0], JobType.FARMER, Optional.of(VillageClaims.locate(h.getLevel(), farmMarker(h))))
+					instanceof HireResult.Hired, "the farmer is hired in Farmhouse 1");
+			h.assertTrue(Workers.hire(h.getLevel(), v[1], JobType.FARMER, Optional.of(VillageClaims.locate(h.getLevel(), farm2[0])))
+					instanceof HireResult.Hired, "a second farmer fills Farmhouse 2");
+			Workers.setLevel(server(h), v[0], 2);
+			Workers.addXp(v[0], 5);
+			pay[0] = dev.villageheart.core.economy.WageRules.wage(VillageClaims.current(server(h)).orElseThrow().worker(v[0].getUUID()).orElseThrow().level());
+			p[0] = player(h, "stew", Rank.STEWARD);
+			p[1] = player(h, "vis", Rank.VISITOR);
+			open(h, p[0]);
+			open(h, p[1]);
+			move(p[0], v[0], storageMarker(h));
+		});
+		seq = seq.thenIdle(2).thenExecute(() -> {
+			h.assertValueEqual(dev.villageheart.core.worker.MoveRefusal.OTHER_JOB.langKey(), lastResult(sent[0], p[0]).key(), "the Storage is no farm");
+			move(p[0], v[0], farm2[0]);
+		});
+		seq = seq.thenIdle(2).thenExecute(() -> {
+			h.assertValueEqual(dev.villageheart.core.worker.MoveRefusal.NO_FREE_SLOT.langKey(), lastResult(sent[0], p[0]).key(), "Farmhouse 2 is full");
+			h.assertTrue(Workers.fire(h.getLevel(), v[1]), "the second farmer is fired: a slot is free");
+			move(p[1], v[0], farm2[0]);
+		});
+		seq = seq.thenIdle(2).thenExecute(() -> {
+			assertRejected(h, sent[0], p[1], Rejection.NO_PERMISSION, "a Visitor moves");
+			move(p[0], v[0], farm2[0]);
+		});
+		seq = seq.thenIdle(2).thenExecute(() -> {
+			assertOk(h, sent[0], p[0], "message.villageheart.move.moved", "the Steward moves the farmer");
+			var rec = VillageClaims.current(server(h)).orElseThrow().worker(v[0].getUUID()).orElseThrow();
+			h.assertValueEqual(VillageClaims.locate(h.getLevel(), farm2[0]), rec.building(), "the record is at Farmhouse 2");
+			h.assertValueEqual("farmer", rec.jobId(), "the same job");
+			h.assertValueEqual(2, rec.level(), "the same level");
+			var data = v[0].getAttached(dev.villageheart.worker.WorkerAttachments.WORKER);
+			h.assertValueEqual(rec.building(), data.building(), "the worker knows its new workplace");
+			h.assertValueEqual(2, data.level(), "the level stays");
+			h.assertValueEqual(5, data.xp(), "the XP stays");
+			h.assertValueEqual(pay[0], dev.villageheart.core.economy.WageRules.wage(rec.level()), "the pay stays");
+			h.assertTrue(rec.chest().isPresent(), "a chest of the new Farmhouse is its own");
+			var story = VillageClaims.current(server(h)).orElseThrow().people().person(v[0].getUUID()).orElseThrow().story();
+			h.assertValueEqual(dev.villageheart.core.people.StoryKind.MOVED, story.entries().get(0).kind(), "the story says it moved");
+			done(h);
+		});
+	}
 }
