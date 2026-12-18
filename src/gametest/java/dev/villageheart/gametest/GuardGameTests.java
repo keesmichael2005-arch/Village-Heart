@@ -757,6 +757,42 @@ public class GuardGameTests {
 		});
 	}
 
+	/** #52: a Steward makes a guard an archer through the Role payload and back; a Resident is refused; a farmer's id is not a guard; role 5 does not exist. */
+	@GameTest(environment = "villageheart-gametest:guards_role_packet", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void setGuardRolePacket(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		net.minecraft.server.level.ServerPlayer[] p = new net.minecraft.server.level.ServerPlayer[2];
+		java.util.List<HeartTestSupport.Sent>[] sent = new java.util.List[1];
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			sent[0] = HeartTestSupport.recorder();
+			g[0] = hireGuard(h, spawnSpot(), Optional.empty());
+			p[0] = HeartTestSupport.player(h, "stew", dev.villageheart.core.Rank.STEWARD);
+			p[1] = HeartTestSupport.player(h, "res", dev.villageheart.core.Rank.RESIDENT);
+			int c0 = HeartTestSupport.open(h, p[0]).containerId, c1 = HeartTestSupport.open(h, p[1]).containerId;
+			var server = h.getLevel().getServer();
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.SWORD, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "a sword at first");
+			sendRole(p[0], c0, g[0].getUUID(), 1);
+			h.assertTrue(HeartTestSupport.lastResult(sent[0], p[0]).ok(), "Steward ok: " + HeartTestSupport.lastResult(sent[0], p[0]));
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.BOW, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "an archer");
+			sendRole(p[1], c1, g[0].getUUID(), 0);
+			h.assertValueEqual(dev.villageheart.core.heart.Rejection.NO_PERMISSION.langKey(), HeartTestSupport.lastResult(sent[0], p[1]).key(), "Resident refused");
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.BOW, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "no change");
+			sendRole(p[0], c0, java.util.UUID.randomUUID(), 1);
+			h.assertValueEqual(dev.villageheart.core.heart.Rejection.NOT_A_GUARD.langKey(), HeartTestSupport.lastResult(sent[0], p[0]).key(), "not a guard");
+			sendRole(p[0], c0, g[0].getUUID(), 5);
+			h.assertValueEqual(dev.villageheart.core.heart.Rejection.BAD_ROLE.langKey(), HeartTestSupport.lastResult(sent[0], p[0]).key(), "bad role");
+			sendRole(p[0], c0, g[0].getUUID(), 0);
+			h.assertValueEqual(dev.villageheart.core.guard.GuardRole.SWORD, dev.villageheart.world.VillageClaims.current(server).orElseThrow().guardRole(g[0].getUUID()), "back to the sword");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	private static void sendRole(net.minecraft.server.level.ServerPlayer p, int container, java.util.UUID villager, int role) {
+		HeartTestSupport.send(p, dev.villageheart.heart.net.SetGuardRolePayload.CODEC, new dev.villageheart.heart.net.SetGuardRolePayload(container, villager, role));
+	}
+
 	private static void send(net.minecraft.server.level.ServerPlayer p, int container, java.util.UUID villager, int choice) {
 		HeartTestSupport.send(p, dev.villageheart.heart.net.SetGuardShiftPayload.CODEC, new dev.villageheart.heart.net.SetGuardShiftPayload(container, villager, choice));
 	}
@@ -1376,4 +1412,218 @@ public class GuardGameTests {
 
 
 
+
+	// ---- #19: the alarm ignores hostiles with no path to a villager, and one hostile holds it at most 2 minutes ----------------
+
+	/** A cobblestone ring two high, x 4..14 by z 16..26, south of the rooms; with {@code gap} a three-wide hole in its east side. */
+	private static void alarmRing(GameTestHelper h, boolean gap) {
+		clearAlarmYard(h);
+		for (int x = 4; x <= 14; x++) for (int z = 16; z <= 26; z++) {
+			if (x != 4 && x != 14 && z != 16 && z != 26) continue;
+			boolean hole = gap && x == 14 && z >= 20 && z <= 22;
+			for (int y = 0; y <= 1; y++) h.setBlock(new BlockPos(x, y, z), hole ? net.minecraft.world.level.block.Blocks.AIR : net.minecraft.world.level.block.Blocks.COBBLESTONE);
+		}
+	}
+
+	/** Air over the south part of the yard, where the alarm scenes stand. */
+	private static void clearAlarmYard(GameTestHelper h) {
+		for (int x = 2; x <= 30; x++) for (int z = 14; z <= 30; z++) for (int y = 0; y <= 2; y++) h.setBlock(new BlockPos(x, y, z), net.minecraft.world.level.block.Blocks.AIR);
+	}
+
+	/**
+	 * The ring scene: a day guard held still ({@code setNoAi}, so it neither fights nor walks) inside the ring, the only villager near,
+	 * and a zombie 10 blocks east of the ring that hunts it. Every tick records whether the alarm was up and whether the guard was hurt.
+	 */
+	private static GameTestSequence alarmRingScene(GameTestHelper h, boolean gap, Villager[] g, net.minecraft.world.entity.monster.zombie.Zombie[] z, long[] firstAlarm, long[] firstHit) {
+		installRecorders();
+		clearRecords();
+		dev.villageheart.worker.guard.GuardAlarm.resetForTests();
+		firstAlarm[0] = -1;
+		firstHit[0] = -1;
+		h.onEachTick(() -> {
+			if (firstAlarm[0] < 0 && dev.villageheart.worker.guard.GuardAlarm.active(h.getLevel())) firstAlarm[0] = h.getTick();
+			if (firstHit[0] < 0 && g[0] != null && z[0] != null && damaged(g[0], z[0])) firstHit[0] = h.getTick();
+		});
+		GameTestSequence seq = scene(h, 1).thenExecute(() -> {
+			setTime(h, 6000);
+			alarmRing(h, gap);
+			g[0] = hireGuard(h, new BlockPos(8, 0, 21), Optional.of(Shift.DAY));
+			g[0].setNoAi(true);
+			g[0].getNavigation().stop();
+			z[0] = zombie(h, new BlockPos(24, 0, 21));
+			// A zombie only picks a villager it can see, and the wall hides the guard. In play it saw the villager earlier (through the
+			// gate, from higher ground) and a zombie keeps hunting what it cannot see. The test starts from that state.
+			z[0].setTarget(g[0]);
+		});
+		return BuildingTestSupport.awaitWithin(h, seq, 200, "the zombie hunts the guard", () -> h.assertTrue(z[0].getTarget() == g[0], "target " + z[0].getTarget()));
+	}
+
+	/** Ends an alarm test. Its zombie is persistent and the next test's village is a few dozen blocks away, so it goes with the test. */
+	private static void finishAlarm(GameTestHelper h, net.minecraft.world.entity.monster.zombie.Zombie z) {
+		if (z != null) z.discard();
+		VillageTestSupport.done(h);
+		end(h);
+	}
+
+	/** #19: a zombie outside a closed wall ring, hunting the guard inside, cannot reach it: no alarm. */
+	@GameTest(environment = "villageheart-gametest:guards_alarm_walled", structure = YARD, skyAccess = true, maxTicks = 1200)
+	public void alarmIgnoresAZombieOutsideAClosedRing(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		var z = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+		long[] firstAlarm = new long[1], firstHit = new long[1];
+		alarmRingScene(h, false, g, z, firstAlarm, firstHit).thenIdle(400).thenExecute(() -> {
+			h.assertTrue(z[0].isAlive() && z[0].getTarget() == g[0], "the zombie still hunts the guard: " + z[0].getTarget());
+			h.assertTrue(z[0].distanceTo(g[0]) < 24.0, "and is within 24 blocks of it: " + z[0].distanceTo(g[0]));
+			h.assertTrue(firstHit[0] < 0, "the wall kept it out");
+			h.assertTrue(firstAlarm[0] < 0, "no alarm for a zombie with no way in, raised at tick " + firstAlarm[0]);
+			finishAlarm(h, z[0]);
+		});
+	}
+
+	/** #19 control: the same ring with a gap in it. The zombie has a way in, so the alarm rises before it reaches anyone. */
+	@GameTest(environment = "villageheart-gametest:guards_alarm_gap", structure = YARD, skyAccess = true, maxTicks = 1200)
+	public void alarmRisesForAZombieThatCanGetIn(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		var z = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+		long[] firstAlarm = new long[1], firstHit = new long[1];
+		GameTestSequence seq = alarmRingScene(h, true, g, z, firstAlarm, firstHit);
+		seq = BuildingTestSupport.awaitWithin(h, seq, 400, "the alarm rises", () -> h.assertTrue(firstAlarm[0] >= 0, "no alarm yet"));
+		seq.thenExecute(() -> {
+			h.assertTrue(firstHit[0] < 0 || firstAlarm[0] < firstHit[0], "raised by the zombie that can get in, before it hit: alarm " + firstAlarm[0] + ", hit " + firstHit[0]);
+			finishAlarm(h, z[0]);
+		});
+	}
+
+	/**
+	 * #19: one hostile holds the alarm at most {@code GUARD_ALARM_HOSTILE_CAP_TICKS} (2 minutes). A zombie on open ground hunts the guard
+	 * but cannot move (slowness), so it never arrives and nobody kills it; the alarm it holds ends after the cap and the hold time.
+	 */
+	@GameTest(environment = "villageheart-gametest:guards_alarm_cap", structure = YARD, skyAccess = true, maxTicks = 4200)
+	public void alarmHeldByOneHostileAtMostTwoMinutes(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		var z = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+		long[] firstAlarm = {-1}, dropped = {-1};
+		installRecorders();
+		clearRecords();
+		dev.villageheart.worker.guard.GuardAlarm.resetForTests();
+		h.onEachTick(() -> {
+			if (z[0] == null) return;
+			boolean up = dev.villageheart.worker.guard.GuardAlarm.active(h.getLevel());
+			if (firstAlarm[0] < 0 && up) firstAlarm[0] = h.getTick();
+			if (firstAlarm[0] >= 0 && dropped[0] < 0 && !up) dropped[0] = h.getTick();
+		});
+		GameTestSequence seq = scene(h, 1).thenExecute(() -> {
+			setTime(h, 6000);
+			clearAlarmYard(h);
+			g[0] = hireGuard(h, new BlockPos(8, 0, 21), Optional.of(Shift.DAY));
+			g[0].setNoAi(true);
+			g[0].getNavigation().stop();
+			z[0] = zombie(h, new BlockPos(24, 0, 21));
+			z[0].addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, -1, 10, false, false));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 300, "the zombie hunts the guard and holds the alarm", () -> {
+			h.assertTrue(z[0].getTarget() == g[0], "target " + z[0].getTarget());
+			h.assertTrue(firstAlarm[0] >= 0, "no alarm yet");
+		});
+		int cap = dev.villageheart.core.Balance.GUARD_ALARM_HOSTILE_CAP_TICKS, hold = dev.villageheart.core.Balance.GUARD_ALARM_HOLD_TICKS;
+		seq = BuildingTestSupport.awaitWithin(h, seq, cap + hold + 200, "the alarm drops after the cap", () -> h.assertTrue(dropped[0] >= 0, "still up"));
+		seq.thenExecute(() -> {
+			long held = dropped[0] - firstAlarm[0];
+			System.out.println("[#19] one zombie held the alarm for " + held + " ticks");
+			h.assertTrue(held >= cap - 40 && held <= cap + hold + 60, "held " + held + " ticks, the cap is " + cap + " plus the hold " + hold);
+			h.assertTrue(z[0].isAlive() && z[0].getTarget() == g[0] && z[0].distanceTo(g[0]) < 24.0, "the zombie is still there and still hunts the guard");
+			h.assertTrue(hits(g[0], z[0]).isEmpty(), "it never reached the guard");
+			finishAlarm(h, z[0]);
+		});
+	}
+
+	// ---- #113: the guard walks to Storage for its ration ----------------------------------------------------------------------
+
+	/** The Storage chest that holds the bread in the ration tests. */
+	private static BlockPos rationChest() { return BuildingTestSupport.inside(STORE, 0, 0, 3); }
+
+	/** Distance from the guard to the bread chest's centre. */
+	private static double toRationChest(GameTestHelper h, Villager g) {
+		return g.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(h.absolutePos(rationChest())));
+	}
+
+	/**
+	 * A guard with {@code ration} points, the given shift at {@code dayTime}, bread in a Storage chest. Records the first tick its ration
+	 * goes up and how far it then stood from the chest ({@code filled[0]} tick, {@code at[0]} distance).
+	 */
+	private static GameTestSequence rationScene(GameTestHelper h, Villager[] g, Shift shift, long dayTime, int ration, long[] filled, double[] at) {
+		filled[0] = -1;
+		h.onEachTick(() -> {
+			if (g[0] == null || filled[0] >= 0) return;
+			if (data(g[0]).ration() > ration) {
+				filled[0] = h.getTick();
+				at[0] = toRationChest(h, g[0]);
+			}
+		});
+		return sceneWithStorage(h, 1).thenExecute(() -> {
+			LumberTestSupport.putInChest(h, rationChest(), 0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 10));
+			setTime(h, dayTime);
+			g[0] = hireGuard(h, spawnSpot(), Optional.of(shift));
+			setData(g[0], data(g[0]).withRation(ration));
+			h.assertTrue(toRationChest(h, g[0]) > 4.0, "the guard starts away from the chest: " + toRationChest(h, g[0]));
+		});
+	}
+
+	/** #113: off duty, a guard whose ration is low walks to Storage and takes its food from the chest it stands beside. */
+	@GameTest(environment = "villageheart-gametest:guards_ration_walk_off", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void rationOffDutyGuardWalksToTheStorageChest(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		long[] filled = new long[1];
+		double[] at = new double[1];
+		GameTestSequence seq = rationScene(h, g, Shift.NIGHT, 100, 2, filled, at); // a night guard is off duty and awake until 1000
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the ration was filled", () -> h.assertTrue(filled[0] >= 0, "ration " + data(g[0]).ration()
+				+ " guard " + VillageTestSupport.rel(h, g[0].blockPosition()) + " activity " + g[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq.thenExecute(() -> {
+			h.assertTrue(at[0] <= 3.0, "beside the Storage chest when the ration filled, was " + at[0] + " blocks from it");
+			h.assertTrue(data(g[0]).ration() >= dev.villageheart.core.Balance.GUARD_RATION_REFILL_BELOW, "ration " + data(g[0]).ration());
+			h.assertTrue(StockpileTestSupport.container(h, rationChest()).getItem(0).getCount() < 10, "the bread came out of Storage (food days)");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** #113: on duty with 1 point left the guard stays on duty: no walk, no refill. */
+	@GameTest(environment = "villageheart-gametest:guards_ration_walk_one", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void rationOnDutyGuardWithOnePointStays(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		long[] filled = new long[1];
+		double[] at = new double[1];
+		GameTestSequence seq = rationScene(h, g, Shift.DAY, 2000, 1, filled, at);
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "on duty", () -> h.assertTrue(g[0].getBrain().isActive(GuardActivities.DUTY), "activity " + g[0].getBrain().getActiveActivities()));
+		seq = seq.thenIdle(600).thenExecute(() -> {
+			h.assertTrue(filled[0] < 0, "the ration was filled on duty at tick " + filled[0] + ", " + at[0] + " from the chest");
+			h.assertValueEqual(1, data(g[0]).ration(), "ration");
+			h.assertValueEqual(10, StockpileTestSupport.container(h, rationChest()).getItem(0).getCount(), "bread in Storage");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
+	/** #113: on duty with an empty ration and no hostile near, the guard walks to Storage for food. */
+	@GameTest(environment = "villageheart-gametest:guards_ration_walk_empty", structure = YARD, skyAccess = true, maxTicks = 1500)
+	public void rationOnDutyGuardWithNothingLeftGoes(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		long[] filled = new long[1];
+		double[] at = new double[1];
+		GameTestSequence seq = rationScene(h, g, Shift.DAY, 2000, 0, filled, at);
+		seq = BuildingTestSupport.awaitWithin(h, seq, 800, "the ration was filled", () -> h.assertTrue(filled[0] >= 0, "ration " + data(g[0]).ration()
+				+ " guard " + VillageTestSupport.rel(h, g[0].blockPosition()) + " activity " + g[0].getBrain().getActiveNonCoreActivity().orElse(null)));
+		seq.thenExecute(() -> {
+			h.assertTrue(at[0] <= 3.0, "beside the Storage chest when the ration filled, was " + at[0] + " blocks from it");
+			h.assertTrue(g[0].getBrain().isActive(GuardActivities.DUTY), "still on duty");
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
 }

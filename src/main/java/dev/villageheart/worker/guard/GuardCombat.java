@@ -72,6 +72,11 @@ public final class GuardCombat {
 	}
 
 	private static final Map<UUID, Fight> FIGHTS = new HashMap<>();
+	/** #52: mobs that hurt a villager, and when (game time): an archer shoots them. */
+	private static final Map<UUID, Long> VILLAGER_HITS = new HashMap<>();
+	private static final int VILLAGER_HIT_TICKS = 100;
+	/** #52: arrows shot and shots held for a friend in the line, per archer (tests and stats). */
+	private static final Map<UUID, Integer> SHOTS = new HashMap<>(), HELD = new HashMap<>();
 
 	private GuardCombat() {}
 
@@ -84,6 +89,10 @@ public final class GuardCombat {
 			if (!GuardChase.killCounts(inClaim(level, entity), raiderWithinChase)) return;
 			WorkXp.award(v, WorkUnit.HOSTILE_KILLED, 1);
 			WorkStats.add("guard", "kills", 1);
+		});
+		// #52: remember who hurt a villager; an archer shoots it
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
+			if (entity instanceof Villager && source.getEntity() instanceof Mob m && !(m instanceof Villager)) VILLAGER_HITS.put(m.getUUID(), entity.level().getGameTime());
 		});
 		// armour wear: villagers do not damage their own armour (hurtArmor is empty); the mod wears it like a player's, the rule of doHurtEquipment
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
@@ -99,7 +108,12 @@ public final class GuardCombat {
 		});
 	}
 
-	public static void resetForTests() { FIGHTS.clear(); }
+	public static void resetForTests() {
+		FIGHTS.clear();
+		VILLAGER_HITS.clear();
+		SHOTS.clear();
+		HELD.clear();
+	}
 
 	/** True while this guard has a fight target. */
 	public static boolean engaged(Villager guard) {
@@ -231,7 +245,28 @@ public final class GuardCombat {
 			addCandidate(level, guard, raider, candidates, byId);
 		}
 		GuardTargets.Mode mode = guard.getBrain().isActive(GuardActivities.DUTY) ? GuardTargets.Mode.DUTY : GuardTargets.Mode.OFF;
+		if (mode == GuardTargets.Mode.DUTY && Guards.isArcher(guard) && Guards.holdsBow(guard)) return scanArcher(level, guard, f, now);
 		return GuardTargets.choose(candidates, mode).map(c -> byId.get(c.id())).orElse(null);
+	}
+
+	/** #52: an archer on duty with a bow: what targets or hit a villager, what hurt it, raiders of the raid; never a creeper. */
+	private static Mob scanArcher(ServerLevel level, Villager guard, Fight f, long now) {
+		VILLAGER_HITS.values().removeIf(t -> now - t > VILLAGER_HIT_TICKS);
+		List<Mob> mobs = level.getEntitiesOfClass(Mob.class, guard.getBoundingBox().inflate(Balance.ARCHER_SIGHT),
+				m -> m.isAlive() && m != guard && !(m instanceof Villager) && !f.ignoreUntil.containsKey(m.getUUID()));
+		List<dev.villageheart.core.guard.ArcherRules.Candidate> candidates = new ArrayList<>();
+		Map<Integer, Mob> byId = new HashMap<>();
+		List<Mob> all = new ArrayList<>(mobs);
+		for (Raider raider : dev.villageheart.raid.VillageRaids.chaseTargets(level)) if (!all.contains(raider) && !f.ignoreUntil.containsKey(raider.getUUID())) all.add(raider);
+		for (Mob m : all) {
+			GuardTargets.Kind k = kind(m);
+			if (k == null) continue;
+			boolean hurtMe = guard.getLastHurtByMob() == m && guard.tickCount - guard.getLastHurtByMobTimestamp() < 100;
+			candidates.add(new dev.villageheart.core.guard.ArcherRules.Candidate(m.getId(), k, guard.distanceToSqr(m), guard.getSensing().hasLineOfSight(m),
+					m.getTarget() instanceof Villager, VILLAGER_HITS.containsKey(m.getUUID()), hurtMe, chasing(level, m)));
+			byId.put(m.getId(), m);
+		}
+		return dev.villageheart.core.guard.ArcherRules.choose(candidates).map(c -> byId.get(c.id())).orElse(null);
 	}
 
 	private static void addCandidate(ServerLevel level, Villager guard, Mob m, List<GuardTargets.Candidate> candidates, Map<Integer, Mob> byId) {
@@ -301,6 +336,10 @@ public final class GuardCombat {
 				}
 			}
 		}
+		if (Guards.isArcher(guard) && Guards.holdsBow(guard)) {
+			bowFight(level, guard, f, target, now);
+			return;
+		}
 		if (inReach && guard.getSensing().hasLineOfSight(target)) {
 			nav.stop();
 			f.navigating = false;
@@ -308,6 +347,76 @@ public final class GuardCombat {
 			if (now - f.lastHitAt >= Balance.GUARD_ATTACK_COOLDOWN) hit(level, guard, f, target, now);
 			return;
 		}
+		approach(level, guard, f, target, now);
+	}
+
+	/**
+	 * #52: an archer with a bow keeps {@code ARCHER_STANDOFF_MIN} to {@code _MAX} blocks back and shoots while it sees the target. On the post
+	 * it mans (a Watchtower or lamp post) it only moves when it cannot see the target.
+	 */
+	private static void bowFight(ServerLevel level, Villager guard, Fight f, Mob target, long now) {
+		PathNavigation nav = guard.getNavigation();
+		double d = guard.distanceTo(target);
+		boolean los = guard.getSensing().hasLineOfSight(target);
+		boolean onPost = false;
+		for (BlockPos p : PatrolPoints.defences(level.getServer())) if (guard.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(p)) <= 4.0) onPost = true;
+		dev.villageheart.core.guard.ArcherRules.Move move = dev.villageheart.core.guard.ArcherRules.move(d, los);
+		if (onPost && los) move = dev.villageheart.core.guard.ArcherRules.Move.HOLD;
+		switch (move) {
+			case CLOSER -> approach(level, guard, f, target, now);
+			case AWAY -> {
+				f.bestAt = now; // keeping the distance is progress
+				if (now - f.lastPathAt >= REPATH_TICKS) {
+					f.lastPathAt = now;
+					var away = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(guard, (int) Balance.ARCHER_STANDOFF_MAX, 4, target.position());
+					if (away != null && nav.moveTo(away.x, away.y, away.z, Balance.GUARD_CHASE_SPEED)) f.navigating = true;
+				}
+			}
+			case HOLD -> {
+				nav.stop();
+				f.navigating = false;
+				f.bestAt = now;
+			}
+		}
+		if (los && d <= Balance.ARCHER_SIGHT) shoot(level, guard, f, target, now);
+	}
+
+	private static void shoot(ServerLevel level, Villager guard, Fight f, Mob target, long now) {
+		if (now - f.lastHitAt < Balance.ARCHER_SHOT_TICKS) return;
+		var eye = guard.getEyePosition();
+		double tx = target.getX(), ty = target.getY(0.5), tz = target.getZ();
+		List<dev.villageheart.core.guard.ArcherRules.Box> friends = new ArrayList<>();
+		var span = new net.minecraft.world.phys.AABB(eye.x, eye.y, eye.z, tx, ty, tz).inflate(1.5);
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, span, e -> e != guard && e != target && e.isAlive()
+				&& (e instanceof Villager || e instanceof net.minecraft.world.entity.animal.golem.IronGolem
+						|| e instanceof net.minecraft.world.entity.player.Player p && !p.isSpectator()))) {
+			var b = e.getBoundingBox().inflate(0.2);
+			friends.add(new dev.villageheart.core.guard.ArcherRules.Box(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ));
+		}
+		if (!dev.villageheart.core.guard.ArcherRules.clearShot(eye.x, eye.y, eye.z, tx, ty, tz, friends)) {
+			HELD.merge(guard.getUUID(), 1, Integer::sum);
+			f.lastHitAt = now - Balance.ARCHER_SHOT_TICKS + 10; // look again in half a second
+			return;
+		}
+		ItemStack bow = guard.getMainHandItem();
+		var arrow = net.minecraft.world.entity.projectile.ProjectileUtil.getMobArrow(guard, new ItemStack(net.minecraft.world.item.Items.ARROW), 1.0F, bow);
+		arrow.pickup = net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup.DISALLOWED; // unlimited arrows, none to pick up
+		var data = guard.getAttached(dev.villageheart.worker.WorkerAttachments.WORKER);
+		arrow.setBaseDamage(2.0 + dev.villageheart.core.guard.ArcherRules.arrowBonus(data == null ? 1 : data.level()));
+		double dx = tx - guard.getX(), dy = target.getY(0.3333) - arrow.getY(), dz = tz - guard.getZ();
+		arrow.shoot(dx, dy + Math.sqrt(dx * dx + dz * dz) * 0.2, dz, Balance.ARCHER_ARROW_VELOCITY, Balance.ARCHER_ARROW_SPREAD);
+		level.addFreshEntity(arrow);
+		level.playSound(null, guard.blockPosition(), SoundEvents.SKELETON_SHOOT, SoundSource.NEUTRAL, 1.0F, 1.0F / (guard.getRandom().nextFloat() * 0.4F + 0.8F));
+		guard.swing(InteractionHand.MAIN_HAND);
+		if (bow.isDamageableItem()) bow.hurtAndBreak(1, guard, EquipmentSlot.MAINHAND);
+		f.lastHitAt = now;
+		SHOTS.merge(guard.getUUID(), 1, Integer::sum);
+		if (TRACE) dev.villageheart.VillageHeart.LOG.info("[guard] archer {} @{} shoots {}", guard.getId(), now, target.getType());
+	}
+
+	/** Walks toward the target (a raid chase through the nearest gate when the wall is in the way); gives up a hopeless chase. */
+	private static void approach(ServerLevel level, Villager guard, Fight f, Mob target, long now) {
+		PathNavigation nav = guard.getNavigation();
 		if (now - f.lastPathAt >= REPATH_TICKS) {
 			f.lastPathAt = now;
 			BlockPos dest = target.blockPosition();
@@ -380,6 +489,11 @@ public final class GuardCombat {
 			weapon.hurtAndBreak(w == null ? 1 : w.itemDamagePerAttack(), guard, EquipmentSlot.MAINHAND);
 		}
 	}
+
+	/** #52: arrows this archer shot, and shots it held because a friend stood in the line (tests). */
+	public static int shots(UUID guard) { return SHOTS.getOrDefault(guard, 0); }
+
+	public static int heldFire(UUID guard) { return HELD.getOrDefault(guard, 0); }
 
 	/** Forget everything about a guard that left (fired, unloaded, died). */
 	public static void forget(UUID guard) { FIGHTS.remove(guard); }

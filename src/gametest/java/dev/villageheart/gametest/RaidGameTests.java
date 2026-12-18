@@ -36,7 +36,6 @@ import dev.villageheart.raid.VillageRaids;
 import dev.villageheart.raid.VillageThreats;
 import dev.villageheart.worker.WorkerBrain;
 import dev.villageheart.worker.guard.GuardActivities;
-import dev.villageheart.worker.job.WalkTo;
 import dev.villageheart.world.VillageClaims;
 import java.util.ArrayList;
 import java.util.List;
@@ -352,7 +351,7 @@ public class RaidGameTests {
 		seq.thenExecute(() -> finish(h));
 	}
 
-	/** T-L2-5. A harvesting farmer goes to its own House bed for the raid, then back to the field. */
+	/** T-L2-5. A harvesting farmer goes to its own House (#118: the room of its bed, where it walks about) for the raid, then back to the field. */
 	@GameTest(environment = "villageheart-gametest:raid_shelter", structure = YARD, skyAccess = true, maxTicks = 9000)
 	public void workerSheltersInHouse(GameTestHelper h) { shelterFarmer(h, false); }
 
@@ -542,15 +541,16 @@ public class RaidGameTests {
 				RaidStart.holdWaves(raid[0]);
 				h.assertTrue(farmer[0].getBrain().isActive(WorkerBrain.SHELTER), "activity " + farmer[0].getBrain().getActiveNonCoreActivity().orElse(null));
 			});
-			seq = BuildingTestSupport.awaitWithin(h, seq, 600, "the farmer is at its bed", () -> {
+			// #118 (Kees, 2026-12-18): it runs into the room of its own House bed and then walks about inside it, no longer standing at the bed;
+			// the room is the House, so "in the House" is the check (the bed is in it), and still in it 200 ticks later
+			seq = BuildingTestSupport.awaitWithin(h, seq, 600, "the farmer is in its House", () -> {
 				RaidStart.holdWaves(raid[0]);
 				assertIndoors(h, farmer[0], scan[0]);
-				h.assertTrue(WalkTo.distance(farmer[0], bed[0]) <= 1.5, "within 1.5 of the bed, was " + WalkTo.distance(farmer[0], bed[0]));
+				h.assertTrue(scan[0].positions(RoomContents.BED).contains(new Pos(bed[0].getX(), bed[0].getY(), bed[0].getZ())), "its own bed is in that room");
 			});
 			seq = seq.thenExecuteAfter(200, () -> {
 				RaidStart.holdWaves(raid[0]);
 				assertIndoors(h, farmer[0], scan[0]);
-				h.assertTrue(WalkTo.distance(farmer[0], bed[0]) <= 1.5, "still at the bed, was " + WalkTo.distance(farmer[0], bed[0]));
 				raid[0].stop();
 			});
 			seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the farmer is back at work", () ->
@@ -566,7 +566,17 @@ public class RaidGameTests {
 
 	private static void assertIndoors(GameTestHelper h, Villager v, RoomScan scan) {
 		Pos feet = new Pos(v.getBlockX(), v.getBlockY(), v.getBlockZ());
-		h.assertTrue(scan.contains(feet), "inside the house at " + feet + " activity " + v.getBrain().getActiveNonCoreActivity().orElse(null)
+		// #118: a sheltering villager walks about the room, and its way across may lead over the bed: standing on a piece of the room's
+		// furniture (its feet in the bed's block, the air of the room above it) is inside too
+		boolean onFurniture = false;
+		for (var ps : scan.contents().values()) if (ps.contains(feet)) onFurniture = true;
+		// the scan lists a bed by one of its halves: the other half is the room's too (a shell cell that is no full block)
+		var at = h.getLevel().getBlockState(v.blockPosition());
+		if (scan.occupies(feet) && !at.isAir() && !at.isCollisionShapeFullBlock(h.getLevel(), v.blockPosition())) onFurniture = true;
+		boolean in = scan.contains(feet) || onFurniture && scan.contains(new Pos(feet.x(), feet.y() + 1, feet.z()));
+		h.assertTrue(in, "inside the house at " + feet + " (y " + v.getY() + ", on " + h.getLevel().getBlockState(v.blockPosition().below()).getBlock()
+				+ ", in " + h.getLevel().getBlockState(v.blockPosition()).getBlock() + ", the cell above is " + (scan.contains(new Pos(feet.x(), feet.y() + 1, feet.z())) ? "" : "not ")
+				+ "in the room, the one below " + (scan.contains(new Pos(feet.x(), feet.y() - 1, feet.z())) ? "is" : "is not") + ") activity " + v.getBrain().getActiveNonCoreActivity().orElse(null)
 				+ " nearRaid " + VillageThreats.nearRaid(h.getLevel(), v.blockPosition()));
 		h.assertTrue(!h.getLevel().canSeeSky(v.blockPosition()), "the roof hides the sky at " + feet);
 	}

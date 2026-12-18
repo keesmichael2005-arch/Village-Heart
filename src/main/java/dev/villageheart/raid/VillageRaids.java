@@ -98,6 +98,10 @@ public final class VillageRaids implements VillageSystem {
 			VillageBell.ring(level, village);
 		}
 		step.ended().ifPresent(summary -> RaidNotices.ended(server, summary));
+		// #112: a won raid: the workers who sheltered come out and celebrate at the bell
+		if (step.ended().isPresent() && dev.villageheart.core.raid.Celebration.afterRaid(step.ended().get().outcome())) {
+			dev.villageheart.worker.Celebrations.start(server, level, village, now);
+		}
 		if (closing.isPresent() && step.ended().isPresent() && step.ended().get().outcome() == dev.villageheart.core.raid.RaidOutcome.VICTORY) {
 			ThreatScheduler.grant(server, closing.get(), threatDay);
 		}

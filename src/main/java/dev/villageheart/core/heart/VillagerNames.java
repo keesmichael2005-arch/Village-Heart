@@ -21,6 +21,19 @@ public final class VillagerNames {
 		return START[a] + END[b];
 	}
 
+	/** Separator between the name and the profession in an unhired villager's trade window title (#111). */
+	public static final String TRADE_SEPARATOR = " \u00b7 ";
+
+	/** The name the Heart's Villagers tab shows: the custom name when it has one, else {@link #of}. */
+	public static String shown(String customName, UUID id) {
+		return customName == null || customName.isBlank() ? of(id) : customName;
+	}
+
+	/** An unhired villager's trade window title, {@code <name> · <profession>} (#111). */
+	public static String tradeTitle(String name, String profession) {
+		return name + TRADE_SEPARATOR + profession;
+	}
+
 	/** Length of the longest name {@link #of} can return. */
 	public static int maxLength() {
 		int s = 0, e = 0;

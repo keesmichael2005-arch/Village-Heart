@@ -161,6 +161,8 @@ The Mineshaft's deepest point picks the ore table in the miner section. A light 
 
 Hire on the Heart screen's Villagers tab. Pick an adult villager inside the claim, then a job with a free slot. Steward and Owner can hire and fire. A baby cannot be hired.
 
+A villager you have not hired shows its name in its trade window: "Bramda · Farmer", the same name as on the Villagers tab. Hire the ones you do not trade with, so you keep the trades you like.
+
 A hired villager drops its old profession and **does not trade** while it works for you. Firing makes it unemployed. It can take a vanilla profession again. Its old trades are not given back.
 
 A worker you fire puts its tool back in its own chest, then walks to Storage and empties its pockets there, so it starts any new job with nothing left over from the old one. If you hire it again before it gets there, for any job, it still goes to Storage first and then starts work. Anything Storage has no room for is dropped at its feet, and so is what it still carries if it cannot get to Storage within 5 minutes.
@@ -216,6 +218,8 @@ A tool in **that worker's chest** is the one they carry. It loses durability whi
 | Netherite | ×4.5 |
 | Gold | ×6.0 |
 
+When a workplace has several tools for its workers, the earliest hired gets the fastest. **Gold** is the exception: it is the fastest but wears out quickly, so a worker takes a golden tool only when there is no other tool left for them.
+
 The lumberjack and the miner do nothing without their tool; the rancher only stops culling. The farmer works at full speed without a hoe; a hoe is ×1.25.
 
 Workers are level 1, 2, or 3. Level 2 is **100 XP**. Level 3 is **300 XP**. Speed is ×1.0, ×1.25, and ×1.5. Hamlet caps them at level 1, Village at 2, Town at 3. XP still banks up to 300 while the tier holds the level back, and the level arrives within a second of the tier-up. Firing wipes level and XP. A rehire starts at level 1 with 0 XP.
@@ -254,7 +258,7 @@ They harvest until the field is done, then wait at the Farmhouse. During work th
 
 Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them, other villagers walk through them, and lightning down the shaft leaves them alone. If they cannot get back up (every spot around the shaft top is blocked), the Villagers tab says "Can't reach the Mineshaft". There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
 
-The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A wooden pickaxe uses the same table, more slowly. Diamonds need an iron pickaxe or better, and Y below 0.
+The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A **wooden pickaxe** mines only the stone and the coal, more slowly: no copper, iron, redstone, lapis, gold or diamonds. Diamonds need an iron pickaxe or better, and Y below 0.
 
 | Depth | Each haul |
 |---|---|
@@ -487,7 +491,11 @@ A guard is hired at a grindstone in a valid Barracks, by day only. From dusk to 
 
 A new guard starts with a **wooden sword and no armour**, and with **20 health**, the same as any villager. They take better gear from their own Barracks chest and from Storage: leather, then copper, then chainmail and gold, then iron, then diamond, then netherite, and swords by their attack damage. Enchantments are not compared. They pick up better gear at the start of duty and again every 1200 ticks. A night guard hands the sword and armour back to their own chest at dawn, and a day guard at dusk. Armour does not show on the villager. The sword does. A guard who dies drops that gear. A converted guard drops it too.
 
-There are no archers. Guards do not use bows.
+### Archers
+
+A Steward or the Owner can make any guard an **archer** with the **Role** button (Sword / Bow) beside the Shift button on the Villagers tab. An archer is still a guard: the same shifts, beds, training day, alarm, food and falling back. At the start of its shift it takes the best **bow** from its Barracks chest or from Storage (enchantments count: Power most) and hands it back off shift, like a sword. **Arrows are unlimited**; the bow wears a little with every shot. With no bow it fights with a sword, and the Villagers tab says **No bow**.
+
+On duty an archer mans the village's **Watchtowers and lamp posts** first, a minute at each; with none it patrols with the guards. It shoots any mob that is after a villager (guards count) or has just hurt one, whatever hurts the archer, and every raider during a raid. **Never creepers.** In a fight it keeps 8–16 blocks back. It holds its arrows while a villager, a player or an iron golem stands in the line, and its arrows never hurt them anyway. Arrows hit harder with the archer's level: +1 at level 2, +2 at level 3. Kills give XP as a guard's do.
 
 ### Shifts
 
@@ -520,9 +528,9 @@ Hamlet caps the level at 1, so the extra health waits for a higher tier. The XP 
 
 ### Rations
 
-There is no free regeneration. A guard carries a ration of up to **12** nutrition, taken from cooked food in Storage, so it counts against food days. When they are below 6, and they are off duty or within 16 blocks of the Barracks, and no hostile is within 10 blocks, they withdraw a little cooked food. They do not walk to the chest for it.
+There is no free regeneration. A guard carries a ration of up to **12** nutrition, taken from cooked food in Storage, so it counts against food days. When they are below 6 they **walk to a Storage chest** that holds cooked food and take a little from it. Off duty they go whenever they are low, getting out of bed for it if they must, then go back. On duty they only go when the ration is empty and no hostile is within 10 blocks; with any food left they stay on duty. Nobody goes while the alarm is up or a raid is on.
 
-A hurt guard with no hostile within 10 blocks eats one nutrition every **2 seconds** (40 ticks) and heals **1 health** per point, awake or asleep. No food in Storage means no healing. A miss is tried again after 200 ticks.
+A hurt guard with no hostile within 10 blocks eats one nutrition every **2 seconds** (40 ticks) and heals **1 health** per point, awake or asleep. No food in Storage means no healing. When Storage has none, or the chest cannot be reached, they try again after 200 ticks.
 
 Below half health, a guard falls back to within 5 blocks of a healthy awake guard (at least 70% health) within 32 blocks, eats there, and fights again at 80%. With nobody to fall back to, they stay in the fight. Below 30% health they go to bed, and they get back up at 80%. A guard with no bed is never sent to bed this way. A bed does not heal. Food does.
 
@@ -532,7 +540,7 @@ On duty they patrol the Heart, a point just outside each valid building's door, 
 
 They attack hostile mobs and raiders inside the claim, within 24 blocks. A neutral mob is attacked when it is hunting a villager. **Creepers are ignored**, because guards are melee. Flying mobs are not chosen. A sword wears down per hit. Armour wears down when they are hit.
 
-The **alarm** is raised when a hostile hurts a villager inside the claim, or when a guard dies. It stays up while a hostile that is hunting a villager is within 24 blocks of a guard, and it ends **600 ticks** (30 seconds) after the last sign of a threat. While it is up, every guard who is not wounded and not still training comes on duty, including guards who were asleep, and they gather at that spot. A wounded guard stays in bed.
+The **alarm** is raised when a hostile hurts a villager inside the claim, or when a guard dies. It stays up while a hostile that is hunting a villager is within 24 blocks of a guard and can walk to that villager, and it ends **600 ticks** (30 seconds) after the last sign of a threat. A zombie outside a closed wall, or across water, that cannot get to anyone does not keep the guards up all night. One hostile keeps the alarm up for 2 minutes at most; if it hurts someone, the alarm goes up again. While it is up, every guard who is not wounded and not still training comes on duty, including guards who were asleep, and they gather at that spot. A wounded guard stays in bed.
 
 A vanilla raid whose centre, or one of whose raiders, is inside the claim does the same call-up. See [Raids and sieges](#raids-and-sieges) for what happens when a raid or a siege comes.
 
@@ -546,7 +554,9 @@ Before a random raid or a siege, everyone within 96 blocks of the Heart gets omi
 
 ### Everyone shelters
 
-When a raid or a siege starts, the bell rings and every villager in the claim, hired or not, goes indoors: into their own House bed, a free House bed, or the nearest valid room. Hired workers go back to work when it is over. If it is still raining during work time, they wait at the workplace instead. **Guards stay out and fight**, unless they are still training or wounded. A guard on duty keeps the shift in the rain.
+When a raid or a siege starts, the bell rings and every villager in the claim, hired or not, **runs straight home**: into their own House bed's room, a free House bed's room, or the nearest valid room. Nobody stops at Storage on the way, and a miner down a shaft comes up and goes home too. Inside they walk about the room, never out of it, and they keep the **door shut** until it is over. Hired workers go back to work when it is over. If it is still raining during work time, they wait at the workplace instead.
+
+When you **win a raid**, or a **siege ends** with the village standing, everyone who sheltered, hired or not, comes out, walks to the village bell and celebrates there for about 30 seconds: they jump, cheer, and now and then let off a firework. Then the workers go back to work and the others to their day. They do not celebrate when it is time to go home or to bed, a new raid or siege stops it, and guards on duty stay on duty. **Guards stay out and fight**, unless they are still training or wounded. A guard on duty keeps the shift in the rain.
 
 ### Raids
 

@@ -69,9 +69,20 @@ public final class GuardGear {
 		};
 	}
 
+	/** #52: a bow's numbers for an archer: it ranks above every sword (an archer takes a bow over a sword), better bows by their enchantments. */
+	static final double BOW_BASE = 1000.0;
+
 	/** The gear numbers of a stack, or null when it is no guard gear (swords and head/chest/legs/feet armour only; BODY is for horses). */
-	public static GearItem read(ItemStack s, GearItem.Source source, int order) {
+	public static GearItem read(ItemStack s, GearItem.Source source, int order) { return read(s, source, order, false); }
+
+	/** As {@link #read(ItemStack, GearItem.Source, int)}; for an {@code archer} a bow is its weapon too (#52), ranked by {@code ArcherRules.bowScore}. */
+	public static GearItem read(ItemStack s, GearItem.Source source, int order, boolean archer) {
 		if (s.isEmpty()) return null;
+		if (s.is(net.minecraft.world.item.Items.BOW)) {
+			if (!archer) return null;
+			String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+			return new GearItem(id, GearSlot.WEAPON, 0, 0, BOW_BASE + dev.villageheart.core.guard.ArcherRules.bowScore(bow(s, 0)), s.getDamageValue(), s.getMaxDamage(), source, order);
+		}
 		GearSlot slot = null;
 		EquipmentSlot es = null;
 		var eq = s.get(DataComponents.EQUIPPABLE);
@@ -96,11 +107,27 @@ public final class GuardGear {
 		return new GearItem(id, slot, sum[0], sum[1], sum[2], s.getDamageValue(), s.getMaxDamage(), source, order);
 	}
 
+	/** #52: a bow's enchantments for {@code ArcherRules}. */
+	static dev.villageheart.core.guard.ArcherRules.Bow bow(ItemStack s, int order) {
+		int power = 0, punch = 0, flame = 0, other = 0;
+		for (var e : s.getEnchantments().entrySet()) {
+			var h = e.getKey();
+			int lvl = e.getIntValue();
+			if (h.is(net.minecraft.world.item.enchantment.Enchantments.POWER)) power += lvl;
+			else if (h.is(net.minecraft.world.item.enchantment.Enchantments.PUNCH)) punch += lvl;
+			else if (h.is(net.minecraft.world.item.enchantment.Enchantments.FLAME)) flame += lvl;
+			else other += lvl;
+		}
+		double dur = s.getMaxDamage() <= 0 ? 1.0 : Math.max(0.0, 1.0 - (double) s.getDamageValue() / s.getMaxDamage());
+		return new dev.villageheart.core.guard.ArcherRules.Bow(power, punch, flame, other, dur, order);
+	}
+
 	/** What the guard wears now (WORN). */
 	static List<GearItem> worn(Villager g) {
+		boolean archer = Guards.isArcher(g);
 		List<GearItem> out = new ArrayList<>();
 		for (EquipmentSlot es : SLOTS) {
-			GearItem it = read(g.getItemBySlot(es), GearItem.Source.WORN, 0);
+			GearItem it = read(g.getItemBySlot(es), GearItem.Source.WORN, 0, archer);
 			if (it != null && it.slot() == gearSlotOf(es)) out.add(it);
 		}
 		return out;
@@ -123,13 +150,14 @@ public final class GuardGear {
 	/** Everything this guard could take: unclaimed Barracks chest slots, then the stockpile minus what others reserved. Orders are unique indexes. */
 	static List<Candidate> available(ServerLevel level, Villager g) {
 		MinecraftServer server = level.getServer();
+		boolean archer = Guards.isArcher(g);
 		List<Candidate> out = new ArrayList<>();
 		for (var chest : chests(server, g)) {
 			Container c = chest.container();
 			for (int i = 0; i < c.getContainerSize(); i++) {
 				UUID claimed = CLAIMS.get(chest.pos().asLong() + "#" + i);
 				if (claimed != null && !claimed.equals(g.getUUID())) continue;
-				GearItem it = read(c.getItem(i), GearItem.Source.BARRACKS, out.size());
+				GearItem it = read(c.getItem(i), GearItem.Source.BARRACKS, out.size(), archer);
 				if (it != null) out.add(new Candidate(it, null, chest.pos(), i, c));
 			}
 		}
@@ -138,7 +166,7 @@ public final class GuardGear {
 			StackKey key = total.key();
 			long others = reservations.reserved(key) - reservations.reservedBy(g.getUUID(), key);
 			if (total.count() - others <= 0) continue;
-			GearItem it = read(key.toStack(1), GearItem.Source.STOCKPILE, out.size());
+			GearItem it = read(key.toStack(1), GearItem.Source.STOCKPILE, out.size(), archer);
 			if (it != null) out.add(new Candidate(it, key, null, -1, null));
 		}
 		return out;
@@ -179,7 +207,7 @@ public final class GuardGear {
 		var inv = guard.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			ItemStack s = inv.getItem(i);
-			if (read(s, GearItem.Source.WORN, 0) == null) continue;
+			if (read(s, GearItem.Source.WORN, 0, true) == null) continue;
 			ItemStack copy = s.copy();
 			inv.setItem(i, ItemStack.EMPTY);
 			handIn(level, guard, copy);

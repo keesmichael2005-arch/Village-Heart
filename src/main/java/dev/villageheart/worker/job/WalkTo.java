@@ -349,6 +349,8 @@ public final class WalkTo {
 		if (!o.isAlive() || o.isNoAi() || o.isLeashed() || o.isPassenger() || o.isSleeping()) return false;
 		if (o instanceof Villager vi && dev.villageheart.worker.WorkerAttachments.isWorker(vi)) return false;
 		if (o instanceof AbstractVillager av && av.isTrading()) return false;
+		// #118: a villager sheltering (or celebrating after it) stays where its shelter keeps it: asked aside it could be walked out of the room
+		if (o instanceof Villager vi && dev.villageheart.worker.shelter.ShelterHold.holds(vi.getBrain())) return false;
 		if (o instanceof IronGolem g && g.getTarget() != null) return false;
 		return o instanceof Villager || o instanceof IronGolem || o instanceof WanderingTrader;
 	}
@@ -447,6 +449,9 @@ public final class WalkTo {
 		if (away == null) away = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(v, 4, 2, ahead);
 		return away != null ? away : back;
 	}
+
+	/** Horizontal distance. */
+	private static double flat(Vec3 a, Vec3 b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
 	/** True when a villager with the lower id within a block is walking itself (it can use the room this one makes). */
 	private static boolean walkingNeighbour(Villager v) {
@@ -763,7 +768,9 @@ public final class WalkTo {
 			backedUp = false;
 			return State.WALKING;
 		}
-		if (jamAnchor == null || v.position().distanceTo(jamAnchor) >= 0.6) {
+		// flat: a walker that hops at a step in front of a doorway (pushed back by the one beside it) moves a block up and down without
+		// getting anywhere; counting the hop as a step reset the jam clock on every jump and the two stayed jammed for good
+		if (jamAnchor == null || flat(v.position(), jamAnchor) >= 0.6) {
 			jamAnchor = v.position();
 			jamAt = now;
 		} else if (now - jamAt >= JAM_TICKS) {

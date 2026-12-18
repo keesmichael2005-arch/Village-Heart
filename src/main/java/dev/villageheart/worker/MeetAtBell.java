@@ -78,10 +78,15 @@ public final class MeetAtBell extends Behavior<Villager> {
 		if (spot != null && bell.equals(spotBell) && now - spotAt < SPOT_TICKS) return spot;
 		spotBell = bell;
 		spotAt = now;
-		long cell = MeetingSpots.spot(WalkMaps.map(level), bell.getX(), bell.getY(), bell.getZ(), index(level, villager));
-		spot = cell == WalkMap.NONE ? WorkstationStand.spot(level, bell, villager.position())
-				: new BlockPos(Trail.unpackX(cell), Trail.unpackY(cell), Trail.unpackZ(cell));
+		spot = ownSpot(level, villager, bell);
 		return spot;
+	}
+
+	/** This villager's own cell round the bell, else the first open side of the bell (or the bell itself). Also the celebration's spot (#112). */
+	static BlockPos ownSpot(ServerLevel level, Villager villager, BlockPos bell) {
+		long cell = MeetingSpots.spot(WalkMaps.map(level), bell.getX(), bell.getY(), bell.getZ(), index(level, villager));
+		return cell == WalkMap.NONE ? WorkstationStand.spot(level, bell, villager.position())
+				: new BlockPos(Trail.unpackX(cell), Trail.unpackY(cell), Trail.unpackZ(cell));
 	}
 
 	/**

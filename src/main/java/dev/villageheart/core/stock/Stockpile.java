@@ -317,6 +317,55 @@ public final class Stockpile<K> {
 		return Optional.empty();
 	}
 
+	/**
+	 * #113: the container nearest {@code from} (3D, by its own position) that holds an item matching {@code match} which {@code holder} may
+	 * take: the chest a guard walks to for its ration.
+	 */
+	public Optional<Pos> nearestContainerHolding(Pos from, Predicate<? super K> match, @Nullable UUID holder) {
+		Pos best = null;
+		long bestD = Long.MAX_VALUE;
+		for (StorageSite<K> s : sites) {
+			for (ContainerRef<K> c : s.containers()) {
+				long d = dist2(from, c.pos());
+				if (d >= bestD) continue;
+				Inventory<K> inv = c.inventory();
+				for (int i = 0, size = inv.size(); i < size; i++) {
+					K k = inv.key(i);
+					if (k != null && inv.count(i) > 0 && match.test(k) && available(k, holder) > 0) {
+						best = c.pos();
+						bestD = d;
+						break;
+					}
+				}
+			}
+		}
+		return Optional.ofNullable(best);
+	}
+
+	/** #113: up to {@code min(n, cap(key))} of the first matching key in the container at {@code container} only; never what others reserved. */
+	public Optional<Taken<K>> withdrawFirstFrom(Pos container, Predicate<? super K> match, ToIntFunction<? super K> cap, int n, @Nullable UUID holder) {
+		checkAmount(n);
+		if (n == 0) return Optional.empty();
+		for (StorageSite<K> s : sites) {
+			for (ContainerRef<K> c : s.containers()) {
+				if (!c.pos().equals(container)) continue;
+				Inventory<K> inv = c.inventory();
+				for (int i = 0, size = inv.size(); i < size; i++) {
+					K k = inv.key(i);
+					if (k == null || inv.count(i) <= 0 || !match.test(k)) continue;
+					int want = (int) Math.min(Math.min(n, cap.applyAsInt(k)), Math.min(inv.count(i), available(k, holder)));
+					if (want <= 0) continue;
+					inv.remove(i, want);
+					inv.changed();
+					if (holder != null) reservations.consume(holder, k, want);
+					return Optional.of(new Taken<>(k, want));
+				}
+				return Optional.empty();
+			}
+		}
+		return Optional.empty();
+	}
+
 	// ---- snapshot --------------------------------------------------------------------------------
 
 	/** {@code unknownSites} and {@code unreadContainers} come from the glue (only it knows about scans and chunks). */

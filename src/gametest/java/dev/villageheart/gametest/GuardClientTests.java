@@ -254,4 +254,90 @@ final class GuardClientTests {
 			}
 		}
 	}
+
+	/**
+	 * #52: the Role button beside the Shift button on the Villagers tab. Ada is a qualified guard with the sword; one click on Role makes her
+	 * an archer (the row and the village state both say Bow). Screenshot {@code guard_role_button}; {@code -Dvillageheart.l4.only=guard_role_button}.
+	 */
+	static void guardRoleButton(ClientGameTestContext context) {
+		UUID adaId = new UUID(0, 61);
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getClientWorld().waitForChunksRender();
+			var srv = sp.getServer();
+			int y = srv.computeOnServer(server -> server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
+			srv.runCommand("time set noon");
+			srv.runCommand("gamerule advance_time false");
+			srv.runCommand("weather clear");
+			srv.runCommand("difficulty peaceful");
+			srv.runCommand("gamemode creative @a");
+			srv.runCommand("effect give @a minecraft:night_vision infinite 0 true");
+			HeartScreen.recordLayout = true;
+			try {
+				srv.runCommand("setblock 0 " + y + " 0 minecraft:bell");
+				srv.runCommand("setblock -2 " + y + " 0 villageheart:village_heart");
+				context.waitTicks(10);
+				final int fy = y;
+				String claim = srv.computeOnServer(server -> VillageClaims.claim(server.overworld(), new BlockPos(-2, fy, 0), server.getPlayerList().getPlayers().get(0)).name());
+				if (!claim.equals("CLAIMED")) throw new AssertionError("the claim failed: " + claim);
+				srv.computeOnServer(server -> {
+					VillageClaims.data(server).update(v -> v.withTier(Tier.VILLAGE));
+					return null;
+				});
+				barracks(srv, y, 1);
+				srv.runCommand("summon minecraft:villager -1 " + y + " 12 {PersistenceRequired:1b,UUID:" + HeartScreenClientTests.uuid(adaId) + ",CustomName:\"Ada\"}");
+				BlockPos marker = new BlockPos(0, y + 2, 12);
+				String state = "";
+				for (int i = 0; i < 200 && !state.equals("VALID"); i++) {
+					state = srv.computeOnServer(server -> HeartScreenClientTests.marker(server.overworld(), marker));
+					context.waitTicks(1);
+				}
+				if (!state.equals("VALID")) throw new AssertionError("the Barracks plaque is " + state);
+				String hired = srv.computeOnServer(server -> {
+					String a = Workers.hire(server.overworld(), server.overworld().getEntity(adaId), JobType.GUARD, Optional.empty()).toString();
+					var ada = (Villager) server.overworld().getEntity(adaId);
+					dev.villageheart.worker.guard.GuardAttachments.set(ada, dev.villageheart.worker.guard.GuardAttachments.get(ada).withTrainingUntil(0));
+					return a;
+				});
+				if (hired.contains("Refused")) throw new AssertionError("the hire failed: " + hired);
+				double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
+				float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));
+				srv.runCommand("tp @a -1.5 " + y + " " + pz + " 180 " + pitch);
+				context.waitTicks(10);
+				sp.getClientWorld().waitForChunksRender();
+				context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+				context.waitForScreen(HeartScreen.class);
+				HeartScreenClientTests.openTab(context, 1);
+				dev.villageheart.core.heart.VillagerRow a = null;
+				for (int i = 0; i < 200 && (a == null || !a.shift().isGuard()); i++) {
+					context.waitTicks(1);
+					a = HeartScreenClientTests.snapshot(context).villagers().stream().filter(r -> r.id().equals(adaId)).findFirst().orElse(null);
+				}
+				if (a == null || a.role() != dev.villageheart.core.guard.GuardRole.SWORD) throw new AssertionError("Ada's row is " + a);
+				int[] row = context.computeOnClient(mc -> ((HeartScreen) mc.screen).villagerRowCentre(adaId));
+				HeartScreenClientTests.clickAt(context, row);
+				context.waitTicks(5);
+				List<String> labels = context.computeOnClient(mc -> ((HeartScreen) mc.screen).actionLabels());
+				if (!labels.contains("Role: Sword")) throw new AssertionError("no Role button beside the Shift button: " + labels);
+				int[] button = context.computeOnClient(mc -> ((HeartScreen) mc.screen).actionCentre(labels.indexOf("Role: Sword")));
+				HeartScreenClientTests.clickAt(context, button);
+				for (int i = 0; i < 100 && (a == null || a.role() != dev.villageheart.core.guard.GuardRole.BOW); i++) {
+					context.waitTicks(1);
+					a = HeartScreenClientTests.snapshot(context).villagers().stream().filter(r -> r.id().equals(adaId)).findFirst().orElse(null);
+				}
+				if (a == null || a.role() != dev.villageheart.core.guard.GuardRole.BOW) throw new AssertionError("after one click Ada's row is " + a);
+				var saved = srv.computeOnServer(server -> VillageClaims.current(server).orElseThrow().guardRole(adaId));
+				if (saved != dev.villageheart.core.guard.GuardRole.BOW) throw new AssertionError("the village says " + saved);
+				context.waitTicks(5);
+				List<String> after = context.computeOnClient(mc -> ((HeartScreen) mc.screen).actionLabels());
+				if (!after.contains("Role: Bow")) throw new AssertionError("the button should read Role: Bow: " + after);
+				context.takeScreenshot("guard_role_button");
+				HeartScreenClientTests.assertClean(context, "villagers tab with the Role button");
+				srv.runCommand("gamerule advance_time true");
+				srv.runCommand("kill @e[type=minecraft:villager]");
+				context.waitTicks(20);
+			} finally {
+				HeartScreen.recordLayout = false;
+			}
+		}
+	}
 }

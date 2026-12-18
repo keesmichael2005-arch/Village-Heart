@@ -274,6 +274,9 @@ public final class Balance {
 	public static final int SHELTER_REPATH_TICKS = 100;
 	/** A sheltering villager chooses its shelter again this often. Choosing scans every building and nearby villager. */
 	public static final int SHELTER_PICK_TICKS = 20;
+	/** #118: inside its shelter room a villager walks to another cell of the room every this many ticks, plus up to the spread. */
+	public static final int SHELTER_STROLL_TICKS = 60;
+	public static final int SHELTER_STROLL_SPREAD = 80;
 	/** Total XP at which a worker reaches level 2 and 3 (DESIGN section 4; {@code JobLevels.xpForNext} and {@code TierRules.levelFromXp} read them). */
 	public static final int LEVEL_2_XP = 100;
 	public static final int LEVEL_3_XP = 300;
@@ -345,6 +348,34 @@ public final class Balance {
 	public static final double GEAR_MIN_DURABILITY = 0.1;
 	/** The guard alarm (a hostile hurt a villager in the claim) stays up this long after the last attack or hostile that hunts a villager. */
 	public static final int GUARD_ALARM_HOLD_TICKS = 600;
+	/** #112: after a raid victory or a siege, sheltered workers celebrate at the bell this long (30 s) from when they get there. */
+	public static final int CELEBRATE_TICKS = 600;
+	/** #112: a worker that has not reached the bell this long after the threat ended gives up the celebration and goes back to its day. */
+	public static final int CELEBRATE_WALK_TICKS = 1200;
+	/** #112: at the bell, each tick a celebrating worker jumps with a chance of 1 in this (when on the ground), cheers 1 in this, and lets off a firework 1 in this under open sky. */
+	public static final int CELEBRATE_JUMP_ONE_IN = 20;
+	public static final int CELEBRATE_SOUND_ONE_IN = 100;
+	public static final int CELEBRATE_FIREWORK_ONE_IN = 200;
+	/** #19: one hostile raises or holds the alarm for at most this long (2 minutes), counted from when it first held it. A hit still raises it. */
+	public static final int GUARD_ALARM_HOSTILE_CAP_TICKS = 2400;
+	/** #19: a hostile's path to its villager is planned again after this long (or at once when its target changes). */
+	public static final int GUARD_ALARM_PATH_RECHECK_TICKS = 100;
+	/** #19: at most this many hostiles' paths are planned in one alarm refresh (every 20 ticks); the rest wait for the next. */
+	public static final int GUARD_ALARM_PATHS_PER_REFRESH = 4;
+	/** #19: a hostile not seen near a guard for this long is forgotten, so its cap starts afresh if it comes back. */
+	public static final int GUARD_ALARM_FORGET_TICKS = 2400;
+	/** #52 archers: a fight is kept between these distances from the target (closer: step back; farther: close in), and shots within this sight. */
+	public static final double ARCHER_STANDOFF_MIN = 8.0;
+	public static final double ARCHER_STANDOFF_MAX = 16.0;
+	public static final int ARCHER_SIGHT = 24;
+	/** #52: ticks between two shots (a skeleton on Normal shoots every 20 to 40), the arrow's speed and its spread (a skeleton's on Normal is 6; a trained archer aims better). */
+	public static final int ARCHER_SHOT_TICKS = 30;
+	public static final float ARCHER_ARROW_VELOCITY = 1.6F;
+	public static final float ARCHER_ARROW_SPREAD = 2.0F;
+	/** #52: extra arrow damage by level 1..3, like the melee bonus. */
+	public static final double[] ARCHER_LEVEL_ARROW_DAMAGE = {0, 1, 2};
+	/** #52: an archer stays this long at a Watchtower or lamp post it mans before it walks to the next. */
+	public static final int ARCHER_MAN_TICKS = 1200;
 	public static final int PATROL_DWELL_TICKS = 100;
 	public static final int PATROL_SKIP_TICKS = 1200;
 

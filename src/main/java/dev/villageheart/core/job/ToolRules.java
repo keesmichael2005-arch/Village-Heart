@@ -28,4 +28,14 @@ public final class ToolRules {
 	}
 
 	public static double multiplier(ToolTier t) { return Balance.TOOL_SPEED[t.ordinal()]; }
+
+	/**
+	 * #37 (Kees, 2026-12-18): the rank tools are given out by, higher first: the work speed ({@link Balance#TOOL_SPEED}: wood 1, stone 2,
+	 * copper 2.5, iron 3, diamond 4, netherite 4.5), except gold, which ranks below every other tool although it is the fastest (6): a worker
+	 * takes a golden tool only when no other usable tool is left (32 durability). Never the enum order ({@link ToolTier} is append-only).
+	 */
+	public static int rank(ToolTier t) {
+		if (t == ToolTier.GOLD) return 0;
+		return 1 + (int) Math.round(multiplier(t) * 10);
+	}
 }

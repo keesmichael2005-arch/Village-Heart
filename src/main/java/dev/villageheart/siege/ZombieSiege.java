@@ -312,6 +312,8 @@ public final class ZombieSiege {
 		gap = 0;
 		scripted = false;
 		int day = ThreatRoll.day(level.getGameTime());
+		// #112: the siege is over and the village stands: the workers who sheltered celebrate at the bell (not at bedtime: the rule)
+		VillageClaims.current(server).ifPresent(v -> dev.villageheart.worker.Celebrations.start(server, level, v, level.getGameTime()));
 		VillageClaims.data(server).update(s -> s.withThreats(s.threats()
 				.withLastSiege(Optional.of(record))
 				.withSiege(Optional.empty())

@@ -169,8 +169,7 @@ public final class HeartSnapshotBuilder {
 	// ---- villagers ----------------------------------------------------------------------------------------------------
 
 	private static String nameOf(VillagerFact v) {
-		String n = v.customName().isBlank() ? VillagerNames.of(v.id()) : v.customName();
-		return HeartLimits.cut(n, HeartLimits.MAX_NAME);
+		return HeartLimits.cut(VillagerNames.shown(v.customName(), v.id()), HeartLimits.MAX_NAME);
 	}
 
 	private static List<VillagerRow> villagerRows(List<VillagerFact> facts, Tier tier) {
@@ -189,7 +188,8 @@ public final class HeartSnapshotBuilder {
 					HeartLimits.cut(v.vanillaProfession(), HeartLimits.MAX_ID), level, worker ? v.xp() : 0,
 					worker ? JobLevels.xpForNext(level) : 0, worker ? v.needs() : NeedsFlags.UNKNOWN, v.activity(),
 					v.workplaceInvalid(), v.nitwit(), v.hasTraded(), v.loaded(),
-					worker && Leveling.capped(new Progress(Math.min(3, level), v.xp()), tier), worker ? v.shift() : GuardShiftView.NONE));
+					worker && Leveling.capped(new Progress(Math.min(3, level), v.xp()), tier), worker ? v.shift() : GuardShiftView.NONE,
+					worker ? v.role() : dev.villageheart.core.guard.GuardRole.SWORD));
 		}
 		return rows;
 	}

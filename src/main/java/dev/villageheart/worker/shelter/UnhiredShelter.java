@@ -47,6 +47,7 @@ public final class UnhiredShelter implements VillageSystem {
 
 	public static void clearForTests() {
 		EQUIPPED.clear();
+		EQUIPPED_CELEBRATE.clear();
 		SHELTERING.clear();
 		ShelterHold.clearForTests();
 		lastScan = Long.MIN_VALUE;
@@ -55,6 +56,12 @@ public final class UnhiredShelter implements VillageSystem {
 
 	/** How many unhired villagers are under the shelter hold now. */
 	public static int sheltering() { return SHELTERING.size(); }
+
+	/** #118: the unhired villagers under the hold now (a copy): the celebration takes the ones that sheltered. */
+	public static List<Villager> shelteringNow() { return List.copyOf(SHELTERING); }
+
+	/** Brains that already have the celebration package (#118). */
+	private static final Set<Brain<?>> EQUIPPED_CELEBRATE = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
 	@Override
 	public void tick(MinecraftServer server, VillageState village) {
@@ -65,7 +72,12 @@ public final class UnhiredShelter implements VillageSystem {
 		boolean siege = village.threats().siege().isPresent();
 		boolean raid = village.threats().raid().isPresent();
 		if (!siege && !raid) {
-			releaseAll(level);
+			// #118: the ones that sheltered celebrate at the bell first (Kees, 2026-12-18), then go back to their day
+			for (Villager v : List.copyOf(SHELTERING)) {
+				if (v.isAlive() && !v.isRemoved() && dev.villageheart.worker.Celebrations.celebrating(v, level, false)) celebrate(v);
+				else release(level, v);
+			}
+			if (SHELTERING.isEmpty()) releaseAll(level);
 			return;
 		}
 		if (lastScan == Long.MIN_VALUE || now - lastScan >= Balance.RAID_CHECK_TICKS) {
@@ -75,7 +87,10 @@ public final class UnhiredShelter implements VillageSystem {
 		for (Villager v : cache) {
 			if (!v.isAlive() || v.isRemoved()) continue;
 			if (!siege && !VillageThreats.nearRaid(level, v.blockPosition())) {
-				release(level, v);
+				// the raid closed in this very tick (the village state this system was handed is from before it): a villager marked for the
+				// celebration goes to the bell rather than back to its day (#118)
+				if (dev.villageheart.worker.Celebrations.celebrating(v, level, false)) celebrate(v);
+				else release(level, v);
 				continue;
 			}
 			hold(level, v);
@@ -101,17 +116,27 @@ public final class UnhiredShelter implements VillageSystem {
 		if (!brain.isActive(WorkerBrain.SHELTER)) brain.setActiveActivityIfPossible(WorkerBrain.SHELTER);
 	}
 
+	/** #118: the unhired villager celebrates at the bell, its brain held in the celebration (the same behaviour as a worker's). */
+	private static void celebrate(Villager v) {
+		Brain<Villager> brain = v.getBrain();
+		if (EQUIPPED_CELEBRATE.add(brain)) {
+			brain.addActivity(WorkerBrain.CELEBRATE, ImmutableList.of(Pair.of(0, new dev.villageheart.worker.CelebrateAtBell())));
+		}
+		ShelterHold.hold(brain);
+		if (!brain.isActive(WorkerBrain.CELEBRATE)) brain.setActiveActivityIfPossible(WorkerBrain.CELEBRATE);
+	}
+
 	private static void release(ServerLevel level, Villager v) {
 		Brain<Villager> brain = v.getBrain();
 		SHELTERING.remove(v);
 		if (!ShelterHold.holds(brain)) return;
 		ShelterHold.release(brain);
-		if (brain.isActive(WorkerBrain.SHELTER)) {
+		if (brain.isActive(WorkerBrain.SHELTER) || brain.isActive(WorkerBrain.CELEBRATE)) {
 			ShelterRuntime.release(v);
 			brain.setDefaultActivity(Activity.IDLE);
 			brain.eraseMemory(MemoryModuleType.HEARD_BELL_TIME);
 			brain.updateActivityFromSchedule(level.environmentAttributes(), level.getGameTime(), v.position());
-			if (brain.isActive(WorkerBrain.SHELTER)) brain.useDefaultActivity();
+			if (brain.isActive(WorkerBrain.SHELTER) || brain.isActive(WorkerBrain.CELEBRATE)) brain.useDefaultActivity();
 		}
 	}
 

@@ -9,6 +9,7 @@ import dev.villageheart.core.building.BuildingType;
 import dev.villageheart.core.guard.GuardBeds;
 import dev.villageheart.core.guard.GuardRation;
 import dev.villageheart.core.worker.WorkerData;
+import dev.villageheart.stock.Stockpiles;
 import dev.villageheart.world.VillageClaims;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
@@ -91,7 +92,7 @@ public final class GuardSystem implements VillageSystem {
 					if (qualifiedNow) d = d.withTrainingUntil(0);
 					GuardAttachments.set(g, d);
 				}
-				feed(level, g, d);
+				feed(server, village, level, g, d);
 			}
 			int night = 0, day = 0;
 			for (UUID id : village.guardIds()) {
@@ -106,21 +107,29 @@ public final class GuardSystem implements VillageSystem {
 		}
 	}
 
-	/** Food: refill a low ration when off duty or at the Barracks, and eat when hurt with no hostile near. No other healing exists (M18 r3). */
-	private static void feed(ServerLevel level, Villager g, GuardData d) {
+	/**
+	 * Food: a low ration sends the guard walking to a Storage chest for cooked food (#113: off duty whenever it is low, on duty only when it is
+	 * empty with no hostile near, never during the alarm or a raid; {@link GuardRuntime} walks it), and a hurt guard with no hostile near eats.
+	 * No other healing exists (M18 r3).
+	 */
+	private static void feed(MinecraftServer server, VillageState village, ServerLevel level, Villager g, GuardData d) {
 		boolean hurt = g.getHealth() < g.getMaxHealth();
-		boolean wantsRefill = GuardRation.wantsRefill(d.ration());
-		if (!hurt && !wantsRefill) return;
-		if (!level.getEntitiesOfClass(Mob.class, g.getBoundingBox().inflate(Balance.GUARD_EAT_SAFE_DISTANCE), m -> m.isAlive() && m instanceof Enemy).isEmpty()) return;
-		if (wantsRefill && (Guards.activityFor(g, level) != GuardActivities.DUTY || nearBarracks(g))) GuardRations.refill(level, g);
-		if (hurt && server(g).getTickCount() % Balance.GUARD_EAT_TICKS == 0) GuardRations.bite(level, g);
-	}
-
-	private static boolean nearBarracks(Villager g) {
-		WorkerData d = g.getAttached(WorkerAttachments.WORKER);
-		if (d == null) return false;
-		var b = d.building();
-		return g.blockPosition().distSqr(new BlockPos(b.x(), b.y(), b.z())) <= 16 * 16;
+		boolean low = GuardRation.wantsRefill(d.ration());
+		if (!hurt && !low) {
+			GuardRuntime.setWantsFood(g, false);
+			return;
+		}
+		boolean hostile = !level.getEntitiesOfClass(Mob.class, g.getBoundingBox().inflate(Balance.GUARD_EAT_SAFE_DISTANCE), m -> m.isAlive() && m instanceof Enemy).isEmpty();
+		long now = level.getGameTime();
+		boolean onDuty = Guards.phaseOf(g, level) == dev.villageheart.core.guard.GuardPhase.DUTY;
+		boolean alarm = GuardAlarm.active(level) || RaidCheck.active(level, village);
+		boolean fetch = low && GuardRation.fetchesFood(d.ration(), onDuty, hostile, alarm) && !GuardRations.waiting(g, now);
+		if (fetch && Stockpiles.nearestContainerHolding(level, g.blockPosition(), GuardRations::cookedFood, g.getUUID()).isEmpty()) {
+			GuardRations.missed(g, now); // nothing in Storage: the same retry as before
+			fetch = false;
+		}
+		GuardRuntime.setWantsFood(g, fetch);
+		if (hurt && !hostile && server(g).getTickCount() % Balance.GUARD_EAT_TICKS == 0) GuardRations.bite(level, g);
 	}
 
 	private static MinecraftServer server(Villager g) { return g.level().getServer(); }

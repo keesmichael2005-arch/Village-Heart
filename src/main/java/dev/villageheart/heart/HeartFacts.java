@@ -128,7 +128,7 @@ public final class HeartFacts {
 				// a striker is on strike wherever it stands; its paid flag comes from the payroll, so it is right while it is unloaded
 				villagers.add(new VillagerFact(rec.villager(), "", index++, rec.jobId(), "", rec.level(), 0, striker ? NeedsFlags.of(true, true, false) : NeedsFlags.UNKNOWN,
 						striker ? ActivityKind.ON_STRIKE : ActivityKind.AWAY, status == WorkerStatus.WORKPLACE_INVALID, false, false, false,
-						dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager()))));
+						dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager())), state.guardRole(rec.villager())));
 				if (!loaded.containsKey(rec.villager())) adults++;
 				continue;
 			}
@@ -174,7 +174,7 @@ public final class HeartFacts {
 			activity = activity.withMood(data.map(d -> d.needs().cheerful()).orElse(false)); // #116: "Cheerful" while it works
 			villagers.add(new VillagerFact(v.getUUID(), name(v), index++, rec.jobId(), professionOf(v), level, xp, needs, activity,
 					status == WorkerStatus.WORKPLACE_INVALID, false, false, true,
-					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager()))));
+					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager())), state.guardRole(rec.villager())));
 			if (!v.isBaby()) adults++;
 		}
 		for (Villager v : census) {
@@ -330,6 +330,9 @@ public final class HeartFacts {
 			// the training day: the status says so whether or not there is a Training Yard to spar at (M18 r3)
 			if (dev.villageheart.worker.guard.GuardAttachments.get(v).training(v.level().getDayTime()) && !dev.villageheart.worker.guard.GuardAttachments.get(v).wounded()) return ActivityKind.TRAINING;
 			var mode = dev.villageheart.worker.guard.GuardRuntime.modeOf(v.getUUID());
+			// #52: an archer on duty without a bow fights with a sword, and the tab says so
+			if (v.getBrain().isActive(dev.villageheart.worker.guard.GuardActivities.DUTY) && mode != dev.villageheart.worker.guard.GuardRuntime.Mode.EQUIP
+					&& dev.villageheart.worker.guard.Guards.isArcher(v) && !dev.villageheart.worker.guard.Guards.holdsBow(v)) return ActivityKind.NO_BOW;
 			if (v.getBrain().isActive(dev.villageheart.worker.guard.GuardActivities.DUTY)) {
 				return switch (mode) {
 					case EQUIP -> ActivityKind.EQUIPPING;

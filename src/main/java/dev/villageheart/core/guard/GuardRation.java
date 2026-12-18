@@ -15,6 +15,16 @@ public final class GuardRation {
 
 	public static boolean wantsRefill(int ration) { return ration < Balance.GUARD_RATION_REFILL_BELOW; }
 
+	/**
+	 * #113 (Kees, 2026-12-18): whether the guard walks to Storage for its ration now. Off duty whenever the ration is low; on duty only when
+	 * it is empty and no hostile is within {@link Balance#GUARD_EAT_SAFE_DISTANCE}; never while the alarm (or a raid's call-up) is on.
+	 */
+	public static boolean fetchesFood(int ration, boolean onDuty, boolean hostileNear, boolean alarm) {
+		if (alarm || !wantsRefill(ration)) return false;
+		if (!onDuty) return true;
+		return ration <= 0 && !hostileNear;
+	}
+
 	/** The ration after taking food worth {@code nutrition} points, never above the cap. */
 	public static int add(int ration, int nutrition) {
 		if (nutrition < 0) throw new IllegalArgumentException("nutrition " + nutrition);

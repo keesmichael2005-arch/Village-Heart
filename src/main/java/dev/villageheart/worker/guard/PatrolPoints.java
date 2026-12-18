@@ -48,6 +48,14 @@ public final class PatrolPoints {
 	/** Forces the next {@link #of} to rebuild (tests; a new claim does it by itself through the epoch). */
 	public static void invalidate() { cachedAt = Long.MIN_VALUE / 2; }
 
+	private static List<BlockPos> defenceCache = List.of();
+
+	/** #52: only the points of the registered sources (the finished Lamp Posts and Watchtowers): what archers man. Rebuilt with {@link #of}. */
+	public static List<BlockPos> defences(MinecraftServer server) {
+		of(server);
+		return defenceCache;
+	}
+
 	/** The patrol points of the claimed village, in patrol order; empty with no claim. */
 	public static List<BlockPos> of(MinecraftServer server) {
 		int epoch = VillageClaims.data(server).epoch();
@@ -62,6 +70,7 @@ public final class PatrolPoints {
 
 	private static List<BlockPos> build(MinecraftServer server) {
 		Optional<VillageState> village = VillageClaims.current(server);
+		defenceCache = List.of();
 		if (village.isEmpty()) return List.of();
 		List<BlockPos> out = new ArrayList<>();
 		var h = village.get().heart();
@@ -72,9 +81,14 @@ public final class PatrolPoints {
 			if (!b.level().dimension().identifier().toString().equals(dimension)) continue;
 			out.add(doorPoint(b.level(), b.marker(), b.latestScan()));
 		}
+		List<BlockPos> defences = new ArrayList<>();
 		for (Source s : SOURCES) {
-			for (BlockPos p : s.points(server)) if (!out.contains(p)) out.add(p);
+			for (BlockPos p : s.points(server)) {
+				if (!out.contains(p)) out.add(p);
+				if (!defences.contains(p)) defences.add(p);
+			}
 		}
+		defenceCache = List.copyOf(defences);
 		return List.copyOf(out);
 	}
 

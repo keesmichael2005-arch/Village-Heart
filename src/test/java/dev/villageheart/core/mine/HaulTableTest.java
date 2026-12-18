@@ -41,7 +41,9 @@ class HaulTableTest {
 				for (int i = 0; i < 200; i++) {
 					Map<String, Integer> roll = HaulTable.roll(b, t, HaulRng.forHaul(7, UUID.randomUUID(), i));
 					for (HaulEntry en : HaulTable.entries(b)) {
-						if (en.fixed()) assertEquals(en.count(), roll.get(en.itemId()), b + " " + t + " " + en.itemId());
+						// #37: a wooden pickaxe does not get the fixed copper and iron; every entry a pickaxe may get is there in full
+						if (en.fixed() && HaulTable.allows(en, t)) assertEquals(en.count(), roll.get(en.itemId()), b + " " + t + " " + en.itemId());
+						if (en.fixed() && !HaulTable.allows(en, t)) assertNull(roll.get(en.itemId()), b + " " + t + " " + en.itemId());
 					}
 					roll.values().forEach(n -> assertTrue(n > 0, "zero counts are left out"));
 				}
@@ -66,5 +68,43 @@ class HaulTableTest {
 	void expectedKeepsTheTableOrder() {
 		assertEquals(List.of("minecraft:cobblestone", "minecraft:coal", "minecraft:raw_copper", "minecraft:raw_iron"),
 				new ArrayList<>(HaulTable.expected(DepthBand.HIGH, ToolTier.WOOD).keySet()));
+	}
+
+	// ---- #37 (Kees, 2026-12-18): a wooden pickaxe mines only the stone and coal bands ----
+
+	private static final java.util.Set<String> STONE_AND_COAL = java.util.Set.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:coal");
+
+	@Test
+	void aWoodenPickaxeGetsOnlyStoneAndCoal() {
+		for (DepthBand b : DepthBand.values()) {
+			for (long seed = 0; seed < 300; seed++) {
+				Map<String, Integer> got = HaulTable.roll(b, ToolTier.WOOD, new java.util.Random(seed));
+				for (String id : got.keySet()) assertTrue(STONE_AND_COAL.contains(id), b + " gave a wooden pickaxe " + id);
+				assertFalse(got.isEmpty(), "the stone is still there");
+			}
+			for (var e : HaulTable.expected(b, ToolTier.WOOD).entrySet()) {
+				if (!STONE_AND_COAL.contains(e.getKey())) assertEquals(0.0, e.getValue(), b + " expects " + e.getKey() + " from wood");
+			}
+		}
+		assertEquals(24.0, HaulTable.expected(DepthBand.HIGH, ToolTier.WOOD).get("minecraft:cobblestone"));
+		assertEquals(2.0, HaulTable.expected(DepthBand.HIGH, ToolTier.WOOD).get("minecraft:coal"));
+	}
+
+	@Test
+	void aStonePickaxeStillGetsTheOres() {
+		assertEquals(2.0, HaulTable.expected(DepthBand.MID, ToolTier.STONE).get("minecraft:raw_iron"));
+		assertEquals(1.0, HaulTable.expected(DepthBand.HIGH, ToolTier.STONE).get("minecraft:raw_copper"));
+	}
+
+	@Test
+	void woodDrawsTheSameNumbersAsStone() {
+		// every chance entry still draws one number, so the n-th haul of a wooden and a stone pickaxe share their stone and coal
+		for (DepthBand b : DepthBand.values()) {
+			var wood = new java.util.Random(7);
+			var stone = new java.util.Random(7);
+			HaulTable.roll(b, ToolTier.WOOD, wood);
+			HaulTable.roll(b, ToolTier.STONE, stone);
+			assertEquals(stone.nextLong(), wood.nextLong(), b + ": the generators are in step");
+		}
 	}
 }

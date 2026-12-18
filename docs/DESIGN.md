@@ -189,6 +189,10 @@ building behaves exactly as in vanilla.
   a free slot. Ranks Steward and above can do this. The villager loses its vanilla profession and
   **trades while employed**. Firing them makes them unemployed. They can then pick up a vanilla
   profession again, but their old trades are not restored.
+- **Trade window name** (#111): an unhired villager's trade window is titled `<name> · <profession>` (for example
+  "Bramda · Farmer - Apprentice"), the name being the one the Villagers tab shows (its name tag, else the made-up name), so the
+  player can tell which villager they trade with and not hire it. Only the title changes: the trades, the level and vanilla's
+  level text are untouched.
 - **Workers are vanilla villager entities** with mod data attached. Vanilla models only: job
   identity comes from the profession texture or held item, plus particles.
 - **Day shape** *(tunable, ticks of the 24000-tick day)*: 0–1000 wake and eat (a hired worker strolls within `MORNING_STROLL_RADIUS`, 8 blocks flat, of its job block, else its bed, and walks back there first when farther; not vanilla's village-bound stroll, which drifted workers 40 blocks and more, #29), 1000–9000 work, 9000–11000 meet at the
@@ -267,6 +271,10 @@ building behaves exactly as in vanilla.
   they still sleep. A merchant never wage-strikes. With no Market they wander, stay paid, and go with the caravan again when a stall is free.
   A tool craft in progress still refunds to Storage when its building is unregistered. The worker stays hired.
 - **Work speed** = tool × level × needs multipliers. All of this rate math is in `core/` and unit-tested.
+- **Which tool a worker gets** (#37, Kees 2026-12-18, `core.job.ToolRules.rank`): the tools in a camp's chests go out best first, workers in
+  hiring order. Best is the faster tool (wood ×1, stone ×2, copper ×2.5, iron ×3, diamond ×4, netherite ×4.5), except **gold**: although the
+  fastest (×6, 32 durability), a worker takes a golden tool only when no other usable tool is left. Among equals the more worn one goes first.
+  `NO_TOOL_SPEED` (0.5) is unchanged (Kees).
 
 ### 4.1 Where tools come from: self-made wooden and stone tools (M19a)
 **Decision (owner, 2026-11-09):** "I like that smithy unlocks at tier three but before then villagers can make wooden and stone tools
@@ -385,8 +393,8 @@ There is no real tunnelling in v1 (post-v1 idea).
   and no new descent starts after 10400. The pickaxe stays in the Mine chest (M9) and loses 10 durability per haul. The band comes from the
   shaft's deepest Y at its last complete survey (unknown after a restart until the shaft is re-checked: the miner then waits). Diamonds need an iron
   pickaxe or better and Y < 0; every chance entry draws one number from a generator seeded by (world seed, villager UUID, the miner's haul
-  counter), so a reload never re-rolls a haul. 4 redstone or lapis per hit, 1 gold, 1 diamond (DESIGN gave no counts). A wooden pickaxe uses the stone table,
-  slower. What does not fit into the inventory stays pending and is delivered later (never dropped while it lives: a miner that dies or is
+  counter), so a reload never re-rolls a haul. 4 redstone or lapis per hit, 1 gold, 1 diamond (DESIGN gave no counts). A wooden pickaxe mines only the stone and coal
+  entries (#37, Kees 2026-12-18: no copper, iron, redstone, lapis, gold or diamond; `HaulTable.allows`), slower; it still draws the same numbers. What does not fit into the inventory stays pending and is delivered later (never dropped while it lives: a miner that dies or is
   converted drops it where it is, like its pockets, #24); the miner hands in everything but food
   as soon as it is up. A shaft that stops being valid (rails removed) brings the miner up at once with its progress reset; the Mine
   then turns invalid ("Needs a linked Mineshaft") and its miners report "No workstation" until it is fixed. Statuses: "Needs pickaxe",
@@ -463,7 +471,20 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
   near eats one point per 2 seconds and heals 1 health per point. No food in storage means no healing.
 - **Retreat**: a guard below 50 % health falls back behind a healthy guard (at least 70 %), eats there and heals, and rejoins the fight at 80 %.
 - **Gear**: at the start of each shift it equips the best armour and weapon available in the stockpile
-  and Barracks chest (leather < chainmail < iron < diamond), and returns damaged gear when off shift. There is no bow combat in v1; **archers are not built** (a later milestone).
+  and Barracks chest (leather < chainmail < iron < diamond), and returns damaged gear when off shift. Archers: see below (#52).
+- **Archers** (#52, Kees 2026-12-18, `docs/plans/archers.md`): no new job, a guard with role **Bow** (`core.guard.GuardRole`, Sword by default),
+  set with the Role button beside the Shift button (Steward and above, `SetGuardRole`, the shift's permission). The role is saved in the village
+  (`guard_roles`, a flat optional RAW_B key; a save without it is all Swords) and goes with a fired guard. Shifts, beds, training, alarm, food and
+  retreat are the guards'. **Bow:** for an archer a bow is its weapon and beats any sword (`GuardGear`, ranked by `ArcherRules.bowScore`: Power x3,
+  Flame x2, the rest x1, then durability), taken at the start of duty from the Barracks chest or Storage and returned off shift; arrows are unlimited
+  (none to pick up) and the bow wears 1 per shot; with no bow it fights with its sword and the tab says "No bow" (a warning). **Position:** it mans
+  the Watchtowers and lamp posts (`PatrolPoints.defences`, `ARCHER_MAN_TICKS` 1200 each, also during the alarm); with none it patrols with the
+  guards. In a fight it keeps `ARCHER_STANDOFF_MIN`..`_MAX` (8..16) blocks back (`ArcherRules.move`; on its post it only moves to see the target)
+  and shoots a mob arrow every `ARCHER_SHOT_TICKS` (30), velocity 1.6, spread 2, base damage 2 + `ARCHER_LEVEL_ARROW_DAMAGE` (0/1/2 by level).
+  **Targets** (`ArcherRules.choose`, within `ARCHER_SIGHT` 24 and seen): what hurt it, then a mob that targets or hit (the last 100 ticks) a
+  villager, then the nearest; every raider of the village's raid; **never a creeper** (owner rule); fliers too. It holds fire while a villager,
+  player or iron golem is on the line (`ArcherRules.clearShot`), and `ArcherArrowFriendlyMixin` cancels an archer's arrow that hits one (no damage,
+  no fire). Kills give XP as a guard's.
 
 #### Rules as built (M18)
 - **Shifts** (`core.guard.GuardSchedule`): day shift on duty `[0, 12000)`, off `[12000, 13000)` (hand in gear, spar), asleep `[13000, 24000)`; night
@@ -474,7 +495,11 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
   `GuardSystem` re-ranks every 20 ticks with the XP the village state does not hold.
 - **Alarm** (`GuardAlarm`): raised when a hostile hurts a villager in the claim, or when a guard dies (so every sleeping or off-duty guard wakes and
   comes). `refresh` keeps it up every 20 ticks while a hostile that hunts a villager is within 24 blocks of a guard; it ends 600 ticks after the last
-  sign of a threat (no flapping). Wounded guards stay in bed. While it is up the guards gather at its spot. The state is static, so it is cleared when
+  sign of a threat (no flapping). #19 (Kees, 2026-12-18, `core.guard.GuardAlarmRule`): in `refresh` a hostile counts only when it has a walkable
+  path to the villager it hunts (planned on a fresh ground navigation with its own door and fence settings, accuracy 1; a zombie outside a closed
+  wall ring or across water does not count; a flyer, a swimmer or a spider is taken to reach it), and one hostile counts for at most 2 minutes
+  (`GUARD_ALARM_HOSTILE_CAP_TICKS` 2400) from when it first held the alarm. The path answer is kept per hostile for 100 ticks or until its target
+  changes, at most 4 paths are planned per refresh, and a hostile unseen for 2400 ticks is forgotten. A villager actually hit still raises it. Wounded guards stay in bed. While it is up the guards gather at its spot. The state is static, so it is cleared when
   a server stops or starts, and the spot is kept with its dimension.
 - **Brain**: a guard has its own brain (`GuardBrain`): no panic trigger, no bell reaction, no raid hiding, no HOME acquisition. Activities
   `GUARD_DUTY`, `GUARD_OFF` (the default) and vanilla REST; combat runs in CORE so a guard that is attacked wakes up and fights even when it
@@ -482,11 +507,15 @@ Pace: 8 items per in-game hour at level 1. Cooking needs fuel (coal, charcoal or
 - **Beds**: the mod holds the POI ticket of every Barracks bed, so no ordinary villager takes a guard's bed; each guard gets a bed of its own
   Barracks (`GuardBeds.assign`) and `HOME` is set by `GuardSystem` every 20 ticks. A guard below 30 % health goes to bed (hysteresis: back at 80 %),
   but a guard with no bed never counts as wounded. A bed does not heal: food does.
-- **Food** (`core.guard.GuardRation`, `GuardRations`): the ration is in the guard's attachment (`ration`, nutrition points, cap 12). Below 6 points,
-  off duty or within 16 blocks of the Barracks and with no hostile within 10 blocks, `GuardSystem` withdraws cooked food (one item at a time, up to
-  4) from Storage (`Stockpiles.withdrawFirst`, nothing if there is none; a miss is retried after 200 ticks). A hurt guard with no hostile within 10
+- **Food** (`core.guard.GuardRation`, `GuardRations`): the ration is in the guard's attachment (`ration`, nutrition points, cap 12). #113 (Kees,
+  2026-12-18, `GuardRation.fetchesFood`): below 6 points the guard **walks to the nearest Storage chest holding cooked food**
+  (`Stockpiles.nearestContainerHolding`) and takes it from that chest (`withdrawFirstFrom`, one item at a time, up to 4) when it stands within 2.5
+  blocks of it. Off duty whenever it is low (a guard in bed gets up for it: `Guards.activityFor` gives OFF, then back to bed); on duty only when the
+  ration is empty and no hostile is within 10 blocks; never while the alarm is up or a raid has called the guards. `GuardSystem` decides every 20
+  ticks, `GuardRuntime` walks (mode FOOD, before the gear trip and the patrol). Nothing in Storage, or a chest it cannot reach, is retried after 200
+  ticks, as before. A hurt guard with no hostile within 10
   blocks (and a retreating guard behind its ally) eats one point per 40 ticks for 1 health, asleep or awake. `work.guard.ration_items`,
-  `ration_points` and `food_eaten` count it. The withdrawal is remote (the guard does not walk to Storage for its ration, unlike gear).
+  `ration_points` and `food_eaten` count it. The food leaves Storage, so it counts against the food days.
 - **Combat**: the villager gets a real `ATTACK_DAMAGE` attribute (a mod registration for every villager), so vanilla `doHurtTarget` gives the
   sword's damage, enchantments and kill credit. Targets: hostiles and raiders inside the claim (24 blocks of sight), neutral mobs only when they
   hunt a villager; **creepers are ignored** (guards are melee) and flying mobs are never chosen. A kill in the claim is 5 XP; a sword wears per
@@ -846,7 +875,7 @@ Rules as built (M23):
   walks to the nearest gate first. The walk out to a gate still counts as closing, and a kill inside that margin
   counts as the guard's.
   As built (step 3): a worker shelters in its own House bed, else the nearest free House bed, else the nearest
-  valid room's inside door. A worker who is already asleep at home stays there. Someone away does not turn back.
+  valid room's inside door. A worker who is already asleep at home stays there. *(Changed by #118, below: a miner underground now comes up.)*
   Owner decisions of 2026-11-11: **everyone shelters.** When a raid or a zombie siege starts the village bell is rung and
   every villager in the claim, hired or not, goes indoors (own House bed, a free House bed, the nearest valid room, and as a last
   resort its own bed anywhere). Guards that are not training and not wounded stay out and fight; hired workers go back to work
@@ -867,6 +896,22 @@ Rules as built (M23):
   own, so a claim broken mid-siege leaves nothing behind. Before, both used `/forceload`-style force-loading and never let go, so those
   chunks stayed loaded and ticking for good and were saved with the world. Chunks an older version force-loaded cannot be told apart
   from a player's `/forceload` (nothing recorded which were the mod's), so they are left alone.
+  **Shelter at home** (#118, Kees 2026-12-18; this changes the owner rule "everyone shelters" of 2026-11-11, with his yes): when a raid or a
+  siege starts every villager in the claim, hired or not, runs **straight** to its house (own House bed's room, else a free House bed's room,
+  else the nearest valid room, else its own bed anywhere, as before): nothing is taken to Storage first, and a miner underground comes up at once
+  (its progress kept, as at the end of the day) and goes home too. **Inside it walks about** from one floor cell of that room to another every
+  3 to 7 seconds (`core.raid.ShelterStroll`, `SHELTER_STROLL_TICKS`; never onto the furniture; Minecraft's own walker on a path that stays in the room,
+  so no way round a jam leads out of the door; another walker does not ask it to step aside), never out of the room, and **the door stays shut** while it shelters
+  (closed again whenever nobody stands in the doorway). An unhired villager's brain is held in the shelter, and later the celebration, so its
+  schedule does not pull it out (sleep is let through). Guards and archers that are not training or wounded still fight.
+  **After a threat ends** (#112, Kees 2026-12-18, `core.raid.Celebration`; widened to unhired villagers by #118): when the tracker closes a raid
+  as a VICTORY, or a siege ends, every loaded villager of the village still in SHELTER, hired or not (never a guard), celebrates: the mod's
+  `villageheart:celebrate` activity (`worker/CelebrateAtBell`, `worker/Celebrations`; its fireworks hurt nobody; an unhired villager's brain gets the same behaviour,
+  held by `UnhiredShelter`); then hired workers go back to work and the rest to their day. It walks to its own meeting spot round the village bell (beside the bell if that cannot be
+  reached, else where it stands); within the meeting radius its `CELEBRATE_TICKS` (600, about 30 s) begin, during which it jumps (1 in 20 a tick),
+  plays the villager's celebrate sound (1 in 100) and, under open sky, lets off a firework (1 in 200), as vanilla villagers do after a raid. A
+  worker that has not reached the bell `CELEBRATE_WALK_TICKS` (1200) after the end gives up. A new threat, the walk home (11000) or bedtime, or
+  being asleep ends it at once; then the worker follows its day again. A lost, stopped or vanished raid is not celebrated. Runtime only (not saved).
 - **Hunger and homelessness**: these slow or stop work (§4). Villagers **do not die** of either.
 - **Out of a wall** (`WorkerUnstick`, once a second): a villager in the claim whose body is inside a solid block (a trunk grown round it, a block put where it stood) is moved to the nearest cell within 3 blocks where it fits and has ground below. Hired workers since M11 (not one hidden away on a trip); every other villager in the claim, unhired or a baby, since #33, when it is suffocating (its head inside a block; one only pressed against a block is left alone; they died there: the `in_wall` deaths of the 30-day `full` simulation). One riding something is left alone.
 - Deaths are tracked (cause and day) for the Overview tab and the simulation metrics. Residents and above also get a chat line with the villager’s name, job, and the block they died on.

@@ -220,6 +220,25 @@ public final class Stockpiles {
 		return taken == 0 ? ItemStack.EMPTY : key.toStack(taken);
 	}
 
+	/** #113: the Storage container nearest {@code from} holding an item matching {@code match} that {@code holder} may take. */
+	public static Optional<BlockPos> nearestContainerHolding(ServerLevel level, BlockPos from, Predicate<StackKey> match, @Nullable UUID holder) {
+		MinecraftServer server = level.getServer();
+		requireServerThread(server);
+		StorageSites.Collected c = StorageSites.collect(server);
+		if (c.level() != level) return Optional.empty();
+		return view(server, c).nearestContainerHolding(RoomScans.pos(from), match, holder).map(RoomScans::blockPos);
+	}
+
+	/** #113: up to {@code max} of the first matching item in the Storage container at {@code container} only. */
+	public static ItemStack withdrawFirstFrom(ServerLevel level, BlockPos container, Predicate<StackKey> match, int max, @Nullable UUID holder) {
+		MinecraftServer server = level.getServer();
+		requireServerThread(server);
+		StorageSites.Collected c = StorageSites.collect(server);
+		if (c.level() != level) return ItemStack.EMPTY;
+		return view(server, c).withdrawFirstFrom(RoomScans.pos(container), match, StackKey::maxStackSize, max, holder)
+				.map(t -> t.key().toStack(t.count())).orElse(ItemStack.EMPTY);
+	}
+
 	/** M13: what {@code holder} may take of {@code key}: the stock minus what others reserved. */
 	public static long available(MinecraftServer server, StackKey key, @Nullable UUID holder) {
 		requireServerThread(server);

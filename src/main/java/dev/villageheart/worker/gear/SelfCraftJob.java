@@ -624,10 +624,7 @@ public final class SelfCraftJob {
 		Set<UUID> crafting = GearOrders.crafting();
 		List<UUID> workers = new ArrayList<>();
 		for (UUID w : ToolCensus.hired(village.get(), data.building(), job)) if (!crafting.contains(w)) workers.add(w);
-		var assigned = ToolAllocation.assign(tools, workers, t -> {
-			ItemStack s = t.ref().c().getItem(t.ref().slot());
-			return t.tier().ordinal();
-		});
+		var assigned = ToolAllocation.assign(tools, workers, t -> dev.villageheart.core.job.ToolRules.rank(t.tier()));
 		Set<Ref> keep = new HashSet<>(assigned.values());
 		for (ToolAllocation.Tool<Ref> t : tools) {
 			if (keep.contains(t.ref())) continue;

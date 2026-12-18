@@ -28,9 +28,12 @@ public final class ShelterHold {
 
 	public static void clearForTests() { HELD.clear(); }
 
-	/** True when a held brain must not enter this activity. Called from the brain mixin on every activity change. */
+	/**
+	 * True when a held brain must not enter this activity. Called from the brain mixin on every activity change. #118: a held brain stays in
+	 * the shelter (or, after the threat, the celebration at the bell) and does not flick back to its schedule; only sleep is let through.
+	 */
 	public static boolean blocks(Brain<?> brain, Activity activity) {
 		if (HELD.isEmpty() || !HELD.contains(brain)) return false;
-		return activity == Activity.PRE_RAID || activity == Activity.RAID || activity == Activity.HIDE;
+		return activity != dev.villageheart.worker.WorkerBrain.SHELTER && activity != dev.villageheart.worker.WorkerBrain.CELEBRATE && activity != Activity.REST;
 	}
 }

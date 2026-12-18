@@ -393,6 +393,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** GUI coordinates of the middle of the first button of the action bar (the guard's Shift button in the Villagers tab); null when none. */
+	/** The centre of the {@code i}-th button of the action bar, left to right as added (tests), or null. */
+	public int[] actionCentre(int i) {
+		if (i < 0 || i >= actionWidgets.size()) return null;
+		AbstractWidget w = actionWidgets.get(i);
+		return new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2};
+	}
+
 	public int[] firstActionCentre() {
 		if (actionWidgets.isEmpty()) return null;
 		AbstractWidget w = actionWidgets.get(0);
@@ -472,6 +479,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 					int next = r.shift().nextChoice();
 					addAction(Button.builder(Component.translatable(HeartTexts.key("shift.button"), Component.translatable(HeartTexts.key("shift.choice." + (r.shift().pinned() ? (r.shift() == dev.villageheart.core.heart.GuardShiftView.DAY_PINNED ? 1 : 2) : 0)))),
 							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardShiftPayload(menu.containerId, sid, next))).bounds(MARGIN + 76, y, 110, 20).build());
+					// #52: Sword or Bow, beside the Shift button
+					int nextRole = r.role().next().ordinal();
+					addAction(Button.builder(Component.translatable(HeartTexts.key("role.button"), Component.translatable(HeartTexts.key("role." + r.role().id()))),
+							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardRolePayload(menu.containerId, sid, nextRole))).bounds(MARGIN + 190, y, 80, 20).build());
 				}
 				if (allows(Permission.FIRE)) {
 					UUID id = r.id();

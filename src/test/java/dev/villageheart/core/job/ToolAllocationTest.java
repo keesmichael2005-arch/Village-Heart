@@ -98,4 +98,37 @@ class ToolAllocationTest {
 	void noToolsMeansNoAssignment() {
 		assertTrue(ToolAllocation.assign(List.<ToolAllocation.Tool<String>>of(), List.of(A)).isEmpty());
 	}
+
+	// ---- #37 (Kees, 2026-12-18): by work speed, gold only when there is nothing else ----
+
+	@Test
+	void toolsRankByWorkSpeed() {
+		ToolTier[] slowToFast = {ToolTier.WOOD, ToolTier.STONE, ToolTier.COPPER, ToolTier.IRON, ToolTier.DIAMOND, ToolTier.NETHERITE};
+		for (int i = 1; i < slowToFast.length; i++) {
+			assertTrue(ToolRules.rank(slowToFast[i]) > ToolRules.rank(slowToFast[i - 1]), slowToFast[i] + " ranks above " + slowToFast[i - 1]);
+		}
+	}
+
+	@Test
+	void goldRanksBelowEveryOtherToolAlthoughItIsTheFastest() {
+		assertEquals(6.0, ToolRules.multiplier(ToolTier.GOLD), "gold is the fastest tool");
+		for (ToolTier t : ToolTier.values()) if (t != ToolTier.GOLD) assertTrue(ToolRules.rank(ToolTier.GOLD) < ToolRules.rank(t), "gold below " + t);
+	}
+
+	@Test
+	void aWorkerTakesGoldOnlyWhenNoOtherToolIsLeft() {
+		Map<UUID, String> m = ToolAllocation.assign(List.of(t("gold", ToolTier.GOLD, 0, 32), t("wood", ToolTier.WOOD, 1, 59), t("iron", ToolTier.IRON, 2, 250)),
+				List.of(A, B, C));
+		assertEquals("iron", m.get(A));
+		assertEquals("wood", m.get(B), "a wooden tool before the golden one");
+		assertEquals("gold", m.get(C), "gold for the one with no other tool");
+		assertEquals("gold", ToolAllocation.assign(List.of(t("gold", ToolTier.GOLD, 0, 32)), List.of(A)).get(A), "gold is still a usable tool");
+	}
+
+	@Test
+	void copperRanksBetweenStoneAndIron() {
+		Map<UUID, String> m = ToolAllocation.assign(List.of(t("stone", ToolTier.STONE, 0, 131), t("iron", ToolTier.IRON, 1, 250), t("copper", ToolTier.COPPER, 2, 190)),
+				List.of(A, B, C));
+		assertEquals(List.of("iron", "copper", "stone"), List.of(m.get(A), m.get(B), m.get(C)));
+	}
 }

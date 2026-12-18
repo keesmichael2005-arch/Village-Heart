@@ -35,7 +35,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
  */
 public final class GuardRuntime {
 	/** What the guard does now on duty (for tests and the Villagers tab). */
-	public enum Mode { PATROL, FIGHT, EQUIP, SPAR }
+	public enum Mode { PATROL, FIGHT, EQUIP, SPAR, FOOD }
 
 	/** One guard's runtime state. */
 	static final class State {
@@ -49,6 +49,11 @@ public final class GuardRuntime {
 		long nextGearCheck;
 		java.util.ArrayDeque<GuardGear.Candidate> trip;
 		boolean returning;
+		/** #52: the role the gear was last planned for; a change plans again at once. */
+		dev.villageheart.core.guard.GuardRole plannedRole;
+		/** #113: set by {@link GuardSystem} every 20 ticks: the guard walks to Storage for its ration. */
+		boolean wantsFood;
+		BlockPos foodChest;
 		final dev.villageheart.core.job.WorkClock clock = new dev.villageheart.core.job.WorkClock(Balance.SPAR_TICKS_PER_XP);
 	}
 
@@ -64,6 +69,20 @@ public final class GuardRuntime {
 	public static void rememberForTests(UUID id) { STATES.computeIfAbsent(id, k -> new State()); }
 
 	public static int heldForTests() { return STATES.size(); }
+
+	/** #113: the guard system's verdict: this guard should walk to a Storage chest for food now. */
+	static void setWantsFood(Villager g, boolean wants) {
+		if (wants) state(g).wantsFood = true;
+		else {
+			State s = STATES.get(g.getUUID());
+			if (s != null) s.wantsFood = false;
+		}
+	}
+
+	public static boolean wantsFood(Villager g) {
+		State s = STATES.get(g.getUUID());
+		return s != null && s.wantsFood;
+	}
 
 	public static Mode modeOf(UUID guard) {
 		State s = STATES.get(guard);
@@ -105,6 +124,12 @@ public final class GuardRuntime {
 				s.mode = Mode.FIGHT;
 				return; // the combat behaviour in CORE owns the navigation
 			}
+			if (foodStep(level, guard, s, now)) return;
+			var role = Guards.isArcher(guard) ? dev.villageheart.core.guard.GuardRole.BOW : dev.villageheart.core.guard.GuardRole.SWORD;
+			if (role != s.plannedRole) {
+				s.plannedRole = role;
+				s.nextGearCheck = 0; // #52: a new role plans its weapon at once (a bow for an archer)
+			}
 			if (s.trip == null && now >= s.nextGearCheck) {
 				s.nextGearCheck = now + Balance.GEAR_RECHECK_TICKS;
 				s.trip = planTrip(level, guard);
@@ -124,6 +149,7 @@ public final class GuardRuntime {
 		State s = STATES.get(guard.getUUID());
 		if (s == null) return;
 		s.walk.release(guard);
+		s.foodChest = null;
 		endTrip(level, guard, s);
 		s.nextGearCheck = 0; // entering duty again: look at the gear at once
 	}
@@ -137,6 +163,7 @@ public final class GuardRuntime {
 				if (s.walk.active()) s.walk.release(guard); // once: a later stop would cancel the stroll every tick
 				return;
 			}
+			if (foodStep(level, guard, s, now)) return;
 			Optional<BlockPos> yard = trainingYard(level, data);
 			boolean canWork = WorkGate.mayWork(data.needs());
 			// a trainee keeps its starting sword and trains; nothing makes it hand gear in (M18 r3)
@@ -234,7 +261,8 @@ public final class GuardRuntime {
 		if (c == null) return false;
 		BlockPos goal;
 		if (c.key() == null) {
-			if (!GuardGear.read(c.container().getItem(c.chestSlot()), GearItem.Source.BARRACKS, 0).id().equals(c.item().id())) {
+			GearItem there = GuardGear.read(c.container().getItem(c.chestSlot()), GearItem.Source.BARRACKS, 0, Guards.isArcher(guard));
+			if (there == null || !there.id().equals(c.item().id())) {
 				s.trip.poll();
 				return !s.trip.isEmpty();
 			}
@@ -284,7 +312,47 @@ public final class GuardRuntime {
 
 	static void stopOff(ServerLevel level, Villager guard) {
 		State s = STATES.get(guard.getUUID());
-		if (s != null) s.walk.release(guard);
+		if (s == null) return;
+		s.walk.release(guard);
+		s.foodChest = null;
+	}
+
+	// ---- ration (#113) ---------------------------------------------------------------------------
+
+	/**
+	 * The walk to Storage for food: to the nearest Storage chest with cooked food, then the ration is topped up from that chest. True while the
+	 * trip owns the guard this tick. The guard system decides when it is wanted (and calls it off: the alarm, a hostile on duty).
+	 */
+	private static boolean foodStep(ServerLevel level, Villager guard, State s, long now) {
+		if (!s.wantsFood) {
+			if (s.foodChest != null) {
+				s.foodChest = null;
+				s.walk.release(guard);
+			}
+			return false;
+		}
+		if (s.foodChest == null) {
+			s.foodChest = dev.villageheart.stock.Stockpiles.nearestContainerHolding(level, guard.blockPosition(), GuardRations::cookedFood, guard.getUUID()).orElse(null);
+			if (s.foodChest == null) {
+				GuardRations.missed(guard, now);
+				s.wantsFood = false;
+				return false;
+			}
+		}
+		s.mode = Mode.FOOD;
+		if (!s.walk.active() || !s.walk.target().equals(s.foodChest)) s.walk.begin(s.foodChest, 2.5, 4.0, now).purpose("guard ration");
+		WalkTo.State st = s.walk.tick(guard, now);
+		if (st == WalkTo.State.WALKING) return true;
+		BlockPos chest = s.foodChest;
+		s.foodChest = null;
+		s.walk.release(guard);
+		s.wantsFood = false; // the guard system looks again within 20 ticks
+		if (st == WalkTo.State.UNREACHABLE) {
+			GuardRations.missed(guard, now);
+			return false;
+		}
+		GuardRations.refillAt(level, guard, chest);
+		return true;
 	}
 
 	// ---- patrol ----------------------------------------------------------------------------------
@@ -292,21 +360,24 @@ public final class GuardRuntime {
 	private static Pos pos(BlockPos p) { return new Pos(p.getX(), p.getY(), p.getZ()); }
 
 	private static void patrol(ServerLevel level, Villager guard, State s, long now) {
+		// #52: an archer mans the Watchtowers and lamp posts first (and shoots from there, alarm or not); with none it patrols with the guards
+		List<BlockPos> defences = Guards.isArcher(guard) ? PatrolPoints.defences(level.getServer()) : List.of();
+		boolean manning = !defences.isEmpty();
 		// the alarm: gather at the trouble together instead of patrolling the rounds
 		var alarm = GuardAlarm.spot(level);
-		if (alarm.isPresent() && guard.blockPosition().distSqr(alarm.get()) > 36) {
+		if (!manning && alarm.isPresent() && guard.blockPosition().distSqr(alarm.get()) > 36) {
 			if (!s.walk.active() || s.walk.target().distSqr(alarm.get()) > 16) s.walk.begin(alarm.get(), 4.0, 8.0, now).fastest().purpose("guard alarm");
 			s.walk.tick(guard, now);
 			s.point = null;
 			return;
 		}
-		List<BlockPos> points = PatrolPoints.of(level.getServer());
+		List<BlockPos> points = manning ? defences : PatrolPoints.of(level.getServer());
 		if (points.isEmpty()) return;
 		List<Pos> route = new ArrayList<>();
 		for (BlockPos p : points) route.add(pos(p));
 		if (s.point == null || !points.contains(s.point)) {
 			s.walk.release(guard);
-			s.point = points.get(startIndex(level, guard, points.size()));
+			s.point = points.get(manning ? 0 : startIndex(level, guard, points.size()));
 			s.dwellUntil = 0;
 		}
 		if (s.dwellUntil != 0) {
@@ -320,7 +391,7 @@ public final class GuardRuntime {
 		if (st == WalkTo.State.ARRIVED) {
 			s.arrivals++;
 			s.lastArrival = s.point;
-			s.dwellUntil = now + Balance.PATROL_DWELL_TICKS;
+			s.dwellUntil = now + (manning ? Balance.ARCHER_MAN_TICKS : Balance.PATROL_DWELL_TICKS);
 			s.walk.release(guard);
 		} else if (st == WalkTo.State.UNREACHABLE) {
 			s.route.markUnreachable(pos(s.point), now);

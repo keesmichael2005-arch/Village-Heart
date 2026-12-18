@@ -436,7 +436,19 @@ public final class VillageCodecs {
 			java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
 			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
-			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans) {}
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles) {}
+
+	/** #52: one saved guard role (only Bow is written; a guard with no entry is a Sword). */
+	public record GuardRoleEntry(UUID villager, dev.villageheart.core.guard.GuardRole role) {}
+
+	private static final Codec<dev.villageheart.core.guard.GuardRole> GUARD_ROLE = Codec.STRING.comapFlatMap(
+			id -> dev.villageheart.core.guard.GuardRole.byId(id).map(DataResult::success).orElseGet(() -> DataResult.error(() -> "Unknown guard role " + id)),
+			dev.villageheart.core.guard.GuardRole::id);
+
+	public static final Codec<GuardRoleEntry> GUARD_ROLE_ENTRY = RecordCodecBuilder.create(i -> i.group(
+			UUID_STRING.fieldOf("villager").forGetter(GuardRoleEntry::villager),
+			GUARD_ROLE.fieldOf("role").forGetter(GuardRoleEntry::role)
+	).apply(i, GuardRoleEntry::new));
 
 	/** One saved guard shift (M18): the villager, the shift id and whether it is pinned. */
 	public record GuardShiftEntry(UUID villager, dev.villageheart.core.guard.Shift shift, boolean pinned) {}
@@ -523,7 +535,7 @@ public final class VillageCodecs {
 			dev.villageheart.core.tier.TierProgress tierProgress, java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
 			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
-			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans) {}
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles) {}
 
 	private static final com.mojang.serialization.MapCodec<RawA> RAW_A = RecordCodecBuilder.mapCodec(i -> i.group(
 			HEART_LOCATION.fieldOf("heart").forGetter(RawA::heart),
@@ -550,7 +562,8 @@ public final class VillageCodecs {
 			lenientList(SAVED_SMITH).optionalFieldOf("smith_crafts", java.util.List.of()).forGetter(RawB::smithCrafts),
 			DEATH_LOG.optionalFieldOf("death_log", dev.villageheart.core.death.DeathLog.EMPTY).forGetter(RawB::deaths),
 			ThreatCodecs.lenient(ThreatCodecs.THREATS, "threats", ThreatState.EMPTY).forGetter(RawB::threats),
-			lenientList(PLAYER_PLAN).optionalFieldOf("player_plans", java.util.List.of()).forGetter(RawB::playerPlans)
+			lenientList(PLAYER_PLAN).optionalFieldOf("player_plans", java.util.List.of()).forGetter(RawB::playerPlans),
+			lenientList(GUARD_ROLE_ENTRY).optionalFieldOf("guard_roles", java.util.List.of()).forGetter(RawB::guardRoles)
 	).apply(i, RawB::new));
 
 	private static final Codec<Raw> RAW = Codec.mapPair(RAW_A, RAW_B).codec().xmap(
@@ -558,11 +571,11 @@ public final class VillageCodecs {
 					pair.getFirst().known(), pair.getFirst().treasury(), pair.getFirst().tier(), pair.getFirst().buildings(), pair.getFirst().workers(),
 					pair.getSecond().treeTasks(), pair.getSecond().builds(), pair.getSecond().defences(), pair.getSecond().selfCrafts(),
 					pair.getSecond().tierProgress(), pair.getSecond().smokerHeat(), pair.getSecond().guardShifts(), pair.getSecond().golemBuilds(), pair.getSecond().smithCrafts(),
-					pair.getSecond().deaths(), pair.getSecond().threats(), pair.getSecond().playerPlans()),
+					pair.getSecond().deaths(), pair.getSecond().threats(), pair.getSecond().playerPlans(), pair.getSecond().guardRoles()),
 			r -> com.mojang.datafixers.util.Pair.of(new RawA(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), r.ranks(), r.known(), r.treasury(), r.tier(),
 					r.buildings(), r.workers()),
 					new RawB(r.treeTasks(), r.builds(), r.defences(), r.selfCrafts(), r.tierProgress(), r.smokerHeat(), r.guardShifts(), r.golemBuilds(), r.smithCrafts(),
-							r.deaths(), r.threats(), r.playerPlans())));
+							r.deaths(), r.threats(), r.playerPlans(), r.guardRoles())));
 
 	public static final Codec<VillageState> VILLAGE_STATE = RAW.flatXmap(r -> {
 		try {
@@ -581,9 +594,13 @@ public final class VillageCodecs {
 			for (WorkerRecord w : workers) if (dev.villageheart.core.worker.JobType.GUARD.id().equals(w.jobId())) guards.add(w.villager());
 			// a map that does not match the records is brought in line once, here
 			var shifts = dev.villageheart.core.guard.ShiftBalancer.rebalance(guards, saved);
+			// #52: roles of villagers that are no guard (or repeated) are dropped by withGuardRoles
+			java.util.Map<UUID, dev.villageheart.core.guard.GuardRole> roles = new java.util.LinkedHashMap<>();
+			for (GuardRoleEntry e : r.guardRoles()) roles.putIfAbsent(e.villager(), e.role());
 			return DataResult.success(new VillageState(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), m.ranks(), m.known(),
 					r.treasury(), r.tier(), dedupe(buildings), workers, dedupeTasks(r.treeTasks()),
-					dedupeBuilds(r.builds()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats(), dedupePlans(r.playerPlans())));
+					dedupeBuilds(r.builds()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats(), dedupePlans(r.playerPlans()))
+					.withGuardRoles(roles));
 		} catch (IllegalArgumentException e) {
 			return DataResult.error(() -> "Invalid village: " + e.getMessage());
 		}
@@ -591,7 +608,8 @@ public final class VillageCodecs {
 			v.treasury(), v.tier(), v.buildings(), v.workers(), v.treeTasks(), v.builds(), v.defences(), v.selfCrafts(), v.tierProgress(), heatList(v.furnaceHeat()),
 			v.guardShifts().entrySet().stream().map(e -> new GuardShiftEntry(e.getKey(), e.getValue().shift(), e.getValue().pinned())).toList(),
 			golemList(v.golemBuilds()), smithList(v.smithCrafts()),
-			v.deaths(), v.threats(), v.playerPlans())));
+			v.deaths(), v.threats(), v.playerPlans(),
+			v.guardRoles().entrySet().stream().map(e -> new GuardRoleEntry(e.getKey(), e.getValue())).toList())));
 
 	/** A striker and the wage it was charged at dawn (M12). */
 	public static final Codec<dev.villageheart.core.economy.Payee> PAYEE = RecordCodecBuilder.create(i -> i.group(

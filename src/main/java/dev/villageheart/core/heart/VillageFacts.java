@@ -83,7 +83,14 @@ public record VillageFacts(String ownerName, Tier tier, int treasury, int adults
 	 */
 	public record VillagerFact(UUID id, String customName, int hiringIndex, String jobId, String vanillaProfession, int level,
 			int xp, NeedsFlags needs, ActivityKind activity, boolean workplaceInvalid, boolean nitwit, boolean hasTraded,
-			boolean loaded, GuardShiftView shift) {
+			boolean loaded, GuardShiftView shift, dev.villageheart.core.guard.GuardRole role) {
+		/** A villager with no role (the shape before #52). */
+		public VillagerFact(UUID id, String customName, int hiringIndex, String jobId, String vanillaProfession, int level, int xp, NeedsFlags needs,
+				ActivityKind activity, boolean workplaceInvalid, boolean nitwit, boolean hasTraded, boolean loaded, GuardShiftView shift) {
+			this(id, customName, hiringIndex, jobId, vanillaProfession, level, xp, needs, activity, workplaceInvalid, nitwit, hasTraded, loaded, shift,
+					dev.villageheart.core.guard.GuardRole.SWORD);
+		}
+
 		/** A villager that is no guard (the shape before M18). */
 		public VillagerFact(UUID id, String customName, int hiringIndex, String jobId, String vanillaProfession, int level, int xp, NeedsFlags needs,
 				ActivityKind activity, boolean workplaceInvalid, boolean nitwit, boolean hasTraded, boolean loaded) {
@@ -98,6 +105,7 @@ public record VillageFacts(String ownerName, Tier tier, int treasury, int adults
 			Objects.requireNonNull(needs, "needs");
 			Objects.requireNonNull(activity, "activity");
 			Objects.requireNonNull(shift, "shift");
+			Objects.requireNonNull(role, "role");
 		}
 
 		public boolean worker() { return hiringIndex >= 0; }

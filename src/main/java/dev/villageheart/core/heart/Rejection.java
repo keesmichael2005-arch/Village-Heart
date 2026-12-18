@@ -6,7 +6,9 @@ import java.util.Locale;
 public enum Rejection {
 	NOT_OPEN, STALE, NO_VILLAGE, NO_PERMISSION, RATE_LIMITED, UNKNOWN_JOB, VILLAGER_NOT_FOUND, NOT_A_BUILDING,
 	BAD_RANK, UNKNOWN_PLAYER, OWNER_RANK_FIXED, TOO_MANY_MEMBERS, NOT_A_MEMBER, TARGET_CHANGED, BAD_AMOUNT, BAD_RESERVE, BAD_SHIFT, NOT_A_GUARD,
-	STEWARD_OWN_RANK, STEWARD_OVER_STEWARD, STEWARD_CANNOT_PROMOTE, BAD_RULE, NOT_LISTED, NO_CONTRACT, BAD_POST, CANNOT_CANCEL;
+	STEWARD_OWN_RANK, STEWARD_OVER_STEWARD, STEWARD_CANNOT_PROMOTE, BAD_RULE, NOT_LISTED, NO_CONTRACT, BAD_POST, CANNOT_CANCEL,
+	/** #52: a guard role that does not exist. Appended. */
+	BAD_ROLE;
 
 	public String id() { return name().toLowerCase(Locale.ROOT); }
 
@@ -42,6 +44,7 @@ public enum Rejection {
 			case NO_CONTRACT -> "That contract is not on offer, or the village has taken on all the contracts it may.";
 			case BAD_POST -> "That contract cannot be posted: check the price, the treasury, the chest space and the limit of 3.";
 			case CANNOT_CANCEL -> "That contract cannot be cancelled: a caravan has left since it was posted.";
+			case BAD_ROLE -> "That role does not exist.";
 		};
 	}
 }

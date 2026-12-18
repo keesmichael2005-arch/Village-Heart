@@ -203,6 +203,9 @@ public final class HeartTexts {
 		EN.put(PREFIX + "shift.choice.0", "Auto");
 		EN.put(PREFIX + "shift.choice.1", "Day");
 		EN.put(PREFIX + "shift.choice.2", "Night");
+		EN.put(PREFIX + "role.button", "Role: %s");
+		EN.put(PREFIX + "role.sword", "Sword");
+		EN.put(PREFIX + "role.bow", "Bow");
 		// M19a: a worker making its own tool, and why it cannot
 		EN.put(PREFIX + "activity.making_wooden_tool", "Making a wooden tool");
 		EN.put(PREFIX + "activity.making_wooden_tool.axe", "Making a wooden axe");
@@ -257,6 +260,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "activity.no_shelter", "No shelter");
 		EN.put(PREFIX + "activity.repairing", "Repairing");
 		EN.put(PREFIX + "activity.out_of_the_rain", "Out of the rain");
+		EN.put(PREFIX + "activity.no_bow", "No bow");
 		EN.put(PREFIX + "activity.needs_chest", "Needs a chest");
 		EN.put(PREFIX + "activity.at_tavern", "At the tavern");
 		EN.put(PREFIX + "activity.cheerful", "Cheerful");

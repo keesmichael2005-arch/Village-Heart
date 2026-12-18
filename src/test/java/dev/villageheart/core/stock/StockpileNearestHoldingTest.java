@@ -37,4 +37,29 @@ class StockpileNearestHoldingTest {
 		assertTrue(new Stockpile<String>(List.of()).nearestHolding(ORIGIN, k -> true).isEmpty());
 		assertTrue(new Stockpile<>(List.of(site(1, 1, new FakeInventory()))).nearestHolding(ORIGIN, k -> true).isEmpty());
 	}
+
+	/** #113: the chest a guard walks to for its ration is the nearest container (by its own position) that holds food. */
+	@Test
+	void nearestContainerHoldingIsTheChestNotTheStorage() {
+		FakeInventory empty = new FakeInventory();
+		FakeInventory bread = new FakeInventory().set(2, "bread", 3);
+		Stockpile<String> s = new Stockpile<>(List.of(site(1, 1, empty, bread)));
+		assertEquals(new Pos(101, 0, 0), s.nearestContainerHolding(ORIGIN, k -> k.equals("bread"), null).orElseThrow(), "the second chest, not the first");
+		assertTrue(s.nearestContainerHolding(ORIGIN, k -> k.equals("diamond"), null).isEmpty());
+	}
+
+	/** #113: taking from one container takes from that one only, and never what another holder reserved. */
+	@Test
+	void withdrawFirstFromTakesFromThatContainerOnly() {
+		FakeInventory a = new FakeInventory().set(0, "bread", 5);
+		FakeInventory b = new FakeInventory().set(0, "bread", 5);
+		Reservations<String> res = new Reservations<>();
+		Stockpile<String> s = new Stockpile<>(List.of(site(1, 1, a, b)), res);
+		var got = s.withdrawFirstFrom(new Pos(101, 0, 0), k -> k.equals("bread"), k -> 64, 2, null).orElseThrow();
+		assertEquals(2, got.count());
+		assertEquals(5, a.count(0), "the other chest is untouched");
+		assertEquals(3, b.count(0));
+		res.set(new java.util.UUID(0, 1), "bread", 8);
+		assertTrue(s.withdrawFirstFrom(new Pos(101, 0, 0), k -> k.equals("bread"), k -> 64, 1, new java.util.UUID(0, 2)).isEmpty(), "all reserved by someone else");
+	}
 }
