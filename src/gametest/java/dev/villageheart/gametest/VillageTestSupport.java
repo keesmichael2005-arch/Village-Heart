@@ -7,6 +7,7 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.MinecraftServer;
@@ -219,6 +220,27 @@ public final class VillageTestSupport {
 			if (e.getItem().is(Items.EMERALD)) n += e.getItem().getCount();
 		}
 		return n;
+	}
+
+	/**
+	 * #115: a test's villager outside its structure must not outlive it. Runs the shared clean-up, loads the chunk at {@code at} again
+	 * with its entities (a villager saved away with an unloading chunk would be back), and expects no villager within 16 blocks.
+	 */
+	public static GameTestSequence assertNoVillagerLeftAt(GameTestHelper h, GameTestSequence seq, java.util.function.Supplier<BlockPos> at,
+			String what) {
+		long[] chunk = new long[1];
+		seq = seq.thenExecute(() -> {
+			reset(h);
+			chunk[0] = net.minecraft.world.level.ChunkPos.asLong(at.get());
+			TestChunks.force(h.getLevel(), net.minecraft.world.level.ChunkPos.getX(chunk[0]), net.minecraft.world.level.ChunkPos.getZ(chunk[0]));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the chunk of " + what + " and its entities are loaded", () ->
+				h.assertTrue(h.getLevel().areEntitiesLoaded(chunk[0]), "entities not loaded yet"));
+		return seq.thenExecute(() -> {
+			var left = h.getLevel().getEntities(EntityType.VILLAGER, new net.minecraft.world.phys.AABB(at.get()).inflate(16), v -> v.isAlive());
+			h.assertTrue(left.isEmpty(), left.size() + " villagers left by " + what + ": "
+					+ left.stream().map(v -> v.getUUID() + " at " + v.blockPosition().toShortString()).toList());
+		});
 	}
 
 	public static void done(GameTestHelper h) {

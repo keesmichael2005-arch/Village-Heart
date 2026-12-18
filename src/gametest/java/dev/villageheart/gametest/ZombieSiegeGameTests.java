@@ -372,8 +372,10 @@ public class ZombieSiegeGameTests {
 					+ " spotVillage " + level.isVillage(spot)
 					+ " monsters " + level.isSpawningMonsters());
 		});
+		seq = seq.thenExecute(() -> releaseControl(h));
+		// #115: the control village's villager is this test's own and goes with it.
+		seq = VillageTestSupport.assertNoVillagerLeftAt(h, seq, () -> control[0], "the control village");
 		seq.thenExecute(() -> {
-			releaseControl(h);
 			VillageTestSupport.done(h);
 			WorkerTestSupport.end(h);
 		});
