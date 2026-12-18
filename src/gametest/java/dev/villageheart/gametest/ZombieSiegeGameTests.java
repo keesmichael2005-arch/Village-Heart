@@ -372,7 +372,6 @@ public class ZombieSiegeGameTests {
 					+ " spotVillage " + level.isVillage(spot)
 					+ " monsters " + level.isSpawningMonsters());
 		});
-		seq = seq.thenExecute(() -> releaseControl(h));
 		// #115: the control village's villager is this test's own and goes with it.
 		seq = VillageTestSupport.assertNoVillagerLeftAt(h, seq, () -> control[0], "the control village");
 		seq.thenExecute(() -> {
@@ -516,13 +515,6 @@ public class ZombieSiegeGameTests {
 	 * Vanilla looks for a spawn on the world surface about 32 blocks from the player, and only inside a village section.
 	 * The yard sits below that surface, so the control village is built up there.
 	 */
-	private static final List<net.minecraft.world.level.ChunkPos> CONTROL_FORCED = new ArrayList<>();
-
-	private static void releaseControl(GameTestHelper h) {
-		for (var c : CONTROL_FORCED) h.getLevel().setChunkForced(c.x, c.z, false);
-		CONTROL_FORCED.clear();
-	}
-
 	private static BlockPos surfaceVillage(GameTestHelper h, BlockPos near) {
 		ServerLevel level = h.getLevel();
 		int cx = near.getX() >> 4, cz = near.getZ() >> 4;
@@ -530,11 +522,8 @@ public class ZombieSiegeGameTests {
 			level.getChunkSource().getChunk(cx + dx, cz + dz, ChunkStatus.FULL, true);
 		}
 		// #62: a chunk loaded with getChunk alone unloads a few ticks later, and vanilla's siege finds no ground in an unloaded chunk.
-		// Vanilla spawns up to 40 blocks from the player: the control stays forced until the test ends (releaseControl).
-		for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-			level.setChunkForced(cx + dx, cz + dz, true);
-			CONTROL_FORCED.add(new net.minecraft.world.level.ChunkPos(cx + dx, cz + dz));
-		}
+		// Vanilla spawns up to 40 blocks from the player: the control stays forced until the shared clean-up (TestChunks).
+		for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) TestChunks.force(level, cx + dx, cz + dz);
 		int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, near.getX(), near.getZ());
 		BlockPos feet = new BlockPos(near.getX(), y, near.getZ());
 		platform(h, feet, 48);
@@ -550,6 +539,8 @@ public class ZombieSiegeGameTests {
 		if (villager != null) {
 			villager.snapTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 2.5, 0, 0);
 			level.addFreshEntity(villager);
+			// #115: 200 blocks out, outside the structure, so vanilla's clean-up never takes it. The shared clean-up does, while its chunk is still forced.
+			WorkerTestSupport.track(villager);
 		}
 		BuildingTestSupport.owner().teleportTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
 		return feet;

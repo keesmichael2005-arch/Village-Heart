@@ -193,7 +193,7 @@ whatever an earlier test left outside the 32 by 32 yard is still there. `ring` l
 rows either side of it (the builder's stand points), outside the yard only; `siegeSpawnsOutsideAndCallsGuards` fills those rows with
 cobblestone first (`leftovers`), which refused a line ("No place to stand") before. `siegeWaitsForSpawnChunksToTick` makes the first three cell
 searches find nothing entity-ticking (`ZombieSiege.missTickingForTest`) and expects the three zombies: before the fix the first group was never
-tried again (pending day spent, no record yet). `vanillaSiegeSuppressedInClaim` forces the control village's chunks (7 by 7 round it) until it
+tried again (pending day spent, no record yet). `vanillaSiegeSuppressedInClaim` forces the control village's chunks (7 by 7 round it, `TestChunks`) until it
 ends: a chunk loaded only with `getChunk` unloads a few ticks later (0 of 49 loaded at 17999), vanilla's siege reads the ground with
 `getHeight`, which gives the bottom of the world in an unloaded chunk, and the control night then spawns nothing. The test asserts the control
 is loaded before its night.
@@ -210,10 +210,16 @@ stopped. **Rule:** a GameTest that force-loads a chunk does it with `TestChunks.
 
 **Leftovers outside the structure (#115).** Every batch starts its first test at the same corner, and vanilla clears only the
 finished test's structure box, so anything a test leaves outside its 32 by 32 yard is still there for the tests after it, inside
-their 80-block claim. `randomRaidOnlyWhenLoaded`'s far village (a bell and a villager 90 blocks out) stood on for about 28000 ticks
+their 80-block claim (#115, three CI failures: `heart_screen snapshot_of_seeded_village` 4 not 3, `visitor_only_gets_overview` 2 not 1,
+`sim_action raid_golems_and_guard_level` adults 1 not 0). A full-suite probe found three villagers that outlived their test:
+`randomRaidOnlyWhenLoaded`'s far village (below), `vanillaSiegeSuppressedInClaim`'s control village 200 blocks out (now tracked with
+`WorkerTestSupport.track`, its chunks forced with `TestChunks` until the clean-up), and `DeathLogGameTests`' outsider, killed in a
+chunk 90 blocks out that does not tick, so its body never went (now discarded by the test). `randomRaidOnlyWhenLoaded`'s far village (a bell and a villager 90 blocks out) stood on for about 28000 ticks
 and was counted in later claims (`heart_screen snapshot_of_seeded_village`: "Expected population to be 3: was 4"). Its villager and
 bell are recorded and taken by `RandomRaidGameTests.clearFarVillages` in `VillageTestSupport.reset`, with the chunk forced until then;
-`farVillageLeavesNothingBehind` guards it. **Rule:** a test that puts an entity or a block outside its structure takes it in the shared
+`farVillageLeavesNothingBehind` guards it, and `vanillaSiegeSuppressedInClaim` ends with the same check for its control village
+(`VillageTestSupport.assertNoVillagerLeftAt`: the shared clean-up, then the chunk loaded again with its entities, then no living villager
+within 16 blocks). **Rule:** a test that puts an entity or a block outside its structure takes it in the shared
 clean-up (`WorkerTestSupport.spawnVillager` or `track` for villagers in loaded chunks).
 
 `RaidLayoutGameTests.raidLayoutValid` (`villageheart-gametest:raid_layout`, structure `raid_yard`) builds `sim/scenarios/raid.json` without the site finder or the raid: grass, the prefabs, the `build` action's walls and gates, the hires. It asserts 438 defence cells, the wall lengths, four guard slots, and a threat score in 400..800.
