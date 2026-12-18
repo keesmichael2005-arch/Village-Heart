@@ -124,6 +124,17 @@ public final class HeartActions {
 				reply(player, containerId, true, "message.villageheart.caravan.contract_cancelled", "Contract cancelled: the money is back", List.of());
 				yield true;
 			}
+			case HeartAction.ViewPerson v -> {
+				// #132: read only, so nothing is refreshed afterwards
+				Optional<dev.villageheart.core.heart.PersonPage> page = PersonPages.page(server, state, v.villager(), v.jobId());
+				if (page.isEmpty()) {
+					reject(player, containerId, Rejection.VILLAGER_NOT_FOUND, server.getTickCount());
+				} else {
+					HeartNetwork.send(player, new dev.villageheart.heart.net.PersonPagePayload(containerId, page.get()));
+				}
+				yield false;
+			}
+			case HeartAction.Move m -> move(player, containerId, server, heartLevel, m);
 			case HeartAction.SetSendGuard g -> {
 				dev.villageheart.market.Caravans.setSendGuard(server, g.on());
 				reply(player, containerId, true, g.on() ? "message.villageheart.caravan.guard_on" : "message.villageheart.caravan.guard_off",
@@ -155,6 +166,17 @@ public final class HeartActions {
 			return false;
 		}
 		reply(player, containerId, true, "message.villageheart.hire.hired", "Hired as %s.", List.of(job.get().displayName()));
+		return true;
+	}
+
+	/** Moves a worker to another building of its job (#132); the rules are {@code JobSlots.move}, the change {@link Workers#move}. */
+	private static boolean move(ServerPlayer player, int containerId, MinecraftServer server, ServerLevel heartLevel, HeartAction.Move m) {
+		Optional<dev.villageheart.core.worker.MoveRefusal> refused = Workers.move(heartLevel, m.villager(), m.building());
+		if (refused.isPresent()) {
+			reply(player, containerId, false, refused.get().langKey(), refused.get().message(), List.of());
+			return false;
+		}
+		reply(player, containerId, true, "message.villageheart.move.moved", "Moved: the worker keeps its job, level and pay.", List.of());
 		return true;
 	}
 

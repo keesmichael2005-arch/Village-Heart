@@ -254,7 +254,34 @@ public final class HeartFacts {
 				villagers, jobs, buildings, stock(server, state, eats), extra, members(server, state), builds(server),
 				dev.villageheart.core.economy.WageRules.bill(levels), strikers, tierInputs.population(),
 				dev.villageheart.core.tier.TierGoals.evaluate(state.tier(), tierInputs, state.tierProgress()), deaths,
-				state.deaths().nextSeq(), eats));
+				state.deaths().nextSeq(), eats, people(server, state, census, villagers)));
+	}
+
+	/**
+	 * The Population tab's list (#132): every worker (loaded or not) and every other villager loaded in the claim, babies too, with their
+	 * traits and each worker's team effect.
+	 */
+	private static dev.villageheart.core.heart.PeopleView people(MinecraftServer server, VillageState state, List<Villager> census,
+			List<VillagerFact> facts) {
+		var book = state.people();
+		List<dev.villageheart.core.heart.PeoplePages.Resident> residents = new ArrayList<>();
+		Map<UUID, List<UUID>> coworkers = new HashMap<>();
+		Set<UUID> listed = new HashSet<>();
+		for (VillagerFact f : facts) {
+			listed.add(f.id());
+			String name = !f.customName().isBlank() ? f.customName() : !book.nameOf(f.id()).isEmpty() ? book.nameOf(f.id())
+					: dev.villageheart.core.heart.VillagerNames.of(f.id());
+			int kind = f.worker() ? dev.villageheart.core.heart.PeopleView.PersonRow.WORKER
+					: f.nitwit() ? dev.villageheart.core.heart.PeopleView.PersonRow.NITWIT : dev.villageheart.core.heart.PeopleView.PersonRow.UNEMPLOYED;
+			residents.add(new dev.villageheart.core.heart.PeoplePages.Resident(f.id(), name, f.jobId(), f.worker() ? Math.max(1, f.level()) : 0, kind));
+			if (f.worker()) coworkers.put(f.id(), dev.villageheart.people.PeopleBook.coworkers(state, f.id()));
+		}
+		for (Villager v : census) {
+			if (!v.isBaby() || !listed.add(v.getUUID())) continue;
+			residents.add(new dev.villageheart.core.heart.PeoplePages.Resident(v.getUUID(), dev.villageheart.people.PeopleBook.name(v), "", 0,
+					dev.villageheart.core.heart.PeopleView.PersonRow.BABY));
+		}
+		return dev.villageheart.core.heart.PeoplePages.view(book, residents, coworkers, dev.villageheart.people.PeopleSwitch.live);
 	}
 
 	/** Damaged walls, when any cell is cracked or breached. */

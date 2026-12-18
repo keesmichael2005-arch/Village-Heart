@@ -58,6 +58,15 @@ public final class HeartNetwork {
 		ServerPlayNetworking.registerGlobalReceiver(SetGuardRolePayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
 				p.containerId(), new HeartAction.SetGuardRole(p.villager(), p.role())));
 		PayloadTypeRegistry.playC2S().register(OpenHeartPayload.TYPE, OpenHeartPayload.CODEC);
+		// #132: the Population tab's page and the Move action
+		PayloadTypeRegistry.playS2C().register(PersonPagePayload.TYPE, PersonPagePayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(PeopleViewPayload.TYPE, PeopleViewPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(PersonRequestPayload.TYPE, PersonRequestPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(MoveWorkerPayload.TYPE, MoveWorkerPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(PersonRequestPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),
+				new HeartAction.ViewPerson(p.villager(), p.jobId())));
+		ServerPlayNetworking.registerGlobalReceiver(MoveWorkerPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),
+				new HeartAction.Move(p.villager(), location(ctx.player(), p.building()))));
 		ServerPlayNetworking.registerGlobalReceiver(OpenHeartPayload.TYPE, (p, ctx) -> dev.villageheart.heart.HeartScreens.openFromAfar(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(SetGuardShiftPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
 				p.containerId(), new HeartAction.SetGuardShift(p.villager(), p.choice())));

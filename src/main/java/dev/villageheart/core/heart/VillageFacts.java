@@ -28,7 +28,17 @@ import java.util.UUID;
 public record VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
 		List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
 		List<AlertLine> extraAlerts, List<MemberFact> members, List<BuildRow> builds, int wageBill, int strikers,
-		int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged, long foodDemand) {
+		int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged, long foodDemand,
+		PeopleView people) {
+	/** Without the Population tab (the shape before #132's list). */
+	public VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
+			List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
+			List<AlertLine> extraAlerts, List<MemberFact> members, List<BuildRow> builds, int wageBill, int strikers,
+			int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged, long foodDemand) {
+		this(ownerName, tier, treasury, adults, babies, beds, workerSlots, villagers, jobs, buildings, stock, extraAlerts, members, builds, wageBill,
+				strikers, population, tierReport, recentDeaths, deathsLogged, foodDemand, PeopleView.EMPTY);
+	}
+
 	/** Without the appetites (the shape before #132). */
 	public VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
 			List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
@@ -83,6 +93,7 @@ public record VillageFacts(String ownerName, Tier tier, int treasury, int adults
 		builds = List.copyOf(builds);
 		recentDeaths = List.copyOf(recentDeaths);
 		if (deathsLogged < 0) deathsLogged = 0;
+		Objects.requireNonNull(people, "people");
 	}
 
 	/** What the village eats a day: {@code foodDemand}, or adults 10 and babies 5 when it was not given. */

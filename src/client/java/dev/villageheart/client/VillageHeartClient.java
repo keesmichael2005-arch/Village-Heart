@@ -54,6 +54,17 @@ public class VillageHeartClient implements ClientModInitializer {
 		});
 		ClientPlayNetworking.registerGlobalReceiver(dev.villageheart.heart.net.GuideTasksPayload.TYPE, (payload, ctx) ->
 				GuideHud.setTasks(payload.taskIds()));
+		// #132: the Population tab's lists
+		ClientPlayNetworking.registerGlobalReceiver(dev.villageheart.heart.net.PeopleViewPayload.TYPE, (payload, ctx) -> {
+			if (ctx.player().containerMenu instanceof HeartMenu m && m.containerId == payload.containerId()) m.acceptPeople(payload.people());
+		});
+		// #132: one villager's page for the Population tab, the building choice or Move
+		ClientPlayNetworking.registerGlobalReceiver(dev.villageheart.heart.net.PersonPagePayload.TYPE, (payload, ctx) -> {
+			if (ctx.player().containerMenu instanceof HeartMenu m && m.containerId == payload.containerId()
+					&& ctx.client().screen instanceof HeartScreen screen) {
+				screen.showPage(payload);
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(HeartActionResultPayload.TYPE, (payload, ctx) -> {
 			if (ctx.player().containerMenu instanceof HeartMenu m && m.containerId == payload.containerId()
 					&& ctx.client().screen instanceof HeartScreen screen) {

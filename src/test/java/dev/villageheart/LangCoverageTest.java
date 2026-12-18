@@ -188,4 +188,24 @@ class LangCoverageTest {
 		assertEquals("Wages tomorrow: %s", lang.get("gui.villageheart.heart.overview.wages"));
 		for (String k : new String[] {"deposit_all", "withdraw_one", "withdraw_stack"}) assertTrue(lang.containsKey("gui.villageheart.heart." + k), k);
 	}
+
+	/** #132: every trait has a name and an info line, every story kind a line, and every Move refusal its English. */
+	@Test
+	void villagerLivesTexts() throws Exception {
+		Map<String, Object> lang = lang();
+		for (dev.villageheart.core.people.Trait t : dev.villageheart.core.people.Trait.values()) {
+			dev.villageheart.core.heart.HeartTexts.key("trait." + t.id());
+			dev.villageheart.core.heart.HeartTexts.key("trait." + t.id() + ".info");
+		}
+		for (dev.villageheart.core.people.StoryKind k : dev.villageheart.core.people.StoryKind.values()) {
+			dev.villageheart.core.heart.HeartTexts.key("story." + k.id());
+		}
+		for (dev.villageheart.core.people.Origin o : dev.villageheart.core.people.Origin.values()) {
+			dev.villageheart.core.heart.HeartTexts.key("people.origin." + o.name().toLowerCase(java.util.Locale.ROOT));
+		}
+		for (dev.villageheart.core.worker.MoveRefusal r : dev.villageheart.core.worker.MoveRefusal.values()) {
+			assertEquals(r.message(), lang.get(r.langKey()), r.langKey());
+		}
+		assertTrue(lang.containsKey("message.villageheart.move.moved"));
+	}
 }

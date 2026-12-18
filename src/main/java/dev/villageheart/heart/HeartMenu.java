@@ -35,6 +35,9 @@ public class HeartMenu extends AbstractContainerMenu {
 	private boolean dirty;
 	private long lastRefresh;
 	@Nullable private HeartSnapshot lastSent;
+	@Nullable private dev.villageheart.core.heart.PeopleView lastSentPeople;
+	// the Population tab's lists (#132), in their own payload
+	private dev.villageheart.core.heart.PeopleView people = dev.villageheart.core.heart.PeopleView.EMPTY;
 
 	// both sides
 	private HeartSnapshot snapshot;
@@ -64,6 +67,16 @@ public class HeartMenu extends AbstractContainerMenu {
 	}
 
 	public HeartSnapshot snapshot() { return snapshot; }
+
+	/** The Population tab's lists (#132): the latest the server sent (client), or the latest built (server). */
+	public dev.villageheart.core.heart.PeopleView people() { return people; }
+
+	/** Client: the Population lists arrived. */
+	public void acceptPeople(dev.villageheart.core.heart.PeopleView p) {
+		if (p.equals(people)) return;
+		people = p;
+		version++;
+	}
 
 	/** Counts snapshot changes (client): screens rebuild their lists when it moves. */
 	public int version() { return version; }
@@ -122,11 +135,24 @@ public class HeartMenu extends AbstractContainerMenu {
 			dirty = false;
 			lastRefresh = now;
 			Optional<HeartSnapshot> next = build(level.getServer(), viewer);
+			sendPeople();
 			if (next.isEmpty() || next.get().equals(lastSent)) return;
 			lastSent = next.get();
 			snapshot = next.get();
 			HeartNetwork.send(viewer, new HeartSnapshotPayload(containerId, next.get()));
 		}
+	}
+
+	/** Server: the Population lists of this viewer, sent when they changed (#132). */
+	private void sendPeople() {
+		Optional<VillageFacts> facts = HeartFacts.cached(level.getServer());
+		if (facts.isEmpty()) return;
+		Rank rank = VillageClaims.current(level.getServer()).map(v -> v.rankOf(viewer.getUUID())).orElse(Rank.VISITOR);
+		dev.villageheart.core.heart.PeopleView next = HeartSnapshotBuilder.people(facts.get(), rank);
+		if (next.equals(lastSentPeople)) return;
+		lastSentPeople = next;
+		people = next;
+		HeartNetwork.send(viewer, new dev.villageheart.heart.net.PeopleViewPayload(containerId, next));
 	}
 
 	/** Server: the village this menu was opened in is still the current one (no release or re-claim since). */
