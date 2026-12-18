@@ -822,7 +822,7 @@ public final class WalkTo {
 		if (mode != Mode.BACK && mode != Mode.NONE && maybeGreet(v, now)) return State.WALKING;
 		if (nav.isDone() && now >= nextPathAt) {
 			nextPathAt = now + REPATH_TICKS;
-			boolean hired = routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v);
+			boolean hired = routeAllForTest || dev.villageheart.worker.WorkerAttachments.isWorker(v) || dev.villageheart.worker.CleanOut.pending(v);
 			// water is dear for a hired walk on every hop too, so it does not swim a short way to save a few blocks
 			v.setPathfindingMalus(PathType.WATER, hired ? Balance.WORKER_WATER_MALUS : VANILLA_WATER_MALUS);
 			if (mode == Mode.NONE && !choose(v, now, hired)) {

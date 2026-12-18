@@ -20,6 +20,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.worker.ModProfessions.register();
 		dev.villageheart.worker.WorkerAttachments.register();
 		dev.villageheart.tavern.TavernAttachments.register();
+		dev.villageheart.worker.CleanOut.register();
 		dev.villageheart.food.DietAttachments.register();
 		dev.villageheart.worker.WorkerBrain.register();
 		dev.villageheart.worker.guard.Guards.register();

@@ -163,6 +163,8 @@ Hire on the Heart screen's Villagers tab. Pick an adult villager inside the clai
 
 A hired villager drops its old profession and **does not trade** while it works for you. Firing makes it unemployed. It can take a vanilla profession again. Its old trades are not given back.
 
+A worker you fire puts its tool back in its own chest, then walks to Storage and empties its pockets there, so it starts any new job with nothing left over from the old one. If you hire it again before it gets there, for any job, it still goes to Storage first and then starts work. Anything Storage has no room for is dropped at its feet, and so is what it still carries if it cannot get to Storage within 5 minutes.
+
 Breaking a workplace does not fire anyone. Only you firing them, their death, a zombie conversion, or breaking the Heart ends the job. They keep the job, the level, and their pay. During the work day they wander inside the claim. They do not walk to the job block and they do not deliver to Storage. They still go home, eat dinner, and sleep. The Villagers row says **No workstation**, and the Overview says "1 worker has no workstation" (or "N workers"). The Paid icon stays lit when the treasury can pay them. A building that is still there, even a red one, keeps its workers until it is valid again. If you put the workstation back somewhere else in the same building, the worker goes to the new one. When the building is gone, they take the next free job block of their own job, earliest hire first. A new valid workplace of that job puts them back to work. A House is a home, not a job.
 
 Workers are ordinary villagers. The job shows on the profession clothing, on what they hold, and with particles.

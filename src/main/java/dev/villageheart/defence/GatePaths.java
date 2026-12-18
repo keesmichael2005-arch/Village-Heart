@@ -42,7 +42,8 @@ public final class GatePaths {
 
 	/** Is {@code mob} a hired worker or guard (the only walkers that open gates)? */
 	public static boolean isHired(Mob mob) {
-		return mob instanceof Villager v && !v.isBaby() && WorkerAttachments.isWorker(v);
+		// a fired villager on its way to empty its pockets at Storage walks the workers' routes, gates included (#117)
+		return mob instanceof Villager v && !v.isBaby() && (WorkerAttachments.isWorker(v) || dev.villageheart.worker.CleanOut.pending(v));
 	}
 
 	/** May this walker pass the closed gate at {@code pos} (plan a path through it, and open it when it gets there)? */
