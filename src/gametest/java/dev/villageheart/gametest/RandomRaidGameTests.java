@@ -194,6 +194,36 @@ public class RandomRaidGameTests {
 		seq.thenExecute(() -> VillageTestSupport.done(h));
 	}
 
+	/**
+	 * #115: the far village of {@link #randomRaidOnlyWhenLoaded} (a bell and a villager 90 blocks out) is that test's own, and the
+	 * clean-up every claim test ends with takes it. It was left behind: later tests run at the same corner, so the villager stood
+	 * inside their claims for the rest of the run and was counted (heart_screen snapshot_of_seeded_village: population 4, not 3).
+	 */
+	@GameTest(environment = "villageheart-gametest:random_raid_far_cleanup", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void farVillageLeavesNothingBehind(GameTestHelper h) {
+		java.util.UUID[] id = new java.util.UUID[1];
+		long[] chunk = new long[1];
+		GameTestSequence seq = BuildingTestSupport.begin(h).thenExecute(() -> {
+			id[0] = placeFarVillage(h).getUUID();
+			chunk[0] = net.minecraft.world.level.ChunkPos.asLong(farBell(h));
+		});
+		seq = seq.thenIdle(20).thenExecute(() -> {
+			VillageTestSupport.reset(h);
+			// Load the far chunk with its entities again, so a villager saved with it would be back.
+			TestChunks.force(h.getLevel(), net.minecraft.world.level.ChunkPos.getX(chunk[0]), net.minecraft.world.level.ChunkPos.getZ(chunk[0]));
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 200, "the far chunk and its entities are loaded", () ->
+				h.assertTrue(h.getLevel().areEntitiesLoaded(chunk[0]), "entities not loaded yet"));
+		seq.thenExecute(() -> {
+			BlockPos bell = farBell(h);
+			var left = h.getLevel().getEntities(EntityType.VILLAGER, new net.minecraft.world.phys.AABB(bell).inflate(16), v -> true);
+			h.assertTrue(h.getLevel().getEntity(id[0]) == null && left.isEmpty(), "the far villager is still there: " + left.size()
+					+ " villagers by the far bell " + left.stream().map(v -> v.blockPosition().toShortString()).toList());
+			h.assertTrue(!h.getLevel().getBlockState(bell).is(Blocks.BELL), "the far bell is still there");
+			VillageTestSupport.done(h);
+		});
+	}
+
 	/** T-L2-33. A random victory pays the T-L1-20 figure once. A stop and a Bad Omen victory pay nothing. */
 	@GameTest(environment = "villageheart-gametest:random_raid_reward", structure = YARD, skyAccess = true, maxTicks = 3000)
 	public void victoryPaysReward(GameTestHelper h) {
@@ -418,7 +448,7 @@ public class RandomRaidGameTests {
 	private static BlockPos farBell(GameTestHelper h) { return h.absolutePos(new BlockPos(0, 1, 90)); }
 
 	/** A bell 90 blocks out, with its meeting point taken, is a village vanilla will start a raid on. */
-	private static void placeFarVillage(GameTestHelper h) {
+	private static Villager placeFarVillage(GameTestHelper h) {
 		ServerLevel level = h.getLevel();
 		BlockPos at = farBell(h);
 		level.getChunk(at);
@@ -426,6 +456,7 @@ public class RandomRaidGameTests {
 		Villager villager = EntityType.VILLAGER.create(level, EntitySpawnReason.EVENT);
 		villager.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0, 0);
 		level.addFreshEntity(villager);
+		return villager;
 	}
 
 	private static void claimFarBell(GameTestHelper h) {
