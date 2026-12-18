@@ -35,6 +35,8 @@ public final class HeartLimits {
 	public static final int MAX_ARG = 16;
 	/** Format args of the build texts (M20): a position such as "(-30000000, 319, -30000000)" is 27 characters. Only lines whose key starts with "build.villageheart.". */
 	public static final int MAX_BUILD_ARG = 32;
+	/** The Population tab (#132): villagers listed, the remembered, coworkers named per team effect, and the parts of one villager's page. */
+	public static final int MAX_PEOPLE = 100, MAX_REMEMBERED = 32, MAX_MATES = 6, MAX_FAMILY = 18, MAX_LINKS = 4, MAX_STORY = 40, MAX_PLACES = 16;
 	/** Longest job id a client may send. */
 	public static final int MAX_JOB_ID = 32;
 

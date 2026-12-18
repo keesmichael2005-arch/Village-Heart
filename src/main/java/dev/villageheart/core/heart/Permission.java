@@ -26,7 +26,9 @@ public enum Permission {
 	/** Change what the market keeps (M22): days of food and the stock of every other item. */
 	SET_RESERVES(STEWARD),
 	/** The caravan (#91): export rules, the shopping list and the guard switch. */
-	SET_TRADE(STEWARD);
+	SET_TRADE(STEWARD),
+	/** Move a worker to another building of its job, keeping its level and pay (#132): who may hire. */
+	MOVE_WORKER(STEWARD);
 
 	private final Rank minimum;
 

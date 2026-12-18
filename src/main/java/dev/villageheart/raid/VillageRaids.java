@@ -102,6 +102,7 @@ public final class VillageRaids implements VillageSystem {
 		if (step.ended().isPresent() && dev.villageheart.core.raid.Celebration.afterRaid(step.ended().get().outcome())) {
 			dev.villageheart.worker.Celebrations.start(server, level, village, now);
 		}
+		if (step.ended().isPresent()) dev.villageheart.people.PeopleHooks.raidEnded(server, village); // #132
 		if (closing.isPresent() && step.ended().isPresent() && step.ended().get().outcome() == dev.villageheart.core.raid.RaidOutcome.VICTORY) {
 			ThreatScheduler.grant(server, closing.get(), threatDay);
 		}

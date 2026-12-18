@@ -95,7 +95,56 @@ public final class Workers {
 		// a hungry villager stays hungry when hired, and an unhoused one starts unhoused (M11)
 		data = data.withNeeds(dev.villageheart.needs.NeedsSystem.needsFor(server, v, villager, data, record));
 		install(level, villager, data);
+		dev.villageheart.people.PeopleBook.tell(villager, dev.villageheart.core.people.StoryKind.HIRED, job.id()); // #132
 		return new HireResult.Hired(record);
+	}
+
+	/**
+	 * Moves a worker to another building of its own job (#132): the record and the attachment get the new workplace (job, level, XP and pay
+	 * stay), a free chest of the new building becomes its own, and the job's runtime state at the old building is forgotten. Its tool and
+	 * pockets stay with it. Empty when moved, else why not.
+	 */
+	public static Optional<dev.villageheart.core.worker.MoveRefusal> move(ServerLevel level, java.util.UUID villager, HeartLocation building) {
+		MinecraftServer server = level.getServer();
+		Optional<VillageState> village = VillageClaims.current(server);
+		Optional<WorkerRecord> rec = village.flatMap(v -> v.worker(villager));
+		if (rec.isEmpty()) return Optional.of(dev.villageheart.core.worker.MoveRefusal.NOT_A_WORKER);
+		Optional<JobType> job = JobType.byId(rec.get().jobId());
+		if (job.isEmpty()) return Optional.of(dev.villageheart.core.worker.MoveRefusal.NOT_A_WORKER);
+		var decision = JobSlots.move(jobSites.sites(server, job.get()), village.get().workers(), villager, building);
+		if (decision instanceof dev.villageheart.core.worker.MoveDecision.Refused r) return Optional.of(r.reason());
+		var moved = (dev.villageheart.core.worker.MoveDecision.Moved) decision;
+		java.util.List<WorkerRecord> others = new java.util.ArrayList<>();
+		for (WorkerRecord w : village.get().workers()) if (!w.villager().equals(villager)) others.add(w);
+		Optional<HeartLocation> chest = dev.villageheart.worker.pocket.Pockets.nearestFree(server, moved.site().building(), moved.jobBlock(), others);
+		if (chest.isEmpty()) return Optional.of(dev.villageheart.core.worker.MoveRefusal.NO_FREE_CHEST);
+		WorkerRecord next = rec.get().withPlace(moved.site().building(), moved.jobBlock()).withChest(chest.get());
+		Villager v = findLoaded(server, villager).orElse(null);
+		forgetJobState(server, villager, v);
+		// in place: the hiring order stays
+		VillageClaims.data(server).update(s -> {
+			java.util.List<WorkerRecord> list = new java.util.ArrayList<>(s.workers());
+			list.replaceAll(w -> w.villager().equals(villager) ? next : w);
+			return s.withWorkers(list);
+		});
+		if (v != null) {
+			WorkerData d = v.getAttached(WorkerAttachments.WORKER);
+			if (d != null) v.setAttached(WorkerAttachments.WORKER, d.withWorkplace(next.building(), next.jobBlock()).withChest(chest.get()));
+			String type = village.get().building(building).map(dev.villageheart.core.BuildingRecord::typeId).orElse("");
+			dev.villageheart.people.PeopleBook.tell(v, dev.villageheart.core.people.StoryKind.MOVED, type);
+		}
+		return Optional.empty();
+	}
+
+	/** The job's runtime state of a worker (its claims at its building) is let go: before a move (#132). */
+	private static void forgetJobState(MinecraftServer server, java.util.UUID id, @org.jetbrains.annotations.Nullable Villager v) {
+		dev.villageheart.worker.job.WorkerStatuses.clear(id);
+		dev.villageheart.worker.lumber.LumberJob.forget(server, id);
+		dev.villageheart.worker.farm.FarmJob.forget(server, id);
+		dev.villageheart.worker.mine.MinerJob.forget(id);
+		dev.villageheart.worker.ranch.RancherJob.forget(id);
+		dev.villageheart.worker.cook.CookJob.forget(server, id);
+		dev.villageheart.worker.gear.SelfCraftJob.forget(server, id);
 	}
 
 	/**
@@ -104,8 +153,10 @@ public final class Workers {
 	 */
 	public static boolean fire(ServerLevel level, Villager villager) {
 		MinecraftServer server = level.getServer();
-		boolean registered = VillageClaims.current(server).flatMap(v -> v.worker(villager.getUUID())).isPresent();
+		Optional<WorkerRecord> was = VillageClaims.current(server).flatMap(v -> v.worker(villager.getUUID()));
+		boolean registered = was.isPresent();
 		if (registered) VillageClaims.data(server).update(s -> s.withoutWorker(villager.getUUID()));
+		if (registered && villager.isAlive()) dev.villageheart.people.PeopleBook.tell(villager, dev.villageheart.core.people.StoryKind.FIRED, was.get().jobId()); // #132
 		boolean attached = WorkerAttachments.isWorker(villager);
 		dev.villageheart.worker.job.WorkerStatuses.clear(villager.getUUID());
 		WorkXp.forget(villager.getUUID());

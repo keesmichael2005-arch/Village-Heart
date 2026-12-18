@@ -73,7 +73,8 @@ public final class Dinner {
 		int adults = 0, children = 0;
 		for (Villager v : census) {
 			Diet d = DietAttachments.read(v, claim);
-			eaters.add(new Eater(v.getUUID(), v.isBaby(), d.hungryDays(), workerIndex.getOrDefault(v.getUUID(), -1)));
+			double appetite = dev.villageheart.core.people.TraitEffects.food(dev.villageheart.people.PeopleBook.traits(server, v.getUUID())); // #132
+			eaters.add(new Eater(v.getUUID(), v.isBaby(), d.hungryDays(), workerIndex.getOrDefault(v.getUUID(), -1), appetite));
 			byId.put(v.getUUID(), v);
 			if (v.isBaby()) children++; else adults++;
 		}

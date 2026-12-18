@@ -182,6 +182,44 @@ class HeartCodecsTest {
 		return new HeartSnapshot(Rank.OWNER, o, v, Integer.MIN_VALUE, jobs, b, Integer.MIN_VALUE, st, members, Integer.MIN_VALUE, builds);
 	}
 
+	/** #132: the Population lists at their caps travel in their own payload, well under the S2C cap, and round-trip. */
+	@Test void peopleViewWorstCaseIsSmallAndRoundTrips() {
+		var view = worstPeople();
+		io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+		HeartCodecs.PEOPLE_VIEW.encode(buf, view);
+		assertTrue(buf.readableBytes() < 512 * 1024, "the lists are " + buf.readableBytes() + " bytes");
+		assertEquals(view, roundTrip(HeartCodecs.PEOPLE_VIEW, view));
+	}
+
+	/** #132: the Population tab's lists at their caps. */
+	private static dev.villageheart.core.heart.PeopleView worstPeople() {
+		List<dev.villageheart.core.heart.PeopleView.MateRow> mates = new ArrayList<>();
+		for (int i = 0; i < HeartLimits.MAX_MATES; i++) mates.add(new dev.villageheart.core.heart.PeopleView.MateRow(s(HeartLimits.MAX_NAME), Integer.MIN_VALUE));
+		List<dev.villageheart.core.heart.PeopleView.PersonRow> rows = new ArrayList<>();
+		for (int i = 0; i < HeartLimits.MAX_PEOPLE; i++) {
+			rows.add(new dev.villageheart.core.heart.PeopleView.PersonRow(UUID.randomUUID(), s(HeartLimits.MAX_NAME), s(HeartLimits.MAX_ID),
+					Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, mates, Integer.MIN_VALUE));
+		}
+		return new dev.villageheart.core.heart.PeopleView(rows, Integer.MAX_VALUE, rows.subList(0, HeartLimits.MAX_REMEMBERED));
+	}
+
+	/** #132: one villager's page at its caps round-trips and stays small. */
+	@Test void personPageRoundTripsAndIsSmall() {
+		var mates = worstPeople().living().get(0).mates();
+		List<dev.villageheart.core.heart.PersonPage.LinkRow> links = new ArrayList<>();
+		for (int i = 0; i < HeartLimits.MAX_FAMILY; i++) links.add(new dev.villageheart.core.heart.PersonPage.LinkRow(UUID.randomUUID(), s(HeartLimits.MAX_NAME), 1, -5, true));
+		List<dev.villageheart.core.heart.PersonPage.StoryLine> story = new ArrayList<>();
+		for (int i = 0; i < HeartLimits.MAX_STORY; i++) story.add(new dev.villageheart.core.heart.PersonPage.StoryLine(3, Integer.MAX_VALUE, List.of(s(HeartLimits.MAX_NAME), s(4))));
+		List<dev.villageheart.core.heart.PersonPage.PlaceRow> places = new ArrayList<>();
+		for (int i = 0; i < HeartLimits.MAX_PLACES; i++) places.add(new dev.villageheart.core.heart.PersonPage.PlaceRow(-1, 2, -3, s(HeartLimits.MAX_ID), 4, -10, mates));
+		var page = new dev.villageheart.core.heart.PersonPage(UUID.randomUUID(), s(HeartLimits.MAX_NAME), s(HeartLimits.MAX_ID), 3, 3, 99, 1, 2, 0, links,
+				links.subList(0, HeartLimits.MAX_LINKS), links.subList(0, HeartLimits.MAX_LINKS), story, s(HeartLimits.MAX_ID), places);
+		assertEquals(page, roundTrip(HeartCodecs.PERSON_PAGE, page));
+		io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+		HeartCodecs.PERSON_PAGE.encode(buf, page);
+		assertTrue(buf.readableBytes() < 64 * 1024, "a page is " + buf.readableBytes() + " bytes");
+	}
+
 	/** T-L1-9. A death row round-trips, a too-long cause is cut, and a fourth row is refused on the wire. */
 	@Test void deathRowsRoundTripAndAreBounded() {
 		DeathRow row = new DeathRow("Ada", "farmer", "minecraft:vindicator", 1, true);

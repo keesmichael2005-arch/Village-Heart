@@ -113,6 +113,12 @@ public final class MingleAtBell {
 			BlockPos b = bell.get();
 			List<Long> cells = MeetingMingle.strollCells(WalkMaps.map(level), b.getX(), b.getY(), b.getZ());
 			long c = MeetingMingle.pickStroll(cells, v.getX(), v.getZ(), v.getRandom().nextDouble());
+			// #132: friends drift together: now and then the stroll goes to the cell beside a friend milling about here
+			Villager friend = v.getRandom().nextBoolean() ? friendHere(level, v) : null;
+			if (friend != null) {
+				long near = MeetingMingle.nearestTo(cells, friend.getX(), friend.getZ());
+				if (near != WalkMap.NONE) c = near;
+			}
 			Vec3 to;
 			if (c != WalkMap.NONE) to = new Vec3(Trail.unpackX(c) + 0.5, Trail.unpackY(c), Trail.unpackZ(c) + 0.5);
 			else {
@@ -122,6 +128,15 @@ public final class MingleAtBell {
 			}
 			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(to, STROLL_SPEED, 0)); // to the cell itself
 		}
+	}
+
+	/** A friend of {@code v} milling about at the meeting within the meeting radius, or null. */
+	static Villager friendHere(ServerLevel level, Villager v) {
+		for (Villager o : level.getEntitiesOfClass(Villager.class, v.getBoundingBox().inflate(dev.villageheart.core.Balance.MEET_RADIUS * 2.0),
+				o -> o != v && o.isAlive())) {
+			if (dev.villageheart.people.PeopleBook.friends(level.getServer(), v.getUUID(), o.getUUID()) && MeetAtBell.mingling(level, o)) return o;
+		}
+		return null;
 	}
 
 	/**
@@ -170,7 +185,9 @@ public final class MingleAtBell {
 				v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 				return false;
 			}
-			if (!valid(level, v) || !(t.get() instanceof Villager o && ready(level, o, level.getGameTime()))) {
+			// #132: villagers who dislike each other do not chat
+			boolean disliked = t.isPresent() && dev.villageheart.people.PeopleBook.dislike(level.getServer(), v.getUUID(), t.get().getUUID());
+			if (disliked || !valid(level, v) || !(t.get() instanceof Villager o && ready(level, o, level.getGameTime()))) {
 				// someone it cannot chat with (a worker busy elsewhere, or one that just chatted): forgotten, so it can socialise again
 				if (t.isPresent() && t.get().getType() == EntityType.VILLAGER) v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 				return false;
@@ -196,6 +213,8 @@ public final class MingleAtBell {
 			if (!spoke && d <= CHAT_CLOSE + 0.5) {
 				spoke = true;
 				v.playAmbientSound();
+				// #132: a chat at the bell
+				dev.villageheart.people.PeopleBook.event(level.getServer(), v.getUUID(), t.get().getUUID(), dev.villageheart.core.people.RelationEvent.BELL_CHAT);
 			}
 		}
 

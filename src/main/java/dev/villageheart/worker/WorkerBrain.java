@@ -128,9 +128,13 @@ public final class WorkerBrain {
 	public static DayPhase phaseFor(Villager v, ServerLevel level) {
 		long dayTime = level.getDayTime();
 		long t = Math.floorMod(dayTime, (long) dev.villageheart.core.Balance.DAY_TICKS);
+		// #132: an Early Riser starts work earlier and leaves the tavern sooner, a Night Owl starts later
+		dev.villageheart.core.people.Traits traits = dev.villageheart.people.PeopleBook.traits(v);
+		int workStart = dev.villageheart.core.people.TraitEffects.workStart(traits);
 		// the plans differ only between the end of work and 13000: no tavern lookup the rest of the day
-		if (t < dev.villageheart.core.Balance.WORK_END || t >= dev.villageheart.core.Balance.TAVERN_LEAVE) return DaySchedule.phaseAt(dayTime);
-		return dev.villageheart.core.tavern.TavernEvening.phaseAt(dayTime, dev.villageheart.tavern.Taverns.plan(level, v));
+		if (t < dev.villageheart.core.Balance.WORK_END || t >= dev.villageheart.core.Balance.TAVERN_LEAVE) return DaySchedule.phaseAt(dayTime, workStart);
+		return dev.villageheart.core.tavern.TavernEvening.phaseAt(dayTime, dev.villageheart.tavern.Taverns.plan(level, v), workStart,
+				dev.villageheart.core.people.TraitEffects.tavernLeave(traits));
 	}
 
 	/**

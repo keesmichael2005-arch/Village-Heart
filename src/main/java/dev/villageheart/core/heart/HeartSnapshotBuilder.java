@@ -65,6 +65,14 @@ public final class HeartSnapshotBuilder {
 				moreMembers, builds, guideDone, guideNeeds);
 	}
 
+	/**
+	 * The Population tab's lists (#132) for this viewer: only for those who see the details (Residents and above). They travel in their own
+	 * payload, beside the snapshot, so the snapshot's size cap stays as it was.
+	 */
+	public static PeopleView people(VillageFacts f, Rank viewer) {
+		return Permissions.allows(viewer, Permission.VIEW_DETAILS) ? f.people() : PeopleView.EMPTY;
+	}
+
 	/** At most {@link HeartLimits#MAX_BUILDS} rows, each with at most {@link HeartLimits#MAX_BUILD_MISSING} missing lines and cut names. */
 	private static List<BuildRow> buildRows(List<BuildRow> in) {
 		List<BuildRow> out = new ArrayList<>();
@@ -124,7 +132,7 @@ public final class HeartSnapshotBuilder {
 
 		return new Overview(HeartLimits.cut(f.ownerName(), HeartLimits.MAX_NAME), f.tier(), f.tierReport().next(), goals(f.tierReport()),
 				f.population(), f.adults(), f.babies(), f.beds(), workers, f.workerSlots(),
-				FoodDays.tenths(nutrition, f.adults(), f.babies()), f.treasury(), f.wageBill(), shown, more, deathRows(f),
+				FoodDays.tenths(nutrition, f.demand()), f.treasury(), f.wageBill(), shown, more, deathRows(f),
 				Math.max(0, f.deathsLogged()));
 	}
 

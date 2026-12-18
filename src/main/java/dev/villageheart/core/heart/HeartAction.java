@@ -10,7 +10,8 @@ import java.util.UUID;
 /** A change a player asks for through the Heart screen. M18 adds SetGuardShift. */
 public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire, HeartAction.Recheck, HeartAction.SetRank,
 		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift, HeartAction.SetGuardRole, HeartAction.SetExportRule,
-		HeartAction.ToggleOrder, HeartAction.SetSendGuard, HeartAction.AcceptContract, HeartAction.PostContract, HeartAction.CancelPosted {
+		HeartAction.ToggleOrder, HeartAction.SetSendGuard, HeartAction.AcceptContract, HeartAction.PostContract, HeartAction.CancelPosted,
+		HeartAction.ViewPerson, HeartAction.Move {
 	Permission permission();
 
 	/** Checked by the gate after the village checks and before the permission: a value no honest client sends. */
@@ -167,5 +168,32 @@ public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire
 		@Override public Permission permission() { return Permission.SET_TRADE; }
 
 		@Override public Optional<Rejection> malformed() { return posted >= 0 ? Optional.empty() : Optional.of(Rejection.CANNOT_CANCEL); }
+	}
+
+	/**
+	 * Open one villager's page on the Population tab (#132), with the buildings of {@code jobId} ("" for none) where it could work: read
+	 * only, for whoever sees the details.
+	 */
+	record ViewPerson(UUID villager, String jobId) implements HeartAction {
+		public ViewPerson {
+			Objects.requireNonNull(villager, "villager");
+			Objects.requireNonNull(jobId, "jobId");
+		}
+
+		@Override public Permission permission() { return Permission.VIEW_DETAILS; }
+
+		@Override public Optional<Rejection> malformed() {
+			return jobId.length() <= HeartLimits.MAX_JOB_ID ? Optional.empty() : Optional.of(Rejection.UNKNOWN_JOB);
+		}
+	}
+
+	/** Move a worker to another building of its own job (#132): job, level, XP and pay stay. */
+	record Move(UUID villager, HeartLocation building) implements HeartAction {
+		public Move {
+			Objects.requireNonNull(villager, "villager");
+			Objects.requireNonNull(building, "building");
+		}
+
+		@Override public Permission permission() { return Permission.MOVE_WORKER; }
 	}
 }

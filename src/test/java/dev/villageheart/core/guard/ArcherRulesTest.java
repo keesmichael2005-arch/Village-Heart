@@ -103,4 +103,18 @@ class ArcherRulesTest {
 		assertEquals(2.0, ArcherRules.arrowBonus(3));
 		assertEquals(2.0, ArcherRules.arrowBonus(7), "clamped to the top level");
 	}
+
+	/** #132: an archer's traits change its arrows as they change a sword guard's hits: Brave x1.10, a Night Owl on the night shift x1.10. */
+	@Test
+	void traitsScaleTheArrowDamage() {
+		var brave = dev.villageheart.core.people.Traits.of(dev.villageheart.core.people.Trait.BRAVE, dev.villageheart.core.people.Trait.CHATTY);
+		var owl = dev.villageheart.core.people.Traits.of(dev.villageheart.core.people.Trait.NIGHT_OWL, dev.villageheart.core.people.Trait.SHY);
+		var timid = dev.villageheart.core.people.Traits.of(dev.villageheart.core.people.Trait.TIMID, dev.villageheart.core.people.Trait.SHY);
+		assertEquals(2.0, ArcherRules.arrowDamage(1, 1.0), 1e-9);
+		assertEquals(4.0, ArcherRules.arrowDamage(3, 1.0), 1e-9);
+		assertEquals(2.2, ArcherRules.arrowDamage(1, dev.villageheart.core.people.TraitEffects.guardDamage(brave, false)), 1e-9);
+		assertEquals(3.3, ArcherRules.arrowDamage(2, dev.villageheart.core.people.TraitEffects.guardDamage(owl, true)), 1e-9);
+		assertEquals(3.0, ArcherRules.arrowDamage(2, dev.villageheart.core.people.TraitEffects.guardDamage(owl, false)), 1e-9);
+		assertEquals(2.0, ArcherRules.arrowDamage(1, dev.villageheart.core.people.TraitEffects.guardDamage(timid, true)), 1e-9);
+	}
 }

@@ -26,7 +26,8 @@ public final class WorkXp {
 	/** {@code units} of {@code unit} done by this worker: the XP they are worth (fractions carry) is added. A no-op for a non-worker. */
 	public static void award(Villager villager, WorkUnit unit, int units) {
 		if (units <= 0 || !WorkerAttachments.isWorker(villager)) return;
-		int xp = ACCUMULATOR.add(villager.getUUID(), unit, units);
+		double factor = dev.villageheart.core.people.TraitEffects.xp(dev.villageheart.people.PeopleBook.traits(villager)); // #132: Quick Learner
+		int xp = ACCUMULATOR.add(villager.getUUID(), unit, units, factor);
 		if (xp > 0) addXp(villager, xp);
 	}
 

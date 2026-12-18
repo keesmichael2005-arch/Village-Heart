@@ -65,6 +65,31 @@ public final class JobSlots {
 		return new HireDecision.Refused(anyFree ? HireRefusal.NOT_IN_PREFERRED_BUILDING : HireRefusal.NO_FREE_SLOT);
 	}
 
+	/**
+	 * Moving a worker to another building of its own job (#132): refused when it is no worker, the building is its own, the building offers
+	 * no slot of its job ({@code sites} are the sites of the worker's job), or every slot there is held. Otherwise the first free slot there.
+	 */
+	public static MoveDecision move(List<SiteView> sites, List<WorkerRecord> workers, UUID villager, HeartLocation building) {
+		WorkerRecord me = null;
+		for (WorkerRecord w : workers) if (w.villager().equals(villager)) me = w;
+		if (me == null) return new MoveDecision.Refused(MoveRefusal.NOT_A_WORKER);
+		if (me.building().equals(building)) return new MoveDecision.Refused(MoveRefusal.SAME_BUILDING);
+		SiteView site = null;
+		for (SiteView s : sites) if (s.building().equals(building)) site = s;
+		if (site == null) return new MoveDecision.Refused(MoveRefusal.OTHER_JOB);
+		Set<HeartLocation> held = heldBlocks(workers);
+		for (HeartLocation b : slotBlocks(site, workers)) if (!held.contains(b)) return new MoveDecision.Moved(site, b);
+		return new MoveDecision.Refused(MoveRefusal.NO_FREE_SLOT);
+	}
+
+	/** Free slots in one site. */
+	public static int freeIn(SiteView site, List<WorkerRecord> workers) {
+		Set<HeartLocation> held = heldBlocks(workers);
+		int n = 0;
+		for (HeartLocation b : slotBlocks(site, workers)) if (!held.contains(b)) n++;
+		return n;
+	}
+
 	private static Set<HeartLocation> heldBlocks(List<WorkerRecord> workers) {
 		Set<HeartLocation> held = new HashSet<>();
 		for (WorkerRecord w : workers) held.add(w.jobBlock());

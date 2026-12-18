@@ -270,11 +270,49 @@ building behaves exactly as in vanilla.
   location on the record. A House is a home. A guard wanders only while already off duty and awake; a raid still calls them up;
   they still sleep. A merchant never wage-strikes. With no Market they wander, stay paid, and go with the caravan again when a stall is free.
   A tool craft in progress still refunds to Storage when its building is unregistered. The worker stays hired.
-- **Work speed** = tool × level × needs multipliers. All of this rate math is in `core/` and unit-tested.
+- **Work speed** = tool × level × needs multipliers, × the worker's traits and team (§4.2). All of this rate math is in `core/` and unit-tested.
 - **Which tool a worker gets** (#37, Kees 2026-12-18, `core.job.ToolRules.rank`): the tools in a camp's chests go out best first, workers in
   hiring order. Best is the faster tool (wood ×1, stone ×2, copper ×2.5, iron ×3, diamond ×4, netherite ×4.5), except **gold**: although the
   fastest (×6, 32 durability), a worker takes a golden tool only when no other usable tool is left. Among equals the more worn one goes first.
   `NO_TOOL_SPEED` (0.5) is unchanged (Kees).
+
+### 4.2 People: traits, likes and dislikes, families and life stories (#132)
+**Decision (Kees, 2026-12-18):** everyone in the claim is a person (unemployed villagers, nitwits and babies too), with two traits, people
+they like and dislike, a known family and a life story, all visible so the player can build good teams. This lifts the "personalities and
+relationships" line of §11. Couples are parked (#141), mood and wishes are #133, the Cemetery is #142. No book item.
+
+- **The book of people** (`core/people/People`) is saved under one flat optional key, `people`, of the village. A villager enters it the
+  first time the mod sees it in the claim (`PeopleSystem`, every 100 ticks). On the first look at a fresh claim everyone *was here when
+  the Heart was placed*; on an old save they *lived here before the Heart*; later ones *arrived*. At most 300 living (the longest unseen
+  goes first) and 6000 scored pairs (the weakest goes).
+- **Traits** (`Trait`, append-only): two each, rolled once from the villager's id (`Traits.roll`) and then saved, so a trait added later
+  reshuffles nobody. Contradicting pairs never roll together: Hard Worker / Lazy, Glutton / Light Eater, Early Riser / Night Owl, Brave /
+  Timid, Chatty / Shy, Social / Homebody. Effects (`TraitEffects`, every number in `Balance`): Hard Worker ×1.10 and Lazy ×0.90 work speed;
+  Quick Learner ×1.25 job XP; Early Riser starts work 500 ticks earlier and leaves the Tavern at 12000; Night Owl starts 500 later and, as
+  a guard on the night shift, does +10% damage; Glutton eats ×1.2 and Light Eater ×0.8 (dinner and the Overview's food days); Sturdy +4
+  max health; Brave: a guard does +10% damage and falls back below 30% health (others 50%); Timid: a guard falls back below 70% and walks
+  to shelter ×1.15 (home or the nearest room, #118); the guard damage counts for a sword's hit and an archer's arrow alike (#52), and an
+  archer's arrow kills of raiders count in its story; Chatty greets ×2 and friendships build ×1.5; Shy greets ×0.5 and builds ×0.5; Social goes to the Tavern every
+  night, Homebody 1 night in 4. The work speed factor multiplies with the others in `Needs.speed` (hunger, housing, pay, cheerful).
+- **Relationships** (`RelationRules`): one score per pair, -100 to +100, kept in tenths, pairs at 0 not stored. Events: a greeting on the
+  road +1, a chat at the bell +2, a shared Tavern table +2 (once an evening), each day in the same building +1, a raid fought together
+  (guards) +5; each change is scaled by both villagers' Chatty/Shy factor. About **1 pair in 6** is a personality clash, a pure function of
+  the two ids, fixed for life: the same events count against them. Traits alone never make two villagers dislike each other. With no event
+  a score moves 1 point toward 0 every 2 days. +30 is a friend (the highest is the best friend), -30 a dislike. Parent and child start at
+  +40, never clash, and fade back to +40, not to 0.
+- **What relationships do:** work speed +5% for each liked coworker in the same building (at most +10%), -10% for each disliked one (at most
+  -20%); the worst case, Lazy with two disliked coworkers, is ×0.72. Friends greet twice as often, drift together at the bell meeting and
+  take the same Tavern table; villagers who dislike each other never greet, never chat at the bell and never share a table (with no table
+  free of a dislike, a goer mills about in the room).
+- **Life story** (`LifeStory`, newest first, at most 40 lines; "born" and "was here when the Heart was placed" always stay): was here when
+  the Heart was placed, born (with the parents), arrived, grew up, hired, fired, moved, levelled up, new friend, best friend, new dislike,
+  a child was born, a friend or a family member died, survived a raid or a siege, a guard's raid kills, went with the caravan, went on
+  strike, played at the Tavern for the first time, died (with the cause). The **remembered** keep the last 32 dead with their stories.
+- **Seeing teams and moving workers:** the Villagers tab shows each worker's team effect; hiring picks the building, each choice with the
+  villager's team effect there; **Move** sends a worker to another building of the same job with a free slot, keeping its job, level, XP
+  and pay (the server re-checks the rank, the job and the slot). Moving to another job stays fire and hire.
+- **GameTests** run with the people switch off (`PeopleSwitch.live`): neutral traits and no relationship events, so older timing tests keep
+  their pace; a #132 test turns it on. L3 simulations run with it on (the real game).
 
 ### 4.1 Where tools come from: self-made wooden and stone tools (M19a)
 **Decision (owner, 2026-11-09):** "I like that smithy unlocks at tier three but before then villagers can make wooden and stone tools
@@ -365,8 +403,7 @@ young crops. It **does not make new fields** in v1: the player or a Builder's Fa
 
 ### 5.3 Miner (Mine + Mineshaft, Stonecutter, *requires pickaxe*)
 It walks from the Mine to the Mineshaft and disappears inside. It reappears every **2 in-game hours**
-with one *haul*, which it delivers to Storage. Later the delivery is shown as pushing a minecart along
-the rails (cosmetic, post-M-mining polish). The haul comes from a table chosen by the shaft's
+with one *haul*, which it delivers to Storage. The haul comes from a table chosen by the shaft's
 **deepest point** and the pickaxe tier *(tunable)*:
 
 | Depth band | Per haul at level 1 with a stone pickaxe |
@@ -943,8 +980,13 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 ### Heart screen (right-click the Heart, or press J anywhere): tabbed
 - **Overview**: name and tier, next-tier goal checklist, population/beds, workers/slots, food days left,
   treasury and tomorrow's wage bill, and alerts (raid, starving, storage full, strikes, invalid buildings).
-- **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid) and current activity.
-  Actions: assign job, fire, set guard shift.
+- **Villagers**: a list with name, job, level, XP bar, needs icons (fed, housed, paid), current activity and the team effect (#132).
+  Actions: assign job (then pick the building, each with the villager's team effect there), fire, set guard shift, move (§4.2).
+- **Population** (#132, Residents and above; drawn right after Villagers, its index appended): every villager sorted by name with job and
+  level (or Unemployed, Baby, Nitwit) and both traits; a Living / Remembered switch. Click a row for its page: job, days in the village,
+  the traits with (i) tooltips, family (names clickable), best friend, up to 3 more friends and up to 3 dislikes with their scores, and the
+  life story (scrolls). The lists travel in their own payload beside the snapshot; a page is asked for when it is opened. On a narrow window
+  each tab is as wide as its label plus an equal share of the rest, so no tab label is cut.
 - **Buildings**: every marker, with type, position, valid or invalid and the reasons, worker slots used
   ("No slots" when the site is invalid),
   and an active blueprint with its missing materials.
@@ -973,7 +1015,8 @@ As built in M8 (`docs/plans/M8.md`): the screen is a slotless menu (`ExtendedScr
 changed; a Visitor's snapshot holds the Overview only (no villager, building or stock data is sent). Actions (assign, fire, check now) are
 client-to-server payloads that the server re-checks (rate limit, open screen, current village, rank re-read every time, villager and building looked up
 in the Heart's dimension only). The screen is drawn for a 427 x 240 GUI (854 x 480 at GUI scale 2); tabs and lists are our own widgets.
-Population counts loaded villagers plus recorded workers that are not loaded. Food days use 10 nutrition per adult and 5 per baby a day;
+Population counts loaded villagers plus recorded workers that are not loaded. Food days use 10 nutrition per adult and 5 per baby a day,
+times each villager's appetite (Glutton ×1.2, Light Eater ×0.8, #132);
 foods in `#villageheart:not_village_food` do not count.
 
 As built (heart-key, `docs/plans/heart-key.md`): J (rebindable, Controls under "Village Heart") opens the same screen from anywhere, in any
@@ -995,9 +1038,9 @@ builder's line is that. Recent deaths are at most three rows.
 
 ## 11. Explicitly OUT of v1
 - Fire, lightning strikes, crop blight, seasons
-- Real tunnel mining and minecart logistics (cosmetic minecart push may land late in v1)
+- Real tunnel mining and minecart logistics (the cosmetic minecart haul was dropped, #130)
 - Multiple villages per world, founding a village without a bell
-- Villager relationships, marriage, families, personalities
+- Marriage and couples (#141). Personalities, relationships and families came with #132: Kees lifted this line on 2026-12-18
 - Custom villager models and animations (vanilla models + held items + particles only)
 - Copying a build from the overworld; stretch-to-length walls; auto markers; more than one sandbox per village
 - Bow-wielding guards, ranged combat AI

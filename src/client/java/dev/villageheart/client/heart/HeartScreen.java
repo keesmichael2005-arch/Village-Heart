@@ -95,7 +95,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	static final int GOLD = 0xFFFFAA00;
 
 	private static final int AREA_HEADER = 0, AREA_BODY = 1, AREA_FOOTER = 2;
-	private static final String[] TAB_KEYS = {"tab.overview", "tab.villagers", "tab.buildings", "tab.stockpile", "tab.ranks", "tab.guide", "tab.trade"};
+	private static final String[] TAB_KEYS = {"tab.overview", "tab.villagers", "tab.buildings", "tab.stockpile", "tab.ranks", "tab.guide", "tab.trade",
+			"tab.population"};
+	/** The villagers' lives (#132). Its index is appended (tab indexes are append-only); it is drawn right after the Villagers tab. */
+	public static final int TAB_POPULATION = 7;
+	/** The tabs left to right: indexes into {@link #TAB_KEYS}. */
+	private static final int[] TAB_ORDER = {0, 1, TAB_POPULATION, 2, 3, 4, 5, 6};
 	public static final int TAB_GUIDE = 5;
 	/** The caravan (#91). */
 	public static final int TAB_TRADE = 6;
@@ -119,6 +124,19 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private int statusTicks;
 	private final Map<String, ItemStack> stacks = new HashMap<>();
 	private String selectedGuide;
+	// #132: the Population tab and the people pages
+	private boolean showRemembered;
+	private UUID selectedPerson;
+	private int hireJobIndexSeen = -1;
+	private int placeIndex;
+	private boolean moving;
+	private int clientTicks;
+	/** Pages by villager and job ("id|job"), as the server sent them; with the tick each was asked for. */
+	private final Map<String, dev.villageheart.core.heart.PersonPage> pages = new HashMap<>();
+	private final Map<String, Integer> askedAt = new HashMap<>();
+	/** Clickable names on a page (family, friends): {x, y, w, h} and who. */
+	private record Link(int x, int y, int w, int h, UUID id) {}
+	private final List<Link> links = new ArrayList<>();
 
 	// test hooks
 	private record Rect(int area, int group, int x, int y, int w, int h) {}
@@ -171,6 +189,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	@Override
 	public void tick() {
 		super.tick();
+		clientTicks++;
 		if (statusTicks > 0) statusTicks--;
 		if (pendingTransferTicks > 0 && --pendingTransferTicks == 0) {
 			pendingConfirm = false;
@@ -200,6 +219,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (next != tab) {
 			tab = next;
 			pendingConfirm = false;
+			moving = false;
 			actionsDirty = true;
 		}
 	}
@@ -299,10 +319,48 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	private int tabW() { return Math.min(110, (width - 2 * MARGIN) / TAB_KEYS.length); }
 
-	private int tabX0() { return (width - tabW() * TAB_KEYS.length) / 2; }
+	/**
+	 * The width of each tab slot (left to right). Equal widths while every label fits; on a narrow window (eight tabs, #132) each tab gets its
+	 * label's width and an equal share of what is left, so no label is cut.
+	 */
+	private int[] tabWidths() {
+		int n = TAB_ORDER.length, eq = tabW();
+		int[] need = new int[n];
+		int sum = 0;
+		boolean fits = true;
+		for (int i = 0; i < n; i++) {
+			need[i] = font.width(Component.translatable(HeartTexts.key(TAB_KEYS[TAB_ORDER[i]])).getString()) + 6;
+			sum += need[i];
+			if (need[i] > eq) fits = false;
+		}
+		int[] out = new int[n];
+		if (fits) {
+			java.util.Arrays.fill(out, eq);
+			return out;
+		}
+		int spare = Math.max(0, width - 2 * MARGIN - sum);
+		for (int i = 0; i < n; i++) out[i] = need[i] + spare / n;
+		return out;
+	}
+
+	/** {x, w} of the tab with index {@code tabIndex}. */
+	private int[] tabSpan(int tabIndex) {
+		int[] w = tabWidths();
+		int total = 0;
+		for (int x : w) total += x;
+		int x = (width - total) / 2;
+		for (int slot = 0; slot < TAB_ORDER.length; slot++) {
+			if (TAB_ORDER[slot] == tabIndex) return new int[] {x, w[slot]};
+			x += w[slot];
+		}
+		return new int[] {0, 0};
+	}
 
 	/** GUI coordinates of the middle of tab {@code i}'s button (for tests). */
-	public int[] tabButtonCentre(int i) { return new int[] {tabX0() + i * tabW() + tabW() / 2, TAB_H / 2}; }
+	public int[] tabButtonCentre(int i) {
+		int[] span = tabSpan(i);
+		return new int[] {span[0] + span[1] / 2, TAB_H / 2};
+	}
 
 	public int currentTab() { return tab; }
 
@@ -314,6 +372,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (tab == TAB_RANKS) return selectedMemberRow() != null && selectedMemberRow().rank() != Rank.OWNER;
 		if (tab == 3) return true; // the reserve bar (M22)
 		if (tab == TAB_TRADE) return true; // the trade bar (#91)
+		if (tab == TAB_POPULATION) return true; // Living / Remembered, or Back (#132)
 		return false;
 	}
 
@@ -330,7 +389,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (tab == TAB_RANKS) top = bodyTop() + 4 + RANKS_HEADER_H;
 		if (tab == TAB_GUIDE) top = bodyTop() + 4 + 28 + snap().guideNeeds().size() * 12;
 		if (tab == TAB_TRADE) top = bodyTop() + 4 + TRADE_HEADER_H;
+		if (tab == TAB_POPULATION) top = bodyTop() + 4 + (selectedPerson == null ? 12 : 30 + familyLines() * PAGE_LINE_H + PAGE_LINE_H + 1);
 		int w = width - 2 * MARGIN;
+		if (tab == TAB_POPULATION && selectedPerson != null) {
+			// a villager's page: the story scrolls in the right column
+			int colW = (width - 3 * MARGIN) / 2;
+			return new int[] {MARGIN * 2 + colW, top, colW, bottom - top};
+		}
 		if (tab == TAB_GUIDE) w -= GUIDE_PANEL_W + 6;
 		if (tab == TAB_TRADE) w = tradePricesW();
 		return new int[] {MARGIN, top, w, bottom - top};
@@ -347,6 +412,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> (s.members().size() + (s.moreMembers() > 0 ? 1 : 0)) * MEMBER_ROW_H;
 			case TAB_GUIDE -> guideContentHeight();
 			case TAB_TRADE -> (tradePrices().size() + 1) * STOCK_ROW_H;
+			case TAB_POPULATION -> selectedPerson == null ? (peopleRows().size() + (!showRemembered && menu.people().moreLiving() > 0 ? 1 : 0)) * PEOPLE_ROW_H
+					: storyHeight();
 			default -> 0;
 		};
 	}
@@ -474,33 +541,56 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			VillagerRow r = selectedRow();
 			if (r == null) return;
 			if (r.isWorker()) {
+				int x = MARGIN + 76;
+				// the guard's Shift button stays the first of the bar (tests click it as such), Fire left of it
 				if (r.shift().isGuard() && allows(Permission.SET_GUARD_SHIFT)) {
 					UUID sid = r.id();
 					int next = r.shift().nextChoice();
 					addAction(Button.builder(Component.translatable(HeartTexts.key("shift.button"), Component.translatable(HeartTexts.key("shift.choice." + (r.shift().pinned() ? (r.shift() == dev.villageheart.core.heart.GuardShiftView.DAY_PINNED ? 1 : 2) : 0)))),
-							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardShiftPayload(menu.containerId, sid, next))).bounds(MARGIN + 76, y, 110, 20).build());
+							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardShiftPayload(menu.containerId, sid, next))).bounds(x, y, 110, 20).build());
+					x += 114;
 					// #52: Sword or Bow, beside the Shift button
 					int nextRole = r.role().next().ordinal();
 					addAction(Button.builder(Component.translatable(HeartTexts.key("role.button"), Component.translatable(HeartTexts.key("role." + r.role().id()))),
-							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardRolePayload(menu.containerId, sid, nextRole))).bounds(MARGIN + 190, y, 80, 20).build());
+							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardRolePayload(menu.containerId, sid, nextRole))).bounds(x, y, 80, 20).build());
+					x += 86;
 				}
 				if (allows(Permission.FIRE)) {
 					UUID id = r.id();
 					addAction(Button.builder(Component.translatable(HeartTexts.key("fire")),
 							b -> ClientPlayNetworking.send(new FireWorkerPayload(menu.containerId, id))).bounds(MARGIN, y, 70, 20).build());
 				}
+				if (allows(Permission.MOVE_WORKER)) moveButtons(r, x, y);
 			} else if (allows(Permission.HIRE) && !r.nitwit()) {
 				List<JobChoice> choices = snap().jobChoices();
 				if (choices.isEmpty()) return;
 				jobIndex = Math.floorMod(jobIndex, choices.size());
+				if (jobIndex != hireJobIndexSeen) {
+					hireJobIndexSeen = jobIndex;
+					placeIndex = 0;
+				}
 				JobChoice c = choices.get(jobIndex);
 				Component jobName = jobName(c.jobId());
 				addAction(Button.builder(t("villagers.job", jobName, c.freeSlots()), b -> {
 					jobIndex++;
 					pendingConfirm = false;
 					actionsDirty = true;
-				}).bounds(MARGIN, y, 170, 20).build());
+				}).bounds(MARGIN, y, 150, 20).build());
 				boolean usable = c.freeSlots() > 0 && !c.tierLocked();
+				// #132: the building, each with how this villager would get on there
+				dev.villageheart.core.heart.PersonPage page = usable ? pageFor(r.id(), c.jobId()) : null;
+				List<dev.villageheart.core.heart.PersonPage.PlaceRow> places = page == null ? List.of() : page.places();
+				dev.villageheart.core.heart.PersonPage.PlaceRow place = places.isEmpty() ? null : places.get(Math.floorMod(placeIndex, places.size()));
+				if (!pendingConfirm && usable) {
+					Button where = Button.builder(place == null ? t(page == null ? "people.loading" : "place.none") : placeLabel(place), b -> {
+						placeIndex++;
+						actionsDirty = true;
+					}).bounds(MARGIN + 154, y, 180, 20).build();
+					where.active = places.size() > 1;
+					if (place != null) where.setTooltip(Tooltip.create(placeTip(place)));
+					addAction(where);
+				}
+				Optional<BlockPos> at = place == null ? Optional.empty() : Optional.of(new BlockPos(place.x(), place.y(), place.z()));
 				Component label = pendingConfirm ? t("confirm_trades") : Component.translatable(HeartTexts.key("assign"));
 				Button assign = Button.builder(label, b -> {
 					if (r.hasTraded() && !pendingConfirm) {
@@ -509,9 +599,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 						return;
 					}
 					pendingConfirm = false;
-					ClientPlayNetworking.send(new AssignJobPayload(menu.containerId, r.id(), c.jobId(), Optional.empty()));
+					ClientPlayNetworking.send(new AssignJobPayload(menu.containerId, r.id(), c.jobId(), at));
+					forgetPages();
 					actionsDirty = true;
-				}).bounds(MARGIN + 176, y, pendingConfirm ? 150 : 70, 20).build();
+				}).bounds(pendingConfirm ? MARGIN + 154 : MARGIN + 338, y, pendingConfirm ? 150 : 70, 20).build();
 				assign.active = usable;
 				if (!usable) assign.setTooltip(Tooltip.create(t(c.tierLocked() ? "assign.tier_locked" : "assign.no_slot")));
 				addAction(assign);
@@ -548,11 +639,387 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			reserveBar(y);
 		} else if (tab == TAB_TRADE) {
 			tradeBar(y);
+		} else if (tab == TAB_POPULATION) {
+			populationBar(y);
 		} else if (tab == 2 && allows(Permission.RECHECK_BUILDING) && selectedBuilding != null) {
 			BlockPos p = selectedBuilding;
 			addAction(Button.builder(t("check_now"), b -> ClientPlayNetworking.send(new RecheckBuildingPayload(menu.containerId, p)))
 					.bounds(MARGIN, y, 100, 20).build());
 		}
+	}
+
+	// ---- villager lives (#132): pages, the building choice, Move, the Population tab --------------------------------------------
+
+	static final int PEOPLE_ROW_H = 14;
+	static final int PAGE_LINE_H = 10;
+	static final int LINK_BLUE = 0xFF88CCFF;
+
+	private static String pageKey(UUID id, String job) { return id + "|" + job; }
+
+	/** The page of a villager (with the buildings of {@code job}), asking the server for it when it has none or an old one. */
+	private dev.villageheart.core.heart.PersonPage pageFor(UUID id, String job) {
+		String key = pageKey(id, job);
+		Integer asked = askedAt.get(key);
+		if (asked == null || clientTicks - asked > 200) {
+			askedAt.put(key, clientTicks);
+			ClientPlayNetworking.send(new dev.villageheart.heart.net.PersonRequestPayload(menu.containerId, id, job));
+		}
+		return pages.get(key);
+	}
+
+	/** A page arrived from the server. */
+	public void showPage(dev.villageheart.heart.net.PersonPagePayload p) {
+		pages.put(pageKey(p.page().id(), p.page().placesJob()), p.page());
+		actionsDirty = true;
+	}
+
+	private void forgetPages() {
+		pages.clear();
+		askedAt.clear();
+	}
+
+	/** The page shown on the Population tab, or null while it loads. */
+	public dev.villageheart.core.heart.PersonPage shownPage() { return selectedPerson == null ? null : pages.get(pageKey(selectedPerson, "")); }
+
+	/** Test hook: select a villager on the Villagers tab, as a click on its row does. */
+	public void selectVillager(UUID id) {
+		if (!id.equals(selectedVillager)) {
+			pendingConfirm = false;
+			moving = false;
+			placeIndex = 0;
+		}
+		selectedVillager = id;
+		actionsDirty = true;
+	}
+
+	/** Test hook: pick the job the hire button shows, as clicking it round does. */
+	public void selectJob(String jobId) {
+		List<JobChoice> choices = snap().jobChoices();
+		for (int i = 0; i < choices.size(); i++) if (choices.get(i).jobId().equals(jobId)) jobIndex = i;
+		actionsDirty = true;
+	}
+
+	/** Opens a villager's page on the Population tab (tests use it too). */
+	public void openPerson(UUID id) {
+		selectedPerson = id;
+		scroll[TAB_POPULATION] = 0;
+		pageFor(id, "");
+		actionsDirty = true;
+	}
+
+	private static String buildingName(String typeId) {
+		return BuildingType.byId(typeId).map(t -> HeartTexts.english("building." + t.id())).orElse(typeId);
+	}
+
+	private static Component signed(int n) { return Component.literal(n > 0 ? "+" + n : Integer.toString(n)); }
+
+	private static int scoreColor(int score) { return score > 0 ? GREEN : score < 0 ? RED : GREY; }
+
+	private static Component teamText(int percent) {
+		return dev.villageheart.core.heart.PeoplePages.teamText(percent).map(HeartScreen::text).orElse(Component.empty());
+	}
+
+	/** "Farmhouse at 12, -40" and, when there is one, the team effect. */
+	private static Component placeLabel(dev.villageheart.core.heart.PersonPage.PlaceRow p) {
+		Component c = t("place.button", buildingName(p.typeId()), p.x(), p.z());
+		return p.team() == 0 ? c : c.copy().append(" ").append(teamText(p.team()).copy().withColor(p.team() > 0 ? GREEN : RED));
+	}
+
+	private static Component placeTip(dev.villageheart.core.heart.PersonPage.PlaceRow p) {
+		var c = t("place.button", buildingName(p.typeId()), p.x(), p.z()).copy().append(" (").append(t("place.free", p.free())).append(")");
+		if (p.mates().isEmpty()) return c.append("\n").append(t("team.none"));
+		for (var m : p.mates()) c.append("\n").append(t(m.score() > 0 ? "team.likes" : "team.dislikes", m.name(), signed(m.score())));
+		return c.append("\n").append(t("place.tip"));
+	}
+
+	/** Move (#132): a worker goes to another building of its job with a free slot, keeping its level and pay. */
+	private void moveButtons(VillagerRow r, int x, int y) {
+		if (!moving) {
+			Button move = Button.builder(t("move"), b -> {
+				moving = true;
+				placeIndex = 0;
+				actionsDirty = true;
+			}).bounds(x, y, 70, 20).build();
+			move.setTooltip(Tooltip.create(t("move.tip")));
+			addAction(move);
+			return;
+		}
+		dev.villageheart.core.heart.PersonPage page = pageFor(r.id(), r.jobId());
+		List<dev.villageheart.core.heart.PersonPage.PlaceRow> places = page == null ? List.of() : page.places();
+		dev.villageheart.core.heart.PersonPage.PlaceRow place = places.isEmpty() ? null : places.get(Math.floorMod(placeIndex, places.size()));
+		int w = Math.max(80, Math.min(180, width - MARGIN - x - 74));
+		Button where = Button.builder(place == null ? t(page == null ? "people.loading" : "move.none") : placeLabel(place), b -> {
+			placeIndex++;
+			actionsDirty = true;
+		}).bounds(x, y, w, 20).build();
+		where.active = places.size() > 1;
+		if (place != null) where.setTooltip(Tooltip.create(placeTip(place)));
+		addAction(where);
+		Button go = Button.builder(t("move.confirm"), b -> {
+			ClientPlayNetworking.send(new dev.villageheart.heart.net.MoveWorkerPayload(menu.containerId, r.id(), new BlockPos(place.x(), place.y(), place.z())));
+			moving = false;
+			forgetPages();
+			actionsDirty = true;
+		}).bounds(x + w + 4, y, 70, 20).build();
+		go.active = place != null;
+		addAction(go);
+	}
+
+	/** Living / Remembered on the list; Back on a page. */
+	private void populationBar(int y) {
+		if (selectedPerson != null) {
+			addAction(Button.builder(t("people.back"), b -> {
+				selectedPerson = null;
+				actionsDirty = true;
+			}).bounds(MARGIN, y, 70, 20).build());
+			return;
+		}
+		Button living = Button.builder(t("people.living"), b -> {
+			showRemembered = false;
+			scroll[TAB_POPULATION] = 0;
+			actionsDirty = true;
+		}).bounds(MARGIN, y, 90, 20).build();
+		living.active = showRemembered;
+		addAction(living);
+		Button dead = Button.builder(t("people.remembered"), b -> {
+			showRemembered = true;
+			scroll[TAB_POPULATION] = 0;
+			actionsDirty = true;
+		}).bounds(MARGIN + 94, y, 90, 20).build();
+		dead.active = !showRemembered;
+		addAction(dead);
+	}
+
+	private List<dev.villageheart.core.heart.PeopleView.PersonRow> peopleRows() {
+		return showRemembered ? menu.people().remembered() : menu.people().living();
+	}
+
+	private boolean populationClick(double mx, double my) {
+		if (selectedPerson != null) {
+			for (Link l : links) {
+				if (mx >= l.x() && mx < l.x() + l.w() && my >= l.y() && my < l.y() + l.h()) {
+					openPerson(l.id());
+					return true;
+				}
+			}
+			return false;
+		}
+		int[] r = listRect();
+		if (mx < r[0] || mx >= r[0] + r[2] - SCROLLBAR_W - 4 || my < r[1] || my >= r[1] + r[3]) return false;
+		int idx = (int) ((my - r[1] + scroll[TAB_POPULATION]) / PEOPLE_ROW_H);
+		List<dev.villageheart.core.heart.PeopleView.PersonRow> rows = peopleRows();
+		if (idx < 0 || idx >= rows.size()) return false;
+		openPerson(rows.get(idx).id());
+		return true;
+	}
+
+	/** GUI coordinates of the middle of the Population row of {@code id} (for tests); null when not listed. */
+	public int[] personRowCentre(UUID id) {
+		List<dev.villageheart.core.heart.PeopleView.PersonRow> rows = peopleRows();
+		int[] r = listRect();
+		for (int i = 0; i < rows.size(); i++) {
+			if (!rows.get(i).id().equals(id)) continue;
+			int y = i * PEOPLE_ROW_H;
+			if (y < scroll[TAB_POPULATION]) scroll[TAB_POPULATION] = y;
+			else if (y + PEOPLE_ROW_H > scroll[TAB_POPULATION] + r[3]) scroll[TAB_POPULATION] = y + PEOPLE_ROW_H - r[3];
+			return new int[] {r[0] + 40, r[1] + y - scroll[TAB_POPULATION] + PEOPLE_ROW_H / 2};
+		}
+		return null;
+	}
+
+	private Component traitName(int ordinal) {
+		dev.villageheart.core.people.Trait t = dev.villageheart.core.people.Trait.byOrdinal(ordinal);
+		return t == null ? Component.empty() : t("trait." + t.id());
+	}
+
+	private static int traitColor(int ordinal) {
+		dev.villageheart.core.people.Trait t = dev.villageheart.core.people.Trait.byOrdinal(ordinal);
+		return t == null ? GREY : t.good() ? 0xFF8FE08F : 0xFFE0A070;
+	}
+
+	/** "Farmer, level 2", "Unemployed", "Baby", "Nitwit" or "Died on day 4". */
+	private Component roleLine(int kind, String jobId, int level, int day) {
+		return switch (kind) {
+			case dev.villageheart.core.heart.PeopleView.PersonRow.WORKER -> t("people.job_level", jobName(jobId), level);
+			case dev.villageheart.core.heart.PeopleView.PersonRow.BABY -> t("people.baby");
+			case dev.villageheart.core.heart.PeopleView.PersonRow.NITWIT -> t("people.nitwit");
+			case dev.villageheart.core.heart.PeopleView.PersonRow.DEAD -> jobId.isEmpty() ? t("people.died_day", day)
+					: Component.empty().append(jobName(jobId)).append(", ").append(t("people.died_day", day));
+			default -> t("people.unemployed");
+		};
+	}
+
+	private void drawPopulation(GuiGraphics g, int mx, int my) {
+		if (lockedBody(g)) return;
+		links.clear();
+		if (selectedPerson != null) {
+			drawPersonPage(g, mx, my);
+			return;
+		}
+		HeartSnapshot s = snap();
+		List<dev.villageheart.core.heart.PeopleView.PersonRow> rows = peopleRows();
+		int[] r = listRect();
+		Component head = showRemembered ? t("people.remembered") : t("people.living");
+		text(g, head.copy().append(" (" + (rows.size() + (showRemembered ? 0 : menu.people().moreLiving())) + ")"), MARGIN + 4, bodyTop() + 6,
+				width - 2 * MARGIN - 8, WHITE, AREA_BODY, groupCounter++);
+		clip = new int[] {r[0], r[1], r[0] + r[2], r[1] + r[3]};
+		g.enableScissor(r[0], r[1], r[0] + r[2], r[1] + r[3]);
+		if (rows.isEmpty()) text(g, t(showRemembered ? "people.none_dead" : "people.none"), r[0] + 4, r[1] + 4, r[2] - 8, GREY, AREA_BODY, -1);
+		int rowW = r[2] - SCROLLBAR_W - 4;
+		int y = r[1] - scroll[TAB_POPULATION];
+		for (var row : rows) {
+			if (y + PEOPLE_ROW_H > r[1] && y < r[1] + r[3]) drawPersonRow(g, row, r[0], y, rowW, mx, my);
+			y += PEOPLE_ROW_H;
+		}
+		if (!showRemembered && menu.people().moreLiving() > 0 && y + PEOPLE_ROW_H > r[1] && y < r[1] + r[3]) {
+			text(g, t("people.more", menu.people().moreLiving()), r[0] + 4, y + 3, rowW - 8, GREY, AREA_BODY, groupCounter++);
+		}
+		g.disableScissor();
+		clip = new int[] {0, bodyTop(), width, bodyBottom()};
+		scrollbar(g, r, contentHeight());
+	}
+
+	private void drawPersonRow(GuiGraphics g, dev.villageheart.core.heart.PeopleView.PersonRow p, int x, int y, int w, int mx, int my) {
+		int grp = groupCounter++;
+		boolean hover = mx >= x && mx < x + w && my >= y && my < y + PEOPLE_ROW_H;
+		if (hover) g.fill(x, y, x + w, y + PEOPLE_ROW_H - 1, 0x33FFFFFF);
+		boolean dead = p.kind() == dev.villageheart.core.heart.PeopleView.PersonRow.DEAD;
+		int ty = y + 3;
+		text(g, Component.literal(p.name()), x + 4, ty, 84, dead ? GREY : WHITE, AREA_BODY, grp);
+		text(g, roleLine(p.kind(), p.jobId(), p.level(), p.day()), x + 92, ty, 112, GREY, AREA_BODY, grp);
+		int tx = x + 208;
+		int right = x + w - 4;
+		if (p.traitA() >= 0) {
+			tx += text(g, traitName(p.traitA()), tx, ty, Math.max(0, (right - tx) / 2 - 4), traitColor(p.traitA()), AREA_BODY, grp) + 8;
+		}
+		if (p.traitB() >= 0 && tx < right) text(g, traitName(p.traitB()), tx, ty, right - tx, traitColor(p.traitB()), AREA_BODY, grp);
+	}
+
+	/** The story lines of the shown page, each wrapped to the right column. */
+	private List<net.minecraft.util.FormattedCharSequence> storyLines(int width) {
+		dev.villageheart.core.heart.PersonPage page = shownPage();
+		List<net.minecraft.util.FormattedCharSequence> out = new ArrayList<>();
+		if (page == null) return out;
+		for (var line : page.story()) {
+			Component c = t("people.day", line.day()).copy().append(": ").append(storyText(line));
+			out.addAll(font.split(c, Math.max(20, width)));
+		}
+		return out;
+	}
+
+	private int storyHeight() { return storyLines(listRect()[2] - SCROLLBAR_W - 6).size() * PAGE_LINE_H; }
+
+	private static Component storyText(dev.villageheart.core.heart.PersonPage.StoryLine line) {
+		dev.villageheart.core.people.StoryKind kind = dev.villageheart.core.people.StoryKind.byOrdinal(line.kind());
+		if (kind == null) return Component.literal("?");
+		List<String> a = line.args();
+		String a0 = a.isEmpty() ? "" : a.get(0), a1 = a.size() > 1 ? a.get(1) : "";
+		return switch (kind) {
+			case BORN -> a.size() >= 2 && !a1.isEmpty() ? t("story.born", a0, a1) : a.isEmpty() ? t("story.arrived") : t("story.born_one", a0);
+			case HIRED, FIRED -> t("story." + kind.id(), jobName(a0));
+			case MOVED -> t("story.moved", buildingName(a0));
+			case LEVEL_UP -> t("story.level_up", jobName(a0), a1);
+			case DIED -> t("story.died", DeathCauseText.translationKey(a0).map(k -> (Component) Component.translatableWithFallback(k, a0))
+					.orElse(Component.literal(a0)));
+			default -> t("story." + kind.id(), a0, a1);
+		};
+	}
+
+	private void drawPersonPage(GuiGraphics g, int mx, int my) {
+		dev.villageheart.core.heart.PersonPage page = pageFor(selectedPerson, "");
+		int colW = (width - 3 * MARGIN) / 2;
+		int lx = MARGIN + 4, top = bodyTop() + 4;
+		if (page == null) {
+			text(g, t("people.loading"), lx, top + 4, colW, GREY, AREA_BODY, -1);
+			return;
+		}
+		int head = groupCounter++;
+		int nw = text(g, Component.literal(page.name()), lx, top + 2, colW / 2, WHITE, AREA_BODY, head);
+		text(g, roleLine(page.kind(), page.jobId(), page.level(), 0).copy(), lx + nw + 8, top + 2, colW - nw - 12, GREY, AREA_BODY, head);
+		textRight(g, t("people.days", page.days()), width - MARGIN - 4, top + 2, colW - 8, GREY, AREA_BODY, head);
+		int y = top + 16;
+		// traits, each with its (i)
+		y = header(g, t("people.traits"), lx, y, colW);
+		for (int ord : new int[] {page.traitA(), page.traitB()}) {
+			if (ord < 0) continue;
+			dev.villageheart.core.people.Trait tr = dev.villageheart.core.people.Trait.byOrdinal(ord);
+			int grp = groupCounter++;
+			int w = text(g, traitName(ord), lx + 4, y, colW - 30, traitColor(ord), AREA_BODY, grp);
+			int ix = lx + 4 + w + 4;
+			int iw = text(g, Component.literal("(i)"), ix, y, 16, LINK_BLUE, AREA_BODY, grp);
+			if (tr != null && mx >= lx && mx < ix + iw && my >= y - 1 && my < y + PAGE_LINE_H - 1) {
+				g.setTooltipForNextFrame(font, font.split(t("trait." + tr.id() + ".info"), 200), mx, my);
+			}
+			y += PAGE_LINE_H;
+		}
+		// friends and dislikes, each with its score
+		y = header(g, t("people.friends"), lx, y, colW);
+		if (page.friends().isEmpty()) {
+			text(g, t("people.no_friends"), lx + 4, y, colW - 8, GREY, AREA_BODY, groupCounter++);
+			y += PAGE_LINE_H;
+		}
+		for (var f : page.friends()) {
+			String key = f.relation() == dev.villageheart.core.heart.PersonPage.LinkRow.BEST ? "people.best_friend" : "people.friend";
+			y = linkLine(g, t(key, f.name(), signed(f.score())), f.id(), lx, y, colW, GREEN);
+		}
+		y = header(g, t("people.dislikes"), lx, y, colW);
+		if (page.dislikes().isEmpty()) {
+			text(g, t("people.no_dislikes"), lx + 4, y, colW - 8, GREY, AREA_BODY, groupCounter++);
+		}
+		for (var f : page.dislikes()) y = linkLine(g, t("people.dislike", f.name(), signed(f.score())), f.id(), lx, y, colW, RED);
+		// family, on the right above the story
+		int rx = MARGIN * 2 + colW + 4, fy = top + 16;
+		fy = header(g, t("people.family"), rx, fy, colW);
+		if (page.family().isEmpty()) {
+			String origin = dev.villageheart.core.people.Origin.byOrdinal(page.origin()).name().toLowerCase(Locale.ROOT);
+			text(g, t("people.origin." + origin), rx + 4, fy, colW - 8, GREY, AREA_BODY, groupCounter++);
+			fy += PAGE_LINE_H;
+		}
+		int shown = 0;
+		for (var f : page.family()) {
+			if (shown++ == 3) {
+				text(g, t("people.more", page.family().size() - 3), rx + 4, fy, colW - 8, GREY, AREA_BODY, groupCounter++);
+				break;
+			}
+			Component who = f.dead() ? t("people.dead_mark", f.name()) : Component.literal(f.name());
+			fy = linkLine(g, t(f.relation() == dev.villageheart.core.heart.PersonPage.LinkRow.PARENT ? "people.parent" : "people.child", who), f.id(), rx, fy, colW, LINK_BLUE);
+		}
+		// the life story, scrolling on the right
+		int[] r = listRect();
+		text(g, t("people.story"), r[0] + 4, r[1] - 12, r[2] - 8, WHITE, AREA_BODY, groupCounter++);
+		clip = new int[] {r[0], r[1], r[0] + r[2], r[1] + r[3]};
+		g.enableScissor(r[0], r[1], r[0] + r[2], r[1] + r[3]);
+		int lineW = r[2] - SCROLLBAR_W - 6;
+		int sy = r[1] - scroll[TAB_POPULATION];
+		for (var line : storyLines(lineW)) {
+			if (sy + PAGE_LINE_H > r[1] && sy < r[1] + r[3]) {
+				g.drawString(font, line, r[0] + 4, sy, GREY);
+				note(AREA_BODY, groupCounter++, r[0] + 4, sy, Math.min(lineW, font.width(line)), 9);
+			}
+			sy += PAGE_LINE_H;
+		}
+		g.disableScissor();
+		clip = new int[] {0, bodyTop(), width, bodyBottom()};
+		scrollbar(g, r, storyHeight());
+	}
+
+	/** Lines the family takes on the shown page: the origin line, or up to 3 relatives and a "more" line. */
+	private int familyLines() {
+		dev.villageheart.core.heart.PersonPage page = shownPage();
+		if (page == null || page.family().isEmpty()) return 1;
+		return Math.min(3, page.family().size()) + (page.family().size() > 3 ? 1 : 0);
+	}
+
+	private int header(GuiGraphics g, Component c, int x, int y, int w) {
+		text(g, c, x, y + 1, w - 8, WHITE, AREA_BODY, groupCounter++);
+		return y + PAGE_LINE_H + 1;
+	}
+
+	/** A clickable line naming another villager: clicking opens its page. */
+	private int linkLine(GuiGraphics g, Component c, UUID id, int x, int y, int w, int color) {
+		int tw = text(g, c, x + 4, y, w - 8, color, AREA_BODY, groupCounter++);
+		links.add(new Link(x + 4, y - 1, tw, PAGE_LINE_H, id));
+		return y + PAGE_LINE_H;
 	}
 
 	// ---- the reserve bar of the Stockpile tab (M22) ----------------------------------------------------
@@ -676,8 +1143,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		double mx = ev.x(), my = ev.y();
 		if (my >= 0 && my < TAB_H) {
 			for (int i = 0; i < TAB_KEYS.length; i++) {
-				int x0 = tabX0() + i * tabW();
-				if (mx >= x0 && mx < x0 + tabW()) {
+				int[] span = tabSpan(i);
+				if (mx >= span[0] && mx < span[0] + span[1]) {
 					selectTab(i);
 					return true;
 				}
@@ -702,6 +1169,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			return false;
 		}
 		if (tab() == TAB_TRADE) return tradeClick(mx, my);
+		if (tab() == TAB_POPULATION) return populationClick(mx, my);
 		if (tab() == TAB_GUIDE) {
 			String hit = guideHit(mx, my);
 			if (hit != null) {
@@ -715,7 +1183,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				int idx = (int) ((my - r[1] + scroll[tab]) / ROW_H);
 				if (tab == 1 && idx < snap().villagers().size()) {
 					UUID id = snap().villagers().get(idx).id();
-					if (!id.equals(selectedVillager)) pendingConfirm = false;
+					if (!id.equals(selectedVillager)) {
+						pendingConfirm = false;
+						moving = false;
+						placeIndex = 0;
+					}
 					selectedVillager = id;
 					actionsDirty = true;
 					return true;
@@ -737,7 +1209,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			offerScroll = Math.max(0, Math.min(offerScroll - (int) Math.round(sy * STOCK_ROW_H), offerMaxScroll()));
 			return true;
 		}
-		scroll[tab] -= (int) Math.round(sy * (tab == 3 ? STOCK_ROW_H : tab == TAB_RANKS ? MEMBER_ROW_H : ROW_H));
+		scroll[tab] -= (int) Math.round(sy * (tab == 3 ? STOCK_ROW_H : tab == TAB_RANKS ? MEMBER_ROW_H : tab == TAB_POPULATION ? PEOPLE_ROW_H : ROW_H));
 		clampScroll();
 		return true;
 	}
@@ -748,8 +1220,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			onClose();
 			return true;
 		}
-		if (ev.hasControlDown() && ev.input() >= '1' && ev.input() < '1' + TAB_KEYS.length) {
-			selectTab(ev.input() - '1');
+		if (ev.hasControlDown() && ev.input() >= '1' && ev.input() < '1' + TAB_ORDER.length) {
+			selectTab(TAB_ORDER[ev.input() - '1']);
 			return true;
 		}
 		return super.keyPressed(ev);
@@ -783,6 +1255,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> drawRanks(g, mx, my);
 			case TAB_GUIDE -> drawGuide(g);
 			case TAB_TRADE -> drawTrade(g, mx, my);
+			case TAB_POPULATION -> drawPopulation(g, mx, my);
 			default -> drawStockpile(g, mx, my);
 		}
 		clip = new int[] {0, 0, 0, 0};
@@ -794,21 +1267,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void drawTabs(GuiGraphics g, int mx, int my) {
 		int tabIcons = groupCounter++;
 		for (int i = 0; i < TAB_KEYS.length; i++) {
-			int x0 = tabX0() + i * tabW();
+			int[] span = tabSpan(i);
+			int x0 = span[0], tw = span[1];
 			boolean allowed = tabAllowed(i);
 			boolean selected = i == tab;
 			int bg = selected ? 0xFF4A4A4A : (allowed ? 0xFF303030 : 0xFF1A1A1A);
-			g.fill(x0, 2, x0 + tabW() - 1, TAB_H, bg);
-			if (selected) g.fill(x0, TAB_H - 2, x0 + tabW() - 1, TAB_H, 0xFFFFFFFF);
-			if (tabW() >= 64) { // seven tabs on a small window leave no room for the icon beside the label (#91)
+			g.fill(x0, 2, x0 + tw - 1, TAB_H, bg);
+			if (selected) g.fill(x0, TAB_H - 2, x0 + tw - 1, TAB_H, 0xFFFFFFFF);
+			if (tw >= 64) { // seven tabs on a small window leave no room for the icon beside the label (#91)
 				ModTextures.blit(g, ModTextures.TABS[i], x0 + 3, 8, 8);
 				note(AREA_HEADER, tabIcons, x0 + 3, 8, 8, 8);
 			}
 			Component label = Component.translatable(HeartTexts.key(TAB_KEYS[i]));
 			int color = !allowed ? DARK_GREY : selected ? WHITE : GREY;
-			int w = Math.min(font.width(label.getString()), tabW() - 6);
-			text(g, label, x0 + (tabW() - 1 - w) / 2, 10, tabW() - 6, color, AREA_HEADER, -1);
-			if (!allowed && mx >= x0 && mx < x0 + tabW() && my >= 0 && my < TAB_H) {
+			int w = Math.min(font.width(label.getString()), tw - 6);
+			text(g, label, x0 + (tw - 1 - w) / 2, 10, tw - 6, color, AREA_HEADER, -1);
+			if (!allowed && mx >= x0 && mx < x0 + tw && my >= 0 && my < TAB_H) {
 				g.setTooltipForNextFrame(font, Component.translatable(HeartTexts.key(i == TAB_RANKS ? "tab.ranks_locked" : "tab.locked")), mx, my);
 			}
 		}
@@ -1207,7 +1681,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				: Component.translatable(HeartTexts.activityKey(v.activity(), v.jobId()));
 		boolean warn = v.workplaceInvalid() && v.isWorker() || dev.villageheart.core.heart.ActivityWarnings.isWarning(v.activity());
 		int actColor = warn ? RED : GREY;
-		text(g, act, x + 258, ty, w - 258 - 4, actColor, AREA_BODY, grp);
+		int actW = w - 258 - 4;
+		// #132: the team effect at the right end, with who is behind it in the tooltip
+		var person = v.isWorker() ? menu.people().row(v.id()).orElse(null) : null;
+		if (person != null && person.team() != 0) {
+			Component team = teamText(person.team());
+			int tw = font.width(team.getString());
+			int tx = x + w - 4 - tw;
+			textRight(g, team, x + w - 4, ty, 60, person.team() > 0 ? GREEN : RED, AREA_BODY, grp);
+			actW = Math.max(0, tx - 6 - (x + 258));
+			if (mx >= tx && mx < x + w - 4 && my >= y && my < y + ROW_H) {
+				var tip = t("team.tip").copy();
+				for (var m : person.mates()) tip.append("\n").append(t(m.score() > 0 ? "team.likes" : "team.dislikes", m.name(), signed(m.score())));
+				g.setTooltipForNextFrame(font, font.split(tip, 220), mx, my);
+			}
+		}
+		text(g, act, x + 258, ty, actW, actColor, AREA_BODY, grp);
 	}
 
 	private void drawNeed(GuiGraphics g, Identifier icon, boolean met, int x, int y, int grp) {

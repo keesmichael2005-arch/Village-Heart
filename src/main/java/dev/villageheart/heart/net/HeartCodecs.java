@@ -406,6 +406,96 @@ public final class HeartCodecs {
 				POSTED_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_TRADE_POSTED)).encode(buf, t.posted());
 			});
 
+	// ---- the Population tab (#132) ----
+
+	public static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PeopleView.MateRow> MATE_ROW = codec(
+			buf -> new dev.villageheart.core.heart.PeopleView.MateRow(NAME.decode(buf), INT.decode(buf)),
+			(buf, m) -> {
+				NAME.encode(buf, m.name());
+				INT.encode(buf, m.score());
+			});
+	private static final StreamCodec<ByteBuf, List<dev.villageheart.core.heart.PeopleView.MateRow>> MATES = MATE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_MATES));
+
+	public static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PeopleView.PersonRow> PERSON_ROW = codec(
+			buf -> new dev.villageheart.core.heart.PeopleView.PersonRow(UUIDUtil.STREAM_CODEC.decode(buf), NAME.decode(buf), ID.decode(buf),
+					INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), MATES.decode(buf), INT.decode(buf)),
+			(buf, r) -> {
+				UUIDUtil.STREAM_CODEC.encode(buf, r.id());
+				NAME.encode(buf, r.name());
+				ID.encode(buf, r.jobId());
+				INT.encode(buf, r.level());
+				INT.encode(buf, r.kind());
+				INT.encode(buf, r.traitA());
+				INT.encode(buf, r.traitB());
+				INT.encode(buf, r.team());
+				MATES.encode(buf, r.mates());
+				INT.encode(buf, r.day());
+			});
+
+	public static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PeopleView> PEOPLE_VIEW = codec(
+			buf -> new dev.villageheart.core.heart.PeopleView(PERSON_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PEOPLE)).decode(buf), INT.decode(buf),
+					PERSON_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_REMEMBERED)).decode(buf)),
+			(buf, p) -> {
+				PERSON_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PEOPLE)).encode(buf, p.living());
+				INT.encode(buf, p.moreLiving());
+				PERSON_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_REMEMBERED)).encode(buf, p.remembered());
+			});
+
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PersonPage.LinkRow> LINK_ROW = codec(
+			buf -> new dev.villageheart.core.heart.PersonPage.LinkRow(UUIDUtil.STREAM_CODEC.decode(buf), NAME.decode(buf), INT.decode(buf),
+					INT.decode(buf), BOOL.decode(buf)),
+			(buf, l) -> {
+				UUIDUtil.STREAM_CODEC.encode(buf, l.id());
+				NAME.encode(buf, l.name());
+				INT.encode(buf, l.relation());
+				INT.encode(buf, l.score());
+				BOOL.encode(buf, l.dead());
+			});
+	private static final StreamCodec<ByteBuf, List<String>> STORY_ARGS = NAME.apply(ByteBufCodecs.list(HeartLimits.MAX_TEXT_ARGS));
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PersonPage.StoryLine> STORY_LINE = codec(
+			buf -> new dev.villageheart.core.heart.PersonPage.StoryLine(INT.decode(buf), INT.decode(buf), STORY_ARGS.decode(buf)),
+			(buf, l) -> {
+				INT.encode(buf, l.kind());
+				INT.encode(buf, l.day());
+				STORY_ARGS.encode(buf, l.args());
+			});
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PersonPage.PlaceRow> PLACE_ROW = codec(
+			buf -> new dev.villageheart.core.heart.PersonPage.PlaceRow(INT.decode(buf), INT.decode(buf), INT.decode(buf), ID.decode(buf),
+					INT.decode(buf), INT.decode(buf), MATES.decode(buf)),
+			(buf, p) -> {
+				INT.encode(buf, p.x());
+				INT.encode(buf, p.y());
+				INT.encode(buf, p.z());
+				ID.encode(buf, p.typeId());
+				INT.encode(buf, p.free());
+				INT.encode(buf, p.team());
+				MATES.encode(buf, p.mates());
+			});
+
+	public static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PersonPage> PERSON_PAGE = codec(
+			buf -> new dev.villageheart.core.heart.PersonPage(UUIDUtil.STREAM_CODEC.decode(buf), NAME.decode(buf), ID.decode(buf), INT.decode(buf),
+					INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf),
+					LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_FAMILY)).decode(buf), LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_LINKS)).decode(buf),
+					LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_LINKS)).decode(buf), STORY_LINE.apply(ByteBufCodecs.list(HeartLimits.MAX_STORY)).decode(buf),
+					ID.decode(buf), PLACE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PLACES)).decode(buf)),
+			(buf, p) -> {
+				UUIDUtil.STREAM_CODEC.encode(buf, p.id());
+				NAME.encode(buf, p.name());
+				ID.encode(buf, p.jobId());
+				INT.encode(buf, p.level());
+				INT.encode(buf, p.kind());
+				INT.encode(buf, p.days());
+				INT.encode(buf, p.traitA());
+				INT.encode(buf, p.traitB());
+				INT.encode(buf, p.origin());
+				LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_FAMILY)).encode(buf, p.family());
+				LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_LINKS)).encode(buf, p.friends());
+				LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_LINKS)).encode(buf, p.dislikes());
+				STORY_LINE.apply(ByteBufCodecs.list(HeartLimits.MAX_STORY)).encode(buf, p.story());
+				ID.encode(buf, p.placesJob());
+				PLACE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PLACES)).encode(buf, p.places());
+			});
+
 	public static final StreamCodec<ByteBuf, HeartSnapshot> SNAPSHOT = codec(
 			buf -> new HeartSnapshot(RANK.decode(buf), OVERVIEW.decode(buf), VILLAGERS.decode(buf), INT.decode(buf),
 					JOB_CHOICES.decode(buf), BUILDINGS.decode(buf), INT.decode(buf), STOCK.decode(buf), MEMBERS.decode(buf),

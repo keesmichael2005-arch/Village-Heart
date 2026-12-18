@@ -117,6 +117,8 @@ public final class HeartFacts {
 		List<VillagerFact> villagers = new ArrayList<>();
 		Set<UUID> workerIds = new HashSet<>();
 		int adults = 0;
+		long eats = 0; // #132: what they eat a day, with each one's appetite
+		for (Villager v : census) if (v.isBaby()) eats += VillageCensus.eats(server, v.getUUID(), true);
 		int index = 0;
 		for (WorkerRecord rec : state.workers()) {
 			workerIds.add(rec.villager());
@@ -129,7 +131,10 @@ public final class HeartFacts {
 				villagers.add(new VillagerFact(rec.villager(), "", index++, rec.jobId(), "", rec.level(), 0, striker ? NeedsFlags.of(true, true, false) : NeedsFlags.UNKNOWN,
 						striker ? ActivityKind.ON_STRIKE : ActivityKind.AWAY, status == WorkerStatus.WORKPLACE_INVALID, false, false, false,
 						dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager())), state.guardRole(rec.villager())));
-				if (!loaded.containsKey(rec.villager())) adults++;
+				if (!loaded.containsKey(rec.villager())) {
+					adults++;
+					eats += VillageCensus.eats(server, rec.villager(), false);
+				}
 				continue;
 			}
 			Optional<WorkerData> data = WorkerAttachments.get(v);
@@ -175,11 +180,15 @@ public final class HeartFacts {
 			villagers.add(new VillagerFact(v.getUUID(), name(v), index++, rec.jobId(), professionOf(v), level, xp, needs, activity,
 					status == WorkerStatus.WORKPLACE_INVALID, false, false, true,
 					dev.villageheart.core.heart.GuardShiftView.of(state.guardShift(rec.villager())), state.guardRole(rec.villager())));
-			if (!v.isBaby()) adults++;
+			if (!v.isBaby()) {
+				adults++;
+				eats += VillageCensus.eats(server, rec.villager(), false);
+			}
 		}
 		for (Villager v : census) {
 			if (v.isBaby() || workerIds.contains(v.getUUID())) continue;
 			adults++;
+			eats += VillageCensus.eats(server, v.getUUID(), false);
 			boolean nitwit = v.getVillagerData().profession().is(VillagerProfession.NITWIT);
 			boolean none = v.getVillagerData().profession().is(VillagerProfession.NONE);
 			villagers.add(new VillagerFact(v.getUUID(), name(v), -1, "", professionOf(v), 0, 0, NeedsFlags.UNKNOWN, activityOf(v),
@@ -242,10 +251,37 @@ public final class HeartFacts {
 		}
 		extra.addAll(defenceAlerts(state));
 		return Optional.of(new VillageFacts(state.ownerName(), state.tier(), state.treasury(), adults, babies, beds, workerSlots,
-				villagers, jobs, buildings, stock(server, state, adults, babies), extra, members(server, state), builds(server),
+				villagers, jobs, buildings, stock(server, state, eats), extra, members(server, state), builds(server),
 				dev.villageheart.core.economy.WageRules.bill(levels), strikers, tierInputs.population(),
 				dev.villageheart.core.tier.TierGoals.evaluate(state.tier(), tierInputs, state.tierProgress()), deaths,
-				state.deaths().nextSeq()));
+				state.deaths().nextSeq(), eats, people(server, state, census, villagers)));
+	}
+
+	/**
+	 * The Population tab's list (#132): every worker (loaded or not) and every other villager loaded in the claim, babies too, with their
+	 * traits and each worker's team effect.
+	 */
+	private static dev.villageheart.core.heart.PeopleView people(MinecraftServer server, VillageState state, List<Villager> census,
+			List<VillagerFact> facts) {
+		var book = state.people();
+		List<dev.villageheart.core.heart.PeoplePages.Resident> residents = new ArrayList<>();
+		Map<UUID, List<UUID>> coworkers = new HashMap<>();
+		Set<UUID> listed = new HashSet<>();
+		for (VillagerFact f : facts) {
+			listed.add(f.id());
+			String name = !f.customName().isBlank() ? f.customName() : !book.nameOf(f.id()).isEmpty() ? book.nameOf(f.id())
+					: dev.villageheart.core.heart.VillagerNames.of(f.id());
+			int kind = f.worker() ? dev.villageheart.core.heart.PeopleView.PersonRow.WORKER
+					: f.nitwit() ? dev.villageheart.core.heart.PeopleView.PersonRow.NITWIT : dev.villageheart.core.heart.PeopleView.PersonRow.UNEMPLOYED;
+			residents.add(new dev.villageheart.core.heart.PeoplePages.Resident(f.id(), name, f.jobId(), f.worker() ? Math.max(1, f.level()) : 0, kind));
+			if (f.worker()) coworkers.put(f.id(), dev.villageheart.people.PeopleBook.coworkers(state, f.id()));
+		}
+		for (Villager v : census) {
+			if (!v.isBaby() || !listed.add(v.getUUID())) continue;
+			residents.add(new dev.villageheart.core.heart.PeoplePages.Resident(v.getUUID(), dev.villageheart.people.PeopleBook.name(v), "", 0,
+					dev.villageheart.core.heart.PeopleView.PersonRow.BABY));
+		}
+		return dev.villageheart.core.heart.PeoplePages.view(book, residents, coworkers, dev.villageheart.people.PeopleSwitch.live);
 	}
 
 	/** Damaged walls, when any cell is cracked or breached. */
@@ -287,11 +323,10 @@ public final class HeartFacts {
 				dev.villageheart.rank.Members.online(server, id) != null);
 	}
 
-	private static StockFacts stock(MinecraftServer server, VillageState state, int adults, int babies) {
+	private static StockFacts stock(MinecraftServer server, VillageState state, long demand) {
 		StockSnapshot<StackKey> snap = Stockpiles.snapshot(server);
 		// what the market may sell, per item id: the sum over the plain variants (M22 plan 3.5); the population is the one counted above
 		var market = dev.villageheart.market.Markets.state(server);
-		long demand = new VillageCensus.Headcount(adults, babies).demand();
 		// #91: what the next caravan would take of each item
 		Map<String, Long> forSale = dev.villageheart.market.Markets.forSale(server, demand);
 		List<StockItemFact> items = new ArrayList<>();

@@ -588,12 +588,54 @@ The ready-made Wall, Gate, Lamp Post and Watchtower plans are gone. Ones already
 
 **Watchtowers.** Town tier. The ground in front of the entrance is a patrol point. If a ladder is broken, it stops being one. The village remembers up to 64 finished lamps and towers.
 
+## People
+
+Every villager in the village is a person: workers, the unemployed, nitwits and babies alike. Open the **Population** tab of the Heart (Residents and above) to see them all, and click one for its page.
+
+### Traits
+
+Each villager has two traits, for life. Hover the (i) beside a trait on its page for exactly what it does.
+
+| Trait | What it does |
+|---|---|
+| Hard Worker | works 10% faster |
+| Lazy | works 10% slower |
+| Quick Learner | gains job XP 25% faster |
+| Early Riser | starts work 500 ticks earlier; leaves the Tavern at 12000 |
+| Night Owl | starts work 500 ticks later; a guard on the night shift does 10% more damage (sword or bow) |
+| Glutton | eats 20% more food (the Overview's food days count it) |
+| Light Eater | eats 20% less food |
+| Sturdy | 4 more health (2 hearts) |
+| Brave | a guard does 10% more damage (sword or bow) and falls back only below 30% health |
+| Timid | a guard falls back below 70% health; walks to shelter 15% faster |
+| Chatty | greets twice as often; friendships (and grudges) build 1.5 times as fast |
+| Shy | greets half as often; friendships (and grudges) build half as fast |
+| Social | goes to the Tavern every night |
+| Homebody | goes to the Tavern 1 night in 4 |
+
+Opposites (Hard Worker and Lazy, Brave and Timid, and so on) never come together.
+
+### Friends and dislikes
+
+Every pair of villagers has a score from -100 to +100. Greeting on the road (+1), chatting at the bell (+2), sharing a Tavern table (+2), each day in the same building (+1) and fighting the same raid (+5) bring two villagers closer. About 1 pair in 6 just doesn't get on: for them the same things drive them apart. With nothing happening a score drifts back a point every 2 days. At +30 they are friends, at -30 they dislike each other.
+
+Friends greet twice as often, stand together at the bell and sit at the same Tavern table. Villagers who dislike each other never greet, chat or share a table.
+
+### Teams
+
+Workers in the same building work faster with coworkers they like: **+5%** for each (at most +10%), and slower with ones they dislike: **-10%** for each (at most -20%). The Villagers tab shows each worker's "Team +5%" or "Team -10%"; hover it to see who. When you hire, pick the building after the job: each choice shows how the villager would get on there. To fix a bad team, select a worker on the Villagers tab, press **Move**, pick another building of the same job and press **Move here**: the worker keeps its job, level, XP and pay.
+
+### Families and life stories
+
+A baby born in the village knows its parents, and the parents their child; family starts at +40 and never falls out. Villagers who were already there "lived here before the Heart". Each villager's page has its life story: hired, levelled up, made a friend, survived a raid, went with the caravan, had a child, and more. Switch the Population tab to **Remembered** for the last 32 villagers who died, with their stories.
+
 ## The Heart screen
 
 Right-click the claimed Heart, or press J from anywhere, in any dimension. Everything on the screen works from far away: hire, fire, ranks, shifts, reserves, and emeralds in and out. Walking away does not close it, and what you pick up meanwhile shows in your inventory at once. Far from home, villagers in unloaded chunks are not in the hire list, while your workers still show. With no village, J says "You have no village yet."
 
 - **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
-- **Villagers.** Name, job, level, XP, the fed / housed / paid icons, and what they are doing. Assign a job, fire, or set a guard's shift.
+- **Villagers.** Name, job, level, XP, the fed / housed / paid icons, what they are doing, and the team effect. Assign a job (then pick the building), fire, move a worker to another building of its job, or set a guard's shift.
+- **Population.** Everyone in the village with job, level and traits; click a villager for its page (see [People](#people)). Living or Remembered.
 - **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. An invalid workplace with someone still hired reads "No slots" instead of "Slots 1/0". Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
 - **Stockpile.** Totals across Storage, food nutrition, what the last caravan brought, and the default export rules. An item count is green when the next caravan would take some of it (only while a merchant is hired).
 - **Trade.** The caravan: prep day or away (and for how long), the guard switch, your orders and their cost, the last trip, and a rumour. Left: your goods with their price, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand) and its rule; search with the box at the bottom, then -16 / +16, Sell all, Never or Reset. Right: the towns' listings; Order or Cancel. Click **Contracts** over the right column for the contracts: the towns' offers (Accept) and yours (Qty, price, Due, Post for the goods selected on the left; Cancel). The Owner and Stewards change it; Residents can look.

@@ -50,10 +50,11 @@ public final class NeedsSystem implements VillageSystem {
 	public static Needs needsFor(MinecraftServer server, VillageState village, Villager v, WorkerData data, WorkerRecord rec) {
 		boolean paid = PaidSource.paid(server, rec);
 		boolean cheerful = dev.villageheart.tavern.Taverns.cheerful(v); // #116: the morning after a dinner at the tavern
-		if (NeedsOverride.forceDefaultNeeds) return Needs.of(0, true, paid).withCheerful(cheerful);
+		double person = dev.villageheart.people.PeopleBook.workFactor(server, rec.villager()); // #132: traits and team
+		if (NeedsOverride.forceDefaultNeeds) return Needs.of(0, true, paid).withCheerful(cheerful).withPerson(person);
 		Diet diet = DietAttachments.read(v, village.claimedAtGameTime());
 		boolean housed = Housing.housed(server, v, Optional.of(data.building()));
-		return Needs.of(diet.hungryDays(), housed, paid).withCheerful(cheerful);
+		return Needs.of(diet.hungryDays(), housed, paid).withCheerful(cheerful).withPerson(person);
 	}
 
 	/** Writes the derived needs of every loaded worker (only when they changed). */

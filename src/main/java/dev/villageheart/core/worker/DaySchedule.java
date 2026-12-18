@@ -9,9 +9,12 @@ import dev.villageheart.core.Balance;
 public final class DaySchedule {
 	private DaySchedule() {}
 
-	public static DayPhase phaseAt(long dayTime) {
+	public static DayPhase phaseAt(long dayTime) { return phaseAt(dayTime, Balance.WORK_START); }
+
+	/** The same day for a villager whose work starts at {@code workStart} (#132: an Early Riser or a Night Owl). */
+	public static DayPhase phaseAt(long dayTime, int workStart) {
 		long t = Math.floorMod(dayTime, (long) Balance.DAY_TICKS);
-		if (t < Balance.WORK_START) return DayPhase.WAKE;
+		if (t < workStart) return DayPhase.WAKE;
 		if (t < Balance.WORK_END) return DayPhase.WORK;
 		if (t < Balance.HOME_START) return DayPhase.MEET;
 		if (t < Balance.SLEEP_START) return DayPhase.GO_HOME;

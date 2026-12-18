@@ -84,6 +84,17 @@ public final class ArcherRules {
 				.max(Comparator.comparingInt(ArcherRules::bowScore).thenComparingDouble(Bow::durability).thenComparing(Comparator.comparingInt(Bow::order).reversed()));
 	}
 
+	/** Vanilla's arrow base damage, before the level bonus. */
+	public static final double ARROW_BASE_DAMAGE = 2.0;
+
+	/**
+	 * An archer's arrow damage: the base and the level bonus, times its trait damage factor (#132: Brave x1.10, a Night Owl on the night
+	 * shift x1.10, {@code TraitEffects.guardDamage}), as a sword guard's hit.
+	 */
+	public static double arrowDamage(int level, double traitFactor) {
+		return (ARROW_BASE_DAMAGE + arrowBonus(level)) * traitFactor;
+	}
+
 	/** Extra arrow damage at this level (1..3). */
 	public static double arrowBonus(int level) {
 		int i = Math.max(1, Math.min(Balance.ARCHER_LEVEL_ARROW_DAMAGE.length, level)) - 1;

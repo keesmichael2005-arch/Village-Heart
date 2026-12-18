@@ -35,7 +35,10 @@ public final class TavernEvening {
 	}
 
 	/** True when the worker spends this day's evening at the tavern (about {@link Balance#TAVERN_GO_CHANCE} of the days). */
-	public static boolean goes(UUID worker, long day) { return roll(worker, day) < Balance.TAVERN_GO_CHANCE; }
+	public static boolean goes(UUID worker, long day) { return goes(worker, day, Balance.TAVERN_GO_CHANCE); }
+
+	/** The same with this worker's own chance (#132: Social every night, Homebody 1 night in 4). */
+	public static boolean goes(UUID worker, long day, double chance) { return roll(worker, day) < chance; }
 
 	public static Plan plan(boolean hasTavern, UUID worker, long day) {
 		if (!hasTavern) return Plan.NO_TAVERN;
@@ -43,12 +46,15 @@ public final class TavernEvening {
 	}
 
 	/** The part of the day for a worker with this evening plan. */
-	public static DayPhase phaseAt(long dayTime, Plan plan) {
-		if (plan == Plan.NO_TAVERN) return DaySchedule.phaseAt(dayTime);
+	public static DayPhase phaseAt(long dayTime, Plan plan) { return phaseAt(dayTime, plan, Balance.WORK_START, Balance.TAVERN_LEAVE); }
+
+	/** The same for a worker whose work starts at {@code workStart} and who leaves the tavern at {@code leave} (#132: traits). */
+	public static DayPhase phaseAt(long dayTime, Plan plan, int workStart, int leave) {
+		if (plan == Plan.NO_TAVERN) return DaySchedule.phaseAt(dayTime, workStart);
 		long t = Math.floorMod(dayTime, (long) Balance.DAY_TICKS);
-		if (t < Balance.WORK_END) return DaySchedule.phaseAt(t);
+		if (t < Balance.WORK_END) return DaySchedule.phaseAt(t, workStart);
 		if (t < Balance.TAVERN_MEET_END) return DayPhase.MEET;
-		if (plan == Plan.TAVERN) return t < Balance.TAVERN_LEAVE ? DayPhase.TAVERN : DayPhase.SLEEP;
+		if (plan == Plan.TAVERN) return t < leave ? DayPhase.TAVERN : DayPhase.SLEEP;
 		return t < Balance.SLEEP_START ? DayPhase.GO_HOME : DayPhase.SLEEP;
 	}
 

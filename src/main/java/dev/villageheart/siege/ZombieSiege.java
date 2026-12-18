@@ -319,6 +319,7 @@ public final class ZombieSiege {
 				.withSiege(Optional.empty())
 				.withLastSiegeDay(day)
 				.withPendingSiegeDay(ThreatState.NO_DAY)));
+		dev.villageheart.people.PeopleHooks.siegeEnded(server); // #132
 	}
 
 	private static void write(MinecraftServer server, Optional<SiegeRecord> siege) {

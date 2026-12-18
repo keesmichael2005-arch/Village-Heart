@@ -76,6 +76,10 @@ public final class VillageTestSupport {
 		dev.villageheart.worker.farm.FarmJob.setAllCellsTakenForTest(false);
 		dev.villageheart.worker.farm.FarmJob.testKeepAll = i -> false;
 		dev.villageheart.worker.job.WorkerStatuses.clearAll();
+		dev.villageheart.people.PeopleSwitch.live = false; // #132: neutral traits and no relationships unless a test turns them on
+		dev.villageheart.people.PeopleSystem.resetForTests();
+		dev.villageheart.people.PeopleBook.resetForTests();
+		dev.villageheart.people.PeopleHooks.resetForTests();
 		NeedsTestHooks.disable(); // M11: workers of other tests keep full pace and nobody eats; only the needs_ tests switch it back on
 		dev.villageheart.food.FoodStats.reset();
 		dev.villageheart.needs.Housing.reset();

@@ -66,6 +66,16 @@ public class GrowthGameTests {
 			h.assertValueEqual(0, GrowthStats.unlicensedBirths(), "no unlicensed birth");
 			h.assertTrue(Growth.state(h.getLevel().getServer()).lastBirthDay().isPresent(), "lastBirthDay is set");
 			h.assertValueEqual(1L, Growth.state(h.getLevel().getServer()).birthsTotal(), "birthsTotal");
+			// #132: the book records the parents, and each parent the child
+			var people = dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).orElseThrow().people();
+			var kid = people.person(baby.getUUID()).orElseThrow(() -> h.assertionException("the baby is in the book"));
+			h.assertValueEqual(dev.villageheart.core.people.Origin.BORN, kid.origin(), "born here");
+			h.assertTrue(kid.parents().contains(v[0].getUUID()) && kid.parents().contains(v[1].getUUID()), "both parents recorded: " + kid.parents());
+			h.assertValueEqual(dev.villageheart.core.people.StoryKind.BORN, kid.story().entries().get(kid.story().size() - 1).kind(), "the story starts with born");
+			for (Villager p : v) {
+				h.assertTrue(people.person(p.getUUID()).map(x -> x.children().contains(baby.getUUID())).orElse(false), "the parent has the child");
+				h.assertValueEqual(40, people.score(p.getUUID(), baby.getUUID()), "family starts at +40");
+			}
 			log("T-L2-1: baby born " + (h.getLevel().getDayTime() - dawn[0]) + " ticks after the dawn, aborts " + GrowthStats.aborts() + " " + BreedTrace.summary());
 		});
 		seq = toDawn(h, seq).thenExecute(() -> {

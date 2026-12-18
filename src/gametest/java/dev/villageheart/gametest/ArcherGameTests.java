@@ -237,4 +237,34 @@ public class ArcherGameTests {
 			finish(h, z[0]);
 		});
 	}
+
+	/**
+	 * #132: a raider an archer kills with an arrow counts in its story as a sword guard's kill does (once each); a zombie is no raider. The kills
+	 * are dealt with the damage sources the game uses (the arrow's owner, and a mob's attack), so no fight is needed.
+	 */
+	@GameTest(environment = "villageheart-gametest:guards_archer_kill_story", structure = YARD, skyAccess = true, maxTicks = 600)
+	public void anArchersArrowKillCountsForItsStory(GameTestHelper h) {
+		begin(h);
+		Villager[] g = new Villager[1];
+		scene(h, 1).thenExecute(() -> {
+			setTime(h, 6000);
+			g[0] = hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
+			makeArcher(h, g[0]);
+			g[0].setNoAi(true);
+			var level = h.getLevel();
+			int before = dev.villageheart.people.PeopleHooks.raidKills(g[0].getUUID());
+			var shot = h.spawn(EntityType.PILLAGER, new BlockPos(16, 0, 26));
+			var struck = h.spawn(EntityType.PILLAGER, new BlockPos(18, 0, 26));
+			Zombie z = zombie(h, new BlockPos(20, 0, 26));
+			for (var m : new net.minecraft.world.entity.Mob[] {shot, struck, z}) m.setNoAi(true);
+			Arrow a = new Arrow(level, g[0], new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+			shot.hurtServer(level, level.damageSources().arrow(a, g[0]), 1000.0F);
+			struck.hurtServer(level, level.damageSources().mobAttack(g[0]), 1000.0F);
+			z.hurtServer(level, level.damageSources().arrow(a, g[0]), 1000.0F);
+			h.assertTrue(shot.isDeadOrDying() && struck.isDeadOrDying() && z.isDeadOrDying(), "the three mobs died");
+			h.assertValueEqual(2, dev.villageheart.people.PeopleHooks.raidKills(g[0].getUUID()) - before, "raiders killed by the archer (arrow and blade)");
+			a.discard();
+			finish(h, shot, struck, z);
+		});
+	}
 }
