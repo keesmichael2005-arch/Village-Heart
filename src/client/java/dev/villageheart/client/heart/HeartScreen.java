@@ -541,13 +541,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			VillagerRow r = selectedRow();
 			if (r == null) return;
 			if (r.isWorker()) {
-				int x = MARGIN;
-				if (allows(Permission.FIRE)) {
-					UUID id = r.id();
-					addAction(Button.builder(Component.translatable(HeartTexts.key("fire")),
-							b -> ClientPlayNetworking.send(new FireWorkerPayload(menu.containerId, id))).bounds(x, y, 70, 20).build());
-				}
-				x += 76;
+				int x = MARGIN + 76;
+				// the guard's Shift button stays the first of the bar (tests click it as such), Fire left of it
 				if (r.shift().isGuard() && allows(Permission.SET_GUARD_SHIFT)) {
 					UUID sid = r.id();
 					int next = r.shift().nextChoice();
@@ -559,6 +554,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 					addAction(Button.builder(Component.translatable(HeartTexts.key("role.button"), Component.translatable(HeartTexts.key("role." + r.role().id()))),
 							b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.SetGuardRolePayload(menu.containerId, sid, nextRole))).bounds(x, y, 80, 20).build());
 					x += 86;
+				}
+				if (allows(Permission.FIRE)) {
+					UUID id = r.id();
+					addAction(Button.builder(Component.translatable(HeartTexts.key("fire")),
+							b -> ClientPlayNetworking.send(new FireWorkerPayload(menu.containerId, id))).bounds(MARGIN, y, 70, 20).build());
 				}
 				if (allows(Permission.MOVE_WORKER)) moveButtons(r, x, y);
 			} else if (allows(Permission.HIRE) && !r.nitwit()) {
@@ -680,6 +680,24 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	/** The page shown on the Population tab, or null while it loads. */
 	public dev.villageheart.core.heart.PersonPage shownPage() { return selectedPerson == null ? null : pages.get(pageKey(selectedPerson, "")); }
+
+	/** Test hook: select a villager on the Villagers tab, as a click on its row does. */
+	public void selectVillager(UUID id) {
+		if (!id.equals(selectedVillager)) {
+			pendingConfirm = false;
+			moving = false;
+			placeIndex = 0;
+		}
+		selectedVillager = id;
+		actionsDirty = true;
+	}
+
+	/** Test hook: pick the job the hire button shows, as clicking it round does. */
+	public void selectJob(String jobId) {
+		List<JobChoice> choices = snap().jobChoices();
+		for (int i = 0; i < choices.size(); i++) if (choices.get(i).jobId().equals(jobId)) jobIndex = i;
+		actionsDirty = true;
+	}
 
 	/** Opens a villager's page on the Population tab (tests use it too). */
 	public void openPerson(UUID id) {
