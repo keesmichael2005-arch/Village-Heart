@@ -138,7 +138,7 @@ from there instead of hard-coding them.
 - **L2**: the tool in the camp chest loses durability while it is used
 
 ## M16: Miner + Mineshaft ✅
-- [x] §5.3: walk to the shaft, vanish while inside, haul every 2 hours, depth-band tables. Cosmetic minecart is optional and can be deferred
+- [x] §5.3: walk to the shaft, vanish while inside, haul every 2 hours, depth-band tables. The cosmetic minecart was dropped (#130)
 - **L1**: haul tables by depth band and pickaxe tier (seeded RNG: fixed counts and entries with chance ≥30% within 5% of expected over 10k rolls; every entry incl. rare ones within 5% over 400k rolls; clarified by the orchestrator 2026-11-08, a 2% entry over 10k rolls is seed-dependent). Diamonds only with an iron pickaxe or better and Y < 0
 - **L2**: a miner with a stone pickaxe and a valid shaft → ≥40 cobblestone within 1 day. With the shaft invalidated (rails removed) → stops, with the reason
 
@@ -275,4 +275,3 @@ Not part of the v1.0 gate. Plans are proposals the owner can change.
 
 - [ ] **P1 Archers:** bow guards hired at the Barracks, posted on watchtowers and wall walks, arrows from Storage, never shoot creepers (`docs/plans/P1-archers.md`)
 - [ ] **P2 Guard roles:** gate, tower and player posts, inside rovers, marked patrol routes and squads for a large village; a small village keeps today's patrol with no setup (`docs/plans/P2-guard-roles.md`)
-- [ ] **P3 Minecart haul:** the miner's delivery is shown as a minecart along the rails, with the same items and no new logistics (`docs/plans/P3-mine-carts.md`)
