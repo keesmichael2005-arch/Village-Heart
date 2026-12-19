@@ -4,6 +4,7 @@ import static dev.villageheart.gametest.FarmTestSupport.*;
 import static dev.villageheart.gametest.WorkerTestSupport.begin;
 import static dev.villageheart.gametest.WorkerTestSupport.end;
 
+import dev.villageheart.core.farm.CompostRule;
 import dev.villageheart.core.farm.CropKind;
 import dev.villageheart.core.farm.FieldCell;
 import dev.villageheart.gametest.FarmTestSupport.Watcher;
@@ -226,6 +227,7 @@ public class FarmerGameTests {
 			stat[2] = WorkStats.get("farmer", "seeds_composted");
 			stat[3] = WorkStats.get("farmer", "bone_meal_made");
 			stat[4] = WorkStats.get("farmer", "replanted");
+			h.assertValueEqual(0, composterLevel(h), "the composter starts empty");
 			h.getLevel().setDayTime(1000);
 			v[0] = hire(h, spawnSpot());
 			w.start(h, cells[0], true);
@@ -238,6 +240,14 @@ public class FarmerGameTests {
 		});
 		seq = seq.thenWaitUntil(() -> h.assertTrue(stored(h, "minecraft:wheat") >= 80, "wheat in Storage: " + stored(h, "minecraft:wheat") + ", carried " + carried(v[0], Items.WHEAT)
 				+ ", harvested " + (WorkStats.get("farmer", "harvested") - stat[0]) + " [" + inventory(v[0]) + "]"));
+		// #125/#127: how many seeds get composted here is luck. Spare seeds go to Storage with every wheat batch and to the Farmhouse chest at a
+		// full stack; only what the farmer carries when the field is done is composted, and that depends on the random seed drops (20, 26, 27
+		// and 30 composted in four runs). So the old "at least 21 composted, at least 1 bone meal" failed now and then. What always holds: every
+		// spare seed is composted (the farmer is left with its reserve) and the composter follows the rule exactly. The exact counts (25 seeds,
+		// 1 bone meal, level 1) are compostsSurplusSeedsExactly.
+		seq = seq.thenWaitUntil(() -> h.assertTrue(carried(v[0], Items.WHEAT_SEEDS) <= dev.villageheart.core.Balance.SEED_RESERVE && composterLevel(h) < CompostRule.FULL,
+				"spare seeds composted and no full composter waiting: seeds composted " + (WorkStats.get("farmer", "seeds_composted") - stat[2])
+						+ ", composter level " + composterLevel(h) + " [" + inventory(v[0]) + "]"));
 		seq.thenExecute(() -> {
 			w.stop();
 			log("nineByNineWheatOneDay: 60 wheat in Storage after " + reached[0] + " ticks, 80 after " + reached[1] + ", harvested "
@@ -254,8 +264,21 @@ public class FarmerGameTests {
 			h.assertTrue(harvested >= 80, "work.farmer.harvested " + harvested);
 			h.assertValueEqual(harvested, WorkStats.get("farmer", "replanted") - stat[4], "every harvested cell was replanted");
 			h.assertValueEqual(WorkStats.get("farmer", "wheat") - stat[1], total(h, v[0], Items.WHEAT), "work.farmer.wheat = wheat carried + stored + loose (nothing lost)");
-			h.assertTrue(WorkStats.get("farmer", "seeds_composted") - stat[2] >= 21, "seeds composted");
-			h.assertTrue(WorkStats.get("farmer", "bone_meal_made") - stat[3] >= 1, "bone meal made");
+			long composted = WorkStats.get("farmer", "seeds_composted") - stat[2];
+			int level = 0, tenths = 0, fills = 0;
+			for (long i = 0; i < composted; i++) {
+				CompostRule.Result r = CompostRule.insert(level, tenths);
+				h.assertTrue(r.accepted(), "seed " + (i + 1) + " of " + composted + " went into a full composter");
+				level = r.level();
+				tenths = r.tenths();
+				if (level == CompostRule.FULL) { // the farmer takes the bone meal at READY, and the level drops to 0
+					fills++;
+					level = 0;
+					tenths = 0;
+				}
+			}
+			h.assertValueEqual((long) fills, WorkStats.get("farmer", "bone_meal_made") - stat[3], "bone meal made for " + composted + " seeds composted (21 a bone meal)");
+			h.assertValueEqual(level, composterLevel(h), "composter level after " + composted + " seeds composted");
 			h.assertTrue(FarmRuntime.get(h.getLevel().getServer()).giveUps().isEmpty(), "no cell was given up: " + FarmRuntime.get(h.getLevel().getServer()).giveUps());
 			VillageTestSupport.done(h);
 			end(h);
