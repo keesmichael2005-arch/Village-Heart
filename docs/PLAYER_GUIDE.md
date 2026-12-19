@@ -22,6 +22,20 @@ One claimed village per world. A second Heart, anywhere, is refused and stays in
 
 Only the Owner can break the Heart. Breaking it releases the village: every job is cleared, villagers go back to ordinary villagers, and the emeralds in the treasury drop as items. You can place the Heart again, at the same bell or another one. The wither and the ender dragon do not break it, and pistons do not push it.
 
+Breaking takes two breaks. The first one does nothing: the Heart stays, and chat tells you to use Move if you only want to move it. Break it again within 10 seconds to release the village.
+
+### Move the Heart
+
+To move the Heart without losing anything, press **Move the Heart** on the Overview. The Owner and Stewards can; for everyone else the button is greyed out. The Heart becomes a **Packed Village Heart** in your inventory (at your feet if it is full). Its tooltip says whose village it is and where it stood. Moving is free.
+
+While it is packed, the village keeps working, eating and being paid. Raids and sieges still centre on the old spot, and the Heart screen does not open.
+
+Place the Packed Heart like a block, within **16 blocks of a bell** and inside the village (80 blocks from where the Heart stood), in the same dimension. Anywhere else is refused with a message. The village is now there, with its jobs, levels, tier, ranks, treasury and buildings. A building that ends up outside the new 80 blocks turns red ("Outside the village"), and its workers keep their jobs until you fix it.
+
+Only the Packed Heart you got last works: a copy, or an old one, is refused.
+
+If the Packed Heart is destroyed (lava, fire, the void, an explosion, a cactus, or left on the ground until it despawns), the Heart goes back to where it stood, and the Owner and Stewards are told where. If something is in that spot now, it takes the nearest free spot next to it. If it vanished some other way (`/clear`), an operator can bring it home with `/villageheart heart home`.
+
 Village data is saved with the world: the claim, owner, ranks, treasury, tier, buildings, and workers. It is still there after you quit and rejoin.
 
 If the chunks around the Heart are unloaded, the village pauses, the same way Minecraft pauses empty chunks. Dinner and wages are not made up for time nobody was nearby.
@@ -36,8 +50,8 @@ Several players can run the one village. A new player is a Visitor.
 
 | Rank | What you can do |
 |---|---|
-| **Owner** (one) | Everything: set ranks, hand the village over, break the Heart, withdraw emeralds |
-| **Steward** | Hire and fire, start blueprints and use the sandbox, set guard shifts and reserves, deposit and withdraw emeralds, and set ranks below Steward |
+| **Owner** (one) | Everything: set ranks, hand the village over, break the Heart, move the Heart, withdraw emeralds |
+| **Steward** | Hire and fire, start blueprints and use the sandbox, set guard shifts and reserves, deposit and withdraw emeralds, move the Heart, and set ranks below Steward |
 | **Resident** | Open Storage and the chests inside claimed buildings, deposit emeralds, view every tab except Ranks |
 | **Visitor** | View the Overview tab. Chests inside claimed rooms stay shut |
 

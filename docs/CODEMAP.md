@@ -28,6 +28,7 @@ Start with the rules package. Most behaviour changes, numbers included, belong t
 | Feature | Rules (`core/…`) | Glue | GameTests (`…GameTests`) |
 |---|---|---|---|
 | Heart block and screen tabs, networking | `heart/` | `heart/`, `heart/net/`, client `heart/` | HeartAction, HeartScreen, VillageHeart |
+| Moving the Heart (#146): Move on the Overview, the Packed Village Heart, the home search for a lost one, the two-step break | `heart/HeartMove` (L1 `HeartMoveTest`), `VillageState.packedToken` (L1 `VillageStateCodecTest`, key `packed_token`) | `heart/HeartMoves` (pack, place, lost item, `confirmBreak`), `heart/HeartMoveCommands` (`/villageheart heart home`), `item/PackedHeartItem`, `item/PackedHeart` (component `villageheart:packed_heart`), `heart/net/MoveHeartPayload`, `rank/ContainerProtection.allowHeartBreak`, client `heart/HeartScreen` (`moveHeartBar`) | HeartMove (`HeartMoveGameTests`, helpers `HeartMoveTestSupport`; the two-step break in `VillageTestSupport.breakHeart`); L4 `HeartMoveClientTests.heartMove` (`heart_move_button`, `packed_heart_tooltip`; `-Dvillageheart.l4.only=heart-move`) |
 | Ranks | `rank/`, `Rank.java` | `rank/` | Rank |
 | Markers and room validation (flood fill), open job sites (`OpenSiteScanner`, `GroundWalk`) | `room/`, `building/` | `room/`, `building/` | Room, Building, Marker |
 | Stockpile (Storage chests) | `stock/` | `stock/` | Stockpile, StockpileFacade |
