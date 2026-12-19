@@ -63,6 +63,26 @@ public class VillageSavedData extends SavedData {
 		return r;
 	}
 
+	/**
+	 * #146: the Heart is packed with {@code token}. A new epoch, like a release: open Heart screens close and the per-claim caches start
+	 * again. Nothing else of the village changes.
+	 */
+	public void pack(long token) {
+		claim.update(v -> v.withPackedToken(token));
+		epoch++;
+		setDirty();
+	}
+
+	/**
+	 * #146: the packed Heart stands at {@code at} now (placed by a player or sent home): the token is cleared and a new epoch starts, so
+	 * every cache keyed to the claim (buildings, patrols, job runtimes) is built again around the new spot, as after a restart.
+	 */
+	public void placeHeart(HeartLocation at) {
+		claim.update(v -> v.withHeart(at).withPackedToken(0L));
+		epoch++;
+		setDirty();
+	}
+
 	public WorldClaim.BreakDecision mayBreakHeart(HeartLocation at, UUID player) {
 		return claim.mayBreakHeart(at, player);
 	}

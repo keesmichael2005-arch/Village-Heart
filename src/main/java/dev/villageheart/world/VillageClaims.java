@@ -117,11 +117,12 @@ public final class VillageClaims {
 
 	/**
 	 * If the stored Heart's chunk is loaded but no Village Heart stands there, the claim is stale (the block was
-	 * removed without neighbour updates). Release it, dropping the treasury there. Never loads chunks.
+	 * removed without neighbour updates). Release it, dropping the treasury there. Never loads chunks. Never for a packed Heart (#146).
 	 */
 	public static void healStaleClaim(MinecraftServer server) {
 		Optional<VillageState> village = current(server);
 		if (village.isEmpty()) return;
+		if (village.get().packed()) return; // #146: a packed Heart stands nowhere on purpose; its village is not stale
 		HeartLocation h = village.get().heart();
 		ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(h.dimension())));
 		if (level == null) return;
