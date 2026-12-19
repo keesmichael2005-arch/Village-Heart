@@ -1,6 +1,11 @@
 package dev.villageheart.gametest;
 
+import dev.villageheart.appeal.VillageAppeal;
 import dev.villageheart.building.Buildings;
+import dev.villageheart.core.appeal.OutdoorFacts;
+import dev.villageheart.core.appeal.OutdoorScore;
+import dev.villageheart.worker.walk.WalkMaps;
+import net.minecraft.gametest.framework.GameTestSequence;
 import dev.villageheart.core.HeartLocation;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.appeal.AppealBook;
@@ -60,4 +65,42 @@ public final class AppealTestSupport {
 		HeartLocation loc = BuildingTestSupport.loc(h, markerRel);
 		Buildings.request(h.getLevel().getServer(), loc);
 	}
+
+	/** Grass under the whole yard, so the ground there is natural ground, not road. */
+	public static void grassYard(GameTestHelper h) { LumberTestSupport.grass(h, 0, 0, 31, 31); }
+
+	/** A cobblestone path under the cells of z {@code z}, from x {@code x0} to {@code x1} (the cells stand at y 0). */
+	public static void path(GameTestHelper h, int x0, int x1, int z) {
+		for (int x = x0; x <= x1; x++) h.setBlock(new BlockPos(x, -1, z), Blocks.COBBLESTONE);
+	}
+
+	/**
+	 * Waits for the yard's walk map, then runs one outdoor survey the way the dawn starts it and waits for its end; {@code out[0]} gets the
+	 * facts it put on the village. Asserts the survey took more than one tick.
+	 */
+	public static GameTestSequence survey(GameTestHelper h, GameTestSequence seq, OutdoorFacts[] out) {
+		long[] t0 = new long[1];
+		return seq.thenWaitUntil(() -> {
+			BlockPos a = h.absolutePos(BlockPos.ZERO), b = h.absolutePos(new BlockPos(31, 0, 31));
+			h.assertTrue(WalkMaps.ensure(h.getLevel(), Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()),
+					Math.max(a.getZ(), b.getZ())), "the yard's walk map is built");
+		}).thenIdle(3).thenExecute(() -> {
+			var server = h.getLevel().getServer();
+			t0[0] = h.getTick();
+			VillageAppeal.start(server, VillageClaims.current(server).orElseThrow(), 0);
+			h.assertTrue(VillageAppeal.surveying(), "the survey runs over several ticks");
+		}).thenWaitUntil(() -> h.assertFalse(VillageAppeal.surveying(), "the survey ended")).thenExecute(() -> {
+			h.assertTrue(h.getTick() - t0[0] > 1, "spread over ticks: " + (h.getTick() - t0[0]));
+			out[0] = book(h).outdoor();
+			h.assertTrue(out[0] != null, "the outdoors is scored");
+		});
+	}
+
+	/** The facts a {@link #survey} found; fails the test (never a NullPointerException, which would stop the whole server) when it found none. */
+	public static OutdoorFacts got(GameTestHelper h, OutdoorFacts[] out) {
+		if (out[0] == null) throw h.assertionException("the survey put no outdoor facts on the village");
+		return out[0];
+	}
+
+	public static OutdoorScore outdoorScore(OutdoorFacts f) { return dev.villageheart.core.appeal.AppealRules.outdoor(f); }
 }

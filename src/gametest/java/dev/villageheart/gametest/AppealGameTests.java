@@ -11,6 +11,9 @@ import dev.villageheart.core.appeal.AppealBand;
 import dev.villageheart.core.appeal.AppealRules;
 import dev.villageheart.core.appeal.HouseFacts;
 import dev.villageheart.core.appeal.HouseScore;
+import dev.villageheart.core.appeal.OutdoorFacts;
+import dev.villageheart.core.economy.PayResult;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -129,5 +132,92 @@ public class AppealGameTests {
 			assertStatus(h, m, MarkerStatus.VALID);
 			h.assertTrue(facts(h, m).isPresent(), "scored again once valid");
 		}).thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	// ---- the outdoors (step 3) ------------------------------------------------------------------------
+
+	private static final BlockPos HOUSE_A = new BlockPos(2, 0, 8);
+	private static final BlockPos HOUSE_B = new BlockPos(20, 0, 8);
+
+	/** Two Houses with no road between them link nothing; a cobblestone path from door to door links both and raises the roads part. */
+	@GameTest(environment = "villageheart-gametest:appeal_road", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void aRoadBetweenTwoBuildingsRaisesTheRoadsPart(GameTestHelper h) {
+		OutdoorFacts[] before = new OutdoorFacts[1], after = new OutdoorFacts[1];
+		GameTestSequence seq = begin(h).thenExecute(() -> {
+			grassYard(h);
+			GrowthTestSupport.buildHouse(h, HOUSE_A, 1);
+			GrowthTestSupport.buildHouse(h, HOUSE_B, 1);
+		}).thenWaitUntil(() -> {
+			assertStatus(h, GrowthTestSupport.marker(HOUSE_A), MarkerStatus.VALID);
+			assertStatus(h, GrowthTestSupport.marker(HOUSE_B), MarkerStatus.VALID);
+		});
+		seq = survey(h, seq, before).thenExecute(() -> {
+			h.assertValueEqual(2, got(h, before).buildings(), "two valid buildings");
+			h.assertValueEqual(0, got(h, before).linked(), "no road joins them");
+			path(h, HOUSE_A.getX() + 3, HOUSE_B.getX() + 3, HOUSE_A.getZ() - 2);
+		});
+		survey(h, seq, after).thenExecute(() -> {
+			h.assertValueEqual(2, got(h, after).linked(), "the path joins both");
+			h.assertTrue(outdoorScore(got(h, after)).roads() > outdoorScore(got(h, before)).roads(), "roads part up: " + got(h, after));
+			VillageTestSupport.done(h);
+		});
+	}
+
+	/** Torches beside a path light its cells: the light part goes up. */
+	@GameTest(environment = "villageheart-gametest:appeal_light", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void aLitPathScoresHigherOnLightThanADarkOne(GameTestHelper h) {
+		OutdoorFacts[] dark = new OutdoorFacts[1], lit = new OutdoorFacts[1];
+		GameTestSequence seq = begin(h).thenExecute(() -> {
+			grassYard(h);
+			path(h, 2, 29, 16);
+		});
+		seq = survey(h, seq, dark).thenExecute(() -> {
+			h.assertTrue(got(h, dark).roadCells() >= 28, "the path's cells are road: " + got(h, dark));
+			for (int x = 2; x <= 26; x += 4) h.setBlock(new BlockPos(x, 0, 17), Blocks.TORCH);
+		});
+		survey(h, seq, lit).thenExecute(() -> {
+			h.assertTrue(got(h, lit).litRoadCells() >= got(h, dark).litRoadCells() + 28, "the 28 path cells are lit: " + got(h, dark) + " -> " + got(h, lit));
+			h.assertTrue(got(h, lit).litGroundCells() > got(h, dark).litGroundCells(), "and the ground around them");
+			h.assertTrue(outdoorScore(got(h, lit)).light() > outdoorScore(got(h, dark)).light(), "light part up");
+			VillageTestSupport.done(h);
+		});
+	}
+
+	/** Six flowers and an oak beside a path raise the flowers-and-trees part by seven; a flower far from any road does not count. */
+	@GameTest(environment = "villageheart-gametest:appeal_flowers", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void flowersAndATreeAlongAPathRaiseTheGreeneryPart(GameTestHelper h) {
+		OutdoorFacts[] bare = new OutdoorFacts[1], green = new OutdoorFacts[1];
+		GameTestSequence seq = begin(h).thenExecute(() -> {
+			grassYard(h);
+			path(h, 2, 29, 16);
+		});
+		seq = survey(h, seq, bare).thenExecute(() -> {
+			for (int x = 20; x <= 25; x++) h.setBlock(new BlockPos(x, 0, 17), Blocks.POPPY);
+			h.setBlock(new BlockPos(28, 0, 28), Blocks.DANDELION); // twelve blocks from the path
+			LumberTestSupport.growOak(h, new BlockPos(8, 0, 19), 1L);
+		});
+		survey(h, seq, green).thenExecute(() -> {
+			h.assertValueEqual(got(h, bare).greenery() + 7, got(h, green).greenery(), "six flowers and one tree by the path");
+			h.assertTrue(outdoorScore(got(h, green)).greenery() > outdoorScore(got(h, bare)).greenery(), "the part goes up");
+			VillageTestSupport.done(h);
+		});
+	}
+
+	/** A real dawn checks the Houses again and surveys the outdoors: the village gets its score. */
+	@GameTest(environment = "villageheart-gametest:appeal_dawn", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void theDawnScoresTheOutdoorsAndTheVillage(GameTestHelper h) {
+		WorkerTestSupport.begin(h);
+		PayResult[] pay = new PayResult[1];
+		BlockPos m = GrowthTestSupport.marker(HOUSE);
+		GameTestSequence seq = begin(h).thenExecute(() -> GrowthTestSupport.buildHouse(h, HOUSE, 1)).thenWaitUntil(() -> {
+			assertStatus(h, m, MarkerStatus.VALID);
+			h.assertTrue(facts(h, m).isPresent(), "the House is scored");
+			h.assertTrue(book(h).outdoor() == null && book(h).village().isEmpty(), "no outdoors and no village score before a dawn");
+		});
+		WageTestSupport.toDawn(h, seq, pay).thenExecute(() -> h.assertTrue(dev.villageheart.appeal.VillageAppeal.surveying(), "the dawn started the survey"))
+				.thenWaitUntil(() -> {
+					h.assertTrue(book(h).outdoor() != null, "the outdoors is scored after the dawn");
+					h.assertTrue(book(h).village().isPresent(), "and so is the village");
+				}).thenExecute(() -> WageTestSupport.done(h));
 	}
 }

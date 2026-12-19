@@ -910,8 +910,14 @@ public final class Balance {
 	public static final double APPEAL_HINT_MIN_MISSING = 1.0;
 	/** The dawn survey of the outdoors reads this many walk map pieces (16 x 16 columns) a tick. */
 	public static final int APPEAL_SURVEY_PIECES_PER_TICK = 2;
+	/** ...then follows this many road cells a tick to find the buildings a road joins (the Guide's rule, {@code RoadLinks})... */
+	public static final int APPEAL_SURVEY_ROAD_CELLS_PER_TICK = 2000;
+	/** ...at most this many road cells from one building (as the Guide's "lay a path" step)... */
+	public static final int APPEAL_ROAD_MAX_CELLS = 20_000;
 	/** ...then checks this many flowers and trees a tick for a road nearby. */
 	public static final int APPEAL_SURVEY_GREENERY_PER_TICK = 256;
+	/** A tree trunk is looked for this many blocks along each side of a ground cell (low leaves leave no cell right beside a trunk). */
+	public static final int APPEAL_TREE_LOOK = 4;
 	/** A tree is a log with leaves beside its trunk or on top, looked for up to this many logs up. */
 	public static final int APPEAL_TREE_TRUNK_MAX = 16;
 }

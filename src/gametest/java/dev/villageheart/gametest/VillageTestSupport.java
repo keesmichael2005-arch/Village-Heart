@@ -41,6 +41,7 @@ public final class VillageTestSupport {
 		MinecraftServer server = h.getLevel().getServer();
 		dev.villageheart.gametest.raid.RaidStart.stopAll(h.getLevel(), h.absolutePos(BlockPos.ZERO), 160);
 		dev.villageheart.raid.VillageRaids.clearForTests();
+		dev.villageheart.appeal.VillageAppeal.resetForTests(); // #134: no survey of an earlier test's claim
 		dev.villageheart.raid.ThreatScheduler.clearForTests();
 		dev.villageheart.core.siege.Threat.clearForce();
 		dev.villageheart.siege.VanillaSiege.clear();
