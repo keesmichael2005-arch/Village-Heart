@@ -26,7 +26,7 @@ Breaking takes two breaks. The first one does nothing: the Heart stays, and chat
 
 ### Move the Heart
 
-To move the Heart without losing anything, press **Move the Heart** on the Overview. The Owner and Stewards can; for everyone else the button is greyed out. The Heart becomes a **Packed Village Heart** in your inventory (at your feet if it is full). Its tooltip says whose village it is and where it stood. Moving is free.
+To move the Heart without losing anything, press **Move the Heart** on the Village page. The Owner and Stewards can; for everyone else the button is greyed out. The Heart becomes a **Packed Village Heart** in your inventory (at your feet if it is full). Its tooltip says whose village it is and where it stood. Moving is free.
 
 While it is packed, the village keeps working, eating and being paid. Raids and sieges still centre on the old spot, and the Heart screen does not open.
 
@@ -52,12 +52,12 @@ Several players can run the one village. A new player is a Visitor.
 |---|---|
 | **Owner** (one) | Everything: set ranks, hand the village over, break the Heart, move the Heart, withdraw emeralds |
 | **Steward** | Hire and fire, start blueprints and use the sandbox, set guard shifts and reserves, deposit and withdraw emeralds, move the Heart, and set ranks below Steward |
-| **Resident** | Open Storage and the chests inside claimed buildings, deposit emeralds, view every tab except Ranks |
-| **Visitor** | View the Overview tab. Chests inside claimed rooms stay shut |
+| **Resident** | Open Storage and the chests inside claimed buildings, deposit emeralds, open every part of the Heart except Members |
+| **Visitor** | Open the Village and the Guide. Chests inside claimed rooms stay shut |
 
 Stewards are close to co-owners. Only the Owner can break the Heart, hand the village over, make someone a Steward, or change a Steward. A Steward can set a Visitor or a Resident to Resident or Visitor, and cannot change the Owner, another Steward, or themselves. The buttons a Steward may not use are greyed out, and hovering one says why.
 
-The Owner and Stewards set ranks on the Ranks tab. The list is players who are online and players the village has already seen, up to 63 people with a rank. The Owner can give the village to a Steward or a Resident. That takes a second click to confirm. The old Owner becomes a Steward. The treasury, buildings, and workers stay as they are.
+The Owner and Stewards set ranks on the Members page. The list is players who are online and players the village has already seen, up to 63 people with a rank. The Owner can give the village to a Steward or a Resident. That takes a second click to confirm. The old Owner becomes a Steward. The treasury, buildings, and workers stay as they are.
 
 A Visitor cannot open or break a block that holds items inside a room building: chests, barrels, furnaces, hoppers, shulker boxes, brewing stands, and the like. The personal ender chest is left alone. A Visitor also cannot break a building marker. Sneak-placing a block against a chest still works.
 
@@ -173,15 +173,15 @@ The Mineshaft's deepest point picks the ore table in the miner section. A light 
 
 ## Jobs
 
-Hire on the Heart screen's Villagers tab. Pick an adult villager inside the claim, then a job with a free slot. Steward and Owner can hire and fire. A baby cannot be hired.
+Hire on the Heart's People page. Pick an adult villager inside the claim, then a job with a free slot. Steward and Owner can hire and fire. A baby cannot be hired.
 
-A villager you have not hired shows its name in its trade window: "Bramda · Farmer", the same name as on the Villagers tab. Hire the ones you do not trade with, so you keep the trades you like.
+A villager you have not hired shows its name in its trade window: "Bramda · Farmer", the same name as on the People page. Hire the ones you do not trade with, so you keep the trades you like.
 
 A hired villager drops its old profession and **does not trade** while it works for you. Firing makes it unemployed. It can take a vanilla profession again. Its old trades are not given back.
 
 A worker you fire puts its tool back in its own chest, then walks to Storage and empties its pockets there, so it starts any new job with nothing left over from the old one. If you hire it again before it gets there, for any job, it still goes to Storage first and then starts work. Anything Storage has no room for is dropped at its feet, and so is what it still carries if it cannot get to Storage within 5 minutes.
 
-Breaking a workplace does not fire anyone. Only you firing them, their death, a zombie conversion, or breaking the Heart ends the job. They keep the job, the level, and their pay. During the work day they wander inside the claim. They do not walk to the job block and they do not deliver to Storage. They still go home, eat dinner, and sleep. The Villagers row says **No workstation**, and the Overview says "1 worker has no workstation" (or "N workers"). The Paid icon stays lit when the treasury can pay them. A building that is still there, even a red one, keeps its workers until it is valid again. If you put the workstation back somewhere else in the same building, the worker goes to the new one. When the building is gone, they take the next free job block of their own job, earliest hire first. A new valid workplace of that job puts them back to work. A House is a home, not a job.
+Breaking a workplace does not fire anyone. Only you firing them, their death, a zombie conversion, or breaking the Heart ends the job. They keep the job, the level, and their pay. During the work day they wander inside the claim. They do not walk to the job block and they do not deliver to Storage. They still go home, eat dinner, and sleep. The People page says **No workstation** for that worker, and the Village page says "1 worker has no workstation" (or "N workers"). The Paid icon stays lit when the treasury can pay them. A building that is still there, even a red one, keeps its workers until it is valid again. If you put the workstation back somewhere else in the same building, the worker goes to the new one. When the building is gone, they take the next free job block of their own job, earliest hire first. A new valid workplace of that job puts them back to work. A House is a home, not a job.
 
 Workers are ordinary villagers. The job shows on the profession clothing, on what they hold, and with particles.
 
@@ -202,9 +202,9 @@ For every job except the guard:
 
 One night in three, one of the goers plays the **note block**: from 11300 they stand at it and play a tune on its instrument, with notes over their head, while the others face them and now and then hop. On the other nights, and before the performer starts, the tavern's **empty jukebox plays Stal** by itself; it stops at 13000. Put a disc in it and it plays your disc as usual, and the tavern leaves it alone.
 
-A worker who ate dinner at the tavern is **Cheerful** the next morning: from 1000 until 6000 they work at ×1.25. It multiplies with the needs (a hungry, cheerful worker works at ×0.625). The Villagers tab says "Cheerful" while they work, and "At the tavern" in the evening.
+A worker who ate dinner at the tavern is **Cheerful** the next morning: from 1000 until 6000 they work at ×1.25. It multiplies with the needs (a hungry, cheerful worker works at ×0.625). The People page says "Cheerful" while they work, and "At the tavern" in the evening.
 
-Hired villagers walk until they get there, including a fetch from Storage, walking to a dropped crop or log, the cook walking to the crafting table, and a hurt golem walking to the Smithy. They will not walk off a drop of two blocks or more. Roads lead where they need to go. A worker plans one route all the way to where they are going before setting off: in through the door, up the stairs or a ladder, onto a deck or under it, into a basement or a loft. They open wooden doors and fence gates on the way, never iron doors or trapdoors, and they never climb in through a window. Whenever a road connects where they are to where they are going, they keep to it, however long the way round is. A road is any built block they can stand on (cobble, stone bricks, planks, slabs, stairs, concrete, dirt path, in any mix) or a strip of gravel, sand, dirt or stone that stands out from the ground around it. A gravel beach or a sandy field is just ground. Any bridge counts, of any material and length. On a road or bridge two or more wide each villager walks its own line across it, drifting gently from side to side along the way, so villagers going the same way spread over the road instead of walking nose to tail. Narrow paths, bridges one wide, doorways, stairs and ladders are walked as before. Each villager also has a small fixed liking of its own among roads of about the same length, so traffic spreads over parallel roads, but a road still always wins over open ground. Someone coming the other way is passed by stepping aside for a moment. Where there is no room to pass (a bridge one wide, a doorway, a gate, a ladder), one waits just before it until the other is through: whoever is already on it goes first, otherwise the first villager by id. Someone who just stands in the way, say in a doorway (an idle villager, an iron golem or a wandering trader), is asked to step aside and walks a few blocks out of the way; one on a lead or riding something is left alone, and the worker goes round or waits. At the bell meeting each villager first walks to its own spot round the bell. With no road they take the shortest dry way. They only swim when there is no dry way at all, and they never take a short cut through a cave: a natural cave or overhang is used only when there is no other way at all. A tunnel or basement you built (a built floor, or a built roof over it) is walked like any building. A villager who ends up in the water swims to the nearest shore on the way and stays out. Ladders, vines and scaffolding are climbed. A target on a deck is reached on the deck, by its stairs, never from underneath. If something blocks the way, they go round it, or back up the way they came and try again. A guard on patrol takes the shortest dry way, roads or not; off duty they plan their walk like everyone else. If someone is truly stuck, the Villagers tab says they cannot reach the place (there is no chat line for it). On the way home, to Storage, to the bell or to their tool chest they keep trying (home until morning, the bell until the meeting ends). On the way to a job (a tree, a crop, a build spot, a shaft) they leave that one, try another or come back to it later. When a villager dies, Residents and above see a line with their name, job, and the block they died on. A guard still gives up a fight chase, and a golem that has arrived will only wait so long for the smith.
+Hired villagers walk until they get there, including a fetch from Storage, walking to a dropped crop or log, the cook walking to the crafting table, and a hurt golem walking to the Smithy. They will not walk off a drop of two blocks or more. Roads lead where they need to go. A worker plans one route all the way to where they are going before setting off: in through the door, up the stairs or a ladder, onto a deck or under it, into a basement or a loft. They open wooden doors and fence gates on the way, never iron doors or trapdoors, and they never climb in through a window. Whenever a road connects where they are to where they are going, they keep to it, however long the way round is. A road is any built block they can stand on (cobble, stone bricks, planks, slabs, stairs, concrete, dirt path, in any mix) or a strip of gravel, sand, dirt or stone that stands out from the ground around it. A gravel beach or a sandy field is just ground. Any bridge counts, of any material and length. On a road or bridge two or more wide each villager walks its own line across it, drifting gently from side to side along the way, so villagers going the same way spread over the road instead of walking nose to tail. Narrow paths, bridges one wide, doorways, stairs and ladders are walked as before. Each villager also has a small fixed liking of its own among roads of about the same length, so traffic spreads over parallel roads, but a road still always wins over open ground. Someone coming the other way is passed by stepping aside for a moment. Where there is no room to pass (a bridge one wide, a doorway, a gate, a ladder), one waits just before it until the other is through: whoever is already on it goes first, otherwise the first villager by id. Someone who just stands in the way, say in a doorway (an idle villager, an iron golem or a wandering trader), is asked to step aside and walks a few blocks out of the way; one on a lead or riding something is left alone, and the worker goes round or waits. At the bell meeting each villager first walks to its own spot round the bell. With no road they take the shortest dry way. They only swim when there is no dry way at all, and they never take a short cut through a cave: a natural cave or overhang is used only when there is no other way at all. A tunnel or basement you built (a built floor, or a built roof over it) is walked like any building. A villager who ends up in the water swims to the nearest shore on the way and stays out. Ladders, vines and scaffolding are climbed. A target on a deck is reached on the deck, by its stairs, never from underneath. If something blocks the way, they go round it, or back up the way they came and try again. A guard on patrol takes the shortest dry way, roads or not; off duty they plan their walk like everyone else. If someone is truly stuck, the People page says they cannot reach the place (there is no chat line for it). On the way home, to Storage, to the bell or to their tool chest they keep trying (home until morning, the bell until the meeting ends). On the way to a job (a tree, a crop, a build spot, a shaft) they leave that one, try another or come back to it later. When a villager dies, Residents and above see a line with their name, job, and the block they died on. A guard still gives up a fight chase, and a golem that has arrived will only wait so long for the smith.
 
 Hired villagers are a little livelier than plain ones. Each walks at its own pace, a little faster or slower than the others (up to 8%). On the way they turn their heads to look at villagers and players they pass. Now and then two passing on the way stop for two or three seconds to greet each other, then walk on; each does this at most once every two minutes, never during a raid, a siege or an alarm, and never a guard. A worker standing idle at its workstation fidgets: it looks about, or takes a step or two and comes back, but never into a doorway. None of this slows their work.
 
@@ -212,7 +212,7 @@ On a server, one player in bed is enough to skip the night or a thunderstorm for
 
 A lumberjack, miner, rancher, or farmer keeps the first slot for the tool. The other slots carry goods. When those are full, or when work ends, they walk up to the chest in the nearest Storage with room and put the goods in, one item every quarter of a second, then go on. Chests stacked two high are fine: they fill the top one standing on the floor beside the stack. A chest with nowhere to stand next to it is skipped. The tool stays in the pocket. Tools, seeds, raw food, and ore are fetched the same way. At a workstation they stand beside the block, not on top of it.
 
-While it is raining, snowing, or thundering, workers stop during work time and wait inside their workplace, beside the workstation. They do not keep working there. A drop-off that has already started is finished; anything still in their hands stays until the usual deposit. The moment the sky clears, if it is still work time, they go straight back to work. Dinner, the walk home, and sleep happen on time even in the rain. The Villagers tab says "Out of the rain".
+While it is raining, snowing, or thundering, workers stop during work time and wait inside their workplace, beside the workstation. They do not keep working there. A drop-off that has already started is finished; anything still in their hands stays until the usual deposit. The moment the sky clears, if it is still work time, they go straight back to work. Dinner, the walk home, and sleep happen on time even in the rain. The People page says "Out of the rain".
 
 ### Tools and levels
 
@@ -250,7 +250,7 @@ They make **stone** when Storage can afford cobblestone, blackstone, or cobbled 
 
 It is slow, and it uses that worker's own work time. At level 1, wood takes **1200 ticks** and stone takes **2400 ticks** at the job block. The craft is saved. It pauses overnight and continues. The farmer, whose hoe is only a bonus, makes one only when there is nothing else to do. A working tool is never thrown away because better material showed up. A tool you put in the chest cancels a craft, and the materials go back to Storage.
 
-The Villagers tab says "Making a wooden axe" or "Making a stone pickaxe", "Needs axe (no wood)" when the material is missing, and "Needs axe (no room)" when the chest has no free slot.
+The People page says "Making a wooden axe" or "Making a stone pickaxe", "Needs axe (no wood)" when the material is missing, and "Needs axe (no room)" when the chest has no free slot.
 
 ### Lumberjack
 
@@ -270,7 +270,7 @@ They harvest until the field is done, then wait at the Farmhouse. During work th
 
 ### Miner
 
-Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them, other villagers walk through them, and lightning down the shaft leaves them alone. If they cannot get back up (every spot around the shaft top is blocked), the Villagers tab says "Can't reach the Mineshaft". There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
+Needs a Mine, a stonecutter, a linked Mineshaft, and a **pickaxe**. They walk to the shaft and work down inside it, hidden, then come back with one haul. While they are away you cannot click them, other villagers walk through them, and lightning down the shaft leaves them alone. If they cannot get back up (every spot around the shaft top is blocked), the People page says "Can't reach the Mineshaft". There is no tunnelling you can watch. A haul is **2 in-game hours** of underground work: 2000 ticks with a stone pickaxe at level 1 (about 100 seconds), plus the walk. Wood takes 4000 ticks, copper 1600, iron about 1333, diamond 1000, netherite 889, gold 667. The pickaxe loses 10 durability per haul. They come up at day time 11000 without a haul, and they do not start a new descent after 10400.
 
 The haul depends on the shaft's deepest Y, at level 1 with a stone pickaxe. A **wooden pickaxe** mines only the stone and the coal, more slowly: no copper, iron, redstone, lapis, gold or diamonds. Diamonds need an iron pickaxe or better, and Y below 0.
 
@@ -342,7 +342,7 @@ Town tier. Needs a valid Smithy (blast furnace, anvil, chest). The blacksmith wo
 
 ## Food, needs, and dinner
 
-Three needs. They show as icons on the Villagers tab. There is no mood score.
+Three needs. They show as icons on a worker's page (People). There is no mood score.
 
 | Need | Rule | If it fails |
 |---|---|---|
@@ -354,7 +354,7 @@ Dinner is at day time **11000**. The meal comes straight out of Storage chests. 
 
 Best food first: cooked before raw, then higher nutrition, then higher saturation. Bread is 5, a baked potato is 5, cooked beef is 8, a carrot is 3, an apple is 4, and raw meat counts as its vanilla raw value. Never served: rotten flesh, spider eye, poisonous potato, pufferfish, suspicious stew, chorus fruit, golden apple, enchanted golden apple, and golden carrot. The hungriest eat first. A villager eats until they reach their 10 (a second beef can go past 10) or, if the food left cannot cover them, they get nothing. Stews put the bowl back in Storage.
 
-**Food days left** is the nutrition in Storage divided by the daily need: adults × 10, plus children × 5. That number is on the Overview.
+**Food days left** is the nutrition in Storage divided by the daily need: adults × 10, plus children × 5. That number is on the Village page.
 
 An unhoused worker who is awake moves into the nearest free bed in a valid House. They do not take another worker's bed.
 
@@ -362,9 +362,9 @@ An unhoused worker who is awake moves into the nearest free bed in a valid House
 
 The treasury is emeralds stored in the Heart, capped at **100,000**.
 
-Deposit: right-click the Heart with emeralds in your main hand. The whole stack goes in, up to the cap. Owner, Steward, and Resident can deposit. A Visitor is told no, and the Overview opens instead. "Deposit all" on the Overview takes every emerald in your inventory. A renamed emerald still counts, and it loses its name.
+Deposit: right-click the Heart with emeralds in your main hand. The whole stack goes in, up to the cap. Owner, Steward, and Resident can deposit. A Visitor is told no, and the Village page opens instead. "Deposit all" on the Village page takes every emerald in your inventory. A renamed emerald still counts, and it loses its name.
 
-Withdraw 1 or 64 from the Overview. **Owner and Stewards.** What does not fit in your inventory drops at your feet.
+Withdraw 1 or 64 from the Village page. **Owner and Stewards.** What does not fit in your inventory drops at your feet.
 
 Wages are paid at **dawn**, once, while the Heart's chunk is loaded. There is no catch-up for days you skipped or spent elsewhere.
 
@@ -380,11 +380,11 @@ A villager you hire is charged at once. Hiring when the treasury is empty puts t
 
 **The merchant never strikes.** Their caravans pay every wage, their own first, so a village with an empty treasury can still earn its way out, but the first emeralds come about 4 days after the first merchant is hired.
 
-The Overview shows the treasury, "Wages tomorrow", in red when the purse is short, and a line when workers are on strike.
+The Village page shows the treasury, "Wages tomorrow", in red when the purse is short, and a line when workers are on strike.
 
 ## Tiers and how to grow
 
-The village starts as a **Hamlet** the moment the Heart is placed. The tier is checked once at each dawn, after wages, and it rises by at most one step. It never drops. The Overview lists each goal.
+The village starts as a **Hamlet** the moment the Heart is placed. The tier is checked once at each dawn, after wages, and it rises by at most one step. It never drops. The Village page lists each goal.
 
 Population is the villagers loaded inside the claim, babies included, plus hired workers who are recorded but not currently loaded. Workers include people on strike. A fed day is a dinner where every villager who ate at that dinner was fed, children included. A hungry dinner resets the streak to 0. A day with no dinner, because the chunks were unloaded or the clock jumped over 11000, leaves the streak as it is. The treasury goal looks at the purse after wages, and once it has been true at a dawn it stays true.
 
@@ -417,9 +417,9 @@ Your merchants are the village's traders. Every 4 days they take a caravan to ot
 - Goods a build or a cook has claimed are never taken.
 - When there is more than fits, the most valuable goods per slot go first.
 
-The two defaults (3 days of food, 64 of other items) are set at the bottom of the Stockpile tab; per-item rules are on the Trade tab.
+The two defaults (3 days of food, 64 of other items) are set at the foot of the Stores page; per-item rules are on the Market page.
 
-**Prices live.** Each item has one price, for buying and for selling. What your caravans sell floods the market and lowers that price; what you buy pushes it up; both fade back over a few days. Selling a big pile goes at a falling price, lot by lot. Selling pays the price minus an **exchange fee** of 2% (1.5% at merchant level 2, 1% at level 3). Rival towns move prices too: a rumour on the Trade tab says when a town flooded the market with something (**Sale**) or is short of it (**In demand**). Buying on sale and selling later when the price is back up is a profit. Arrows show how a price moved since the last caravan. The Trade tab shows what a full stack of each of your goods is worth (one item for tools and other goods that do not stack); hover a row for the price of one item.
+**Prices live.** Each item has one price, for buying and for selling. What your caravans sell floods the market and lowers that price; what you buy pushes it up; both fade back over a few days. Selling a big pile goes at a falling price, lot by lot. Selling pays the price minus an **exchange fee** of 2% (1.5% at merchant level 2, 1% at level 3). Rival towns move prices too: a rumour on the Market page says when a town flooded the market with something (**Sale**) or is short of it (**In demand**). Buying on sale and selling later when the price is back up is a profit. Arrows show how a price moved since the last caravan. The Market page shows what a full stack of each of your goods is worth (one item for tools and other goods that do not stack); hover a row for the price of one item.
 
 **Orders.** On the prep day 4 to 6 rival towns list what they have in their own caravans, one stack each. Common raws (logs, stone kinds, sand, crops, meat, coal, iron ...) come up nearly every cycle; rare goods (diamonds, name tags, saddles) only for a Town or a level 3 merchant. Click a listing and **Order** to put it on the list. It is paid when the caravan leaves; what the treasury cannot pay, or the chests cannot carry, is left off. A bought listing is gone.
 
@@ -429,7 +429,7 @@ The two defaults (3 days of food, 64 of other items) are set at the bottom of th
 
 ### Contracts
 
-Click **Contracts** above the right column of the Trade tab.
+Click **Contracts** above the right page of the Market.
 
 **The towns ask.** Every prep day three towns offer a contract: some goods by a given caravan (2 or 3 trips ahead) for a reward in emeralds. A Hamlet gets easy ones (common raws, reward 1.5x the goods' value), a Village medium ones (2x), a Town hard ones (2.5x) with rarer goods and an obscure block or two. Select one and **Accept**; you can hold 2 at once, and an accepted contract cannot be dropped. When a caravan leaves, the contract goods go first: from the caravan chests, then from Storage (export rules do not hold them back, but goods a build or the cook has claimed stay). They may go early, on any caravan up to the due one.
 - Everything arrived: the full reward, when that caravan comes home.
@@ -472,7 +472,7 @@ Use the book to arm a plan. (No book? Press **Get a Blueprint Book** at the Buil
 
 Walls are stamps: place one next to the other. Nothing stretches. The builder copies only the blocks in the plan. After it finishes, you still place the markers yourself.
 
-Press **V** to show or hide the outlines of plans that are placed and not finished. The outline is blue. The Buildings tab lists eight of them; the outlines show the rest, up to 256 at once.
+Press **V** to show or hide the outlines of plans that are placed and not finished. The outline is blue. The Buildings page lists eight of them; the outlines show the rest, up to 256 at once.
 
 While you hold the book, every plan that is placed and not finished shows as a faint blue picture of what is still to build (the 32 oldest, within 96 blocks). Put the book away and they go.
 
@@ -493,7 +493,7 @@ Natural ground, which the builder may clear, is dirt, stone, sand, snow, plants,
 
 Dirt, stone, or sand you placed in the open, outside any marked room, can be cleared, because it looks like terrain. The same is true of a pumpkin or melon patch. Mark a room you want kept, or do not confirm a site on top of it. Drops from what is cleared go to Storage.
 
-The builder reserves every material for the build in Storage, fetches about a stack at a time, clears the touched cells (top first), and places from the bottom, working from the ring around the site rather than from inside it. Pace is **one block per 3.5 seconds** at level 1, faster with level and with needs met. Air inside a hollow plan is not cleared: put a floor in the sandbox if you want the grass inside gone. For the far parts of a large plan the builder reaches in from outside. If something is short, the build pauses and the Buildings tab names it, for example "Needs 12 more planks". It resumes on its own after the planks arrive. Cancelling keeps the blocks already placed. A blueprint taken from the table was used up when the site was confirmed. The Blueprint Book is not used up. Firing the builder sends what they are carrying back to Storage.
+The builder reserves every material for the build in Storage, fetches about a stack at a time, clears the touched cells (top first), and places from the bottom, working from the ring around the site rather than from inside it. Pace is **one block per 3.5 seconds** at level 1, faster with level and with needs met. Air inside a hollow plan is not cleared: put a floor in the sandbox if you want the grass inside gone. For the far parts of a large plan the builder reaches in from outside. If something is short, the build pauses and the Buildings page names it, for example "Needs 12 more planks". It resumes on its own after the planks arrive. Cancelling keeps the blocks already placed. A blueprint taken from the table was used up when the site was confirmed. The Blueprint Book is not used up. Firing the builder sends what they are carrying back to Storage.
 
 Editing or deleting a plan does not change a build that is already placed.
 
@@ -507,7 +507,7 @@ A new guard starts with a **wooden sword and no armour**, and with **20 health**
 
 ### Archers
 
-A Steward or the Owner can make any guard an **archer** with the **Role** button (Sword / Bow) beside the Shift button on the Villagers tab. An archer is still a guard: the same shifts, beds, training day, alarm, food and falling back. At the start of its shift it takes the best **bow** from its Barracks chest or from Storage (enchantments count: Power most) and hands it back off shift, like a sword. **Arrows are unlimited**; the bow wears a little with every shot. With no bow it fights with a sword, and the Villagers tab says **No bow**.
+A Steward or the Owner can make any guard an **archer** with the **Role** button (Sword / Bow) beside the Shift button on a guard's page (People). An archer is still a guard: the same shifts, beds, training day, alarm, food and falling back. At the start of its shift it takes the best **bow** from its Barracks chest or from Storage (enchantments count: Power most) and hands it back off shift, like a sword. **Arrows are unlimited**; the bow wears a little with every shot. With no bow it fights with a sword, and the People page says **No bow**.
 
 On duty an archer mans the village's **Watchtowers and lamp posts** first, a minute at each; with none it patrols with the guards. It shoots any mob that is after a villager (guards count) or has just hurt one, whatever hurts the archer, and every raider during a raid. **Never creepers.** In a fight it keeps 8–16 blocks back. It holds its arrows while a villager, a player or an iron golem stands in the line, and its arrows never hurt them anyway. Arrows hit harder with the archer's level: +1 at level 2, +2 at level 3. Kills give XP as a guard's do.
 
@@ -526,7 +526,7 @@ A night-shift guard sleeps through the day. Each guard has their own Barracks be
 
 ### Training day
 
-A newly hired guard spends **one day training**. The Villagers tab says "Training". They spar at the Training Yard linked to their Barracks and gain 1 XP every 40 ticks. With no valid yard they stand at the Barracks and gain nothing. They are not on duty, and a raid or the alarm does not call them up. In the rain they wait in the Barracks instead of sparring. They qualify at dusk (day time 12000) and fight that night.
+A newly hired guard spends **one day training**. The People page says "Training". They spar at the Training Yard linked to their Barracks and gain 1 XP every 40 ticks. With no valid yard they stand at the Barracks and gain nothing. They are not on duty, and a raid or the alarm does not call them up. In the rain they wait in the Barracks instead of sparring. They qualify at dusk (day time 12000) and fight that night.
 
 After that day, awake off-shift time is spent sparring too, if a yard is valid. Kills inside the claim are 5 XP each.
 
@@ -574,7 +574,7 @@ When you **win a raid**, or a **siege ends** with the village standing, everyone
 
 ### Raids
 
-- Vanilla Bad Omen raids still work. A raid counts as a village raid when its centre or one of its raiders is inside the claim. All your qualified guards come on duty, golems fight, and the Overview shows the raid line: coming, which wave, and how many raiders are left.
+- Vanilla Bad Omen raids still work. A raid counts as a village raid when its centre or one of its raiders is inside the claim. All your qualified guards come on duty, golems fight, and the Village page shows the raid line: coming, which wave, and how many raiders are left.
 - Raids also start **on their own**, rolled once a day at day time 1000 (the game rule `villageheart:random_raids`, on by default). A young village gets a short one; a grown village faces the full raid. Winning a random raid pays the treasury once.
 - Guards chase raiders up to 32 blocks past the claim, using the nearest gate if the wall is in the way.
 - **Stuck raiders.** A raider that makes no progress toward the village for 12000 ticks and has nobody near starts to **glow**, and you are told. A minute later it flees, so the raid can end. A raider that is moving, fighting, or has someone near it is never removed.
@@ -586,7 +586,7 @@ A Village or Town can be besieged at night (the game rule `villageheart:sieges`,
 
 ### Walls take damage
 
-Zombies, raiders, and creepers break the blocks of walls and gates built from the old ready-made plans (game rule `villageheart:siege_damage`, on by default). Gates are the weak point. Stone cracks before it breaks. A hired builder repairs gates first, then broken stone, then cracked stone, from cobblestone in Storage (a fence gate for a gate). Nothing is repaired during a raid or a siege. The Overview lists the raid or siege, then "Walls damaged".
+Zombies, raiders, and creepers break the blocks of walls and gates built from the old ready-made plans (game rule `villageheart:siege_damage`, on by default). Gates are the weak point. Stone cracks before it breaks. A hired builder repairs gates first, then broken stone, then cracked stone, from cobblestone in Storage (a fence gate for a gate). Nothing is repaired during a raid or a siege. The Village page lists the raid or siege, then "Walls damaged".
 
 The honest summary: a village with no player in it can lose people to a raid, even behind walls. Stay near, bring a sword, keep the guards fed and equipped, and keep the builder hired.
 
@@ -604,7 +604,7 @@ The ready-made Wall, Gate, Lamp Post and Watchtower plans are gone. Ones already
 
 ## People
 
-Every villager in the village is a person: workers, the unemployed, nitwits and babies alike. Open the **Population** tab of the Heart (Residents and above) to see them all, and click one for its page.
+Every villager in the village is a person: workers, the unemployed, nitwits and babies alike. Open the **People** page of the Heart (Residents and above) to see them all, and click one for its page.
 
 ### Traits
 
@@ -617,7 +617,7 @@ Each villager has two traits, for life. Hover the (i) beside a trait on its page
 | Quick Learner | gains job XP 25% faster |
 | Early Riser | starts work 500 ticks earlier; leaves the Tavern at 12000 |
 | Night Owl | starts work 500 ticks later; a guard on the night shift does 10% more damage (sword or bow) |
-| Glutton | eats 20% more food (the Overview's food days count it) |
+| Glutton | eats 20% more food (the Village page's food days count it) |
 | Light Eater | eats 20% less food |
 | Sturdy | 4 more health (2 hearts) |
 | Brave | a guard does 10% more damage (sword or bow) and falls back only below 30% health |
@@ -637,25 +637,26 @@ Friends greet twice as often, stand together at the bell and sit at the same Tav
 
 ### Teams
 
-Workers in the same building work faster with coworkers they like: **+5%** for each (at most +10%), and slower with ones they dislike: **-10%** for each (at most -20%). The Villagers tab shows each worker's "Team +5%" or "Team -10%"; hover it to see who. When you hire, pick the building after the job: each choice shows how the villager would get on there. To fix a bad team, select a worker on the Villagers tab, press **Move**, pick another building of the same job and press **Move here**: the worker keeps its job, level, XP and pay.
+Workers in the same building work faster with coworkers they like: **+5%** for each (at most +10%), and slower with ones they dislike: **-10%** for each (at most -20%). A worker's page shows its "Team +5%" or "Team -10%"; hover it to see who. When you hire, pick the building after the job: each choice shows how the villager would get on there. To fix a bad team, choose a worker on the People page, press **Move**, pick another building of the same job and press **Move here**: the worker keeps its job, level, XP and pay.
 
 ### Families and life stories
 
-A baby born in the village knows its parents, and the parents their child; family starts at +40 and never falls out. Villagers who were already there "lived here before the Heart". Each villager's page has its life story: hired, levelled up, made a friend, survived a raid, went with the caravan, had a child, and more. Switch the Population tab to **Remembered** for the last 32 villagers who died, with their stories.
+A baby born in the village knows its parents, and the parents their child; family starts at +40 and never falls out. Villagers who were already there "lived here before the Heart". Each villager's page has its life story: hired, levelled up, made a friend, survived a raid, went with the caravan, had a child, and more. Switch the People list to **Remembered** for the last 32 villagers who died, with their stories.
 
 ## The Heart screen
 
 Right-click the claimed Heart, or press J from anywhere, in any dimension. Everything on the screen works from far away: hire, fire, ranks, shifts, reserves, and emeralds in and out. Walking away does not close it, and what you pick up meanwhile shows in your inventory at once. Far from home, villagers in unloaded chunks are not in the hire list, while your workers still show. With no village, J says "You have no village yet."
 
-- **Overview.** Name, tier, the goal checklist, population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, and alerts: starving, storage full, strikes, invalid buildings, a raid or siege line, and damaged walls.
-- **Villagers.** Name, job, level, XP, the fed / housed / paid icons, what they are doing, and the team effect. Assign a job (then pick the building), fire, move a worker to another building of its job, or set a guard's shift.
-- **Population.** Everyone in the village with job, level and traits; click a villager for its page (see [People](#people)). Living or Remembered.
-- **Buildings.** Every marker, with type, position, valid or invalid, the reasons, and slots in use. An invalid workplace with someone still hired reads "No slots" instead of "Slots 1/0". Builds in progress show the blueprint, the place, the percent, what is short, and the builder's name.
-- **Stockpile.** Totals across Storage, food nutrition, what the last caravan brought, and the default export rules. An item count is green when the next caravan would take some of it (only while a merchant is hired).
-- **Trade.** The caravan: prep day or away (and for how long), the guard switch, your orders and their cost, the last trip, and a rumour. Left: your goods with their price, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand) and its rule; search with the box at the bottom, then -16 / +16, Sell all, Never or Reset. Right: the towns' listings; Order or Cancel. Click **Contracts** over the right column for the contracts: the towns' offers (Accept) and yours (Qty, price, Due, Post for the goods selected on the left; Cancel). The Owner and Stewards change it; Residents can look.
-- **Ranks.** Owner and Stewards. Others see the tab greyed out ("Only the Owner and Stewards can manage ranks").
-- **Guide.** The list of steps from the first marker to a Town. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (cobble or similar, unbroken from one to the other). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. Click a step for the short list of what to do, and the recipe when it is a craft. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. Above the list, the village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
+The Heart opens as a book: two parchment pages, with a coloured ribbon for each part hanging out of the right edge. Click a ribbon (or press Ctrl+1 to Ctrl+7) to turn to it; the page turns with the book sound. A ribbon you may not open is grey, and its tooltip says why. Lists scroll inside their page with the mouse wheel. Done is under the book. On a very small window the whole book is drawn smaller.
 
-A Visitor receives the Overview and the Guide.
+- **Village** (red). Left: the village name, its tier, the goals for the next tier (a bar under each goal with numbers), recent deaths, and **Move the Heart**. Right: **Needs you** (starving, storage full, strikes, invalid buildings, a raid or siege line, damaged walls), **Today** (population and beds, workers and slots, food days left, the treasury, tomorrow's wage bill, in red when the purse is short), and Deposit all / Withdraw 1 / Withdraw 64.
+- **People** (blue). Left: everyone, grouped: workers by job, then those with no job, then the children; each with a mark for how they are doing (red when something is wrong). Switch the list between **Living** and **Remembered** at the top. Hover a name for its job and what it is doing. Right: with nobody chosen, what every worker is doing right now. Click a villager for its page: job, level and XP bar, fed / bed / paid, what they are doing, the team effect, traits with their (i), friends, dislikes, family (click a name to go to them) and the life story (scroll it). Under the page: assign a job (then pick the building), fire, move a worker to another building of its job, or a guard's Shift and Role. Click the open name again to close the page.
+- **Buildings** (green). Left: every marker with its type and a valid / invalid mark (hover for the reasons). Click one for its place, valid or invalid, slots in use, homes or containers, everything it needs, and **Check now**. With none chosen, the right page lists the builds in progress: the blueprint, the place, the percent, what is short, and the builder's name. An invalid workplace with someone still hired reads "No slots" instead of "Slots 1/0".
+- **Stores** (gold). Left: every item in Storage with its count, green when the next caravan would take some of it (only while a merchant is hired). Right: the totals, food nutrition and days, what the last caravan brought, and at the foot what to keep: food in days and every other item (the default export rules).
+- **Market** (teal). Left: the caravan (prep day or away, and for how long; the guard; your orders and their cost; the last trip; a rumour), then your goods, each with its price a stack, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand), its rule and how many are in Storage. At the foot: the search box and the guard switch. Right: **Towns** (the towns' listings; Order or Cancel) or **Contracts** (the towns' offers, Accept; and yours: Qty, price, Due, Post for the goods selected on the left; Cancel). Under the right page: -16 / +16, Sell all, Never or Reset for the goods selected on the left. The Owner and Stewards change it; Residents can look.
+- **Members** (purple). Owner and Stewards. Left: every player with their rank and a dot when they are online. Click one for their rank and the buttons to change it, and Transfer ownership.
+- **Guide** (grey). Left: the next step, what the village is waiting on, and the list of steps from the first marker to a Town. Right: the step you clicked, with what to do and the recipe when it is a craft. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (cobble or similar, unbroken from one to the other). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left of the game screen under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. The village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
 
-The stockpile is the chests and barrels inside valid Storage buildings: chest, trapped chest, and copper chest. Ender chests and shulker boxes are not part of it. A chest that also sits in another room, even in a shared wall, is not stockpile. Building chests that hold tools are not stockpile. Workers put goods in the nearest Storage with space. If every Storage is full, they keep the goods and stop gathering, and the Overview says so.
+A Visitor can open the Village and the Guide.
+
+The stockpile is the chests and barrels inside valid Storage buildings: chest, trapped chest, and copper chest. Ender chests and shulker boxes are not part of it. A chest that also sits in another room, even in a shared wall, is not stockpile. Building chests that hold tools are not stockpile. Workers put goods in the nearest Storage with space. If every Storage is full, they keep the goods and stop gathering, and the Village page says so.
