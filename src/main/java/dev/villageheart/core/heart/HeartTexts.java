@@ -12,6 +12,31 @@ public final class HeartTexts {
 	public static final Map<String, String> EN = new LinkedHashMap<>();
 
 	static {
+		// #148: the Heart as a book: the bookmarks, the page headings, and the People spread
+		EN.put(PREFIX + "book.village", "Village");
+		EN.put(PREFIX + "book.people", "People");
+		EN.put(PREFIX + "book.buildings", "Buildings");
+		EN.put(PREFIX + "book.stores", "Stores");
+		EN.put(PREFIX + "book.market", "Market");
+		EN.put(PREFIX + "book.members", "Members");
+		EN.put(PREFIX + "book.guide", "Guide");
+		EN.put(PREFIX + "book.needs_you", "Needs you");
+		EN.put(PREFIX + "book.today", "Today");
+		EN.put(PREFIX + "people.workers", "Workers");
+		EN.put(PREFIX + "people.no_job", "No job");
+		EN.put(PREFIX + "people.children", "Children");
+		EN.put(PREFIX + "people.pick", "Pick someone on the left to open their page.");
+		EN.put(PREFIX + "people.right_now", "Right now");
+		EN.put(PREFIX + "people.level_short", "L%s");
+		EN.put(PREFIX + "people.need.fed", "Fed");
+		EN.put(PREFIX + "people.need.hungry", "Hungry");
+		EN.put(PREFIX + "people.need.bed", "Bed");
+		EN.put(PREFIX + "people.need.no_bed", "No bed");
+		EN.put(PREFIX + "people.need.paid", "Paid");
+		EN.put(PREFIX + "people.need.unpaid", "Unpaid");
+		EN.put(PREFIX + "buildings.pick", "Click a building to see what it needs.");
+		EN.put(PREFIX + "members.pick", "Click a player to change their rank.");
+		EN.put(PREFIX + "book.towns", "Towns");
 		// #132: villager lives (the Population tab, traits, life stories, teams and Move)
 		EN.put(PREFIX + "tab.population", "Population");
 		EN.put(PREFIX + "people.living", "Living");
