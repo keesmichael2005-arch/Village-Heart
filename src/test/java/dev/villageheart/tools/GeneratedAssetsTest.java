@@ -48,6 +48,32 @@ class GeneratedAssetsTest {
 		}
 	}
 
+	/** #148: the Heart book and one ribbon per bookmark (and a grey one for a locked bookmark), at the sizes the screen draws them. */
+	@Test
+	void heartBookArt() throws IOException {
+		Path root = root();
+		BufferedImage book = ImageIO.read(root.resolve("assets/villageheart/textures/gui/heart_book.png").toFile());
+		assertEquals(dev.villageheart.core.heart.HeartBook.BOOK_W, book.getWidth());
+		assertEquals(dev.villageheart.core.heart.HeartBook.BOOK_H, book.getHeight());
+		// the pages are paper where the screen writes: opaque and light
+		var l = dev.villageheart.core.heart.HeartBook.layout(dev.villageheart.core.heart.HeartBook.NEED_W, dev.villageheart.core.heart.HeartBook.NEED_H);
+		for (var page : java.util.List.of(l.leftPage(), l.rightPage())) {
+			for (int y = page.y(); y < page.bottom(); y += 7) for (int x = page.x(); x < page.right(); x += 7) {
+				int argb = book.getRGB(x - l.bookX(), y - l.bookY());
+				assertEquals(0xFF, argb >>> 24, "paper at " + x + "," + y);
+				assertTrue(((argb >> 16) & 0xFF) > 0xC0, "light paper at " + x + "," + y);
+			}
+		}
+		java.util.List<String> names = new java.util.ArrayList<>();
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) names.add(b.id());
+		names.add("locked");
+		for (String n : names) {
+			BufferedImage r = ImageIO.read(root.resolve("assets/villageheart/textures/gui/sprites/heart/ribbon_" + n + ".png").toFile());
+			assertEquals(30, r.getWidth(), n);
+			assertEquals(dev.villageheart.core.heart.HeartBook.RIBBON_H, r.getHeight(), n);
+		}
+	}
+
 	/** The nine textures no model uses live in docs/art-staging, and match the generator. */
 	@Test
 	void stagedFilesMatchGenerator() throws IOException {

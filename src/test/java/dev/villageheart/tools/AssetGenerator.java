@@ -272,6 +272,10 @@ public final class AssetGenerator {
 	}
 
 	/** Existing files under {@code root} that this generator owns (so stale ones can be found). */
+	/** Art another tool draws: scripts/art/heart_book.py makes the Heart book and its bookmark ribbons (#148). */
+	static final java.util.regex.Pattern HAND_DRAWN = java.util.regex.Pattern.compile(
+			"assets/villageheart/textures/gui/(heart_book|sprites/heart/ribbon_[a-z]+)\\.png");
+
 	public static List<String> ownedExisting(Path root) throws IOException {
 		List<String> res = new ArrayList<>();
 		if (!Files.isDirectory(root)) return res;
@@ -296,7 +300,8 @@ public final class AssetGenerator {
 							|| rel.equals(A + "textures/item/blueprint_quill.png")) owned = true;
 					if (rel.equals(A + "textures/block/marker_edge.png") || rel.equals(A + "textures/block/village_heart.png")
 							|| rel.equals(A + "textures/block/builder_scaffold.png")) owned = true;
-					if (rel.startsWith(A + "textures/gui/")) owned = true;
+					// textures/gui/ is ours, except the Heart book and its ribbons, which scripts/art/heart_book.py draws (#148)
+					if (rel.startsWith(A + "textures/gui/") && !HAND_DRAWN.matcher(rel).matches()) owned = true;
 				}
 				if (rel.equals(A + "icon_refined.png")) owned = true;
 				if (owned) res.add(rel);
