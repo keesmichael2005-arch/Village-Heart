@@ -264,6 +264,10 @@ public final class Balance {
 	/** The Heart key (J), opening the screen from anywhere: presses per player, token bucket capacity and ticks per refilled token. */
 	public static final int HEART_OPEN_RATE_CAPACITY = 3;
 	public static final int HEART_OPEN_RATE_REFILL_TICKS = 10;
+	/** #146: a second break of the claimed Heart by the same player within this many ticks releases the village (Kees, 2026-12-20: 10 s). */
+	public static final int HEART_BREAK_CONFIRM_TICKS = 200;
+	/** #146: a lost Packed Heart whose old spot is taken goes to the nearest free cell within this many blocks of it. */
+	public static final int HEART_HOME_SEARCH_RADIUS = 16;
 	/** Death-log rows kept on the village (M25). Older rows drop; {@code nextSeq} and {@code inClaimLogged} do not. */
 	public static final int DEATH_LOG_MAX = 32;
 	/** How often a tracked raid re-reads waves, raiders and guards. The raid's status is read every tick. */

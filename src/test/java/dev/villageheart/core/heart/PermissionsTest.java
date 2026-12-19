@@ -39,6 +39,7 @@ class PermissionsTest {
 		row(SET_RESERVES, true, true, false, false); // Owner and Steward set what the market keeps (M22, T-L1-8)
 		row(SET_TRADE, true, true, false, false); // Owner and Steward set export rules, orders and the guard switch (#91)
 		row(MOVE_WORKER, true, true, false, false); // Owner and Steward move a worker to another building of its job (#132)
+		row(MOVE_HEART, true, true, false, false); // Owner and Steward pack the Heart to move it (#146, Kees 2026-12-20)
 	}
 
 	@Test void rankOrderIsPinned() {

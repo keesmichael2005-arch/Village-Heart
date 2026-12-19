@@ -28,7 +28,9 @@ public enum Permission {
 	/** The caravan (#91): export rules, the shopping list and the guard switch. */
 	SET_TRADE(STEWARD),
 	/** Move a worker to another building of its job, keeping its level and pay (#132): who may hire. */
-	MOVE_WORKER(STEWARD);
+	MOVE_WORKER(STEWARD),
+	/** Pack the Heart to move it (#146, Kees 2026-12-20): the Owner and Stewards. Releasing stays {@link #BREAK_HEART}. */
+	MOVE_HEART(STEWARD);
 
 	private final Rank minimum;
 
