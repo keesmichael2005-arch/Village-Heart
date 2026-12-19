@@ -220,4 +220,35 @@ public class AppealGameTests {
 					h.assertTrue(book(h).village().isPresent(), "and so is the village");
 				}).thenExecute(() -> WageTestSupport.done(h));
 	}
+
+	// ---- saving (step 4) ------------------------------------------------------------------------------
+
+	/** A scored House and outdoors read back from disk give the same appeal and the same village score. */
+	@GameTest(environment = "villageheart-gametest:appeal_reload", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void theScoreIsTheSameAfterAReload(GameTestHelper h) {
+		BlockPos m = GrowthTestSupport.marker(HOUSE);
+		OutdoorFacts[] out = new OutdoorFacts[1];
+		GameTestSequence seq = begin(h).thenExecute(() -> {
+			grassYard(h);
+			GrowthTestSupport.buildHouse(h, HOUSE, 1);
+		}).thenWaitUntil(() -> {
+			assertStatus(h, m, MarkerStatus.VALID);
+			h.assertTrue(facts(h, m).isPresent(), "the House is scored");
+		});
+		survey(h, seq, out).thenExecute(() -> {
+			var live = book(h);
+			h.assertTrue(live.village().isPresent(), "the village is scored");
+			dev.villageheart.core.appeal.AppealBook onDisk;
+			try {
+				onDisk = VillageTestSupport.reload(h.getLevel().getServer()).village().orElseThrow().appeal();
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			h.assertValueEqual(live, onDisk, "the saved appeal");
+			h.assertValueEqual(live.village(), onDisk.village(), "the village score after a reload");
+			h.assertValueEqual(live.houseScore(BuildingTestSupport.loc(h, m)).map(HouseScore::total),
+					onDisk.houseScore(BuildingTestSupport.loc(h, m)).map(HouseScore::total), "the House score after a reload");
+			VillageTestSupport.done(h);
+		});
+	}
 }
