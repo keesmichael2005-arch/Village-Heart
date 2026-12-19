@@ -108,7 +108,9 @@ class VillageGuardShiftsTest {
 	@Test
 	void everyWithMethodKeepsGuardShifts() throws Exception {
 		// #52 and #132: the guard roles and the book of people ride along too
-		VillageState v = withGuards().withGuardPin(G1, Optional.of(Shift.DAY)).withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK);
+		// #146: and the packed token
+		VillageState v = withGuards().withGuardPin(G1, Optional.of(Shift.DAY)).withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK)
+				.withPackedToken(77L);
 		assertFalse(v.guardRoles().isEmpty());
 		VillageState c = v;
 		DefenceSite lamp = new DefenceSite(new UUID(1, 1), "lamp_post", new HeartLocation(DIM, 5, 64, 6), Rotation4.NONE, 7L);
@@ -168,6 +170,8 @@ class VillageGuardShiftsTest {
 		calls.put("withRaid", s -> s.withRaid(java.util.Optional.of(raid)));
 		calls.put("withPeople", s -> s.withPeople(dev.villageheart.core.people.People.EMPTY.start(1).see(new UUID(7, 7), "Ada", 1, true))); // #132
 		calls.put("withLastRaid", s -> s.withLastRaid(java.util.Optional.of(last)));
+		calls.put("withPackedToken", s -> s.withPackedToken(5L)); // #146
+		calls.put("withHeart", s -> s.withHeart(new HeartLocation(DIM, 40, 64, 40))); // #146
 		// the names that rebuild the guard map on purpose are tested above
 		Set<String> special = Set.of("withWorker", "withoutWorker", "withGuardPin", "withGuardSeniority");
 		Set<String> found = new HashSet<>();
@@ -185,6 +189,7 @@ class VillageGuardShiftsTest {
 			assertEquals(v.guardShifts(), out.guardShifts(), e.getKey() + " dropped the guard shifts");
 			if (!e.getKey().startsWith("withGuardRole")) assertEquals(v.guardRoles(), out.guardRoles(), e.getKey() + " dropped the guard roles (#52)");
 			if (!e.getKey().equals("withPeople")) assertEquals(BOOK, out.people(), e.getKey() + " dropped the book of people (#132)");
+			if (!e.getKey().equals("withPackedToken")) assertEquals(77L, out.packedToken(), e.getKey() + " dropped the packed token (#146)");
 		}
 	}
 

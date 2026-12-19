@@ -222,7 +222,7 @@ public class RankGameTests {
 			VillageState v = VillageClaims.current(server).orElseThrow();
 			h.assertValueEqual(b.getUUID(), v.owner(), "owner is bee, while the old owner is offline");
 			h.assertValueEqual(Rank.STEWARD, v.rankOf(a.getUUID()), "the old owner is a Steward");
-			h.assertTrue(b.gameMode.destroyBlock(heartPos(h)),
+			h.assertTrue(VillageTestSupport.breakHeart(h, b, heartPos(h)),
 					"the new owner can break the Heart");
 			h.assertTrue(VillageClaims.current(server).isEmpty(), "...and the claim is released");
 			done(h);

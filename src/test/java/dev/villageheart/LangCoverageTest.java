@@ -30,6 +30,24 @@ class LangCoverageTest {
 		assertEquals("You have no village yet.", lang.get("message.villageheart.heart.no_village_yet"));
 	}
 
+	/** #146: moving the Heart: the refusals, the chat lines, the item, the command and the screen's button. */
+	@Test
+	void heartMoveTexts() throws Exception {
+		Map<String, Object> lang = lang();
+		for (dev.villageheart.core.heart.HeartMove.Spot s : dev.villageheart.core.heart.HeartMove.Spot.values()) {
+			if (s != dev.villageheart.core.heart.HeartMove.Spot.OK) assertTrue(lang.containsKey(s.langKey()), s.langKey());
+		}
+		for (String k : new String[] {"break_warn", "packed", "placed", "went_home", "no_home", "packed_stale", "packed_closed", "move.blocked",
+				"not_packed", "home_done", "home_failed"}) {
+			assertTrue(lang.containsKey("message.villageheart.heart." + k), k);
+		}
+		assertEquals("Breaking the Heart releases the village. Use Move on the Heart screen to move it. Break it again to release.",
+				lang.get("message.villageheart.heart.break_warn"), "Kees's words (2026-12-20)");
+		assertEquals("Packed Village Heart", lang.get("item.villageheart.packed_village_heart"));
+		for (String k : new String[] {"village", "from", "hint", "untied"}) assertTrue(lang.containsKey("item.villageheart.packed_village_heart." + k), k);
+		assertEquals("Move the Heart", lang.get(dev.villageheart.core.heart.HeartTexts.key("move_heart")));
+	}
+
 	/** Heart screen texts the server builds: each key exists and its English matches the fallback the server sends. */
 	@Test
 	void heartScreenServerTexts() throws Exception {

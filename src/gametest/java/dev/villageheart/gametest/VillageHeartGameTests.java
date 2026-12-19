@@ -108,7 +108,7 @@ public class VillageHeartGameTests {
 					h.assertValueEqual(Rank.STEWARD, r4.village().orElseThrow().rankOf(steward), "persisted rank");
 					h.assertValueEqual(VillageClaims.current(server).orElseThrow(), r4.village().orElseThrow(), "whole record equal");
 
-					h.assertTrue(alice.gameMode.destroyBlock(abs), "owner may break the Heart (release step)");
+					h.assertTrue(VillageTestSupport.breakHeart(h, alice, abs), "owner may break the Heart (release step, two breaks: #146)");
 					h.assertTrue(reload(server).village().isEmpty(), "release persisted");
 
 					// clear(): needs a non-empty claim on disk first, or an empty file would mask a missing setDirty
@@ -181,8 +181,8 @@ public class VillageHeartGameTests {
 			h.assertValueEqual(alice.getUUID(), village(h).owner(), "claim still Alice's");
 			h.assertValueEqual(VillageClaims.locate(h.getLevel(), h.absolutePos(aHeart)), village(h).heart(), "claim still at A");
 
-			// (b) owner breaks, new claim possible
-			h.assertTrue(alice.gameMode.destroyBlock(h.absolutePos(aHeart)), "owner may break the Heart");
+			// (b) owner breaks (twice, #146), new claim possible
+			h.assertTrue(VillageTestSupport.breakHeart(h, alice, h.absolutePos(aHeart)), "owner may break the Heart");
 			h.assertBlockNotPresent(ModBlocks.VILLAGE_HEART, aHeart);
 			h.assertTrue(VillageClaims.current(h.getLevel().getServer()).isEmpty(), "claim released");
 			VillageTestSupport.place(h, bob, bHeart.below());
@@ -211,9 +211,11 @@ public class VillageHeartGameTests {
 			h.assertValueEqual("message.villageheart.claim.already_claimed_other", refusal.getKey(), "refusal key");
 			h.assertValueEqual(List.of("alice"), List.of(refusal.getArgs()), "refusal names the owner");
 
-			h.assertTrue(alice.gameMode.destroyBlock(h.absolutePos(aHeart)), "owner may break the Heart");
-			h.assertTrue(alice.messages.size() == 1, "alice got exactly one notice: " + alice.messages);
-			h.assertValueEqual("message.villageheart.heart.released", BuildingTestSupport.translatable(alice.messages.get(0)).getKey(), "released notice");
+			// #146 (Kees, 2026-12-20): the first break only warns and says how to move the Heart; the second releases
+			h.assertTrue(VillageTestSupport.breakHeart(h, alice, h.absolutePos(aHeart)), "owner may break the Heart");
+			h.assertTrue(alice.messages.size() == 2, "alice got the warning and one notice: " + alice.messages);
+			h.assertValueEqual("message.villageheart.heart.break_warn", BuildingTestSupport.translatable(alice.messages.get(0)).getKey(), "the first break warns");
+			h.assertValueEqual("message.villageheart.heart.released", BuildingTestSupport.translatable(alice.messages.get(1)).getKey(), "released notice");
 			h.assertTrue(bob.messages.isEmpty(), "bob is told nothing about the release: " + bob.messages);
 			VillageTestSupport.done(h);
 		}, new BlockPos(1, 1, 1), new BlockPos(6, 1, 6));
@@ -255,7 +257,7 @@ public class VillageHeartGameTests {
 			VillageClaims.depositTreasury(server, 70);
 			int before = VillageTestSupport.emeralds(h, heart, 3);
 			h.getLevel().getGameRules().set(GameRules.BLOCK_DROPS, blockDrops, server);
-			boolean ok = alice.gameMode.destroyBlock(h.absolutePos(heart));
+			boolean ok = VillageTestSupport.breakHeart(h, alice, h.absolutePos(heart));
 			h.getLevel().getGameRules().set(GameRules.BLOCK_DROPS, true, server);
 			h.assertTrue(ok, "owner break succeeds");
 			h.assertValueEqual(70, VillageTestSupport.emeralds(h, heart, 3) - before, "emeralds dropped");

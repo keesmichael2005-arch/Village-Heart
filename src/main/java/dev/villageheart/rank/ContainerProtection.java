@@ -77,7 +77,7 @@ public final class ContainerProtection {
 
 	// ---- break --------------------------------------------------------------------------------------------------
 
-	/** Only a rank with BREAK_HEART may break the claimed Heart; below OPEN_CONTAINERS no protected container or marker. */
+	/** Only a rank with BREAK_HEART may break the claimed Heart (in two breaks, #146); below OPEN_CONTAINERS no protected container or marker. */
 	public static boolean allowBreak(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity be) {
 		if (!(level instanceof ServerLevel server)) return true;
 		if (state.is(ModBlocks.VILLAGE_HEART)) return allowHeartBreak(server, player, pos);
@@ -99,9 +99,17 @@ public final class ContainerProtection {
 		return false;
 	}
 
+	/**
+	 * Only the Owner breaks the claimed Heart, and only with a second break within 10 s (#146, Kees 2026-12-20): the first one warns and
+	 * points at Move. An unclaimed Heart breaks at once. Removals without a player (commands, explosions) never come here.
+	 */
 	private static boolean allowHeartBreak(ServerLevel server, Player player, BlockPos pos) {
 		VillageSavedData data = VillageClaims.data(server.getServer());
-		if (data.mayBreakHeart(VillageClaims.locate(server, pos), player.getUUID()) != WorldClaim.BreakDecision.DENIED_NOT_OWNER) return true;
+		WorldClaim.BreakDecision decision = data.mayBreakHeart(VillageClaims.locate(server, pos), player.getUUID());
+		if (decision == WorldClaim.BreakDecision.ALLOWED_UNCLAIMED) return true;
+		if (decision == WorldClaim.BreakDecision.ALLOWED_OWNER) {
+			return !(player instanceof ServerPlayer sp) || dev.villageheart.heart.HeartMoves.confirmBreak(sp, server.getServer());
+		}
 		String owner = data.village().map(VillageState::ownerName).orElse("?");
 		player.displayClientMessage(Component.translatable("message.villageheart.heart.not_owner", owner), true);
 		return false;

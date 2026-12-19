@@ -925,7 +925,7 @@ public class WorkerGameTests {
 		GameTestSequence seq = validFarmhouse(h, ORIGIN_A).thenExecute(() -> {
 			a[0] = spawnVillager(h, BuildingTestSupport.inside(ORIGIN_A, 2, 0, 1));
 			h.assertTrue(hire(h, a[0], JobType.FARMER) instanceof HireResult.Hired, "hired");
-			BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, 1, 1)));
+			h.assertTrue(VillageTestSupport.breakHeart(h, BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 1, 1))), "the Owner broke the Heart");
 			h.assertTrue(VillageClaims.current(h.getLevel().getServer()).isEmpty(), "released");
 			h.assertFalse(WorkerAttachments.isWorker(a[0]), "the worker is a vanilla villager again");
 			h.assertTrue(isUnemployed(a[0]), "profession none");
@@ -1569,7 +1569,7 @@ public class WorkerGameTests {
 		seq = seq.thenWaitUntil(() -> h.assertTrue(h.getLevel().getChunkSource().getChunkNow(far[0].getX() >> 4, far[0].getZ() >> 4) == null,
 				"waiting for the far chunk to unload"));
 		seq = seq.thenExecute(() -> {
-			BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, 1, 1)));
+			h.assertTrue(VillageTestSupport.breakHeart(h, BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 1, 1))), "the Owner broke the Heart");
 			MinecraftServer server = h.getLevel().getServer();
 			h.assertTrue(VillageClaims.current(server).isEmpty(), "the village is released");
 			h.assertTrue(h.getLevel().getChunkSource().getChunkNow(far[0].getX() >> 4, far[0].getZ() >> 4) == null, "the chunk is still unloaded");

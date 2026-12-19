@@ -597,7 +597,7 @@ public class WageGameTests {
 			h.assertValueEqual(ids(v[0]), run[0].unpaidIds(), "the level 3 worker (wage 2) strikes with 1 emerald");
 			h.assertValueEqual(1, treasury(h), "the treasury is untouched");
 			drops[0] = VillageTestSupport.emeralds(h, heart, 4);
-			boolean ok = BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(heart));
+			boolean ok = VillageTestSupport.breakHeart(h, BuildingTestSupport.owner(), h.absolutePos(heart));
 			h.assertTrue(ok, "the Owner broke the Heart");
 			h.assertTrue(VillageClaims.current(server(h)).isEmpty(), "the claim is released");
 			h.assertValueEqual(1, VillageTestSupport.emeralds(h, heart, 4) - drops[0], "the treasury dropped");

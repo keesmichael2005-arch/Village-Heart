@@ -24,9 +24,21 @@ public final class ModItems {
 	private static final ResourceKey<Item> BLUEPRINT_BOOK_KEY = ResourceKey.create(Registries.ITEM, BLUEPRINT_BOOK_ID);
 	public static final Item BLUEPRINT_BOOK = new dev.villageheart.build.BlueprintBookItem(new Item.Properties().setId(BLUEPRINT_BOOK_KEY).stacksTo(1));
 
+	/** #146: the Heart packed to move it. One per village at a time; it does not stack, and it shines like an enchanted item. */
+	public static final Identifier PACKED_HEART_ID = Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "packed_village_heart");
+	private static final ResourceKey<Item> PACKED_HEART_KEY = ResourceKey.create(Registries.ITEM, PACKED_HEART_ID);
+	public static final Item PACKED_VILLAGE_HEART = new PackedHeartItem(new Item.Properties().setId(PACKED_HEART_KEY).stacksTo(1)
+			.component(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+
+	/** #146: the packed Heart's token, owner and old spot (on the client too: the tooltip shows them). */
+	public static final net.minecraft.core.component.DataComponentType<PackedHeart> PACKED_HEART =
+			net.minecraft.core.component.DataComponentType.<PackedHeart>builder().persistent(PackedHeart.CODEC).networkSynchronized(PackedHeart.STREAM_CODEC).build();
+
 	private ModItems() {}
 
 	public static void register() {
+		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Identifier.fromNamespaceAndPath(VillageHeart.MOD_ID, "packed_heart"), PACKED_HEART);
+		Registry.register(BuiltInRegistries.ITEM, PACKED_HEART_KEY, PACKED_VILLAGE_HEART);
 		Registry.register(BuiltInRegistries.ITEM, BLANK_MARKER_KEY, BLANK_MARKER);
 		Registry.register(BuiltInRegistries.ITEM, BLUEPRINT_KEY, BLUEPRINT);
 		Registry.register(BuiltInRegistries.ITEM, BLUEPRINT_BOOK_KEY, BLUEPRINT_BOOK);

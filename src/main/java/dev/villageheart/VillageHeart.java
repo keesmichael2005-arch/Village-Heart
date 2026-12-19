@@ -33,6 +33,8 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.heart.net.HeartNetwork.register();
 		dev.villageheart.build.net.BuildNetwork.register();
 		dev.villageheart.rank.ContainerProtection.register();
+		dev.villageheart.heart.HeartMoves.register(); // #146
+		dev.villageheart.heart.HeartMoveCommands.register();
 		dev.villageheart.rank.Members.register();
 		dev.villageheart.rank.RankCommands.register();
 		dev.villageheart.build.BuildCommands.register();

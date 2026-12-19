@@ -1079,11 +1079,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (itemsMore != null) itemsMore.active = r.itemReserve() + Balance.ITEM_RESERVE_STEP <= Balance.MAX_ITEM_RESERVE;
 	}
 
-	private Button depositButton, withdrawOneButton, withdrawStackButton;
+	private Button depositButton, withdrawOneButton, withdrawStackButton, moveHeartButton;
+
+	/** Width of the Move the Heart button at the right end of the treasury bar (#146). */
+	static final int MOVE_HEART_W = 110;
 
 	/** The treasury bar of the Overview (M12): Deposit all for Residents and above, Withdraw 1 and 64 for the Owner. */
 	private void treasuryBar(int y) {
-		depositButton = withdrawOneButton = withdrawStackButton = null;
+		depositButton = withdrawOneButton = withdrawStackButton = moveHeartButton = null;
 		int x = MARGIN;
 		if (allows(Permission.DEPOSIT_TREASURY)) {
 			depositButton = Button.builder(t("deposit_all"), b -> ClientPlayNetworking.send(new TreasuryActionPayload(menu.containerId, false, 0)))
@@ -1098,9 +1101,32 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			withdrawStackButton = Button.builder(t("withdraw_stack"), b -> ClientPlayNetworking.send(new TreasuryActionPayload(menu.containerId, true, Balance.MAX_WITHDRAW)))
 					.bounds(x + 84, y, 86, 20).build();
 			addAction(withdrawStackButton);
+			x += 176;
 		}
+		moveHeartBar(Math.max(x, width - MARGIN - MOVE_HEART_W), y);
 		refreshTreasuryButtons();
 	}
+
+	/**
+	 * #146: Move the Heart, at the right end of the treasury bar. Every rank sees it; only the Owner and Stewards can press it, and the
+	 * tooltip tells everyone else why. The server packs the Heart and the screen closes with it.
+	 */
+	private void moveHeartBar(int x, int y) {
+		boolean may = allows(Permission.MOVE_HEART);
+		moveHeartButton = Button.builder(t("move_heart"), b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.MoveHeartPayload(menu.containerId)))
+				.bounds(x, y, MOVE_HEART_W, 20).tooltip(Tooltip.create(t(may ? "move_heart.tip" : "move_heart.not_allowed"))).build();
+		moveHeartButton.active = may;
+		addAction(moveHeartButton);
+	}
+
+	/** GUI coordinates of the middle of the Move the Heart button, or null when the Overview does not show it (client tests). */
+	public int[] moveHeartButtonCentre() {
+		if (moveHeartButton == null || !actionWidgets.contains(moveHeartButton)) return null;
+		return new int[] {moveHeartButton.getX() + moveHeartButton.getWidth() / 2, moveHeartButton.getY() + moveHeartButton.getHeight() / 2};
+	}
+
+	/** Whether the Move the Heart button can be pressed (client tests). */
+	public boolean moveHeartActive() { return moveHeartButton != null && moveHeartButton.active; }
 
 	/** Deposit needs an emerald in the client's inventory; Withdraw needs something in the treasury. Run every tick (the inventory changes). */
 	private void refreshTreasuryButtons() {

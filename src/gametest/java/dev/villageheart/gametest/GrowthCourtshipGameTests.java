@@ -368,7 +368,7 @@ public class GrowthCourtshipGameTests {
 			for (Villager x : v) Growth.topUpFood(x);
 			Growth.forceLicenceForTest(h.getLevel().getServer(), l.seeded(l.bed().getAsLong(), 3, 3));
 			init.getBrain().setMemory(MemoryModuleType.BREED_TARGET, other);
-			h.assertTrue(BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, 1, 1))), "the Owner broke the Heart");
+			h.assertTrue(VillageTestSupport.breakHeart(h, BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 1, 1))), "the Owner broke the Heart");
 			h.assertTrue(spaceAbs(h, bed[0]), "the bed has a free ticket again");
 			h.assertFalse(BreedingGate.active(), "the gate is off");
 			for (Villager x : v) {
