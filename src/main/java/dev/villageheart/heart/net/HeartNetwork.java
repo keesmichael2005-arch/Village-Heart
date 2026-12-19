@@ -67,6 +67,10 @@ public final class HeartNetwork {
 				new HeartAction.ViewPerson(p.villager(), p.jobId())));
 		ServerPlayNetworking.registerGlobalReceiver(MoveWorkerPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),
 				new HeartAction.Move(p.villager(), location(ctx.player(), p.building()))));
+		// #146: Move the Heart
+		PayloadTypeRegistry.playC2S().register(MoveHeartPayload.TYPE, MoveHeartPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(MoveHeartPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),
+				new HeartAction.PackHeart()));
 		ServerPlayNetworking.registerGlobalReceiver(OpenHeartPayload.TYPE, (p, ctx) -> dev.villageheart.heart.HeartScreens.openFromAfar(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(SetGuardShiftPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(),
 				p.containerId(), new HeartAction.SetGuardShift(p.villager(), p.choice())));

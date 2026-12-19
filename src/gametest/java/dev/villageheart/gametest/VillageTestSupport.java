@@ -112,6 +112,7 @@ public final class VillageTestSupport {
 		dev.villageheart.growth.Growth.reset(); // M23: no gate, no courtship left from a test whose claim is cleared below
 		dev.villageheart.growth.GrowthStats.reset();
 		dev.villageheart.growth.BreedTrace.reset();
+		dev.villageheart.heart.HeartMoves.resetForTests(); // #146: no first break armed from another test
 		VillageClaims.data(server).setPendingTicketReleases(java.util.Set.of()); // stale entries of failed runs in this reused world
 		VillageClaims.data(server).clear();
 		h.getLevel().getGameRules().set(GameRules.BLOCK_DROPS, true, server);
@@ -194,6 +195,19 @@ public final class VillageTestSupport {
 		ItemStack stack = new ItemStack(ModBlocks.VILLAGE_HEART_ITEM);
 		p.setItemInHand(InteractionHand.MAIN_HAND, stack);
 		h.placeAt(p, stack, relBelow, Direction.UP);
+	}
+
+	/**
+	 * #146 (Kees, 2026-12-20): a player releases the village by breaking the claimed Heart twice within 10 s. Asserts that the first break
+	 * only warns (the Heart still stands, the village is still there) and returns what the second break did.
+	 */
+	public static boolean breakHeart(GameTestHelper h, ServerPlayer p, BlockPos abs) {
+		MinecraftServer server = h.getLevel().getServer();
+		boolean claimed = VillageClaims.current(server).isPresent();
+		h.assertFalse(p.gameMode.destroyBlock(abs), "the first break of the claimed Heart only warns (#146)");
+		h.assertTrue(h.getLevel().getBlockState(abs).is(ModBlocks.VILLAGE_HEART), "the Heart still stands after the first break");
+		h.assertValueEqual(claimed, VillageClaims.current(server).isPresent(), "the first break releases nothing");
+		return p.gameMode.destroyBlock(abs);
 	}
 
 	/** Reads the saved village back from disk through a brand-new DimensionDataStorage (what a restart would see). */

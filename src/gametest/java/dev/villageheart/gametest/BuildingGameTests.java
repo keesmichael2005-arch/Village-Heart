@@ -264,7 +264,7 @@ public class BuildingGameTests {
 		});
 		seq = awaitWithin(h, seq, 40, "green", () -> assertStatus(h, marker, MarkerStatus.VALID));
 		seq.thenExecute(() -> {
-			owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, 1, 1)));
+			h.assertTrue(VillageTestSupport.breakHeart(h, owner(), h.absolutePos(new BlockPos(3, 1, 1))), "the Owner broke the Heart");
 			h.assertValueEqual(MarkerStatus.UNCHECKED, status(h, marker), "grey again in the same tick");
 			h.assertTrue(VillageClaims.current(h.getLevel().getServer()).isEmpty(), "released");
 			var rp = recordingPlayer(h, "clicker");

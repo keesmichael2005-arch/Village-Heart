@@ -135,6 +135,8 @@ public final class HeartActions {
 				yield false;
 			}
 			case HeartAction.Move m -> move(player, containerId, server, heartLevel, m);
+			// #146: the screen closes with the Heart (a new epoch), so there is no reply line; chat tells the village
+			case HeartAction.PackHeart p -> HeartMoves.pack(player, server) || reject(player, containerId, Rejection.STALE, server.getTickCount());
 			case HeartAction.SetSendGuard g -> {
 				dev.villageheart.market.Caravans.setSendGuard(server, g.on());
 				reply(player, containerId, true, g.on() ? "message.villageheart.caravan.guard_on" : "message.villageheart.caravan.guard_off",

@@ -214,6 +214,10 @@ public final class HeartTexts {
 		EN.put(PREFIX + "withdraw_one", "Withdraw 1");
 		EN.put(PREFIX + "withdraw_stack", "Withdraw 64");
 		EN.put(PREFIX + "withdraw.tip", "Only the Owner and Stewards can take emeralds out");
+		// #146: Move the Heart
+		EN.put(PREFIX + "move_heart", "Move the Heart");
+		EN.put(PREFIX + "move_heart.tip", "Pack the Heart into an item. The village keeps running. Place it near a bell inside the village to move it there.");
+		EN.put(PREFIX + "move_heart.not_allowed", "Only the Owner and Stewards can move the Heart");
 		EN.put(PREFIX + "overview.no_alerts", "No alerts");
 		EN.put(PREFIX + "overview.more_alerts", "(+%s more)");
 		EN.put(PREFIX + "overview.recent_deaths", "Recent deaths");

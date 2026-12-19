@@ -569,7 +569,7 @@ public class MinerGameTests {
 		});
 		seq = awaitAway(h, seq, tr, v, 700, "the miner goes down");
 		seq = seq.thenExecute(() -> {
-			BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, dy + 1, 1)));
+			h.assertTrue(VillageTestSupport.breakHeart(h, BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, dy + 1, 1))), "the Owner broke the Heart");
 			h.assertTrue(dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).isEmpty(), "released");
 			h.assertFalse(AwayTrips.isAway(v[0]), "(b) no trip");
 			h.assertFalse(v[0].isInvisible() || v[0].isNoAi() || v[0].isInvulnerable() || v[0].isSilent(), "(b) visible, AI on");
@@ -934,7 +934,7 @@ public class MinerGameTests {
 			h.getLevel().setDayTime(1000);
 			Villager m = hideNew(h);
 			v[0] = LumberTestSupport.reloadEntity(h.getLevel(), m, () -> {
-				BuildingTestSupport.owner().gameMode.destroyBlock(h.absolutePos(new BlockPos(3, 1, 1)));
+				h.assertTrue(VillageTestSupport.breakHeart(h, BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 1, 1))), "the Owner broke the Heart");
 				h.assertTrue(dev.villageheart.world.VillageClaims.current(h.getLevel().getServer()).isEmpty(), "released while the miner is unloaded");
 			});
 			h.assertTrue(AwayTrips.isAway(v[0]), "the copy is still down when it has just loaded");

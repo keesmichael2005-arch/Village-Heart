@@ -436,7 +436,7 @@ public final class VillageCodecs {
 			java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
 			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
-			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people) {}
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people, long packedToken) {}
 
 	/** #52: one saved guard role (only Bow is written; a guard with no entry is a Sword). */
 	public record GuardRoleEntry(UUID villager, dev.villageheart.core.guard.GuardRole role) {}
@@ -535,7 +535,7 @@ public final class VillageCodecs {
 			dev.villageheart.core.tier.TierProgress tierProgress, java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
 			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
-			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people) {}
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people, long packedToken) {}
 
 	private static final com.mojang.serialization.MapCodec<RawA> RAW_A = RecordCodecBuilder.mapCodec(i -> i.group(
 			HEART_LOCATION.fieldOf("heart").forGetter(RawA::heart),
@@ -565,7 +565,9 @@ public final class VillageCodecs {
 			lenientList(PLAYER_PLAN).optionalFieldOf("player_plans", java.util.List.of()).forGetter(RawB::playerPlans),
 			lenientList(GUARD_ROLE_ENTRY).optionalFieldOf("guard_roles", java.util.List.of()).forGetter(RawB::guardRoles),
 			// #132: flat and optional; an empty book is not written, a broken one reads as empty
-			PeopleCodecs.PEOPLE.lenientOptionalFieldOf("people", dev.villageheart.core.people.People.EMPTY).forGetter(RawB::people)
+			PeopleCodecs.PEOPLE.lenientOptionalFieldOf("people", dev.villageheart.core.people.People.EMPTY).forGetter(RawB::people),
+			// #146: flat and optional; 0 (not packed) is not written, so an old save reads as not packed and an unmoved village's keys stay
+			Codec.LONG.lenientOptionalFieldOf("packed_token", 0L).forGetter(RawB::packedToken)
 	).apply(i, RawB::new));
 
 	private static final Codec<Raw> RAW = Codec.mapPair(RAW_A, RAW_B).codec().xmap(
@@ -573,11 +575,12 @@ public final class VillageCodecs {
 					pair.getFirst().known(), pair.getFirst().treasury(), pair.getFirst().tier(), pair.getFirst().buildings(), pair.getFirst().workers(),
 					pair.getSecond().treeTasks(), pair.getSecond().builds(), pair.getSecond().defences(), pair.getSecond().selfCrafts(),
 					pair.getSecond().tierProgress(), pair.getSecond().smokerHeat(), pair.getSecond().guardShifts(), pair.getSecond().golemBuilds(), pair.getSecond().smithCrafts(),
-					pair.getSecond().deaths(), pair.getSecond().threats(), pair.getSecond().playerPlans(), pair.getSecond().guardRoles(), pair.getSecond().people()),
+					pair.getSecond().deaths(), pair.getSecond().threats(), pair.getSecond().playerPlans(), pair.getSecond().guardRoles(), pair.getSecond().people(),
+					pair.getSecond().packedToken()),
 			r -> com.mojang.datafixers.util.Pair.of(new RawA(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), r.ranks(), r.known(), r.treasury(), r.tier(),
 					r.buildings(), r.workers()),
 					new RawB(r.treeTasks(), r.builds(), r.defences(), r.selfCrafts(), r.tierProgress(), r.smokerHeat(), r.guardShifts(), r.golemBuilds(), r.smithCrafts(),
-							r.deaths(), r.threats(), r.playerPlans(), r.guardRoles(), r.people())));
+							r.deaths(), r.threats(), r.playerPlans(), r.guardRoles(), r.people(), r.packedToken())));
 
 	public static final Codec<VillageState> VILLAGE_STATE = RAW.flatXmap(r -> {
 		try {
@@ -602,7 +605,7 @@ public final class VillageCodecs {
 			return DataResult.success(new VillageState(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), m.ranks(), m.known(),
 					r.treasury(), r.tier(), dedupe(buildings), workers, dedupeTasks(r.treeTasks()),
 					dedupeBuilds(r.builds()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats(), dedupePlans(r.playerPlans()))
-					.withGuardRoles(roles).withPeople(r.people()));
+					.withGuardRoles(roles).withPeople(r.people()).withPackedToken(r.packedToken()));
 		} catch (IllegalArgumentException e) {
 			return DataResult.error(() -> "Invalid village: " + e.getMessage());
 		}
@@ -612,7 +615,7 @@ public final class VillageCodecs {
 			golemList(v.golemBuilds()), smithList(v.smithCrafts()),
 			v.deaths(), v.threats(), v.playerPlans(),
 			v.guardRoles().entrySet().stream().map(e -> new GuardRoleEntry(e.getKey(), e.getValue())).toList(),
-			v.people())));
+			v.people(), v.packedToken())));
 
 	/** A striker and the wage it was charged at dawn (M12). */
 	public static final Codec<dev.villageheart.core.economy.Payee> PAYEE = RecordCodecBuilder.create(i -> i.group(

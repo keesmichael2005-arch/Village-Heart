@@ -11,7 +11,7 @@ import java.util.UUID;
 public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire, HeartAction.Recheck, HeartAction.SetRank,
 		HeartAction.Transfer, HeartAction.Deposit, HeartAction.Withdraw, HeartAction.SetReserves, HeartAction.SetGuardShift, HeartAction.SetGuardRole, HeartAction.SetExportRule,
 		HeartAction.ToggleOrder, HeartAction.SetSendGuard, HeartAction.AcceptContract, HeartAction.PostContract, HeartAction.CancelPosted,
-		HeartAction.ViewPerson, HeartAction.Move {
+		HeartAction.ViewPerson, HeartAction.Move, HeartAction.PackHeart {
 	Permission permission();
 
 	/** Checked by the gate after the village checks and before the permission: a value no honest client sends. */
@@ -185,6 +185,11 @@ public sealed interface HeartAction permits HeartAction.Assign, HeartAction.Fire
 		@Override public Optional<Rejection> malformed() {
 			return jobId.length() <= HeartLimits.MAX_JOB_ID ? Optional.empty() : Optional.of(Rejection.UNKNOWN_JOB);
 		}
+	}
+
+	/** #146: pack the Heart into a Packed Village Heart to move it. The Owner and Stewards; the village keeps running. */
+	record PackHeart() implements HeartAction {
+		@Override public Permission permission() { return Permission.MOVE_HEART; }
 	}
 
 	/** Move a worker to another building of its own job (#132): job, level, XP and pay stay. */

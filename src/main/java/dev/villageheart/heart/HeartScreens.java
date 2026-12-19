@@ -44,6 +44,10 @@ public final class HeartScreens {
 			player.displayClientMessage(Component.translatable("message.villageheart.heart.no_village_yet"), true);
 			return;
 		}
+		if (village.get().packed()) { // #146: the screen opens again once the Heart is placed
+			player.displayClientMessage(Component.translatable("message.villageheart.heart.packed_closed"), true);
+			return;
+		}
 		HeartLocation heart = village.get().heart();
 		open(player, heartLevel, new BlockPos(heart.x(), heart.y(), heart.z()));
 	}

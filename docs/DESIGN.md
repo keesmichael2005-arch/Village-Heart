@@ -34,6 +34,29 @@ for organising instead.
 - The placer becomes the **Owner**. Only the Owner can break the Heart. Breaking it releases the village:
   every job is cleared, villagers become ordinary vanilla villagers again, and the treasury drops as items.
   The Heart can then be placed again, at the same village or another one.
+- **Two-step break (decision, Kees 2026-12-20, #146).** The first break of the claimed Heart by a player does not happen: the block stays and
+  chat says "Breaking the Heart releases the village. Use Move on the Heart screen to move it. Break it again to release." A second break by the
+  same player within **10 seconds** (`Balance.HEART_BREAK_CONFIRM_TICKS` = 200) releases the village as above. A late second break, or another
+  player's, warns again. Commands and other removals without a player release at once, as before.
+- **Moving the Heart (decision, Kees 2026-12-20, #146).** The Owner and Stewards press **Move the Heart** on the Overview (`Permission.MOVE_HEART`;
+  everyone else sees it greyed out, with a tooltip saying why). The Heart becomes a **Packed Village Heart** item in their inventory (at their
+  feet when it is full): the Heart's model with a glint, one per stack, its tooltip "Village of <owner>" and where it came from. It is free,
+  with no cooldown. Owner, Stewards and Residents get "<name> packed up the Heart".
+  - **While packed** the village runs as usual (work, pay, needs). Protection, raids and sieges keep the old Heart position as the centre until
+    the Heart is placed. The Heart screen cannot be opened. Nothing can release the village (no block is its Heart), and the stale-claim heal
+    skips it.
+  - **Placing it** (like a block) is allowed within 16 blocks of a bell, inside the current claim (within the 80 of the old spot), in the same
+    dimension; any other spot is refused with a message. The village stands there with its jobs, levels, tier, ranks, treasury and buildings,
+    and the village is told "The Heart now stands at x y z". Buildings left outside the new claim go red with the usual "Outside the village"
+    reason, and their workers keep their jobs, as with any red building. The Mineshaft and the Chopping Flag keep their 128-block limit.
+  - **Copies.** The item carries a token. Only the token the village holds right now can be placed: a creative-mode copy or an old item is
+    refused.
+  - **A lost Packed Heart** (lava, fire, the void, an explosion, a cactus, despawning, `/kill`) sends the Heart back to its old spot with the
+    village unchanged. If something fills that spot, it goes to the nearest free cell (air or replaceable; nothing is replaced) within
+    `Balance.HEART_HOME_SEARCH_RADIUS` (16) that is still within 16 of a bell and inside the claim. Owner and Stewards get a chat line with the
+    coordinates. A loss the mod cannot see (`/clear`, the creative-mode trash slot) is covered by the operator command
+    `/villageheart heart home`, which sends it home by the same rule.
+  - Out of scope: moving to another village's bell or dimension, moving buildings or markers, and a release button on the screen.
 - Village state is world saved data: claim position, owner, ranks, treasury, tier, buildings and workers.
   It survives a save and reload.
 
@@ -42,8 +65,8 @@ Still one village per world, but several players can run it together.
 
 | Rank | Can |
 |---|---|
-| **Owner** (one) | Everything: set ranks, transfer ownership, break the Heart, withdraw from the treasury |
-| **Steward** | Everything a Resident can, plus hire and fire, start blueprints and use the sandbox, change guard shifts and reserves, withdraw from the treasury, and set Residents and Visitors to Resident or Visitor |
+| **Owner** (one) | Everything: set ranks, transfer ownership, break the Heart, move the Heart, withdraw from the treasury |
+| **Steward** | Everything a Resident can, plus hire and fire, start blueprints and use the sandbox, change guard shifts and reserves, withdraw from the treasury, move the Heart, and set Residents and Visitors to Resident or Visitor |
 | **Resident** | Open Storage and building chests in the claim, deposit to the treasury, view every tab |
 | **Visitor** (default) | View the Overview tab only. Cannot open chests inside claimed buildings |
 

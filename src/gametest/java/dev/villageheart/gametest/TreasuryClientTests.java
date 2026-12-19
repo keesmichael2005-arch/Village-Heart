@@ -167,7 +167,10 @@ final class TreasuryClientTests {
 				context.waitTicks(3);
 				HeartScreenClientTests.assertClean(context, "overview with a strike");
 				List<String> bar = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).actionLabels());
-				if (bar.size() != 3) throw new AssertionError("the Owner's treasury bar should have 3 buttons: " + bar);
+				// #146: Move the Heart sits at the right end of the bar
+				if (!bar.equals(List.of("Deposit all", "Withdraw 1", "Withdraw 64", "Move the Heart"))) {
+					throw new AssertionError("the Owner's treasury bar should have its 3 buttons and Move the Heart: " + bar);
+				}
 				context.takeScreenshot("treasury_overview");
 
 				// the Villagers tab: the third worker is on strike, the first two are not
