@@ -1310,12 +1310,18 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	/** A clickable line naming another villager: clicking opens its page. */
 	private int linkLine(GuiGraphics g, Component c, UUID id, int x, int y, int w, int color, int[] col) {
-		int tw = text(g, c, x, y, w, color, groupCounter++);
-		if (showing(col, y, LINE_H)) {
-			int top = Math.max(y - 1, col[1]), bottom = Math.min(y - 1 + LINE_H, col[1] + col[3]);
-			if (bottom > top) links.add(new Link(x, top, tw, bottom - top, id));
+		int grp = groupCounter++;
+		for (FormattedCharSequence line : font.split(c, Math.max(10, w))) {
+			g.drawString(font, line, x, y, color, false);
+			int tw = Math.min(w, font.width(line));
+			note(AREA_BODY, grp, x, y, tw, LINE_H);
+			if (showing(col, y, LINE_H)) {
+				int top = Math.max(y - 1, col[1]), bottom = Math.min(y - 1 + LINE_H, col[1] + col[3]);
+				if (bottom > top) links.add(new Link(x, top, tw, bottom - top, id));
+			}
+			y += LINE_H;
 		}
-		return y + LINE_H;
+		return y;
 	}
 
 	private static Component storyText(PersonPage.StoryLine line) {
@@ -1549,7 +1555,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			onClose();
 			return true;
 		}
-		if (ev.hasControlDown() && ev.input() >= '1' && ev.input() <= '9') {
+		boolean ctrl = ev.hasControlDown() || minecraft != null && minecraft.hasControlDown(); // the event's modifiers, or the held key
+		if (ctrl && ev.input() >= '1' && ev.input() <= '9') {
 			Optional<Bookmark> b = HeartBook.byNumber(ev.input() - '0');
 			if (b.isPresent()) {
 				turnTo(b.get().shows(tab) ? tab : b.get().tab());
@@ -2493,7 +2500,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		y += 2;
 		y = heading(g, t(tradeContracts ? "trade.prices_contracts" : "trade.prices"), r[0], y, w, INK2);
 		var rows = tradePrices();
-		if (rows.isEmpty()) text(g, t("trade.no_prices"), r[0] + 2, y + 3, w - 4, INK2, -1);
+		if (rows.isEmpty()) wrap(g, t("trade.no_prices"), r[0] + 2, y + 3, w - 4, INK2, -1);
 		for (var row : rows) {
 			if (y + TRADE_ROW_H > r[1] && y < r[1] + r[3]) drawPriceRow(g, row, r[0], y, w, mx, my, r);
 			y += TRADE_ROW_H;
@@ -2611,8 +2618,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return t(r.glut() ? "trade.rumour_glut" : "trade.rumour_short", r.town(), stack(r.item()).getHoverName());
 	}
 
-	/** A heading of the contracts column is shorter than a row; a town's contract has its goods on one line and its terms on the next. */
-	private static int entryH(ContractEntry e) { return e.kind() == 0 ? CONTRACT_HEADING_H : e.kind() == 1 ? CONTRACT_ROW_H : STOCK_ROW_H; }
+	/** A heading of the contracts column is its words, wrapped; a town's contract has its goods on one line and its terms on the next. */
+	private int entryH(ContractEntry e) {
+		if (e.kind() == 0) return wrapHeight(e.heading(), contractTextW()) + CONTRACT_HEADING_H - LINE_H;
+		return e.kind() == 1 ? CONTRACT_ROW_H : STOCK_ROW_H;
+	}
+
+	/** The width a contracts heading wraps to: the column, less its scrollbar and margins (the same whether or not it scrolls). */
+	private int contractTextW() { return rowWidth(offerRect()) - 4; }
 
 	/** The height of the right column's content: the towns' goods or the contracts. */
 	private int offerContentH() {
@@ -2733,7 +2746,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void drawContractEntry(GuiGraphics g, ContractEntry e, int x, int y, int w, int mx, int my, int[] r) {
 		int grp = groupCounter++;
 		if (e.kind() == 0) {
-			text(g, e.heading(), x + 2, y + 2, w - 4, INK2, grp);
+			wrap(g, e.heading(), x + 2, y + 2, contractTextW(), INK2, grp);
 			return;
 		}
 		boolean hover = inside(mx, my, x, y, w, entryH(e)) && my >= r[1] && my < r[1] + r[3];
