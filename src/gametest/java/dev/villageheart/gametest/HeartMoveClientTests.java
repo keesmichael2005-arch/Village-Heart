@@ -101,7 +101,13 @@ final class HeartMoveClientTests {
 				});
 				if (slot == null) throw new AssertionError("the client's inventory has no Packed Village Heart");
 				List<String> lines = context.computeOnClient(mc -> {
-					var stack = mc.player.getInventory().getItem(mc.player.getInventory().findSlotMatchingItem(new net.minecraft.world.item.ItemStack(ModItems.PACKED_VILLAGE_HEART)));
+					// by item only: findSlotMatchingItem also compares components, and the Packed Heart carries its token
+					var inv = mc.player.getInventory();
+					var stack = net.minecraft.world.item.ItemStack.EMPTY;
+					for (int i = 0; i < inv.getContainerSize() && stack.isEmpty(); i++) {
+						if (inv.getItem(i).is(ModItems.PACKED_VILLAGE_HEART)) stack = inv.getItem(i);
+					}
+					if (stack.isEmpty()) throw new AssertionError("the client's inventory has no Packed Village Heart");
 					return stack.getTooltipLines(Item.TooltipContext.of(mc.level), mc.player, TooltipFlag.NORMAL).stream().map(c -> c.getString()).toList();
 				});
 				String owner = context.computeOnClient(mc -> mc.player.getGameProfile().name());
