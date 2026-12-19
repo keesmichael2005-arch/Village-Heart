@@ -882,4 +882,36 @@ public final class Balance {
 	public static final int BONDS_MAX = 6000;
 	/** How often (ticks) the people system looks for new villagers and their names. */
 	public static final int PEOPLE_CENSUS_TICKS = 100;
+
+	// ---- village appeal (#134) ------------------------------------------------------------------------
+	/** Points of each House part (light, space, decoration, windows): four parts make 100. */
+	public static final int APPEAL_PART_POINTS = 25;
+	/** A floor cell (or a road cell outdoors) is lit at this block light or more. Block light only, so day and night score the same. */
+	public static final int APPEAL_LIT_LEVEL = 8;
+	/** Space: floor cells per bed at or below this give no points... */
+	public static final int APPEAL_SPACE_NONE_PER_BED = 4;
+	/** ...and at or above this full points, linear in between. */
+	public static final int APPEAL_SPACE_FULL_PER_BED = 12;
+	/** Decoration gives {@code 25 x (1 - falloff^items)}: about 4 for one item, 14 for five, 20 for ten, 24 for twenty. */
+	public static final double APPEAL_DECOR_FALLOFF = 0.85;
+	/** Windows: full points at one window block per this many floor cells (rounded up)... */
+	public static final int APPEAL_FLOOR_PER_WINDOW = 8;
+	/** ...and never fewer than this many. */
+	public static final int APPEAL_WINDOWS_MIN = 2;
+	/** The village's score: this share is the Houses' average, the rest is the outdoors. */
+	public static final double APPEAL_HOUSES_SHARE = 0.6;
+	/** Flowers and trees count within this many blocks of a road or path cell. */
+	public static final int APPEAL_GREENERY_REACH = 4;
+	/** Flowers and trees give {@code 100 x (1 - falloff^n)} for the outdoor part: about 40 for ten, 79 for thirty, 95 for sixty. */
+	public static final double APPEAL_GREENERY_FALLOFF = 0.95;
+	/** Where Plain, Cosy, Lovely and Splendid start (below the first: Bleak). */
+	public static final int[] APPEAL_BAND_FROM = {20, 40, 60, 80};
+	/** A House's hint names a part only when it misses at least this many points. */
+	public static final double APPEAL_HINT_MIN_MISSING = 1.0;
+	/** The dawn survey of the outdoors reads this many walk map pieces (16 x 16 columns) a tick. */
+	public static final int APPEAL_SURVEY_PIECES_PER_TICK = 2;
+	/** ...then checks this many flowers and trees a tick for a road nearby. */
+	public static final int APPEAL_SURVEY_GREENERY_PER_TICK = 256;
+	/** A tree is a log with leaves beside its trunk or on top, looked for up to this many logs up. */
+	public static final int APPEAL_TREE_TRUNK_MAX = 16;
 }
