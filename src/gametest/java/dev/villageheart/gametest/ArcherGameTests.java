@@ -94,7 +94,10 @@ public class ArcherGameTests {
 			g[0] = hireGuard(h, new BlockPos(8, 0, 20), Optional.of(Shift.DAY));
 			makeArcher(h, g[0]);
 			arm(g[0], Items.BOW);
-			friend[0] = still(h, new BlockPos(13, 0, 20));
+			// #125: the friend stands one block in front of the zombie, not halfway. A fresh guard walks for up to 20 ticks before its first
+			// scan (the scan tick follows the entity id), and a halfway friend leaves the line once the guard has stepped about 2 blocks aside;
+			// right in front of the target it stays in the line with the guard 5 blocks off.
+			friend[0] = still(h, new BlockPos(18, 0, 20));
 			Villager victim = still(h, new BlockPos(21, 0, 20));
 			z[0] = zombie(h, new BlockPos(19, 0, 20));
 			z[0].setNoAi(true); // it stays behind the friend: the test is about the line, not the chase
@@ -103,7 +106,8 @@ public class ArcherGameTests {
 		seq = BuildingTestSupport.awaitWithin(h, seq, 300, "the archer takes the zombie as its target", () ->
 				h.assertTrue(GuardCombat.targetOf(g[0].getUUID()).filter(z[0].getUUID()::equals).isPresent(), "target " + GuardCombat.targetOf(g[0].getUUID())));
 		seq = seq.thenIdle(200).thenExecute(() -> {
-			h.assertValueEqual(0, GuardCombat.shots(g[0].getUUID()), "arrows shot past the villager");
+			h.assertValueEqual(0, GuardCombat.shots(g[0].getUUID()), "arrows shot past the villager (archer at " + h.relativeVec(g[0].position())
+					+ ", villager at " + h.relativeVec(friend[0].position()) + ", zombie at " + h.relativeVec(z[0].position()) + ")");
 			h.assertTrue(GuardCombat.heldFire(g[0].getUUID()) > 0, "it held fire");
 			h.assertTrue(!damaged(friend[0], g[0]), "the villager in the line was hurt");
 			finish(h, z[0]);
