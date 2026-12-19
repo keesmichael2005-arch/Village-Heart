@@ -400,6 +400,21 @@ Babies count toward population and eat half a meal.
 
 **Growth.** Inside the claim, feeding villagers does not make babies. At each dawn the village starts at most one birth, and only if there is a free bed in a valid House, at least **3 days of food**, and two adults who are fed and housed. The two adults who are closest to each other get a licence for the day, walk to each other, and the baby is born into the free bed. A parent rests for a while after a birth. Outside the claim, vanilla breeding is unchanged. Babies grow up and can be hired like anyone else.
 
+## Appeal: how lovely the village is
+
+Every House has an **appeal** of 0 to 100, and so does the village. For now it is only a score to aim for: it changes nothing in the game yet.
+
+A House gets up to 25 points for each of four things:
+
+- **Light:** how much of its floor has block light 8 or more (torches and lanterns, not the sun).
+- **Space:** floor per bed. 4 blocks of floor per bed or fewer give nothing, 12 or more give all 25.
+- **Decoration:** flower pots, banners, carpets, bookshelves, candles, lanterns, decorated pots, jukeboxes, note blocks, skulls and heads in the room or its walls, and paintings, item frames and armour stands inside. Each one adds a little less than the one before: one gives about 4 points, ten about 20.
+- **Windows:** glass, stained or tinted glass, or panes in the walls. One per 8 floor blocks (at least 2) gives all 25.
+
+The village's appeal is 60% the average of its Houses and 40% its outdoors: roads that join your buildings, light on the roads and paths and anywhere else in the village, and flowers and trees near the roads and paths. A House is scored each time it is checked and every morning; the outdoors every morning.
+
+The score comes with a word: Bleak (0-19), Plain (20-39), Cosy (40-59), Lovely (60-79) or Splendid (80-100). The Heart book shows the appeal of each House and of the village.
+
 ## Caravans
 
 Your merchants are the village's traders. Every 4 days they take a caravan to other towns: they sell the goods you chose and bring back emeralds and the goods you ordered. The towns are made up; nobody comes to your village.
