@@ -25,6 +25,7 @@ import dev.villageheart.core.heart.PeopleView;
 import dev.villageheart.core.heart.PersonPage;
 import dev.villageheart.core.heart.Permission;
 import dev.villageheart.core.heart.Permissions;
+import dev.villageheart.core.heart.ScrollStops;
 import dev.villageheart.core.heart.Severity;
 import dev.villageheart.core.heart.Stock;
 import dev.villageheart.core.heart.StockLine;
@@ -155,6 +156,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private int clientTicks;
 	/** The chosen villager's page scrolls on the right page: how far, and how tall it was last frame. */
 	private int personScroll, personContentH;
+	/** Where the villager page may stop scrolling, from its last frame. */
+	private ScrollStops personStops = ScrollStops.rows(0);
 	/** Where the Living and Remembered switches were drawn. */
 	private Box livingSwitch, rememberedSwitch;
 	/** Pages by villager and job ("id|job"), as the server sent them; with the tick each was asked for. */
@@ -541,8 +544,6 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** Rows leave room for the scrollbar at the list's right edge. */
 	private static int rowWidth(int[] r) { return r[2] - SCROLLBAR_W - 2; }
 
-	private int maxScroll(int contentH) { return Math.max(0, contentH - listRect()[3]); }
-
 	private int contentHeight() {
 		HeartSnapshot s = snap();
 		return switch (tab) {
@@ -556,20 +557,42 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		};
 	}
 
-	/** Maximum scroll offset (pixels) of the current tab's list. */
-	public int maxScrollAmount() { return maxScroll(contentHeight()); }
+	/**
+	 * Where the current tab's list may stop scrolling: at the top of each of its rows, so the first row drawn starts at the list's top (a
+	 * row partly outside the list is not drawn, and an offset inside one would leave a hole).
+	 */
+	private ScrollStops listStops() {
+		HeartSnapshot s = snap();
+		int viewH = listRect()[3];
+		return switch (tab) {
+			case TAB_VILLAGERS, TAB_POPULATION -> ScrollStops.rows(viewH, peopleEntries().stream().mapToInt(PeopleEntry::h).toArray());
+			case TAB_BUILDINGS -> ScrollStops.uniform(viewH, s.buildings().size() + (s.moreBuildings() > 0 ? 1 : 0), ROW_H);
+			case TAB_STOCKPILE -> ScrollStops.uniform(viewH, s.stock().items().size() + (s.stock().moreKinds() > 0 ? 1 : 0), STOCK_ROW_H);
+			case TAB_RANKS -> ScrollStops.uniform(viewH, s.members().size() + (s.moreMembers() > 0 ? 1 : 0), MEMBER_ROW_H);
+			case TAB_GUIDE -> ScrollStops.rows(viewH, guideEntries().stream().mapToInt(GuideEntry::h).toArray());
+			case TAB_TRADE -> ScrollStops.uniform(viewH, Math.max(1, tradePrices().size()) + (s.trade().morePrices() > 0 ? 1 : 0), TRADE_ROW_H);
+			default -> ScrollStops.rows(viewH);
+		};
+	}
+
+	/** Maximum scroll offset (pixels) of the current tab's list: the top of the row from which the rest of the list shows whole. */
+	public int maxScrollAmount() { return listStops().max(); }
 
 	public int scrollAmount() { return scroll[slot()]; }
 
-	private void clampScroll() { scroll[slot()] = Math.max(0, Math.min(scroll[slot()], maxScroll(contentHeight()))); }
+	private void clampScroll() { scroll[slot()] = listStops().snap(scroll[slot()]); }
 
-	/** Scrolls list offset {@code y} (height {@code h}) into view on the current list; returns its top on screen. */
+	/** Scrolls list offset {@code y} (height {@code h}) into view on the current list, stopping at a row's top; returns its top on screen. */
 	private int scrollIntoView(int y, int h, int[] r) {
 		int sl = slot();
-		if (y < scroll[sl]) scroll[sl] = y;
-		else if (y + h > scroll[sl] + r[3]) scroll[sl] = y + h - r[3];
-		scroll[sl] = Math.max(0, Math.min(scroll[sl], maxScroll(contentHeight())));
+		scroll[sl] = listStops().show(scroll[sl], y, h);
 		return r[1] + y - scroll[sl];
+	}
+
+	/** Wheel notches as rows to move: down is positive, and a trackpad's part of a notch still moves one row. */
+	private static int notches(double sy) {
+		if (sy == 0) return 0;
+		return (sy > 0 ? -1 : 1) * Math.max(1, (int) Math.round(Math.abs(sy)));
 	}
 
 	private VillagerRow selectedRow() {
@@ -1311,12 +1334,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void drawPersonPage(GuiGraphics g, int mx, int my) {
 		Box rp = rightPage();
 		int[] col = {rp.x(), rp.y(), rp.w(), barTop[1] - rp.y()};
-		personScroll = Math.max(0, Math.min(personScroll, Math.max(0, personContentH - col[3])));
+		personScroll = personStops.snap(personScroll);
 		beginScroll(g, "villager page", col, personScroll, true);
 		int top = col[1] - personScroll;
 		int w = personContentH > col[3] ? col[2] - SCROLLBAR_W - 3 : col[2];
 		int y = drawPersonColumn(g, col[0], top, w, col, mx, my);
 		personContentH = y - top;
+		// where the page may stop next frame: at a line's top, never inside a line or between a heading and its rule
+		personStops = ScrollStops.spans(personContentH, col[3], spans);
 		endScroll(g);
 		scrollbar(g, col, personContentH, personScroll);
 	}
@@ -1341,7 +1366,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			Component job = jobLine(v);
 			int barW = v.isWorker() ? 36 : 0;
 			int jw = text(g, job, x, y, w - (barW > 0 ? barW + 6 : 0), v.isWorker() ? INK : INK2, grp);
-			if (v.isWorker() && whole(y + 1, 6)) {
+			if (v.isWorker() && whole(y, LINE_H)) { // the bar shows with its line, never alone
 				// the bar's edge ends at the column's right edge, not a pixel past it
 				int bx = x + w - barW - 1, by = y + 2;
 				g.fill(bx - 1, by - 1, bx + barW + 1, by + 5, BAR_EDGE);
@@ -1677,23 +1702,17 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	public boolean mouseScrolled(double x, double y, double sx, double sy) {
 		double mx = lay.toLayout(x), my = lay.toLayout(y);
 		if (tab() == TAB_OVERVIEW) return super.mouseScrolled(mx, my, sx, sy);
+		// a notch moves one row (one line on the villager page), and every scroll area stops only at a row's top
+		int n = notches(sy);
 		if (onPeople() && rightSide(mx) && selectedPerson != null) {
-			int colH = barTop[1] - rightPage().y();
-			personScroll = Math.max(0, Math.min(personScroll - (int) Math.round(sy * PEOPLE_ROW_H), Math.max(0, personContentH - colH)));
+			personScroll = personStops.step(personScroll, n);
 			return true;
 		}
 		if (tab == TAB_TRADE && rightSide(mx)) {
-			offerScroll = Math.max(0, Math.min(offerScroll - (int) Math.round(sy * TRADE_ROW_H), offerMaxScroll()));
+			offerScroll = offerStops().step(offerScroll, n);
 			return true;
 		}
-		int step = switch (tab) {
-			case TAB_STOCKPILE -> STOCK_ROW_H;
-			case TAB_RANKS -> MEMBER_ROW_H;
-			case TAB_TRADE -> TRADE_ROW_H;
-			default -> ROW_H;
-		};
-		scroll[slot()] -= (int) Math.round(sy * step);
-		clampScroll();
+		scroll[slot()] = listStops().step(scroll[slot()], n);
 		return true;
 	}
 
@@ -2711,7 +2730,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		g.fill(rp.x(), sy + HEADING_H, rp.right(), sy + HEADING_H + 1, RULE);
 		g.fill(tradeContracts ? cx : rp.x(), sy + LINE_H, tradeContracts ? cx + cw : rp.x() + gw, sy + LINE_H + 2, GOLD);
 		int[] o = offerRect();
-		offerScroll = Math.max(0, Math.min(offerScroll, offerMaxScroll()));
+		offerScroll = offerStops().snap(offerScroll);
 		beginScroll(g, tradeContracts ? "Contracts column" : "Towns column", o, offerScroll, false);
 		int oy = o[1] - offerScroll;
 		int offersH = offerContentH();
@@ -2829,7 +2848,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return h;
 	}
 
-	private int offerMaxScroll() { return Math.max(0, offerContentH() - offerRect()[3]); }
+	/** Where the right column of the Market may stop scrolling: at the top of a listing, a contract or a heading. */
+	private ScrollStops offerStops() {
+		int viewH = offerRect()[3];
+		if (!tradeContracts) return ScrollStops.uniform(viewH, snap().trade().offers().size(), TRADE_ROW_H);
+		return ScrollStops.rows(viewH, contractEntries().stream().mapToInt(this::entryH).toArray());
+	}
+
+	private int offerMaxScroll() { return offerStops().max(); }
 
 	/** For tests: scroll the right column of the Market to its end. */
 	public void scrollTradeColumnToEnd() { offerScroll = offerMaxScroll(); }
