@@ -413,7 +413,7 @@ A House gets up to 25 points for each of four things:
 
 The village's appeal is 60% the average of its Houses and 40% its outdoors: roads that join your buildings, light on the roads and paths and anywhere else in the village, and flowers and trees near the roads and paths. A House is scored each time it is checked and every morning; the outdoors every morning.
 
-The score comes with a word: Bleak (0-19), Plain (20-39), Cosy (40-59), Lovely (60-79) or Splendid (80-100). The Heart book shows the appeal of each House and of the village.
+The score comes with a word: Bleak (0-19), Plain (20-39), Cosy (40-59), Lovely (60-79) or Splendid (80-100). The Heart book will show the appeal of each House and of the village; that comes with the Heart book update.
 
 ## Caravans
 
