@@ -1784,13 +1784,24 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		Component next = o.nextTier().isPresent() ? t(ready ? "overview.next_tier_ready" : "overview.next_tier", o.nextTier().get().displayName()) : t("overview.top_tier");
 		y = heading(g, next, x, y, w, ready ? GREEN : INK2);
 		int rows = 0;
-		int boxes = groupCounter++;
 		for (GoalLine goal : o.goals()) {
 			if (rows++ >= dev.villageheart.core.heart.HeartLimits.MAX_GOAL_ROWS) break;
-			// an 8 x 8 check (met) or an open box, then the label; a counted goal gets a bar under it
-			icon(g, goal.met() ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, x, y, 8, boxes);
-			y = wrap(g, text(goal.label()), x + 10, y, w - 10, goal.met() ? GREEN : INK, groupCounter++);
-			if (counted(goal)) {
+			// one line each: an 8 x 8 check (met) or an open box, the goal's name, its count right-aligned; a counted goal gets a bar under it.
+			// A name too long for the line is shortened with "…", the whole goal in its tooltip.
+			int grp = groupCounter++, color = goal.met() ? GREEN : INK;
+			icon(g, goal.met() ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, x, y, 8, grp);
+			if (goal.counted()) {
+				Component count = Component.literal(goal.countText());
+				int cw = font.width(count.getString());
+				textRight(g, count, x + w, y, cw + 1, color, grp);
+				Component name = Component.translatableWithFallback(goal.nameKey(), text(goal.label()).getString());
+				int room = w - 10 - cw - 4;
+				line(g, name, font.width(name.getString()) > room ? text(goal.label()) : null, x + 10, y, room, color, grp, mx, my);
+			} else {
+				line(g, text(goal.label()), null, x + 10, y, w - 10, color, grp, mx, my);
+			}
+			y += LINE_H;
+			if (goal.counted()) {
 				int bw = w - 10, fill = Math.max(0, Math.min(bw, bw * goal.have() / goal.need()));
 				g.fill(x + 10, y, x + 10 + bw, y + 2, BAR_BG);
 				if (fill > 0) g.fill(x + 10, y, x + 10 + fill, y + 2, goal.met() ? GREEN : XP_GREEN);
@@ -1809,7 +1820,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 					Component line = deathLine(o.recentDeaths().get(i));
 					boolean last = i == deaths - 1;
 					if (y + wrapHeight(line, w) > bottom - (last ? 0 : LINE_H)) {
-						text(g, t("overview.more_alerts", deaths - i), x, y, w, INK2, groupCounter++);
+						MutableComponent rest = Component.empty();
+						for (int j = i; j < deaths; j++) rest.append(j > i ? "\n" : "").append(deathLine(o.recentDeaths().get(j)));
+						line(g, t("overview.more_alerts", deaths - i), rest, x, y, w, INK2, groupCounter++, mx, my);
 						break;
 					}
 					y = wrap(g, line, x, y, w, INK, groupCounter++);
@@ -1835,23 +1848,29 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int page = groupCounter++;
 		beginClip(g, new int[] {x, r.y(), w, barTop[1] - r.y()});
 		y = heading(g, t("book.needs_you"), x, r.y(), w, INK2);
-		int budget = todayTop - 4;
+		// the alerts end above Today, never on it: those that do not fit become one "(+N more)" line, with the rest in its tooltip
+		int budget = todayTop - 3;
 		if (o.alerts().isEmpty()) {
 			y = wrap(g, t("overview.no_alerts"), x, y, w, INK2, page);
 		} else {
-			int hidden = o.moreAlerts();
-			for (int i = 0; i < o.alerts().size(); i++) {
-				AlertLine a = o.alerts().get(i);
+			List<AlertLine> alerts = o.alerts();
+			int shown = 0;
+			for (; shown < alerts.size(); shown++) {
+				AlertLine a = alerts.get(shown);
 				Component line = text(a.text());
-				boolean last = i == o.alerts().size() - 1 && hidden == 0;
-				if (y + wrapHeight(line, w - 10) > budget - (last ? 0 : LINE_H)) {
-					hidden += o.alerts().size() - i;
-					break;
-				}
+				boolean last = shown == alerts.size() - 1 && o.moreAlerts() == 0;
+				if (y + wrapHeight(line, w - 10) > budget - (last ? 0 : LINE_H)) break;
 				icon(g, a.severity() == Severity.DANGER ? ModTextures.ALERT_DANGER : ModTextures.ALERT_WARNING, x, y, 8, page);
 				y = wrap(g, line, x + 10, y, w - 10, severityColor(a.severity()), page) + 1;
 			}
-			if (hidden > 0) y = wrap(g, t("overview.more_alerts", hidden), x, y, w, INK2, page);
+			int hidden = alerts.size() - shown + o.moreAlerts();
+			if (hidden > 0 && y + LINE_H <= budget) {
+				MutableComponent rest = Component.empty();
+				for (int j = shown; j < alerts.size(); j++) rest.append(j > shown ? "\n" : "").append(text(alerts.get(j).text()));
+				if (o.moreAlerts() > 0) rest.append(shown < alerts.size() ? "\n" : "").append(t("overview.more_alerts", o.moreAlerts()));
+				line(g, t("overview.more_alerts", hidden), rest, x, y, w, INK2, page, mx, my);
+				y += LINE_H;
+			}
 		}
 		y = heading(g, t("book.today"), x, Math.max(y + 3, todayTop), w, INK2);
 		for (int i = 0; i < today.size(); i++) {
@@ -1864,9 +1883,6 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		endClip(g);
 		for (AbstractWidget wd : actionWidgets) if (wd != moveHeartButton) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
 	}
-
-	/** A goal with numbers to reach (Population 3 / 6), not a yes-or-no one (A valid Storage): it gets a progress bar. */
-	private static boolean counted(GoalLine goal) { return goal.need() > 0 && goal.label().args().size() >= 2; }
 
 	/** "%s (%s): %s, day %s" and, during a raid, " (raid)". A job with no id reads as Villager. */
 	private static Component deathLine(DeathRow d) {
@@ -2378,7 +2394,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		var tv = snap().trade();
 		// the guard switch at the right of the left page's foot, as wide for "on" as for "off" so the search box beside it keeps its size
 		Box l = leftPage();
-		int gw = Math.max(PageButton.widthFor(font, t("trade.btn.guard_on")), PageButton.widthFor(font, t("trade.btn.guard_off")));
+		int gw = Math.max(font.width(t("trade.btn.guard_on").getString()), font.width(t("trade.btn.guard_off").getString())) + 8;
 		Button guard = new PageButton(t(tv.sendGuard() ? "trade.btn.guard_on" : "trade.btn.guard_off"), gw,
 				b -> ClientPlayNetworking.send(dev.villageheart.heart.net.TradeActionPayload.guard(menu.containerId, !snap().trade().sendGuard())));
 		guard.active = edit;

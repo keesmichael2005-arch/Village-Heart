@@ -36,6 +36,22 @@ class HeartSnapshotGoalsTest {
 		assertEquals(List.of(false, true, true, true, false, false), g.stream().map(GoalLine::met).toList());
 	}
 
+	/** #148: in the book a counted goal is one line, its name and its count apart ("Population" ... "4 / 6"); a yes-or-no goal has no count. */
+	@Test void countedGoalsShowANameAndACountApart() {
+		VillageFacts f = facts(Tier.HAMLET, 4, new TierInputs(4, 3, 0, true, true, false), new TierProgress(1, 0, 0));
+		List<GoalLine> g = HeartSnapshotBuilder.build(f, Rank.OWNER).overview().goals();
+		assertTrue(g.get(0).counted());
+		assertEquals("4 / 6", g.get(0).countText());
+		assertEquals("Population", HeartTexts.EN.get(g.get(0).nameKey()));
+		assertFalse(g.get(2).counted(), "A valid Storage has no count");
+		assertEquals("", g.get(2).countText());
+		// every goal whose label carries a count has a name of its own
+		for (dev.villageheart.core.tier.GoalId id : dev.villageheart.core.tier.GoalId.values()) {
+			String key = HeartTexts.PREFIX + "goal." + id.name().toLowerCase(java.util.Locale.ROOT);
+			if (HeartTexts.EN.get(key).contains("%s")) assertNotNull(HeartTexts.EN.get(key + ".name"), key + ".name");
+		}
+	}
+
 	@Test void townHasNoGoalsAndNoNextTier() {
 		Overview o = HeartSnapshotBuilder.build(facts(Tier.TOWN, 20, TierInputs.EMPTY, TierProgress.INITIAL), Rank.OWNER).overview();
 		assertTrue(o.goals().isEmpty());

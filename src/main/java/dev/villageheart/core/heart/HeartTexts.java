@@ -229,6 +229,12 @@ public final class HeartTexts {
 		EN.put(PREFIX + "goal.kitchen", "A valid Kitchen");
 		EN.put(PREFIX + "goal.fed_days", "Fed days in a row %s / %s");
 		EN.put(PREFIX + "goal.dawn_treasury", "Treasury at a dawn %s / %s");
+		// #148: a counted goal's name on its own line in the book, its count right-aligned beside it
+		EN.put(PREFIX + "goal.population.name", "Population");
+		EN.put(PREFIX + "goal.workers.name", "Workers");
+		EN.put(PREFIX + "goal.guards.name", "Guards");
+		EN.put(PREFIX + "goal.fed_days.name", "Fed days in a row");
+		EN.put(PREFIX + "goal.dawn_treasury.name", "Treasury at dawn");
 		EN.put(PREFIX + "overview.population", "Population %s (beds %s)");
 		EN.put(PREFIX + "overview.population_tip", "Unemployed villagers count only while nearby.");
 		EN.put(PREFIX + "overview.workers", "Workers %s / %s slots");
