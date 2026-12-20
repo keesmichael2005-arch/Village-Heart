@@ -1051,16 +1051,18 @@ same information and actions as the tab it replaces. Switching to another bookma
 open one does not. Ctrl+1..7 open the bookmarks in order. A bookmark the viewer may not open (the old tab rules: Village and Guide for
 everyone, Members for the Owner and Stewards, the rest for Residents and above) is a grey ribbon with the old "locked" tooltip, and a click
 on it does nothing. Writing is dark ink without a shadow; green, red, amber, gold and blue are darker versions with the same meanings. Lists
-scroll inside their page. A screen smaller than the book plus Done (372 x 232 GUI pixels) draws the book scaled down, and mouse positions go
+scroll inside their page and draw whole lines only (never half a line at the foot). Nothing is cut off: a line or a button label too long
+for its place is shortened with "…" and its tooltip has the whole of it; a count of one reads singular ("1 day", "1 player"). A screen smaller than the book plus Done (372 x 232 GUI pixels) draws the book scaled down, and mouse positions go
 through the same scale. The rules (bookmarks, gates, the page turn, the layout) are `core/heart/HeartBook`.
-The spreads: Village: name, tier, goals (a bar under a counted goal) and recent deaths, Move the Heart at the foot of the left page | Needs you
-(the alerts), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
+The spreads: Village: name, tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
+at the foot of the left page | Needs you (the alerts; those that do not fit above Today are one "(+N more)" line with the rest in its
+tooltip), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
 (workers by job, no job, children; Living or Remembered) with a status mark | the chosen villager's page (job, level bar, fed / bed / paid, what
 it is doing, team, traits, friends, dislikes, family, life story; it scrolls) with its buttons at the foot, or with nobody chosen what every
 worker is doing. Buildings: the list with a status mark | the chosen building (place, valid or not, slots or containers, what it needs, Check
-now), or the builds in progress. Stores: the goods | totals, free slots, food days, the market line, the keep controls. Market: the caravan's
-lines and your goods (one scrolling column), search and the guard switch at the foot | Towns or Contracts, with the rule, Order and contract
-buttons at the foot. Members: players with rank icon and online dot | the chosen player, the rank buttons and Transfer. Guide: the next
+now), or the builds in progress. Stores: the goods | totals, free slots, food days, the market line, the keep controls. Market: your goods
+(the whole page scrolls with them), search and the guard switch at the foot | the caravan's lines at the top (one line each, a long one
+shortened with "…" and whole in its tooltip), then Towns or Contracts, with the rule, Order and contract buttons at the foot. Members: players with rank icon and online dot | the chosen player, the rank buttons and Transfer. Guide: the next
 step and the task list | the chosen task with its steps and recipe. The old tab indexes stay (append-only); People answers to both 1 and 7.
 
 The tabs it replaced, as they were specified:

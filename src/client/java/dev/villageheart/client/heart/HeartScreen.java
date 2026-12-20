@@ -1273,7 +1273,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			int barW = v.isWorker() ? 36 : 0;
 			int jw = text(g, job, x, y, w - (barW > 0 ? barW + 6 : 0), v.isWorker() ? INK : INK2, grp);
 			if (v.isWorker() && whole(y + 1, 6)) {
-				int bx = x + w - barW, by = y + 2;
+				// the bar's edge ends at the column's right edge, not a pixel past it
+				int bx = x + w - barW - 1, by = y + 2;
 				g.fill(bx - 1, by - 1, bx + barW + 1, by + 5, BAR_EDGE);
 				g.fill(bx, by, bx + barW, by + 4, BAR_BG);
 				if (v.levelCapped()) {
