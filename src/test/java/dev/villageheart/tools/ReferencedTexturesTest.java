@@ -73,6 +73,10 @@ class ReferencedTexturesTest {
 			String rel = "assets/villageheart/textures/gui/sprites/heart/building_" + type.id() + ".png";
 			if (!Files.isRegularFile(root.resolve(rel))) missing.add(rel);
 		}
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) {
+			String rel = "assets/villageheart/textures/gui/sprites/heart/" + b.icon() + ".png";
+			if (!Files.isRegularFile(root.resolve(rel))) missing.add(rel);
+		}
 		assertTrue(missing.isEmpty(), "missing textures:\n" + String.join("\n", missing));
 		// the prefix scan above must have seen the sprite directory literal, or a rename would skip the java check
 		String textures = Files.readString(project.resolve("src/client/java/dev/villageheart/client/art/ModTextures.java"));
@@ -113,6 +117,8 @@ class ReferencedTexturesTest {
 		for (BuildingType type : BuildingType.values()) {
 			referenced.add("textures/gui/sprites/heart/building_" + type.id() + ".png");
 		}
+		// the ribbon icons are named by their bookmark (ModTextures.bookmarkIcon)
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) referenced.add("textures/gui/sprites/heart/" + b.icon() + ".png");
 		List<String> orphans = new ArrayList<>();
 		Path textures = root.resolve("assets/villageheart/textures");
 		try (Stream<Path> files = Files.walk(textures)) {
