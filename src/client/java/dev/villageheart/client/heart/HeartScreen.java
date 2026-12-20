@@ -1768,6 +1768,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (lay.scale() != 1.0) g.pose().scale((float) lay.scale(), (float) lay.scale());
 		drawRibbons(g, mx, my);
 		ModTextures.blitBook(g, lay.book().x(), lay.book().y());
+		drawOrnaments(g);
 		drawPageNumbers(g);
 		clip = new int[] {0, 0, 0, 0};
 		switch (tab) {
@@ -1804,6 +1805,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				tip(g, name);
 			}
 		}
+	}
+
+	/** #155: the village map scrap sticking out of the book's left side and the red wax seal on its bottom-right corner (decoration only). */
+	private void drawOrnaments(GuiGraphics g) {
+		Box scrap = lay.mapScrap(), seal = lay.seal();
+		ModTextures.blitTexture(g, ModTextures.HEART_MAP_SCRAP, scrap.x(), scrap.y(), scrap.w(), scrap.h());
+		ModTextures.blitTexture(g, ModTextures.HEART_SEAL, seal.x(), seal.y(), seal.w(), seal.h());
 	}
 
 	/** Faint page numbers at the foot of each page. */
