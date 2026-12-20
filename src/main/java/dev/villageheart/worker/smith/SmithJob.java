@@ -128,6 +128,7 @@ public final class SmithJob {
 			st.wanted.clear();
 			if (st.carriedTool == null) st.keep.clear();
 		}
+		if (st.mode == SmithRuntime.Mode.FETCH) dropFetch(v, st);
 		if (st.mode == SmithRuntime.Mode.SMELT) {
 			st.batch = null;
 			st.keep.clear();
@@ -1453,11 +1454,26 @@ public final class SmithJob {
 	private static void abort(ServerLevel level, Villager v, SmithRuntime.State st, boolean returning) {
 		Stockpiles.reservations(level.getServer()).release(v.getUUID());
 		st.wanted.clear();
+		if (st.mode == SmithRuntime.Mode.FETCH) dropFetch(v, st);
 		st.returning = returning;
 		st.mode = SmithRuntime.Mode.IDLE;
 		st.needsPlan = true;
 		unlight(level, st);
 		st.walk.release(v);
+	}
+
+	/**
+	 * A fetch that ends unfinished (the work shift ended, the Smithy went red) gives up its order, as {@link #abortFetch} does. A kept order
+	 * made the smith skip that worker's tool ("Nothing to smith") while the worker kept waiting for the smith (#151).
+	 */
+	private static void dropFetch(Villager v, SmithRuntime.State st) {
+		OrderKey key = st.order != null ? st.order.key() : st.fetchKey;
+		if (key != null && GearOrders.of(key).map(o -> o.holder().equals(v.getUUID())).orElse(false)) GearOrders.release(key);
+		st.order = null;
+		st.fetchKey = null;
+		st.fetchToolId = null;
+		st.fetchAnchor = null;
+		st.buildFetch = false;
 	}
 
 	private static void saveCraft(MinecraftServer server, WorkerData data, SmithRuntime.State st) {
