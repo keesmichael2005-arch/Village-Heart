@@ -1265,7 +1265,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (pr == null) for (PeopleView.PersonRow p : menu.people().remembered()) if (p.id().equals(selectedPerson)) pr = p;
 		String name = v != null ? v.name() : page != null ? page.name() : pr != null ? pr.name() : "";
 		y = wrap(g, Component.literal(name), x, y, w, GOLD, groupCounter++);
-		if (page != null) y = wrap(g, t("people.days", page.days()), x, y, w, INK2, groupCounter++);
+		if (page != null) y = wrap(g, t(HeartTexts.countSuffix("people.days", page.days()), page.days()), x, y, w, INK2, groupCounter++);
 		y += 2;
 		if (v != null) {
 			int grp = groupCounter++;
@@ -1410,6 +1410,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case BORN -> a.size() >= 2 && !a1.isEmpty() ? t("story.born", a0, a1) : a.isEmpty() ? t("story.arrived") : t("story.born_one", a0);
 			case HIRED, FIRED -> t("story." + kind.id(), jobName(a0));
 			case MOVED -> t("story.moved", buildingName(a0));
+			case RAID_KILLS -> t(HeartTexts.countSuffix("story.raid_kills", "1".equals(a0) ? 1 : 2), a0);
 			case LEVEL_UP -> t("story.level_up", jobName(a0), a1);
 			case DIED -> t("story.died", DeathCauseText.translationKey(a0).map(k -> (Component) Component.translatableWithFallback(k, a0))
 					.orElse(Component.literal(a0)));
@@ -2065,7 +2066,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	private Component membersHeader() {
 		HeartSnapshot s = snap();
-		return t("ranks.header", s.members().size() + s.moreMembers());
+		int n = s.members().size() + s.moreMembers();
+		return t(HeartTexts.countSuffix("ranks.header", n), n);
 	}
 
 	private int membersHeaderH() { return wrapHeight(membersHeader(), leftPage().w()) + 3; }
@@ -2085,7 +2087,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			y += MEMBER_ROW_H;
 		}
 		if (s.moreMembers() > 0 && y >= r[1] && y + MEMBER_ROW_H <= r[1] + r[3]) {
-			text(g, t("ranks.more", s.moreMembers()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
+			text(g, t(HeartTexts.countSuffix("ranks.more", s.moreMembers()), s.moreMembers()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
 		}
 		endClip(g);
 		scrollbar(g, r, s.members().size() * MEMBER_ROW_H, scroll[TAB_RANKS]);
@@ -2322,14 +2324,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		g.fill(x, reserveTop - 2, rp.right(), reserveTop - 1, RULE);
 		if (!allows(Permission.SET_RESERVES)) {
 			int lw = text(g, t("reserve.label_food"), x, reserveTop, 80, INK2, page);
-			text(g, t("reserve.days", r.foodDays()), x + lw + 6, reserveTop, RESERVE_VALUE_W, INK, page);
+			text(g, t(HeartTexts.countSuffix("reserve.days", r.foodDays()), r.foodDays()), x + lw + 6, reserveTop, RESERVE_VALUE_W, INK, page);
 			lw = text(g, t("reserve.label_items"), x, reserveTop + LINE_H, 80, INK2, page);
 			text(g, t("reserve.each", r.itemReserve()), x + lw + 6, reserveTop + LINE_H, RESERVE_VALUE_W, INK, page);
 			return;
 		}
 		int foodY = reserveTop + LINE_H + 1, itemsY = foodY + PageButton.H + 4 + LINE_H + 1;
 		text(g, t("reserve.label_food"), x, reserveTop, rp.w(), INK2, page);
-		text(g, t("reserve.days", r.foodDays()), x + RESERVE_BTN_W + 4 + 2, foodY + 3, RESERVE_VALUE_W - 2, INK, page);
+		text(g, t(HeartTexts.countSuffix("reserve.days", r.foodDays()), r.foodDays()), x + RESERVE_BTN_W + 4 + 2, foodY + 3, RESERVE_VALUE_W - 2, INK, page);
 		text(g, t("reserve.label_items"), x, foodY + PageButton.H + 4, rp.w(), INK2, page);
 		text(g, t("reserve.each", r.itemReserve()), x + RESERVE_ITEM_BTN_W + 4 + 2, itemsY + 3, RESERVE_VALUE_W - 2, INK, page);
 		for (AbstractWidget wd : actionWidgets) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
@@ -2449,7 +2451,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		List<TradeLine> out = new ArrayList<>();
 		Component status = switch (tv.phase()) {
 			case 1 -> t("trade.prep", tv.nextTrip());
-			case 2 -> t("trade.away", tv.daysLeft());
+			case 2 -> t(HeartTexts.countSuffix("trade.away", tv.daysLeft()), tv.daysLeft());
 			default -> tv.merchants() == 0 ? t("trade.none") : t("trade.idle");
 		};
 		out.add(new TradeLine(status, tv.phase() == 1 ? GOLD : INK, null));
@@ -2658,7 +2660,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (!tradeContracts) {
 			Component rule = switch (row.rule()) {
 				case 2, 4 -> t("trade.rule.never");
-				case 3 -> t("trade.rule.food", row.keep());
+				case 3 -> t(HeartTexts.countSuffix("trade.rule.food", row.keep()), row.keep());
 				default -> t("trade.rule.keep", row.keep());
 			};
 			int room = x + w - 2 - sw - 6 - px;

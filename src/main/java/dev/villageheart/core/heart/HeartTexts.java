@@ -52,6 +52,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "people.back", "Back");
 		EN.put(PREFIX + "people.loading", "Loading...");
 		EN.put(PREFIX + "people.days", "%s days in the village");
+		EN.put(PREFIX + "people.days.one", "%s day in the village");
 		EN.put(PREFIX + "people.traits", "Traits");
 		EN.put(PREFIX + "people.family", "Family");
 		EN.put(PREFIX + "people.parent", "Parent: %s");
@@ -131,6 +132,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "story.survived_raid", "Survived a raid");
 		EN.put(PREFIX + "story.survived_siege", "Survived a siege");
 		EN.put(PREFIX + "story.raid_kills", "Felled %s raiders in a raid");
+		EN.put(PREFIX + "story.raid_kills.one", "Felled %s raider in a raid");
 		EN.put(PREFIX + "story.caravan_trip", "Went with the caravan");
 		EN.put(PREFIX + "story.strike", "Went on strike");
 		EN.put(PREFIX + "story.tavern_play", "Played at the Tavern for the first time");
@@ -145,6 +147,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.idle", "The caravan waits for its first prep day (the next start of work)");
 		EN.put(PREFIX + "trade.prep", "Prep day: caravan %s leaves at the next start of work. Check its chest.");
 		EN.put(PREFIX + "trade.away", "The caravan is away: back in %s days");
+		EN.put(PREFIX + "trade.away.one", "The caravan is away: back in %s day");
 		EN.put(PREFIX + "trade.guard_on", "A guard goes with the caravan: it is never robbed");
 		EN.put(PREFIX + "trade.guard_off", "No guard goes: 1 trip in 4 is robbed");
 		EN.put(PREFIX + "trade.no_guard", "Unguarded: no guard is hired, 1 trip in 4 is robbed");
@@ -168,6 +171,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.rule.keep", "Keep %s");
 		EN.put(PREFIX + "trade.rule.never", "Never");
 		EN.put(PREFIX + "trade.rule.food", "%s days");
+		EN.put(PREFIX + "trade.rule.food.one", "%s day");
 		EN.put(PREFIX + "trade.tag.sale", "Sale");
 		EN.put(PREFIX + "trade.tag.flooded", "Flooded");
 		EN.put(PREFIX + "trade.tag.demand", "In demand");
@@ -298,6 +302,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "stock.for_sale", "Up to %s for sale above the reserve");
 		EN.put(PREFIX + "reserve.label_food", "Keep: food");
 		EN.put(PREFIX + "reserve.days", "%s days");
+		EN.put(PREFIX + "reserve.days.one", "%s day");
 		EN.put(PREFIX + "reserve.label_items", "other items");
 		EN.put(PREFIX + "reserve.each", "%s each");
 		EN.put(PREFIX + "reserve.food_less", "-");
@@ -404,6 +409,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "rank.resident", "Resident");
 		EN.put(PREFIX + "rank.visitor", "Visitor");
 		EN.put(PREFIX + "ranks.header", "%s players \u00b7 Ranks apply at once");
+		EN.put(PREFIX + "ranks.header.one", "%s player \u00b7 Ranks apply at once");
 		EN.put(PREFIX + "ranks.make_steward", "Steward");
 		EN.put(PREFIX + "ranks.make_resident", "Resident");
 		EN.put(PREFIX + "ranks.make_visitor", "Visitor");
@@ -415,6 +421,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "ranks.online", "online");
 		EN.put(PREFIX + "ranks.offline", "offline");
 		EN.put(PREFIX + "ranks.more", "+%s more players");
+		EN.put(PREFIX + "ranks.more.one", "+%s more player");
 		EN.put(PREFIX + "building.house", "House");
 		EN.put(PREFIX + "building.storage", "Storage");
 		EN.put(PREFIX + "building.farmhouse", "Farmhouse");
@@ -449,6 +456,14 @@ public final class HeartTexts {
 			EN.put(PREFIX + "guide.hint." + task.id(), task.hint());
 			EN.put(PREFIX + "guide.detail." + task.id(), task.detail());
 		}
+	}
+
+	/**
+	 * The text for a count of {@code n}: {@code suffix + ".one"} for exactly one when the table has a singular ("1 day in the village",
+	 * "1 player"), else {@code suffix} ("0 days", "2 players").
+	 */
+	public static String countSuffix(String suffix, long n) {
+		return n == 1 && EN.containsKey(PREFIX + suffix + ".one") ? suffix + ".one" : suffix;
 	}
 
 	/** The full lang key for a suffix, checked against the table. */
