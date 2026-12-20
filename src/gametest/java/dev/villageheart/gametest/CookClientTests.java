@@ -132,7 +132,7 @@ final class CookClientTests {
 			if (row == null || row.activity() != dev.villageheart.core.heart.ActivityKind.NEEDS_FUEL) throw new AssertionError("the row is " + row);
 			String text = dev.villageheart.core.heart.HeartTexts.EN.get(dev.villageheart.core.heart.HeartTexts.activityKey(row.activity(), row.jobId()));
 			if (!"Needs fuel".equals(text)) throw new AssertionError("the row reads " + text);
-			context.takeScreenshot("villagers_tab_needs_fuel");
+			HeartScreenClientTests.bookShot(context, "villagers_tab_needs_fuel");
 			HeartScreenClientTests.assertClean(context, "villagers tab with a fuel-less cook");
 			srv.runCommand("gamerule advance_time true");
 			srv.runCommand("kill @e[type=minecraft:villager]");

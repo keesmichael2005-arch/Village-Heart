@@ -171,7 +171,7 @@ final class TreasuryClientTests {
 				if (!bar.equals(List.of("Deposit all", "Withdraw 1", "Withdraw 64", "Move the Heart"))) {
 					throw new AssertionError("the Owner's treasury bar should have its 3 buttons and Move the Heart: " + bar);
 				}
-				context.takeScreenshot("treasury_overview");
+				HeartScreenClientTests.bookShot(context, "treasury_overview");
 
 				// the Villagers tab: the third worker is on strike, the first two are not
 				HeartScreenClientTests.openTab(context, 1);
@@ -182,7 +182,7 @@ final class TreasuryClientTests {
 					throw new AssertionError("Ada and Bob are paid: " + ada + " / " + bob);
 				}
 				HeartScreenClientTests.assertClean(context, "villagers with a strike");
-				context.takeScreenshot("treasury_villagers");
+				HeartScreenClientTests.bookShot(context, "treasury_villagers");
 
 				// the UI path: 5 emeralds in the inventory, "Deposit all"
 				HeartScreenClientTests.openTab(context, 0);

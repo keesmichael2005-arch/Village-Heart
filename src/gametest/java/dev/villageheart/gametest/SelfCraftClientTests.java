@@ -131,7 +131,7 @@ final class SelfCraftClientTests {
 			VillagerRow jackRow = row(context, jack, ActivityKind.TOOL_NO_MATERIALS);
 			text = HeartTexts.EN.get(HeartTexts.activityKey(jackRow.activity(), jackRow.jobId()));
 			if (!"Needs axe (no wood)".equals(text)) throw new AssertionError("the lumberjack's row reads " + text);
-			context.takeScreenshot("villagers_tab_making_tool");
+			HeartScreenClientTests.bookShot(context, "villagers_tab_making_tool");
 			HeartScreenClientTests.assertClean(context, "villagers tab with a worker making a tool");
 			srv.runCommand("gamerule advance_time true");
 			srv.runCommand("kill @e[type=minecraft:villager]");

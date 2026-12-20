@@ -174,7 +174,7 @@ final class LevelClientTests {
 				if (!a.levelCapped() || a.level() != 1 || a.xp() != 150) throw new AssertionError("Ada's row is " + a);
 				if (b.levelCapped() || b.level() != 1 || b.xp() != 40 || b.xpForNext() != 100) throw new AssertionError("Bram's row is " + b);
 				context.waitTicks(5);
-				context.takeScreenshot("heart_villagers_levels");
+				HeartScreenClientTests.bookShot(context, "heart_villagers_levels");
 				HeartScreenClientTests.assertClean(context, "villagers tab with levels");
 				srv.runCommand("gamerule advance_time true");
 				srv.runCommand("kill @e[type=minecraft:villager]");

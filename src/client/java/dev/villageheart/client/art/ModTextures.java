@@ -21,6 +21,19 @@ public final class ModTextures {
 	public static final Identifier TAB_RANKS = sprite("textures/gui/sprites/heart/tab_ranks.png");
 	public static final Identifier[] TABS = {TAB_OVERVIEW, TAB_VILLAGERS, TAB_BUILDINGS, TAB_STOCKPILE, TAB_RANKS, TAB_OVERVIEW, TAB_STOCKPILE, TAB_VILLAGERS};
 
+	/** The open book of the Heart screen (#148), 320 x 200, drawn by scripts/art/heart_book.py (not the Java generator). */
+	public static final Identifier HEART_BOOK = Identifier.fromNamespaceAndPath("villageheart", "textures/gui/heart_book.png");
+	/** The bookmark ribbons, 30 x 16 each, drawn by scripts/art/heart_book.py; a bookmark the viewer may not open is the grey one. */
+	public static final Identifier RIBBON_VILLAGE = sprite("textures/gui/sprites/heart/ribbon_village.png");
+	public static final Identifier RIBBON_PEOPLE = sprite("textures/gui/sprites/heart/ribbon_people.png");
+	public static final Identifier RIBBON_BUILDINGS = sprite("textures/gui/sprites/heart/ribbon_buildings.png");
+	public static final Identifier RIBBON_STORES = sprite("textures/gui/sprites/heart/ribbon_stores.png");
+	public static final Identifier RIBBON_MARKET = sprite("textures/gui/sprites/heart/ribbon_market.png");
+	public static final Identifier RIBBON_MEMBERS = sprite("textures/gui/sprites/heart/ribbon_members.png");
+	public static final Identifier RIBBON_GUIDE = sprite("textures/gui/sprites/heart/ribbon_guide.png");
+	public static final Identifier RIBBON_LOCKED = sprite("textures/gui/sprites/heart/ribbon_locked.png");
+	public static final int RIBBON_W = 30, RIBBON_H = 16;
+
 	public static final Identifier TIER_HAMLET = sprite("textures/gui/sprites/heart/tier_hamlet.png");
 	public static final Identifier TIER_VILLAGE = sprite("textures/gui/sprites/heart/tier_village.png");
 	public static final Identifier TIER_TOWN = sprite("textures/gui/sprites/heart/tier_town.png");
@@ -70,6 +83,39 @@ public final class ModTextures {
 			case RESIDENT -> RANK_RESIDENT;
 			case VISITOR -> RANK_VISITOR;
 		};
+	}
+
+	public static Identifier ribbon(dev.villageheart.core.heart.HeartBook.Bookmark b) {
+		return switch (b) {
+			case VILLAGE -> RIBBON_VILLAGE;
+			case PEOPLE -> RIBBON_PEOPLE;
+			case BUILDINGS -> RIBBON_BUILDINGS;
+			case STORES -> RIBBON_STORES;
+			case MARKET -> RIBBON_MARKET;
+			case MEMBERS -> RIBBON_MEMBERS;
+			case GUIDE -> RIBBON_GUIDE;
+		};
+	}
+
+	private static final Identifier[] BOOKMARK_ICONS = new Identifier[dev.villageheart.core.heart.HeartBook.Bookmark.values().length];
+
+	static {
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) {
+			BOOKMARK_ICONS[b.ordinal()] = sprite("textures/gui/sprites/heart/" + b.icon() + ".png");
+		}
+	}
+
+	/** The icon on a bookmark's ribbon, named by the bookmark (GeneratedAssetsTest checks each one exists and shows on its ribbon). */
+	public static Identifier bookmarkIcon(dev.villageheart.core.heart.HeartBook.Bookmark b) { return BOOKMARK_ICONS[b.ordinal()]; }
+
+	/** The book texture at the book's size. */
+	public static void blitBook(GuiGraphics g, int x, int y) {
+		g.blit(RenderPipelines.GUI_TEXTURED, HEART_BOOK, x, y, 0.0F, 0.0F, dev.villageheart.core.heart.HeartBook.BOOK_W,
+				dev.villageheart.core.heart.HeartBook.BOOK_H, dev.villageheart.core.heart.HeartBook.BOOK_W, dev.villageheart.core.heart.HeartBook.BOOK_H);
+	}
+
+	public static void blitRibbon(GuiGraphics g, Identifier sprite, int x, int y) {
+		g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, RIBBON_W, RIBBON_H);
 	}
 
 	public static Identifier tier(dev.villageheart.core.Tier tier) {

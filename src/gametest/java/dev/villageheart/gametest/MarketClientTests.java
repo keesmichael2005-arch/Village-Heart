@@ -136,7 +136,7 @@ final class MarketClientTests {
 				HeartScreenClientTests.assertClean(context, "stockpile tab with a market");
 				List<String> bar = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).actionLabels());
 				if (!bar.equals(List.of("-", "+", "-16", "+16"))) throw new AssertionError("the reserve bar should have four buttons: " + bar);
-				context.takeScreenshot("market_stockpile");
+				HeartScreenClientTests.bookShot(context, "market_stockpile");
 
 				// the buttons: items +16 -> 80, food -1 -> 2 days
 				context.clickScreenButton("gui.villageheart.heart.reserve.items_more");
@@ -308,48 +308,56 @@ final class MarketClientTests {
 			srv.runCommand("tp @a -1.5 " + y + " " + pz + " 180 " + pitch);
 			context.waitTicks(10);
 			sp.getClientWorld().waitForChunksRender();
-			context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-			context.waitForScreen(HeartScreen.class);
-			HeartScreenClientTests.openTab(context, HeartScreen.TAB_TRADE);
-			HeartSnapshot s = null;
-			for (int i = 0; i < 100; i++) {
-				context.waitTicks(1);
-				s = HeartScreenClientTests.snapshot(context);
-				if (!s.trade().prices().isEmpty() && !s.trade().offers().isEmpty() && s.trade().last().trip() == 3) break;
-			}
-			if (s.trade().prices().isEmpty() || s.trade().offers().isEmpty()) throw new AssertionError("the Trade tab is empty: " + s.trade());
-			if (s.trade().phase() != 1) throw new AssertionError("prep day on the tab: " + s.trade().phase());
-			if (s.trade().offers().stream().noneMatch(o -> o.onList())) throw new AssertionError("the order is on the shopping list");
-			// the living-price signs the shots show: a Sale with its down arrow, In demand with its up arrow, a listing on Sale
-			if (s.trade().prices().stream().noneMatch(p -> p.tag() == 1 && p.arrow() == 2)) throw new AssertionError("a Sale row with ▼: " + s.trade().prices());
-			if (s.trade().prices().stream().noneMatch(p -> p.tag() == 3 && p.arrow() == 1)) throw new AssertionError("an In demand row with ▲: " + s.trade().prices());
-			if (s.trade().offers().stream().noneMatch(o -> o.tag() == 1)) throw new AssertionError("a listing on Sale: " + s.trade().offers());
-			if (contracts) {
+			HeartScreen.recordLayout = true;
+			try {
+				context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+				context.waitForScreen(HeartScreen.class);
+				HeartScreenClientTests.openTab(context, HeartScreen.TAB_TRADE);
+				HeartSnapshot s = null;
 				for (int i = 0; i < 100; i++) {
-					s = HeartScreenClientTests.snapshot(context);
-					if (s.trade().contracts().size() == 3 && s.trade().posted().size() == 2) break;
 					context.waitTicks(1);
+					s = HeartScreenClientTests.snapshot(context);
+					if (!s.trade().prices().isEmpty() && !s.trade().offers().isEmpty() && s.trade().last().trip() == 3) break;
 				}
-				if (s.trade().contracts().stream().noneMatch(c -> c.accepted())) throw new AssertionError("an accepted contract on the tab: " + s.trade().contracts());
-				if (s.trade().contracts().stream().filter(c -> !c.accepted()).count() != 2) throw new AssertionError("two still on offer: " + s.trade().contracts());
-				if (s.trade().posted().size() != 2) throw new AssertionError("two posted contracts on the tab: " + s.trade().posted());
-				context.runOnClient(mc -> {
-					HeartScreen screen = (HeartScreen) mc.screen;
-					screen.showTradeContracts(true);
-					screen.selectTradeItem("minecraft:wheat");
-				});
-				context.waitTicks(3);
-				int rows = context.computeOnClient(mc -> ((HeartScreen) mc.screen).contractRowsShown());
-				if (rows != 5) throw new AssertionError("three town contracts and two posted ones in the column: " + rows);
-				// the column scrolls: show its end, so the posted rows are whole in the shot
-				context.runOnClient(mc -> ((HeartScreen) mc.screen).scrollTradeColumnToEnd());
-				context.waitTicks(2);
-				int[] col = context.computeOnClient(mc -> ((HeartScreen) mc.screen).tradeColumnScroll());
-				if (col[0] != col[1]) throw new AssertionError("the contracts column scrolled to its end: " + col[0] + " of " + col[1]);
-				context.takeScreenshot("trade_contracts");
-			} else {
-				context.waitTicks(3);
-				context.takeScreenshot("trade_tab");
+				if (s.trade().prices().isEmpty() || s.trade().offers().isEmpty()) throw new AssertionError("the Trade tab is empty: " + s.trade());
+				if (s.trade().phase() != 1) throw new AssertionError("prep day on the tab: " + s.trade().phase());
+				if (s.trade().offers().stream().noneMatch(o -> o.onList())) throw new AssertionError("the order is on the shopping list");
+				// the living-price signs the shots show: a Sale with its down arrow, In demand with its up arrow, a listing on Sale
+				if (s.trade().prices().stream().noneMatch(p -> p.tag() == 1 && p.arrow() == 2)) throw new AssertionError("a Sale row with ▼: " + s.trade().prices());
+				if (s.trade().prices().stream().noneMatch(p -> p.tag() == 3 && p.arrow() == 1)) throw new AssertionError("an In demand row with ▲: " + s.trade().prices());
+				if (s.trade().offers().stream().noneMatch(o -> o.tag() == 1)) throw new AssertionError("a listing on Sale: " + s.trade().offers());
+				if (contracts) {
+					for (int i = 0; i < 100; i++) {
+						s = HeartScreenClientTests.snapshot(context);
+						if (s.trade().contracts().size() == 3 && s.trade().posted().size() == 2) break;
+						context.waitTicks(1);
+					}
+					if (s.trade().contracts().stream().noneMatch(c -> c.accepted())) throw new AssertionError("an accepted contract on the tab: " + s.trade().contracts());
+					if (s.trade().contracts().stream().filter(c -> !c.accepted()).count() != 2) throw new AssertionError("two still on offer: " + s.trade().contracts());
+					if (s.trade().posted().size() != 2) throw new AssertionError("two posted contracts on the tab: " + s.trade().posted());
+					context.runOnClient(mc -> {
+						HeartScreen screen = (HeartScreen) mc.screen;
+						screen.showTradeContracts(true);
+						screen.selectTradeItem("minecraft:wheat");
+					});
+					context.waitTicks(3);
+					int rows = context.computeOnClient(mc -> ((HeartScreen) mc.screen).contractRowsShown());
+					if (rows != 5) throw new AssertionError("three town contracts and two posted ones in the column: " + rows);
+					// the column scrolls: show its end, so the posted rows are whole in the shot
+					context.runOnClient(mc -> ((HeartScreen) mc.screen).scrollTradeColumnToEnd());
+					context.waitTicks(2);
+					int[] col = context.computeOnClient(mc -> ((HeartScreen) mc.screen).tradeColumnScroll());
+					if (col[0] != col[1]) throw new AssertionError("the contracts column scrolled to its end: " + col[0] + " of " + col[1]);
+					// the densest spread: nothing cut off, no label wider than its button, the search box's placeholder whole
+					HeartScreenClientTests.assertClean(context, "the Market spread with contracts");
+					HeartScreenClientTests.bookShot(context, "trade_contracts");
+				} else {
+					context.waitTicks(3);
+					HeartScreenClientTests.assertClean(context, "the Market spread");
+					HeartScreenClientTests.bookShot(context, "trade_tab");
+				}
+			} finally {
+				HeartScreen.recordLayout = false;
 			}
 			context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE);
 			context.waitTicks(3);

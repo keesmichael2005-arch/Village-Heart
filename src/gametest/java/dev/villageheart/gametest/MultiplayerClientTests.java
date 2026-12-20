@@ -324,7 +324,7 @@ final class MultiplayerClientTests {
 							&& member(s, OLGA_ID).rank() == Rank.RESIDENT);
 					context.waitTicks(3);
 					context.runOnClient(mc -> mc.getToastManager().clear()); // a recipe toast would cover the tab bar
-					context.takeScreenshot("mp_ranks");
+					HeartScreenClientTests.bookShot(context, "mp_ranks");
 					context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 					context.waitTicks(5);
 

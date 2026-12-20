@@ -225,7 +225,7 @@ final class RaidClientTests {
 				}
 				HeartScreenClientTests.assertClean(context, "raid overview");
 				context.waitTicks(3);
-				context.takeScreenshot("heart_overview_raid");
+				HeartScreenClientTests.bookShot(context, "heart_overview_raid");
 
 				srv.computeOnServer(server -> {
 					Raid raid = server.overworld().getRaidAt(bell);
