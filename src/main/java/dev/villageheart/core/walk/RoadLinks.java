@@ -23,13 +23,7 @@ public final class RoadLinks {
 			Set<Long> road = roadFrom(map, ba[0], ba[1], ba[2], reach, maxCells);
 			if (road.isEmpty()) continue;
 			for (int b = 0; b < buildings.size(); b++) {
-				if (b == a) continue;
-				int[] bb = buildings.get(b);
-				for (int dz = -reach; dz <= reach; dz++) for (int dx = -reach; dx <= reach; dx++) {
-					for (int y : map.cellsAt(bb[0] + dx, bb[2] + dz)) {
-						if (Math.abs(y - bb[1]) <= reach && road.contains(WalkMap.cell(bb[0] + dx, y, bb[2] + dz))) return true;
-					}
-				}
+				if (b != a && near(map, road, buildings.get(b), reach)) return true;
 			}
 		}
 		return false;
@@ -37,10 +31,75 @@ public final class RoadLinks {
 
 	private static boolean roadLike(Ground g) { return g.isRoad() || g == Ground.DOOR || g == Ground.GATE; }
 
-	/** The road cells connected to the road cells within {@code reach} of (x, y, z). */
-	static Set<Long> roadFrom(WalkMap map, int x0, int y0, int z0, int reach, int maxCells) {
-		Set<Long> seen = new HashSet<>();
-		ArrayDeque<Long> queue = new ArrayDeque<>();
+	/** True when a road cell in {@code road} is within {@code reach} of (x, y, z). */
+	private static boolean near(WalkMap map, Set<Long> road, int[] b, int reach) {
+		for (int dz = -reach; dz <= reach; dz++) for (int dx = -reach; dx <= reach; dx++) {
+			for (int y : map.cellsAt(b[0] + dx, b[2] + dz)) {
+				if (Math.abs(y - b[1]) <= reach && road.contains(WalkMap.cell(b[0] + dx, y, b[2] + dz))) return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * How many of the buildings are linked by road to at least one other (#134: the roads part of the village's appeal), by the same rule
+	 * as {@link #anyLinked}, worked out a few road cells at a time: each {@link #step} follows at most its budget of road cells.
+	 */
+	public static final class Count {
+		private final WalkMap map;
+		private final List<int[]> buildings;
+		private final int reach, maxCells;
+		private int index, linked;
+		private Set<Long> seen;
+		private ArrayDeque<Long> queue;
+
+		public Count(WalkMap map, List<int[]> buildings, int reach, int maxCells) {
+			this.map = map;
+			this.buildings = List.copyOf(buildings);
+			this.reach = reach;
+			this.maxCells = maxCells;
+		}
+
+		/** Follows at most {@code budget} road cells (the start of a building's search counts as one). Returns true when every building is done. */
+		public boolean step(int budget) {
+			while (budget > 0 && index < buildings.size()) {
+				int[] b = buildings.get(index);
+				if (seen == null) {
+					seen = new HashSet<>();
+					queue = new ArrayDeque<>();
+					seed(map, b[0], b[1], b[2], reach, seen, queue);
+					budget--;
+				}
+				while (budget > 0 && !queue.isEmpty() && seen.size() < maxCells) {
+					expand(map, queue.poll(), seen, queue);
+					budget--;
+				}
+				if (queue.isEmpty() || seen.size() >= maxCells) {
+					if (!seen.isEmpty()) {
+						for (int o = 0; o < buildings.size(); o++) {
+							if (o != index && near(map, seen, buildings.get(o), reach)) {
+								linked++;
+								break;
+							}
+						}
+					}
+					seen = null;
+					queue = null;
+					index++;
+				}
+			}
+			return done();
+		}
+
+		public boolean done() { return index >= buildings.size(); }
+
+		/** Buildings linked to another so far (all of them once {@link #done}). */
+		public int linked() { return linked; }
+
+		public int buildings() { return buildings.size(); }
+	}
+
+	private static void seed(WalkMap map, int x0, int y0, int z0, int reach, Set<Long> seen, ArrayDeque<Long> queue) {
 		for (int dz = -reach; dz <= reach; dz++) for (int dx = -reach; dx <= reach; dx++) {
 			int x = x0 + dx, z = z0 + dz;
 			for (int y : map.cellsAt(x, z)) {
@@ -49,14 +108,22 @@ public final class RoadLinks {
 				if (seen.add(c)) queue.add(c);
 			}
 		}
-		while (!queue.isEmpty() && seen.size() < maxCells) {
-			long c = queue.poll();
-			map.moves(Trail.unpackX(c), Trail.unpackY(c), Trail.unpackZ(c), n -> {
-				if (seen.contains(n) || !roadLike(map.kind(Trail.unpackX(n), Trail.unpackY(n), Trail.unpackZ(n)))) return;
-				seen.add(n);
-				queue.add(n);
-			});
-		}
+	}
+
+	private static void expand(WalkMap map, long c, Set<Long> seen, ArrayDeque<Long> queue) {
+		map.moves(Trail.unpackX(c), Trail.unpackY(c), Trail.unpackZ(c), n -> {
+			if (seen.contains(n) || !roadLike(map.kind(Trail.unpackX(n), Trail.unpackY(n), Trail.unpackZ(n)))) return;
+			seen.add(n);
+			queue.add(n);
+		});
+	}
+
+	/** The road cells connected to the road cells within {@code reach} of (x, y, z). */
+	static Set<Long> roadFrom(WalkMap map, int x0, int y0, int z0, int reach, int maxCells) {
+		Set<Long> seen = new HashSet<>();
+		ArrayDeque<Long> queue = new ArrayDeque<>();
+		seed(map, x0, y0, z0, reach, seen, queue);
+		while (!queue.isEmpty() && seen.size() < maxCells) expand(map, queue.poll(), seen, queue);
 		return seen;
 	}
 }

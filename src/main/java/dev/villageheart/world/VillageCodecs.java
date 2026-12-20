@@ -436,7 +436,8 @@ public final class VillageCodecs {
 			java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
 			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
-			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people, long packedToken) {}
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people, long packedToken,
+			dev.villageheart.core.appeal.AppealBook appeal) {}
 
 	/** #52: one saved guard role (only Bow is written; a guard with no entry is a Sword). */
 	public record GuardRoleEntry(UUID villager, dev.villageheart.core.guard.GuardRole role) {}
@@ -525,7 +526,8 @@ public final class VillageCodecs {
 		return new dev.villageheart.core.tier.TierProgress(Math.max(0, r.fedStreak()), r.lastDinnerDay(), Math.max(0, r.bestDawnTreasury()));
 	}, p -> new RawProgress(p.fedStreak(), p.lastDinnerDay(), p.bestDawnTreasury()));
 
-	// RecordCodecBuilder.group takes at most 16 fields. The village has 19 components (M25 adds death_log and threats on RAW_B).
+	// RecordCodecBuilder.group takes at most 16 fields. The village has 26 components (M25 adds death_log and threats on RAW_B; #134 fills
+	// RAW_B with appeal: a next key needs a third map codec).
 	// The keys are read by two map codecs joined with Codec.mapPair: both read the same flat compound, so the save format stays flat.
 	private record RawA(HeartLocation heart, UUID owner, String ownerName, long claimedAt, java.util.Map<UUID, Rank> ranks,
 			java.util.List<KnownPlayer> known, int treasury, Tier tier, java.util.List<BuildingRecord> buildings, java.util.List<WorkerRecord> workers) {}
@@ -535,7 +537,8 @@ public final class VillageCodecs {
 			dev.villageheart.core.tier.TierProgress tierProgress, java.util.List<SmokerHeat> smokerHeat, java.util.List<GuardShiftEntry> guardShifts,
 			java.util.List<GolemBuild> golemBuilds, java.util.List<SavedSmith> smithCrafts,
 			dev.villageheart.core.death.DeathLog deaths, ThreatState threats,
-			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people, long packedToken) {}
+			java.util.List<dev.villageheart.core.blueprint.PlayerPlan> playerPlans, java.util.List<GuardRoleEntry> guardRoles, dev.villageheart.core.people.People people, long packedToken,
+			dev.villageheart.core.appeal.AppealBook appeal) {}
 
 	private static final com.mojang.serialization.MapCodec<RawA> RAW_A = RecordCodecBuilder.mapCodec(i -> i.group(
 			HEART_LOCATION.fieldOf("heart").forGetter(RawA::heart),
@@ -567,7 +570,10 @@ public final class VillageCodecs {
 			// #132: flat and optional; an empty book is not written, a broken one reads as empty
 			PeopleCodecs.PEOPLE.lenientOptionalFieldOf("people", dev.villageheart.core.people.People.EMPTY).forGetter(RawB::people),
 			// #146: flat and optional; 0 (not packed) is not written, so an old save reads as not packed and an unmoved village's keys stay
-			Codec.LONG.lenientOptionalFieldOf("packed_token", 0L).forGetter(RawB::packedToken)
+			Codec.LONG.lenientOptionalFieldOf("packed_token", 0L).forGetter(RawB::packedToken),
+			// #134: flat and optional (the 16th and last field this group can take); a village never scored writes no key, an old save
+			// reads as not scored, and a broken value reads as not scored too
+			AppealCodecs.APPEAL.lenientOptionalFieldOf("appeal", dev.villageheart.core.appeal.AppealBook.EMPTY).forGetter(RawB::appeal)
 	).apply(i, RawB::new));
 
 	private static final Codec<Raw> RAW = Codec.mapPair(RAW_A, RAW_B).codec().xmap(
@@ -576,11 +582,11 @@ public final class VillageCodecs {
 					pair.getSecond().treeTasks(), pair.getSecond().builds(), pair.getSecond().defences(), pair.getSecond().selfCrafts(),
 					pair.getSecond().tierProgress(), pair.getSecond().smokerHeat(), pair.getSecond().guardShifts(), pair.getSecond().golemBuilds(), pair.getSecond().smithCrafts(),
 					pair.getSecond().deaths(), pair.getSecond().threats(), pair.getSecond().playerPlans(), pair.getSecond().guardRoles(), pair.getSecond().people(),
-					pair.getSecond().packedToken()),
+					pair.getSecond().packedToken(), pair.getSecond().appeal()),
 			r -> com.mojang.datafixers.util.Pair.of(new RawA(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), r.ranks(), r.known(), r.treasury(), r.tier(),
 					r.buildings(), r.workers()),
 					new RawB(r.treeTasks(), r.builds(), r.defences(), r.selfCrafts(), r.tierProgress(), r.smokerHeat(), r.guardShifts(), r.golemBuilds(), r.smithCrafts(),
-							r.deaths(), r.threats(), r.playerPlans(), r.guardRoles(), r.people(), r.packedToken())));
+							r.deaths(), r.threats(), r.playerPlans(), r.guardRoles(), r.people(), r.packedToken(), r.appeal())));
 
 	public static final Codec<VillageState> VILLAGE_STATE = RAW.flatXmap(r -> {
 		try {
@@ -605,7 +611,7 @@ public final class VillageCodecs {
 			return DataResult.success(new VillageState(r.heart(), r.owner(), r.ownerName(), r.claimedAt(), m.ranks(), m.known(),
 					r.treasury(), r.tier(), dedupe(buildings), workers, dedupeTasks(r.treeTasks()),
 					dedupeBuilds(r.builds()), dedupeDefences(r.defences()), dedupeSelfCrafts(r.selfCrafts()), r.tierProgress(), heatMap(r.smokerHeat()), shifts, golemMap(r.golemBuilds()), smithMap(r.smithCrafts()), r.deaths(), r.threats(), dedupePlans(r.playerPlans()))
-					.withGuardRoles(roles).withPeople(r.people()).withPackedToken(r.packedToken()));
+					.withGuardRoles(roles).withPeople(r.people()).withPackedToken(r.packedToken()).withAppeal(appealOf(r.appeal(), buildings)));
 		} catch (IllegalArgumentException e) {
 			return DataResult.error(() -> "Invalid village: " + e.getMessage());
 		}
@@ -615,7 +621,16 @@ public final class VillageCodecs {
 			golemList(v.golemBuilds()), smithList(v.smithCrafts()),
 			v.deaths(), v.threats(), v.playerPlans(),
 			v.guardRoles().entrySet().stream().map(e -> new GuardRoleEntry(e.getKey(), e.getValue())).toList(),
-			v.people(), v.packedToken())));
+			v.people(), v.packedToken(), v.appeal())));
+
+	/** #134: a saved House score whose building is no longer in the village is dropped. */
+	private static dev.villageheart.core.appeal.AppealBook appealOf(dev.villageheart.core.appeal.AppealBook book, java.util.List<BuildingRecord> buildings) {
+		dev.villageheart.core.appeal.AppealBook out = book;
+		java.util.Set<HeartLocation> markers = new java.util.HashSet<>();
+		for (BuildingRecord b : buildings) markers.add(b.marker());
+		for (HeartLocation m : book.houses().keySet()) if (!markers.contains(m)) out = out.withoutHouse(m);
+		return out;
+	}
 
 	/** A striker and the wage it was charged at dawn (M12). */
 	public static final Codec<dev.villageheart.core.economy.Payee> PAYEE = RecordCodecBuilder.create(i -> i.group(

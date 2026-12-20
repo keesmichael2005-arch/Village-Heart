@@ -92,6 +92,8 @@ class VillageStateTierTest {
 		if (t == dev.villageheart.core.siege.ThreatState.class) return dev.villageheart.core.siege.ThreatState.EMPTY.withPending(
 				java.util.Optional.of(new dev.villageheart.core.siege.PendingRaid(3, 4000))); // withThreats (M25)
 		if (t == dev.villageheart.core.people.People.class) return PEOPLE; // withPeople (#132)
+		if (t == dev.villageheart.core.appeal.AppealBook.class) return dev.villageheart.core.appeal.AppealBook.EMPTY
+				.withOutdoor(new dev.villageheart.core.appeal.OutdoorFacts(2, 1, 10, 5, 90, 30, 1)); // withAppeal (#134)
 		throw new AssertionError("add a fixture for " + t.getName() + " to VillageStateTierTest.arg");
 	}
 

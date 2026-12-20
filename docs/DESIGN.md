@@ -206,6 +206,47 @@ These vanilla workstations have no mod job and keep only their normal trading us
 table, brewing stand, loom, cauldron, barrel and smithing table. The same workstation **outside** a mod
 building behaves exactly as in vanilla.
 
+### 3.5 Village appeal (#134)
+**Decision (Kees, 2026-12-20):** each House gets an appeal score of 0 to 100, and so does the village. For now it is only a number: no game
+effect (not on births, beds, work speed or tiers). Mood (#133) is its first user; reputation (#137) and the City tier (#136) may read it later.
+Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are `core/appeal/AppealRules`.
+
+- **A House: four parts of 25 points.** From the House's room scan (the one its check already makes):
+  - **Light:** the share of its floor cells (air cells of the room standing on a solid block: the floor, a bed, a carpet) with block light 8
+    or more. Block light only, so day and night score the same.
+  - **Space:** floor cells per bed: 4 or fewer give 0, 12 or more give 25, linear in between.
+  - **Decoration:** 25 × (1 − 0.85^items): one item about 4, five about 14, ten about 20, twenty about 24; never quite 25. Items are blocks of
+    the tag `#villageheart:decor` in the room or its walls (flower pots, empty or planted; banners; wool, moss and pale moss carpets;
+    bookshelves and chiseled bookshelves; candles; every lantern; decorated pots; jukeboxes; note blocks; skulls and heads), and entities of
+    the entity type tag `#villageheart:decor` inside the room (paintings, item frames, glow item frames, armour stands). Both tags are data,
+    so a data pack can add to them.
+  - **Windows:** blocks of `#villageheart:window` (glass, stained and tinted glass, glass panes) in the walls: wall blocks beside an air cell of
+    the room horizontally, not floor or roof. Full points at one window per 8 floor cells (rounded up), and never fewer than 2; linear below.
+  - The score is the four parts added up and rounded.
+- **The village: 60% Houses, 40% outdoors.** The Houses' part is the average score of the scored Houses (0 with no valid House). The outdoors
+  is three equal thirds, each 0 to 100:
+  - **Roads:** the share of the village's valid buildings joined by road to at least one other, by the Guide's "lay a path" rule
+    (`core/walk/RoadLinks`: road cells within 6 blocks of each, joined move by move over road, bridge, doors and gates).
+  - **Light,** anywhere on the claim: half is the share of road and path cells of the walk map (`Ground.isRoad`) with block light 8 or more;
+    half is the share of every walkable cell in the claim (water and caves left out) with any block light.
+  - **Flowers and trees** within 4 blocks of a road or path cell: 100 × (1 − 0.95^n), less and less per one (the decoration curve's shape;
+    about 40 for ten, 79 for thirty, 95 for sixty). Flowers are `#villageheart:appeal_flowers` (the small flowers and the tall ones, counted
+    once a plant); a tree is a log standing on something that is not a log, with leaves beside its trunk or on top.
+- **Bands:** Bleak 0-19, Plain 20-39, Cosy 40-59, Lovely 60-79, Splendid 80-100.
+- **When.** A House is scored on every House check (the round-robin, a marker right-click, any re-check) and at each dawn, when every House
+  is checked again. A House that is invalid, or no longer a building, has no score. The outdoors is surveyed at each dawn
+  (`VillageDawn` listener `villageheart:appeal`): an `OutdoorSurvey` over the claim's walk map, spread over ticks (2 map pieces a tick, about
+  60 ticks for a full claim, then the road links 2000 road cells a tick, then the flowers and trees), never in one tick. A piece whose chunk is
+  not loaded is left out. The village has a score once the outdoors has been surveyed.
+- **Saved** under one flat optional key, `appeal`, of the village (`world/AppealCodecs`): each scored House's facts by its marker (floor, lit
+  floor, beds, decoration, windows) and the last outdoor facts. Scores are worked out from the facts when shown, so a changed number applies
+  at once. An old save has no key: its Houses read "not scored yet" until their next check, the village until the next dawn.
+- **Shown only in the Heart book** (with #148's book; not drawn yet):
+  - A House's **Buildings page**: "Appeal 62 (Cosy)" and a hint naming the part that misses the most points (at least 1), for example
+    "Brighter floor: 6 dark spots", "More room: 3 beds on 14 floor", "Decorate: flower pots, paintings, carpets..." or "Add windows".
+  - The **Village page**: the village's appeal and band, the Houses' average, and the three outdoor parts.
+- Out of scope: any game effect, scores for other buildings, chat lines, particles and wishes.
+
 ## 4. Villagers and jobs (common rules)
 
 - **Hiring**: on the Heart screen's Villagers tab, pick an adult villager in the claim and then a job with
