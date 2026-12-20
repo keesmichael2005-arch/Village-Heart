@@ -182,6 +182,20 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	public String lastClippedText() { return lastClippedText; }
 	private int groupCounter;
 	private int[] clip = {0, 0, 0, 0};
+	/**
+	 * A scroll area drawn this frame (for layoutProblems): its rectangle, how far it was scrolled, and the rows drawn in it, each {y, h} on
+	 * screen. A list's rows are its whole entries; the villager page's rows are its lines.
+	 */
+	private record ScrollArea(String name, int x, int y, int w, int h, int offset, List<int[]> rows) {}
+
+	private List<ScrollArea> areas = new ArrayList<>();
+	private List<ScrollArea> lastAreas = List.of();
+	/** The scroll area being drawn, or null. */
+	private ScrollArea area;
+	/** True while the area being drawn counts its lines as rows (the villager page): every whole() check is one of its lines. */
+	private boolean lineRows;
+	/** The villager page's lines, {top, bottom} from the top of its content, drawn or not: where it may stop scrolling. */
+	private List<int[]> spans = new ArrayList<>();
 	private int scrollbarRight;
 	private int lastScrollbarRight;
 
@@ -343,7 +357,26 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	 * Whether a thing {@code h} high at {@code y} shows whole in the area being drawn (a scrolling page, a list). Scroll areas draw whole
 	 * lines, rows and icons only: never half a line at their foot.
 	 */
-	private boolean whole(int y, int h) { return clip[3] <= 0 || y >= clip[1] && y + h <= clip[3]; }
+	private boolean whole(int y, int h) {
+		boolean whole = clip[3] <= 0 || y >= clip[1] && y + h <= clip[3];
+		if (lineRows && area != null) {
+			span(y, y + h);
+			if (whole) area.rows().add(new int[] {y, h});
+		}
+		return whole;
+	}
+
+	/** On the villager page: content from {@code top} to {@code bottom} (on screen) that a scroll must not stop inside. */
+	private void span(int top, int bottom) {
+		if (!lineRows || area == null) return;
+		int d = area.offset() - area.y();
+		spans.add(new int[] {top + d, bottom + d});
+	}
+
+	/** A list entry drawn whole at {@code y}, {@code h} high, in the scroll area being drawn. */
+	private void row(int y, int h) {
+		if (area != null) area.rows().add(new int[] {y, h});
+	}
 
 	/** Draws {@code c} in ink (no shadow on paper), cut with an ellipsis to {@code maxW}; returns the drawn width. */
 	private int text(GuiGraphics g, Component c, int x, int y, int maxW, int color, int area, int group) {
@@ -408,6 +441,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** A heading: the words (wrapped) and a thin rule under them; returns where the writing under it starts. */
 	private int heading(GuiGraphics g, Component c, int x, int y, int w, int color) {
 		int end = wrap(g, c, x, y, w, color, groupCounter++);
+		span(y, end + HEADING_H - LINE_H); // a scroll never stops between a heading's words and its rule
 		if (whole(end, 1)) g.fill(x, end, x + w, end + 1, RULE);
 		return end + HEADING_H - LINE_H;
 	}
@@ -458,6 +492,24 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void endClip(GuiGraphics g) {
 		g.disableScissor();
 		clip = new int[] {0, 0, 0, 0};
+	}
+
+	/**
+	 * Draws a scroll area: within {x, y, w, h} only, scrolled by {@code offset}. A list marks each entry it draws with {@link #row}; with
+	 * {@code lines}, every line drawn is a row (the villager page).
+	 */
+	private void beginScroll(GuiGraphics g, String name, int[] r, int offset, boolean lines) {
+		beginClip(g, r);
+		area = new ScrollArea(name, r[0], r[1], r[2], r[3], offset, new ArrayList<>());
+		lineRows = lines;
+		if (lines) spans = new ArrayList<>();
+	}
+
+	private void endScroll(GuiGraphics g) {
+		endClip(g);
+		if (recordLayout && area != null) areas.add(area);
+		area = null;
+		lineRows = false;
 	}
 
 	// ---- the lists ------------------------------------------------------------------------------
@@ -625,6 +677,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (lastScrollbarRight > lay.width() - 2) out.add("scrollbar at " + lastScrollbarRight + " is outside the window");
 		// a line or an icon is drawn whole or not at all: the edge of a scroll area or a page never cuts through one
 		for (Rect r : lastCut) out.add("cut by the edge of its area: " + r);
+		// a scroll area shows no hole: scrolled, its first row starts at its top; and no gap taller than a line sits between its rows
+		for (ScrollArea a : lastAreas) {
+			if (a.rows().isEmpty()) continue;
+			List<int[]> rows = new ArrayList<>(a.rows());
+			rows.sort(Comparator.comparingInt(r -> r[0]));
+			int first = rows.get(0)[0];
+			if (a.offset() > 0 && first > a.y() + 1) {
+				out.add("hole at the top of the scrolled " + a.name() + ": its first row starts " + (first - a.y()) + " px below the top (scrolled "
+						+ a.offset() + ")");
+			}
+			int bottom = first + rows.get(0)[1];
+			for (int[] r : rows) {
+				if (r[0] - bottom > LINE_H) out.add("hole in the " + a.name() + ": " + (r[0] - bottom) + " px of blank paper between rows at y " + bottom + " and " + r[0]);
+				bottom = Math.max(bottom, r[0] + r[1]);
+			}
+		}
 		// every button's label fits inside the button; one that has to be shortened says the whole of it in its tooltip
 		for (AbstractWidget w : actionWidgets) {
 			if (w instanceof PageButton pb) {
@@ -1140,12 +1208,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 
 		int[] r = listRect();
-		beginClip(g, r);
+		beginScroll(g, "People list", r, scroll[TAB_VILLAGERS], false);
 		if (rows == 0) text(g, t(showRemembered ? "people.none_dead" : "villagers.none"), r[0] + 2, r[1] + 3, r[2] - 4, INK2, -1);
 		int w = rowWidth(r);
 		int y = r[1] - scroll[TAB_VILLAGERS];
 		for (PeopleEntry e : entries) {
 			if (y >= r[1] && y + e.h() <= r[1] + r[3]) {
+				row(y, e.h());
 				switch (e.kind()) {
 					case ENTRY_HEADING -> {
 						text(g, e.label(), r[0] + 1, y + 2, w - 2, GOLD, groupCounter++);
@@ -1157,7 +1226,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			y += e.h();
 		}
-		endClip(g);
+		endScroll(g);
 		scrollbar(g, r, peopleHeight(), scroll[TAB_VILLAGERS]);
 	}
 
@@ -1243,12 +1312,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		Box rp = rightPage();
 		int[] col = {rp.x(), rp.y(), rp.w(), barTop[1] - rp.y()};
 		personScroll = Math.max(0, Math.min(personScroll, Math.max(0, personContentH - col[3])));
-		beginClip(g, col);
+		beginScroll(g, "villager page", col, personScroll, true);
 		int top = col[1] - personScroll;
 		int w = personContentH > col[3] ? col[2] - SCROLLBAR_W - 3 : col[2];
 		int y = drawPersonColumn(g, col[0], top, w, col, mx, my);
 		personContentH = y - top;
-		endClip(g);
+		endScroll(g);
 		scrollbar(g, col, personContentH, personScroll);
 	}
 
@@ -1664,6 +1733,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		frame = new ArrayList<>();
 		lastCut = cut;
 		cut = new ArrayList<>();
+		lastAreas = areas;
+		areas = new ArrayList<>();
 		lastClipped = clipped;
 		clipped = 0;
 		groupCounter = 0;
@@ -1957,11 +2028,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		for (String need : s.guideNeeds()) y = wrap(g, t("guide.need." + need), l.x(), y, l.w(), YELLOW, groupCounter++);
 		int[] r = listRect();
 		g.fill(r[0], r[1] - 2, r[0] + r[2], r[1] - 1, RULE);
-		beginClip(g, r);
+		beginScroll(g, "Guide list", r, scroll[TAB_GUIDE], false);
 		int w = rowWidth(r);
 		int rowY = r[1] - scroll[TAB_GUIDE];
 		for (GuideEntry e : guideEntries()) {
 			if (rowY >= r[1] && rowY + e.h() <= r[1] + r[3]) {
+				row(rowY, e.h());
 				if (e.task() == null) {
 					text(g, t("guide.chapter." + e.chapter().name().toLowerCase(Locale.ROOT)), r[0], rowY + 2, w, GOLD, groupCounter++);
 					g.fill(r[0], rowY + 2 + LINE_H, r[0] + w, rowY + 3 + LINE_H, RULE);
@@ -1977,7 +2049,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			rowY += e.h();
 		}
-		endClip(g);
+		endScroll(g);
 		scrollbar(g, r, guideContentHeight(), scroll[TAB_GUIDE]);
 		drawGuideDetail(g, selectedGuide != null ? GuideTask.byId(selectedGuide).orElse(null) : null, current);
 	}
@@ -2080,17 +2152,21 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		wrap(g, membersHeader(), l.x(), l.y(), l.w(), INK2, groupCounter++);
 		int[] r = listRect();
 		g.fill(r[0], r[1] - 2, r[0] + r[2], r[1] - 1, RULE);
-		beginClip(g, r);
+		beginScroll(g, "Members list", r, scroll[TAB_RANKS], false);
 		int rowW = rowWidth(r);
 		int y = r[1] - scroll[TAB_RANKS];
 		for (MemberRow m : s.members()) {
-			if (y >= r[1] && y + MEMBER_ROW_H <= r[1] + r[3]) drawMemberRow(g, m, r[0], y, rowW, mx, my, r);
+			if (y >= r[1] && y + MEMBER_ROW_H <= r[1] + r[3]) {
+				row(y, MEMBER_ROW_H);
+				drawMemberRow(g, m, r[0], y, rowW, mx, my, r);
+			}
 			y += MEMBER_ROW_H;
 		}
 		if (s.moreMembers() > 0 && y >= r[1] && y + MEMBER_ROW_H <= r[1] + r[3]) {
+			row(y, MEMBER_ROW_H);
 			text(g, t(HeartTexts.countSuffix("ranks.more", s.moreMembers()), s.moreMembers()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
 		}
-		endClip(g);
+		endScroll(g);
 		scrollbar(g, r, s.members().size() * MEMBER_ROW_H, scroll[TAB_RANKS]);
 
 		// the chosen player, with the rank buttons at the foot
@@ -2135,16 +2211,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (lockedBody(g)) return;
 		HeartSnapshot s = snap();
 		int[] r = listRect();
-		beginClip(g, r);
+		beginScroll(g, "Buildings list", r, scroll[TAB_BUILDINGS], false);
 		if (s.buildings().isEmpty()) text(g, t("buildings.none"), r[0] + 2, r[1] + 3, r[2] - 4, INK2, -1);
 		int rowW = rowWidth(r);
 		int y = r[1] - scroll[TAB_BUILDINGS];
 		for (BuildingRow b : s.buildings()) {
-			if (y >= r[1] && y + ROW_H <= r[1] + r[3]) drawBuildingRow(g, b, r[0], y, rowW, mx, my, r);
+			if (y >= r[1] && y + ROW_H <= r[1] + r[3]) {
+				row(y, ROW_H);
+				drawBuildingRow(g, b, r[0], y, rowW, mx, my, r);
+			}
 			y += ROW_H;
 		}
-		if (s.moreBuildings() > 0 && y >= r[1] && y + ROW_H <= r[1] + r[3]) text(g, t("buildings.more", s.moreBuildings()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
-		endClip(g);
+		if (s.moreBuildings() > 0 && y >= r[1] && y + ROW_H <= r[1] + r[3]) {
+			row(y, ROW_H);
+			text(g, t("buildings.more", s.moreBuildings()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
+		}
+		endScroll(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_BUILDINGS]);
 
 		Box rp = rightPage();
@@ -2277,18 +2359,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		Stock st = s.stock();
 		// left page: the goods, one per row
 		int[] r = listRect();
-		beginClip(g, r);
+		beginScroll(g, "Stores list", r, scroll[TAB_STOCKPILE], false);
 		if (st.items().isEmpty()) text(g, t("stock.none"), r[0] + 2, r[1] + 3, r[2] - 4, INK2, -1);
 		int rowW = rowWidth(r);
 		int ry = r[1] - scroll[TAB_STOCKPILE];
 		for (StockLine line : st.items()) {
-			if (ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) drawStockRow(g, line, r[0], ry, rowW, mx, my, r);
+			if (ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) {
+				row(ry, STOCK_ROW_H);
+				drawStockRow(g, line, r[0], ry, rowW, mx, my, r);
+			}
 			ry += STOCK_ROW_H;
 		}
 		if (st.moreKinds() > 0 && ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) {
+			row(ry, STOCK_ROW_H);
 			text(g, t("stock.more", st.moreKinds()), r[0] + 2, ry + 5, rowW - 4, INK2, groupCounter++);
 		}
-		endClip(g);
+		endScroll(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_STOCKPILE]);
 
 		// right page: the totals, food, the market; what to keep at the foot
@@ -2587,16 +2673,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (inside(mx, my, l.x(), hy - 1, font.width(heading.getString()), LINE_H)) tip(g, t(tradeContracts ? "trade.prices_contracts" : "trade.prices"));
 		int[] r = listRect();
 		int w = rowWidth(r);
-		beginClip(g, r);
+		beginScroll(g, "Market goods", r, scroll[TAB_TRADE], false);
 		int y = r[1] - scroll[TAB_TRADE];
 		var rows = tradePrices();
 		if (rows.isEmpty()) wrap(g, t("trade.no_prices"), r[0] + 2, y + 3, w - 4, INK2, -1);
 		for (var row : rows) {
-			if (y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) drawPriceRow(g, row, r[0], y, w, mx, my, r);
+			if (y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) {
+				row(y, TRADE_ROW_H);
+				drawPriceRow(g, row, r[0], y, w, mx, my, r);
+			}
 			y += TRADE_ROW_H;
 		}
-		if (tv.morePrices() > 0 && y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) text(g, t("trade.more_prices", tv.morePrices()), r[0] + 2, y + 5, w - 4, INK2, groupCounter++);
-		endClip(g);
+		if (tv.morePrices() > 0 && y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) {
+			row(y, TRADE_ROW_H);
+			text(g, t("trade.more_prices", tv.morePrices()), r[0] + 2, y + 5, w - 4, INK2, groupCounter++);
+		}
+		endScroll(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_TRADE]);
 
 		// right page: the caravan's lines (one line each, the whole of a long one in its tooltip), the switch, then the other towns' goods
@@ -2619,25 +2711,31 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		g.fill(rp.x(), sy + HEADING_H, rp.right(), sy + HEADING_H + 1, RULE);
 		g.fill(tradeContracts ? cx : rp.x(), sy + LINE_H, tradeContracts ? cx + cw : rp.x() + gw, sy + LINE_H + 2, GOLD);
 		int[] o = offerRect();
-		beginClip(g, o);
 		offerScroll = Math.max(0, Math.min(offerScroll, offerMaxScroll()));
+		beginScroll(g, tradeContracts ? "Contracts column" : "Towns column", o, offerScroll, false);
 		int oy = o[1] - offerScroll;
 		int offersH = offerContentH();
 		int ew = offersH > o[3] ? rowWidth(o) : o[2];
 		if (tradeContracts) {
 			for (var e : contractEntries()) {
 				int eh = entryH(e);
-				if (oy >= o[1] && oy + eh <= o[1] + o[3]) drawContractEntry(g, e, o[0], oy, ew, mx, my, o);
+				if (oy >= o[1] && oy + eh <= o[1] + o[3]) {
+					row(oy, eh);
+					drawContractEntry(g, e, o[0], oy, ew, mx, my, o);
+				}
 				oy += eh;
 			}
 		} else {
 			if (tv.offers().isEmpty()) wrap(g, t("trade.no_offers"), o[0] + 2, o[1] + 3, o[2] - 4, INK2, -1);
 			for (var of : tv.offers()) {
-				if (oy >= o[1] && oy + TRADE_ROW_H <= o[1] + o[3]) drawOfferRow(g, of, o[0], oy, ew, mx, my, o);
+				if (oy >= o[1] && oy + TRADE_ROW_H <= o[1] + o[3]) {
+					row(oy, TRADE_ROW_H);
+					drawOfferRow(g, of, o[0], oy, ew, mx, my, o);
+				}
 				oy += TRADE_ROW_H;
 			}
 		}
-		endClip(g);
+		endScroll(g);
 		scrollbar(g, o, offersH, offerScroll);
 	}
 
