@@ -1175,6 +1175,60 @@ public class SmithGameTests {
 		});
 	}
 
+	// ---- #151 -----------------------------------------------------------------------------------------
+
+	/**
+	 * #151: the smith's work shift ends (evening, the town meeting, a raid) while it walks to Storage for the planks of a wooden axe. The
+	 * order goes with the fetch. A kept order made the smith skip the camp ("Nothing to smith") and kept the lumberjack waiting for the smith.
+	 */
+	@GameTest(environment = "villageheart-gametest:smith_stop_mid_craft_fetch", structure = YARD, skyAccess = true, maxTicks = 4000)
+	public void shiftEndDuringCraftFetchFreesTheOrder(GameTestHelper h) {
+		Villager[] smith = new Villager[1];
+		scene(h).thenExecute(() -> SmithTestSupport.addLumberCamp(h)).thenWaitUntil(() ->
+				BuildingTestSupport.assertStatus(h, SmithTestSupport.campMarker(), dev.villageheart.block.MarkerStatus.VALID)
+		).thenExecute(() -> {
+			putStore(h, Items.OAK_PLANKS, 5);
+			setDayTime(h, 1000);
+			SmithTestSupport.hireLumberjack(h);
+			smith[0] = hire(h);
+		}).thenWaitUntil(() -> h.assertTrue(fetchingFor(h, smith[0], false), "the smith walks to Storage for the axe")
+		).thenExecute(() -> {
+			dev.villageheart.worker.smith.SmithJob.stop(h.getLevel(), smith[0]);
+			h.assertTrue(GearOrders.heldBy(smith[0].getUUID()).isEmpty(),
+					"the smith's shift ended but it still holds the order: " + GearOrders.heldBy(smith[0].getUUID()));
+		}).thenWaitUntil(() -> h.assertTrue(SmithTestSupport.chestHas(h, SmithTestSupport.campChest(), Items.WOODEN_AXE),
+				"no axe in the camp; smith says " + SmithRuntime.hint(h.getLevel().getServer(), smith[0].getUUID()))
+		).thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	/** #151: the same for a tool already in Storage. The smith's shift ends on the way to fetch it, and the axe still reaches the camp. */
+	@GameTest(environment = "villageheart-gametest:smith_stop_mid_deliver_fetch", structure = YARD, skyAccess = true, maxTicks = 4000)
+	public void shiftEndDuringDeliverFetchFreesTheOrder(GameTestHelper h) {
+		Villager[] smith = new Villager[1];
+		scene(h).thenExecute(() -> SmithTestSupport.addLumberCamp(h)).thenWaitUntil(() ->
+				BuildingTestSupport.assertStatus(h, SmithTestSupport.campMarker(), dev.villageheart.block.MarkerStatus.VALID)
+		).thenExecute(() -> {
+			putStore(h, Items.IRON_AXE, 1);
+			setDayTime(h, 1000);
+			SmithTestSupport.hireLumberjack(h);
+			smith[0] = hire(h);
+		}).thenWaitUntil(() -> h.assertTrue(fetchingFor(h, smith[0], true), "the smith walks to Storage for the stored axe")
+		).thenExecute(() -> {
+			dev.villageheart.worker.smith.SmithJob.stop(h.getLevel(), smith[0]);
+			h.assertTrue(GearOrders.heldBy(smith[0].getUUID()).isEmpty(),
+					"the smith's shift ended but it still holds the order: " + GearOrders.heldBy(smith[0].getUUID()));
+		}).thenWaitUntil(() -> h.assertTrue(SmithTestSupport.chestHas(h, SmithTestSupport.campChest(), Items.IRON_AXE),
+				"no axe in the camp; smith says " + SmithRuntime.hint(h.getLevel().getServer(), smith[0].getUUID()))
+		).thenExecute(() -> VillageTestSupport.done(h));
+	}
+
+	/** The smith is on a fetch walk and holds an order: for a stored tool ({@code stored}) or for a craft's materials. */
+	private static boolean fetchingFor(GameTestHelper h, Villager smith, boolean stored) {
+		SmithRuntime.State st = SmithRuntime.get(h.getLevel().getServer()).state(smith.getUUID());
+		return st.mode == SmithRuntime.Mode.FETCH && st.fetchAnchor != null && (st.fetchToolId != null) == stored
+				&& GearOrders.heldBy(smith.getUUID()).isPresent();
+	}
+
 	// ---- T-L2-6 ---------------------------------------------------------------------------------------
 
 	/** A damaged chestplate in the Smithy chest is repaired there and never picked up. */
