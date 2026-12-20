@@ -102,6 +102,11 @@ class VillageGuardShiftsTest {
 		assertEquals(Shift.NIGHT, loaded.guardShift(G2).orElseThrow().shift());
 	}
 
+	/** An appeal with one House (not a building of these tests) and the outdoors (#134). */
+	private static final dev.villageheart.core.appeal.AppealBook APPEAL = dev.villageheart.core.appeal.AppealBook.EMPTY
+			.withHouse(new HeartLocation(DIM, 50, 64, 50), new dev.villageheart.core.appeal.HouseFacts(20, 20, 1, 2, 2))
+			.withOutdoor(new dev.villageheart.core.appeal.OutdoorFacts(3, 2, 100, 50, 900, 300, 4));
+
 	/** A book of people with one villager in it (#132). */
 	private static final dev.villageheart.core.people.People BOOK = dev.villageheart.core.people.People.EMPTY.start(2).see(new UUID(6, 6), "Bo", 2, false);
 
@@ -110,7 +115,7 @@ class VillageGuardShiftsTest {
 		// #52 and #132: the guard roles and the book of people ride along too
 		// #146: and the packed token
 		VillageState v = withGuards().withGuardPin(G1, Optional.of(Shift.DAY)).withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK)
-				.withPackedToken(77L);
+				.withPackedToken(77L).withAppeal(APPEAL); // #134: and the appeal
 		assertFalse(v.guardRoles().isEmpty());
 		VillageState c = v;
 		DefenceSite lamp = new DefenceSite(new UUID(1, 1), "lamp_post", new HeartLocation(DIM, 5, 64, 6), Rotation4.NONE, 7L);
@@ -172,6 +177,7 @@ class VillageGuardShiftsTest {
 		calls.put("withLastRaid", s -> s.withLastRaid(java.util.Optional.of(last)));
 		calls.put("withPackedToken", s -> s.withPackedToken(5L)); // #146
 		calls.put("withHeart", s -> s.withHeart(new HeartLocation(DIM, 40, 64, 40))); // #146
+		calls.put("withAppeal", s -> s.withAppeal(dev.villageheart.core.appeal.AppealBook.EMPTY)); // #134
 		// the names that rebuild the guard map on purpose are tested above
 		Set<String> special = Set.of("withWorker", "withoutWorker", "withGuardPin", "withGuardSeniority");
 		Set<String> found = new HashSet<>();
@@ -190,6 +196,7 @@ class VillageGuardShiftsTest {
 			if (!e.getKey().startsWith("withGuardRole")) assertEquals(v.guardRoles(), out.guardRoles(), e.getKey() + " dropped the guard roles (#52)");
 			if (!e.getKey().equals("withPeople")) assertEquals(BOOK, out.people(), e.getKey() + " dropped the book of people (#132)");
 			if (!e.getKey().equals("withPackedToken")) assertEquals(77L, out.packedToken(), e.getKey() + " dropped the packed token (#146)");
+			if (!e.getKey().equals("withAppeal")) assertEquals(APPEAL, out.appeal(), e.getKey() + " dropped the appeal (#134)");
 		}
 	}
 
@@ -198,10 +205,11 @@ class VillageGuardShiftsTest {
 		// a state with every optional key non-default: all keys are top level (the split into two map codecs does not nest or rename anything)
 		VillageState v = withGuards().withTier(Tier.VILLAGE).withTreasury(5).withSmokerHeat(BARRACKS, 4)
 				.withTierProgress(new dev.villageheart.core.tier.TierProgress(2, 7L, 9))
-				.withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK); // #52, #132
+				.withGuardRole(G1, dev.villageheart.core.guard.GuardRole.BOW).withPeople(BOOK) // #52, #132
+				.withAppeal(dev.villageheart.core.appeal.AppealBook.EMPTY.withOutdoor(new dev.villageheart.core.appeal.OutdoorFacts(3, 2, 100, 50, 900, 300, 4))); // #134
 		JsonObject json = VillageCodecs.VILLAGE_STATE.encodeStart(JsonOps.INSTANCE, v).getOrThrow().getAsJsonObject();
 		for (String key : List.of("heart", "owner", "owner_name", "claimed_at", "treasury", "tier", "workers", "tier_progress", "smoker_heat", "guard_shifts",
-				"guard_roles", "people")) {
+				"guard_roles", "people", "appeal")) {
 			assertTrue(json.has(key), "top-level key " + key + " in " + json.keySet());
 		}
 		assertEquals(v, VillageCodecs.VILLAGE_STATE.parse(JsonOps.INSTANCE, json).getOrThrow(), "a save with all keys loads field for field");
@@ -214,6 +222,7 @@ class VillageGuardShiftsTest {
 		assertEquals(0, loaded.smokerHeat(BARRACKS));
 		assertTrue(loaded.guardRoles().isEmpty(), "no guard roles before #52");
 		assertEquals(dev.villageheart.core.people.People.EMPTY, loaded.people(), "an empty book before #132");
+		assertEquals(dev.villageheart.core.appeal.AppealBook.EMPTY, loaded.appeal(), "not scored before #134");
 	}
 
 	@Test

@@ -76,6 +76,14 @@ public final class Buildings {
 		});
 	}
 
+	/** Prioritise every building of one type (#134: the Houses are scored again at dawn). */
+	public static void requestType(MinecraftServer server, BuildingType type) {
+		VillageClaims.current(server).ifPresent(v -> {
+			BuildingRuntime rt = BuildingSystem.runtime(server);
+			for (BuildingRecord b : v.buildings()) if (b.typeId().equals(type.id())) rt.schedule.prioritise(b.marker());
+		});
+	}
+
 	/** Prioritise one building (the Heart screen's "check now"). */
 	public static void request(MinecraftServer server, HeartLocation loc) {
 		if (VillageClaims.current(server).flatMap(v -> v.building(loc)).isPresent()) BuildingSystem.runtime(server).schedule.prioritise(loc);

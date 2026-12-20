@@ -83,6 +83,10 @@ final class BuildingValidator {
 		rt.verdicts.put(loc, verdict);
 		if (verdict.deferred()) return verdict;
 		apply(level, pos, state, rt, record, verdict);
+		// #134: every House check scores its appeal (an invalid House has none)
+		if (type == BuildingType.HOUSE) {
+			dev.villageheart.appeal.HouseAppeal.checked(level, loc, verdict.status() == BuildingStatus.VALID ? rt.rawScans.get(loc) : null);
+		}
 		return verdict;
 	}
 
