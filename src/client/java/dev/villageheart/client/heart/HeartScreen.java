@@ -171,6 +171,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	private List<Rect> frame = new ArrayList<>();
 	private List<Rect> lastFrame = List.of();
+	/** What was drawn only in part: a line or an icon the edge of its scroll area or page cut through. */
+	private List<Rect> cut = new ArrayList<>();
+	private List<Rect> lastCut = List.of();
 	private int clipped;
 	private int lastClipped;
 	/** The last text that was cut off (for test messages). */
@@ -329,7 +332,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int x2 = Math.min(x + w, clip[2] > 0 ? clip[2] : Integer.MAX_VALUE);
 		int y2 = Math.min(y + h, clip[3] > 0 ? clip[3] : Integer.MAX_VALUE);
 		int x1 = Math.max(x, clip[0]), y1 = Math.max(y, clip[1]);
-		if (x2 > x1 && y2 > y1) frame.add(new Rect(area, group, x1, y1, x2 - x1, y2 - y1));
+		if (x2 > x1 && y2 > y1) {
+			frame.add(new Rect(area, group, x1, y1, x2 - x1, y2 - y1));
+			// shown, but not whole: the clip cut through it (half a line at the foot of a scrolling page)
+			if (x1 != x || y1 != y || x2 != x + w || y2 != y + h) cut.add(new Rect(area, group, x, y, w, h));
+		}
 	}
 
 	/** Draws {@code c} in ink (no shadow on paper), cut with an ellipsis to {@code maxW}; returns the drawn width. */
@@ -575,6 +582,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			if (!within(leftPage(), r) && !within(rightPage(), r)) out.add("button off its page: " + w.getMessage().getString() + " " + r);
 		}
 		if (lastScrollbarRight > lay.width() - 2) out.add("scrollbar at " + lastScrollbarRight + " is outside the window");
+		// a line or an icon is drawn whole or not at all: the edge of a scroll area or a page never cuts through one
+		for (Rect r : lastCut) out.add("cut by the edge of its area: " + r);
+		// every button's label fits inside the button; one that has to be shortened says the whole of it in its tooltip
+		for (AbstractWidget w : actionWidgets) {
+			if (w instanceof PageButton pb) {
+				String shown = pb.shownLabel(font), whole = pb.getMessage().getString();
+				int lw = font.width(shown);
+				if (lw > pb.innerWidth()) out.add("label wider than its button: \"" + shown + "\" is " + lw + " px in " + pb.innerWidth());
+				else if (!shown.equals(whole) && !pb.hasTooltip()) out.add("label shortened with no tooltip: \"" + whole + "\"");
+			}
+		}
+		// the search box's placeholder fits inside the box
+		if (tradeSearch != null && actionWidgets.contains(tradeSearch) && tradeSearchHint != null
+				&& font.width(tradeSearchHint.getString()) > tradeSearch.getInnerWidth()) {
+			out.add("placeholder wider than its box: \"" + tradeSearchHint.getString() + "\" in " + tradeSearch.getInnerWidth());
+		}
 		return out;
 	}
 
@@ -1581,6 +1604,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		super.renderBackground(g, mouseX, mouseY, pt);
 		lastFrame = frame;
 		frame = new ArrayList<>();
+		lastCut = cut;
+		cut = new ArrayList<>();
 		lastClipped = clipped;
 		clipped = 0;
 		groupCounter = 0;
@@ -2264,6 +2289,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private int selectedOffer = -1;
 	private int offerScroll;
 	private EditBox tradeSearch;
+	/** The placeholder the search box shows while it is empty. */
+	private Component tradeSearchHint;
 	private String tradeFilter = "";
 	/** Where the right page's switch turns from the towns' goods to the contracts. */
 	private int tradeSwitchX = Integer.MAX_VALUE;
@@ -2300,7 +2327,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void tradeBar() {
 		List<AbstractWidget> left = new ArrayList<>(), right = new ArrayList<>();
 		tradeSearch = new EditBox(font, 0, 0, 70, PageButton.H, t("trade.search"));
-		tradeSearch.setHint(t("trade.search"));
+		tradeSearchHint = t("trade.search");
+		tradeSearch.setHint(tradeSearchHint);
 		tradeSearch.setValue(tradeFilter);
 		tradeSearch.setResponder(v -> {
 			tradeFilter = v;

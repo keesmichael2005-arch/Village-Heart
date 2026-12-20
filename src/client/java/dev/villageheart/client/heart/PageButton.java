@@ -23,6 +23,23 @@ final class PageButton extends Button {
 		super(0, 0, width, H, label, onPress, DEFAULT_NARRATION);
 	}
 
+	/** The room inside the button for its label. */
+	int innerWidth() { return getWidth() - 6; }
+
+	private boolean hasTip;
+
+	@Override
+	public void setTooltip(net.minecraft.client.gui.components.Tooltip tooltip) {
+		super.setTooltip(tooltip);
+		hasTip = tooltip != null;
+	}
+
+	/** Whether the button has a tooltip of its own. */
+	boolean hasTooltip() { return hasTip; }
+
+	/** The label as it is drawn: today the whole label, scrolled to and fro inside the button when it is too long. */
+	String shownLabel(Font font) { return getMessage().getString(); }
+
 	/** The width a label needs to be read whole. */
 	static int widthFor(Font font, Component label) { return font.width(label.getString()) + 10; }
 
