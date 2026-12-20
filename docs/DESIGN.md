@@ -1046,12 +1046,16 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 As built in #148 (Kees 2026-12-20, `docs/plans/heart-book.md`): the screen is an open leather book of two parchment pages (320 x 200 GUI
 pixels, `textures/gui/heart_book.png` from `scripts/art/heart_book.py`), centred, with Done underneath. Coloured bookmark ribbons on the right
 edge replace the row of tabs: **Village** (the Overview below), **People** (Villagers and Population together), **Buildings**, **Stores** (the
-Stockpile), **Market** (Trade), **Members** (Ranks), **Guide**; Map and Charts come later as more ribbons. Each is a two-page spread with the
+Stockpile), **Market** (Trade), **Members** (Ranks), **Guide**; Map and Charts come later as more ribbons. Each ribbon has its own colour and icon (the Guide's is rose with a
+scroll); grey is only for a locked one. Each is a two-page spread with the
 same information and actions as the tab it replaces. Switching to another bookmark plays the vanilla page-turn sound (`BOOK_PAGE_TURN`); the
 open one does not. Ctrl+1..7 open the bookmarks in order. A bookmark the viewer may not open (the old tab rules: Village and Guide for
 everyone, Members for the Owner and Stewards, the rest for Residents and above) is a grey ribbon with the old "locked" tooltip, and a click
 on it does nothing. Writing is dark ink without a shadow; green, red, amber, gold and blue are darker versions with the same meanings. Lists
-scroll inside their page and draw whole lines only (never half a line at the foot). Nothing is cut off: a line or a button label too long
+scroll inside their page and draw whole lines only (never half a line at the foot). A scroll stops only at the top of a row (a list
+entry; a line on the villager page), so the first row always starts at the top of its area and no hole opens where a row is hidden: the
+mouse wheel moves one row a notch, the end is the first row from which the rest shows whole, and showing a row moves the least that shows
+it (`core/heart/ScrollStops`). Nothing is cut off: a line or a button label too long
 for its place is shortened with "…" and its tooltip has the whole of it; a count of one reads singular ("1 day", "1 player"). A screen smaller than the book plus Done (372 x 232 GUI pixels) draws the book scaled down, and mouse positions go
 through the same scale. The rules (bookmarks, gates, the page turn, the layout) are `core/heart/HeartBook`.
 The spreads: Village: name, tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
