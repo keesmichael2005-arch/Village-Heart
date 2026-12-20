@@ -77,6 +77,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "team.dislikes", "Dislikes %s (%s)");
 		EN.put(PREFIX + "team.none", "No friends or dislikes here: no team effect");
 		EN.put(PREFIX + "place.button", "%s at %s, %s");
+		EN.put(PREFIX + "place.button_short", "%s %s, %s");
 		EN.put(PREFIX + "place.free", "%s free");
 		EN.put(PREFIX + "place.none", "No building of this job has a free slot");
 		EN.put(PREFIX + "place.tip", "Pick the building: the team effect shows how this villager would get on with the workers there.");
@@ -399,7 +400,8 @@ public final class HeartTexts {
 		EN.put(PREFIX + "ranks.make_resident", "Resident");
 		EN.put(PREFIX + "ranks.make_visitor", "Visitor");
 		EN.put(PREFIX + "ranks.transfer", "Transfer ownership");
-		EN.put(PREFIX + "ranks.transfer_confirm", "Confirm: give the village to %s");
+		EN.put(PREFIX + "ranks.transfer_confirm", "Confirm: give to %s");
+		EN.put(PREFIX + "ranks.transfer_confirm_tip", "Click again to give the village to %s. You become a Steward.");
 		EN.put(PREFIX + "ranks.transfer_needs_member", "Make them a Resident or Steward first");
 		EN.put(PREFIX + "ranks.transfer_owner_only", "Only the Owner can hand over the village");
 		EN.put(PREFIX + "ranks.online", "online");

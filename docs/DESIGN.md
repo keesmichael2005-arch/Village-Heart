@@ -1093,7 +1093,7 @@ The tabs it replaced, as they were specified:
   dawn, a planted field for a hired farmer, and a Training Yard for a hired guard. A Visitor can read this tab.
 
 As built in M24: the fifth tab lists the Owner and every player the village has seen (online ones with a green dot), with their rank; the Owner or a Steward picks a row, then
-`[Steward] [Resident] [Visitor]` or `[Transfer ownership]` (a second click on `[Confirm: give the village to X]` sends it; only a Steward or Resident can receive it).
+`[Steward] [Resident] [Visitor]` or `[Transfer ownership]` (a second click on `[Confirm: give to X]` sends it, its tooltip says "give the village to X"; only a Steward or Resident can receive it).
 Only the Owner's and Stewards' snapshots carry the list, so other players never receive other players' UUIDs. For a Steward the buttons they may not use are greyed out with the reason (their own row, another Steward, Make Steward, Transfer ownership).
 
 As built in M8 (`docs/plans/M8.md`): the screen is a slotless menu (`ExtendedScreenHandlerType`) opened by right-clicking the claimed Heart with any item

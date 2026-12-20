@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 /**
  * A button written on a page of the Heart book (#148): a small parchment button with dark ink, 14 pixels high, so a page has room for its
  * words and its buttons. It is a vanilla {@link Button} in every other way (tooltips, narration, keyboard, client tests that press it by
- * its label). A label wider than the button scrolls, like a vanilla button's.
+ * its label). A label wider than the button is shortened with "…"; the screen gives such a button a tooltip with the whole label.
  */
 @Environment(EnvType.CLIENT)
 final class PageButton extends Button {
@@ -37,8 +37,17 @@ final class PageButton extends Button {
 	/** Whether the button has a tooltip of its own. */
 	boolean hasTooltip() { return hasTip; }
 
-	/** The label as it is drawn: today the whole label, scrolled to and fro inside the button when it is too long. */
-	String shownLabel(Font font) { return getMessage().getString(); }
+	/** The label as it is drawn: whole when it fits inside the button, else shortened with "…". */
+	String shownLabel(Font font) { return fit(font, getMessage().getString(), innerWidth()); }
+
+	/** Whether the whole label fits. */
+	boolean fits(Font font) { return font.width(getMessage().getString()) <= innerWidth(); }
+
+	/** {@code s} whole when it is at most {@code maxW} wide, else cut and ended with "…" so it is. */
+	static String fit(Font font, String s, int maxW) {
+		if (font.width(s) <= maxW) return s;
+		return font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…"))).stripTrailing() + "…";
+	}
 
 	/** The width a label needs to be read whole. */
 	static int widthFor(Font font, Component label) { return font.width(label.getString()) + 10; }
@@ -57,22 +66,8 @@ final class PageButton extends Button {
 			g.fill(x1 - 2, y0 + 1, x1 - 1, y1 - 1, SHADE);
 		}
 		Font font = Minecraft.getInstance().font;
-		String s = getMessage().getString();
-		int color = on ? INK : INK_OFF;
-		int inner = getWidth() - 6;
-		int w = font.width(s);
+		String s = shownLabel(font);
 		int ty = y0 + (getHeight() - 8) / 2;
-		if (w <= inner) {
-			g.drawString(font, s, x0 + (getWidth() - w) / 2, ty, color, false);
-			return;
-		}
-		// too long: scroll it to and fro inside the button, as a vanilla button does
-		int over = w - inner;
-		double period = Math.max(over * 0.5, 3.0);
-		double t = Math.sin(Math.PI / 2 * Math.cos(Math.PI * 2 * (net.minecraft.util.Util.getMillis() / 1000.0) / period)) / 2 + 0.5;
-		int shift = (int) Math.round(t * over);
-		g.enableScissor(x0 + 3, y0, x1 - 3, y1);
-		g.drawString(font, s, x0 + 3 - shift, ty, color, false);
-		g.disableScissor();
+		g.drawString(font, s, x0 + (getWidth() - font.width(s)) / 2, ty, on ? INK : INK_OFF, false);
 	}
 }

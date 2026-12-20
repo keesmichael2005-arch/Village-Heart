@@ -668,6 +668,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			default -> { }
 		}
+		// a label too long for its button is shortened with "…": its tooltip says the whole of it
+		for (AbstractWidget w : actionWidgets) {
+			if (w instanceof PageButton pb && !pb.fits(font) && !pb.hasTooltip()) pb.setTooltip(Tooltip.create(pb.getMessage()));
+		}
 	}
 
 	private <T extends AbstractWidget> T addAction(T w) {
@@ -773,7 +777,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			ClientPlayNetworking.send(new TransferOwnershipPayload(menu.containerId, id, current.ordinal()));
 			actionsDirty = true;
 		});
-		if (pendingConfirm) transfer.setTooltip(Tooltip.create(label));
+		if (pendingConfirm) transfer.setTooltip(Tooltip.create(t("ranks.transfer_confirm_tip", m.name())));
 		boolean mayTransfer = allows(Permission.TRANSFER_OWNERSHIP);
 		transfer.active = mayTransfer && member;
 		if (!mayTransfer) transfer.setTooltip(Tooltip.create(t("ranks.transfer_owner_only")));
@@ -851,10 +855,19 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return dev.villageheart.core.heart.PeoplePages.teamText(percent).map(HeartScreen::text).orElse(Component.empty());
 	}
 
-	/** "Farmhouse at 12, -40" and, when there is one, the team effect. */
-	private static Component placeLabel(PersonPage.PlaceRow p) {
-		Component c = t("place.button", buildingName(p.typeId()), p.x(), p.z());
-		return p.team() == 0 ? c : c.copy().append(" ").append(teamText(p.team()).copy().withColor(p.team() > 0 ? GREEN : RED));
+	/**
+	 * "Farmhouse at 12, -40" and, when there is one, the team effect ("Team +5%"), as long as the button fits on the page; else
+	 * "Farmhouse 12, -40 Team +5%", else "Farmhouse Team +5%" (the tooltip has the place in full).
+	 */
+	private Component placeLabel(PersonPage.PlaceRow p) {
+		String name = buildingName(p.typeId());
+		List<Component> tries = List.of(t("place.button", name, p.x(), p.z()), t("place.button_short", name, p.x(), p.z()), Component.literal(name));
+		Component out = null;
+		for (Component c : tries) {
+			out = p.team() == 0 ? c : c.copy().append(" ").append(teamText(p.team()).copy().withColor(p.team() > 0 ? GREEN : RED));
+			if (PageButton.widthFor(font, out) <= rightPage().w()) break;
+		}
+		return out;
 	}
 
 	private static Component placeTip(PersonPage.PlaceRow p) {
