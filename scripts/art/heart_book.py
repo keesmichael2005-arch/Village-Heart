@@ -135,9 +135,10 @@ for i in range(CURL): put(PX1 - 1 - i, PY1 - 1, STACK2); put(PX1 - 1, PY1 - 1 - 
 with open(sys.argv[1], 'wb') as f: f.write(png_bytes(img))
 
 # ---- the ribbons -------------------------------------------------------------------------------------------------------------
+# Each bookmark its own colour; grey is only for a locked one (the Guide is rose, not grey: GeneratedAssetsTest.heartBookArt).
 
 RIBBONS = [('village', 'b03a2e'), ('people', '3d6fb0'), ('buildings', '5f8f2f'), ('stores', 'b08a2e'), ('market', '2f8f86'),
-           ('members', '7d4fa0'), ('guide', '8f8f8f'), ('locked', '6b6358')]
+           ('members', '7d4fa0'), ('guide', 'cf6a93'), ('locked', '6b6358')]
 RW, RH = 30, 16
 
 

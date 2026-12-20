@@ -63,6 +63,16 @@ public final class GuiArt {
 				"...MM...",
 				"........",
 				"........");
+		// the Guide's ribbon (#148): a scroll, cream paper with two lines of writing between its wooden rolls
+		put8(m, "heart/tab_guide",
+				"aCCCCCCa",
+				".wwwwwW.",
+				".wAAAwW.",
+				".wwwwwW.",
+				".wAAwwW.",
+				".wwwwwW.",
+				"aCCCCCCa",
+				"........");
 		// tiers
 		put8(m, "heart/tier_hamlet",
 				"........",

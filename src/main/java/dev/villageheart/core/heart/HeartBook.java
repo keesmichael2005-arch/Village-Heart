@@ -20,26 +20,31 @@ public final class HeartBook {
 
 	/** The bookmarks top to bottom. Map (#138) and Charts (#139) will be appended. */
 	public enum Bookmark {
-		VILLAGE("village", null, TAB_OVERVIEW),
-		PEOPLE("people", Permission.VIEW_DETAILS, TAB_VILLAGERS, TAB_POPULATION),
-		BUILDINGS("buildings", Permission.VIEW_DETAILS, TAB_BUILDINGS),
-		STORES("stores", Permission.VIEW_DETAILS, TAB_STOCKPILE),
-		MARKET("market", Permission.VIEW_DETAILS, TAB_TRADE),
-		MEMBERS("members", Permission.MANAGE_RANKS, TAB_RANKS),
-		GUIDE("guide", null, TAB_GUIDE);
+		VILLAGE("village", "tab_overview", null, TAB_OVERVIEW),
+		PEOPLE("people", "tab_villagers", Permission.VIEW_DETAILS, TAB_VILLAGERS, TAB_POPULATION),
+		BUILDINGS("buildings", "tab_buildings", Permission.VIEW_DETAILS, TAB_BUILDINGS),
+		STORES("stores", "tab_stockpile", Permission.VIEW_DETAILS, TAB_STOCKPILE),
+		MARKET("market", "building_market", Permission.VIEW_DETAILS, TAB_TRADE),
+		MEMBERS("members", "tab_ranks", Permission.MANAGE_RANKS, TAB_RANKS),
+		GUIDE("guide", "tab_guide", null, TAB_GUIDE);
 
 		private final String id;
+		private final String icon;
 		private final Permission gate;
 		private final int[] tabs;
 
-		Bookmark(String id, Permission gate, int... tabs) {
+		Bookmark(String id, String icon, Permission gate, int... tabs) {
 			this.id = id;
+			this.icon = icon;
 			this.gate = gate;
 			this.tabs = tabs;
 		}
 
 		/** The id its texts and its ribbon sprite are named by. */
 		public String id() { return id; }
+
+		/** The 8 x 8 icon on its ribbon: the sprite textures/gui/sprites/heart/{@code icon}.png. */
+		public String icon() { return icon; }
 
 		/** The tab index the bookmark opens on. */
 		public int tab() { return tabs[0]; }

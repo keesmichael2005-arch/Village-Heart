@@ -97,18 +97,16 @@ public final class ModTextures {
 		};
 	}
 
-	/** The icon on a bookmark's ribbon: the old tab icons, the Market's building icon, and the Guide's checkbox. */
-	public static Identifier bookmarkIcon(dev.villageheart.core.heart.HeartBook.Bookmark b) {
-		return switch (b) {
-			case VILLAGE -> TAB_OVERVIEW;
-			case PEOPLE -> TAB_VILLAGERS;
-			case BUILDINGS -> TAB_BUILDINGS;
-			case STORES -> TAB_STOCKPILE;
-			case MARKET -> building("market");
-			case MEMBERS -> TAB_RANKS;
-			case GUIDE -> STATUS_UNCHECKED;
-		};
+	private static final Identifier[] BOOKMARK_ICONS = new Identifier[dev.villageheart.core.heart.HeartBook.Bookmark.values().length];
+
+	static {
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) {
+			BOOKMARK_ICONS[b.ordinal()] = sprite("textures/gui/sprites/heart/" + b.icon() + ".png");
+		}
 	}
+
+	/** The icon on a bookmark's ribbon, named by the bookmark (GeneratedAssetsTest checks each one exists and shows on its ribbon). */
+	public static Identifier bookmarkIcon(dev.villageheart.core.heart.HeartBook.Bookmark b) { return BOOKMARK_ICONS[b.ordinal()]; }
 
 	/** The book texture at the book's size. */
 	public static void blitBook(GuiGraphics g, int x, int y) {
