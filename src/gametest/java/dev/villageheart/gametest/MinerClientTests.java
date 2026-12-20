@@ -121,7 +121,7 @@ final class MinerClientTests {
 			if (!row.loaded() || !row.name().equals("Mina")) throw new AssertionError("the row has lost its name or is not loaded: " + row);
 			String text = HeartTexts.EN.get(HeartTexts.activityKey(row.activity(), row.jobId()));
 			if (!"Away (mining)".equals(text)) throw new AssertionError("the row reads " + text);
-			context.takeScreenshot("villagers_tab_away_mining");
+			HeartScreenClientTests.bookShot(context, "villagers_tab_away_mining");
 			HeartScreenClientTests.assertClean(context, "villagers tab with a miner away");
 			srv.runCommand("gamerule advance_time true");
 			srv.runCommand("kill @e[type=minecraft:villager]");

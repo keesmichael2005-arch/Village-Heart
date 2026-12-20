@@ -138,7 +138,7 @@ final class PopulationClientTests {
 				if (ada.traitA() != Trait.QUICK_LEARNER.ordinal() || ada.traitB() != Trait.SHY.ordinal()) throw new AssertionError("Ada's traits: " + ada);
 				context.waitTicks(3);
 				HeartScreenClientTests.assertClean(context, "population list");
-				context.takeScreenshot("population_list");
+				HeartScreenClientTests.bookShot(context, "population_list");
 
 				// ---- a villager's page
 				int[] row = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).personRowCentre(ADA));
@@ -151,7 +151,7 @@ final class PopulationClientTests {
 				}
 				context.waitTicks(3);
 				HeartScreenClientTests.assertClean(context, "population page");
-				context.takeScreenshot("population_detail");
+				HeartScreenClientTests.bookShot(context, "population_detail");
 
 				// ---- hiring Ada: the building choice with the team effect (Farmhouse A has her friend Bram: Team +5%)
 				HeartScreenClientTests.openTab(context, 1);
@@ -164,7 +164,7 @@ final class PopulationClientTests {
 				if (bar.size() != 3) throw new AssertionError("job, building and Assign: " + bar);
 				context.waitTicks(3);
 				HeartScreenClientTests.assertClean(context, "hire building choice");
-				context.takeScreenshot("hire_building_team");
+				HeartScreenClientTests.bookShot(context, "hire_building_team");
 				context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 				context.waitTicks(3);
 				srv.runCommand("gamerule advance_time true");

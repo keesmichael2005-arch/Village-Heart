@@ -136,7 +136,7 @@ final class MarketClientTests {
 				HeartScreenClientTests.assertClean(context, "stockpile tab with a market");
 				List<String> bar = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).actionLabels());
 				if (!bar.equals(List.of("-", "+", "-16", "+16"))) throw new AssertionError("the reserve bar should have four buttons: " + bar);
-				context.takeScreenshot("market_stockpile");
+				HeartScreenClientTests.bookShot(context, "market_stockpile");
 
 				// the buttons: items +16 -> 80, food -1 -> 2 days
 				context.clickScreenButton("gui.villageheart.heart.reserve.items_more");
@@ -350,11 +350,11 @@ final class MarketClientTests {
 					if (col[0] != col[1]) throw new AssertionError("the contracts column scrolled to its end: " + col[0] + " of " + col[1]);
 					// the densest spread: nothing cut off, no label wider than its button, the search box's placeholder whole
 					HeartScreenClientTests.assertClean(context, "the Market spread with contracts");
-					context.takeScreenshot("trade_contracts");
+					HeartScreenClientTests.bookShot(context, "trade_contracts");
 				} else {
 					context.waitTicks(3);
 					HeartScreenClientTests.assertClean(context, "the Market spread");
-					context.takeScreenshot("trade_tab");
+					HeartScreenClientTests.bookShot(context, "trade_tab");
 				}
 			} finally {
 				HeartScreen.recordLayout = false;

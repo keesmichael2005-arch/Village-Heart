@@ -96,7 +96,7 @@ final class NoWorkstationClientTests {
 						.map(a -> a.text().english()).orElse("");
 				if (!"1 worker has no workstation".equals(line)) throw new AssertionError("overview line: " + s.overview().alerts());
 				HeartScreenClientTests.assertClean(context, "overview");
-				context.takeScreenshot("no_workstation_overview");
+				HeartScreenClientTests.bookShot(context, "no_workstation_overview");
 
 				HeartScreenClientTests.openTab(context, 1);
 				s = HeartScreenClientTests.snapshot(context);
@@ -106,7 +106,7 @@ final class NoWorkstationClientTests {
 					throw new AssertionError("Ada should still be a paid farmer with no workstation: " + row);
 				}
 				HeartScreenClientTests.assertClean(context, "villagers");
-				context.takeScreenshot("no_workstation_villager");
+				HeartScreenClientTests.bookShot(context, "no_workstation_villager");
 			} finally {
 				HeartScreen.recordLayout = false;
 			}

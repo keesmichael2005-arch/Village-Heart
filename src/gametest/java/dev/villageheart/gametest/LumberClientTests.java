@@ -179,7 +179,7 @@ final class LumberClientTests {
 			if (row == null || row.activity() != dev.villageheart.core.heart.ActivityKind.NEEDS_TOOL) throw new AssertionError("the row is " + row);
 			String text = dev.villageheart.core.heart.HeartTexts.EN.get(dev.villageheart.core.heart.HeartTexts.activityKey(row.activity(), row.jobId()));
 			if (!"Needs axe".equals(text)) throw new AssertionError("the row reads " + text);
-			context.takeScreenshot("villagers_tab_needs_axe");
+			HeartScreenClientTests.bookShot(context, "villagers_tab_needs_axe");
 			HeartScreenClientTests.assertClean(context, "villagers tab with a status");
 			dev.villageheart.worker.gear.SelfCraftSwitch.reset();
 			srv.runCommand("gamerule advance_time true");

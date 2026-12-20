@@ -244,7 +244,7 @@ final class GuardClientTests {
 				context.waitTicks(5);
 				dev.villageheart.core.heart.VillagerRow bram = HeartScreenClientTests.snapshot(context).villagers().stream().filter(r -> r.id().equals(nightId)).findFirst().orElse(null);
 				if (bram == null || bram.activity() != dev.villageheart.core.heart.ActivityKind.TRAINING) throw new AssertionError("Bram's row should say Training: " + bram);
-				context.takeScreenshot("heart_villagers_guards");
+				HeartScreenClientTests.bookShot(context, "heart_villagers_guards");
 				HeartScreenClientTests.assertClean(context, "villagers tab with guards");
 				srv.runCommand("gamerule advance_time true");
 				srv.runCommand("kill @e[type=minecraft:villager]");
@@ -330,7 +330,7 @@ final class GuardClientTests {
 				context.waitTicks(5);
 				List<String> after = context.computeOnClient(mc -> ((HeartScreen) mc.screen).actionLabels());
 				if (!after.contains("Role: Bow")) throw new AssertionError("the button should read Role: Bow: " + after);
-				context.takeScreenshot("guard_role_button");
+				HeartScreenClientTests.bookShot(context, "guard_role_button");
 				HeartScreenClientTests.assertClean(context, "villagers tab with the Role button");
 				srv.runCommand("gamerule advance_time true");
 				srv.runCommand("kill @e[type=minecraft:villager]");

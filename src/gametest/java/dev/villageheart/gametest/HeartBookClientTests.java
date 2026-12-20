@@ -206,7 +206,7 @@ final class HeartBookClientTests {
 	private static void shot(ClientGameTestContext context, Bookmark b) {
 		context.waitTicks(3);
 		HeartScreenClientTests.assertClean(context, "the " + b.id() + " spread");
-		context.takeScreenshot("heart_book_" + b.id());
+		HeartScreenClientTests.bookShot(context, "heart_book_" + b.id());
 	}
 
 	private static void await(ClientGameTestContext context, String what, java.util.function.Predicate<HeartScreen> ok) {

@@ -66,6 +66,19 @@ final class HeartScreenClientTests {
 		context.waitTicks(3);
 	}
 
+	/**
+	 * A screenshot of the Heart book (#148) with the mouse parked in the window's top left corner, off the book first, so no ribbon's,
+	 * row's or button's tooltip covers the pages. A frame meant to show a tooltip takes its screenshot itself. With another screen open (or
+	 * none) it is a plain screenshot.
+	 */
+	static void bookShot(ClientGameTestContext context, String name) {
+		if (context.computeOnClient(mc -> mc.screen instanceof HeartScreen)) {
+			context.getInput().setCursorPos(1, 1);
+			context.waitTicks(2);
+		}
+		context.takeScreenshot(name);
+	}
+
 	static void openTab(ClientGameTestContext context, int tab) {
 		int[] c = context.computeOnClient(mc -> screen(mc).tabButtonCentre(tab));
 		clickAt(context, c);
@@ -176,7 +189,7 @@ final class HeartScreenClientTests {
 					throw new AssertionError("the Village checklist: " + goals + " next " + s.overview().nextTier());
 				}
 				assertClean(context, "overview");
-				context.takeScreenshot("heart_overview");
+				bookShot(context, "heart_overview");
 
 				// ---- Villagers
 				openTab(context, 1);
@@ -189,7 +202,7 @@ final class HeartScreenClientTests {
 				}
 				if (s.villagers().stream().noneMatch(v -> v.name().equals("Ada"))) throw new AssertionError("Ada has her name tag: " + s.villagers());
 				assertClean(context, "villagers");
-				context.takeScreenshot("heart_villagers");
+				bookShot(context, "heart_villagers");
 
 				// ---- Stockpile
 				openTab(context, 3);
@@ -200,7 +213,7 @@ final class HeartScreenClientTests {
 					throw new AssertionError("stock: " + s.stock());
 				}
 				assertClean(context, "stockpile");
-				context.takeScreenshot("heart_stockpile");
+				bookShot(context, "heart_stockpile");
 
 				// ---- Buildings: take the Farmhouse chest away, wait for the client to see it turn invalid. A Farmhouse may be open since #61,
 				// so one missing roof block no longer makes it invalid; a missing required chest does ("Needs 1 more chest").
@@ -220,7 +233,7 @@ final class HeartScreenClientTests {
 					throw new AssertionError("invalid Farmhouse still reads Slots n/0: " + farm);
 				}
 				assertClean(context, "buildings");
-				context.takeScreenshot("heart_buildings");
+				bookShot(context, "heart_buildings");
 
 				// ---- Fire through the UI
 				openTab(context, 1);

@@ -241,7 +241,7 @@ final class BuildClientTests {
 					throw new AssertionError("the build row: " + br);
 				}
 				HeartScreenClientTests.assertClean(context, "buildings with a build");
-				context.takeScreenshot("heart_buildings_build");
+				HeartScreenClientTests.bookShot(context, "heart_buildings_build");
 				context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 				context.waitTicks(5);
 

@@ -39,7 +39,7 @@ final class GuideClientTests {
 					hud = context.computeOnClient(mc -> GuideHud.tasks());
 				}
 				if (!hud.equals(want)) throw new AssertionError("the first three tasks: " + hud);
-				context.takeScreenshot("guide_tasks");
+				HeartScreenClientTests.bookShot(context, "guide_tasks");
 
 				double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
 				float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));
@@ -56,7 +56,7 @@ final class GuideClientTests {
 				String selected = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).selectedGuide());
 				if (!selected.equals("blank_marker")) throw new AssertionError("the click selected " + selected);
 				HeartScreenClientTests.assertClean(context, "guide detail");
-				context.takeScreenshot("guide_detail");
+				HeartScreenClientTests.bookShot(context, "guide_detail");
 
 				srv.runCommand("give @p villageheart:blank_marker");
 				boolean ticked = false;

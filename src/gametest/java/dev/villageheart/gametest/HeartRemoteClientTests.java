@@ -69,7 +69,7 @@ final class HeartRemoteClientTests {
 				BlockPos heart = context.computeOnClient(mc -> ((HeartMenu) mc.player.containerMenu).heartPos());
 				if (!heart.equals(new BlockPos(-2, y, 0))) throw new AssertionError("the menu names the Heart's position, got " + heart);
 				HeartScreenClientTests.assertClean(context, "overview from afar");
-				context.takeScreenshot("heart_opened_from_afar");
+				HeartScreenClientTests.bookShot(context, "heart_opened_from_afar");
 
 				// it stays open far away, and Escape closes it on the server too
 				context.waitTicks(10);

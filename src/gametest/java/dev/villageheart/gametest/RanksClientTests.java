@@ -81,7 +81,7 @@ final class RanksClientTests {
 					throw new AssertionError("expected Owner (online), Bea (Steward, offline), Cal (Resident, offline), got " + rows);
 				}
 				assertClean(context, "ranks tab");
-				context.takeScreenshot("heart_ranks");
+				HeartScreenClientTests.bookShot(context, "heart_ranks");
 
 				// Cal becomes a Steward through the UI
 				clickAt(context, context.computeOnClient(mc -> screen(mc).memberRowCentre(CAL)));
@@ -105,7 +105,7 @@ final class RanksClientTests {
 				UUID ownerNow = srv.computeOnServer(server -> VillageClaims.current(server).orElseThrow().owner());
 				if (!ownerNow.equals(me)) throw new AssertionError("one click already gave the village away");
 				assertClean(context, "transfer confirm");
-				context.takeScreenshot("heart_ranks_confirm");
+				HeartScreenClientTests.bookShot(context, "heart_ranks_confirm");
 				// the label now carries the player name, which clickScreenButton (it compares the untranslated text) cannot match
 				clickAt(context, context.computeOnClient(mc -> screen(mc).lastActionCentre()));
 				boolean gone = false;

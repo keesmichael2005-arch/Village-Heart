@@ -129,7 +129,7 @@ final class SiegeClientTests {
 				}
 				HeartScreenClientTests.assertClean(context, "damaged walls");
 				context.waitTicks(3);
-				context.takeScreenshot("heart_overview_walls_damaged");
+				HeartScreenClientTests.bookShot(context, "heart_overview_walls_damaged");
 				context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 				context.waitTicks(5);
 				srv.computeOnServer(server -> {
