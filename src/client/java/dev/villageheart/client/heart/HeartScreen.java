@@ -339,6 +339,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 	}
 
+	/**
+	 * Whether a thing {@code h} high at {@code y} shows whole in the area being drawn (a scrolling page, a list). Scroll areas draw whole
+	 * lines, rows and icons only: never half a line at their foot.
+	 */
+	private boolean whole(int y, int h) { return clip[3] <= 0 || y >= clip[1] && y + h <= clip[3]; }
+
 	/** Draws {@code c} in ink (no shadow on paper), cut with an ellipsis to {@code maxW}; returns the drawn width. */
 	private int text(GuiGraphics g, Component c, int x, int y, int maxW, int color, int area, int group) {
 		String s = c.getString();
@@ -347,8 +353,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			clipped++;
 			lastClippedText = c.getString() + " in " + maxW;
 		}
-		g.drawString(font, s, x, y, color, area == AREA_FOOTER);
 		int w = font.width(s);
+		if (!whole(y, LINE_H)) return w;
+		g.drawString(font, s, x, y, color, area == AREA_FOOTER);
 		note(area, group, x, y, w, LINE_H);
 		return w;
 	}
@@ -363,6 +370,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			lastClippedText = c.getString() + " in " + maxW;
 		}
 		int w = font.width(s);
+		if (!whole(y, LINE_H)) return;
 		g.drawString(font, s, right - w, y, color, false);
 		note(AREA_BODY, group, right - w, y, w, LINE_H);
 	}
@@ -370,8 +378,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** Writes {@code c} wrapped to {@code w}; returns the y under it. */
 	private int wrap(GuiGraphics g, Component c, int x, int y, int w, int color, int group) {
 		for (FormattedCharSequence line : font.split(c, Math.max(10, w))) {
-			g.drawString(font, line, x, y, color, false);
-			note(AREA_BODY, group, x, y, Math.min(w, font.width(line)), LINE_H);
+			if (whole(y, LINE_H)) {
+				g.drawString(font, line, x, y, color, false);
+				note(AREA_BODY, group, x, y, Math.min(w, font.width(line)), LINE_H);
+			}
 			y += LINE_H;
 		}
 		return y;
@@ -382,7 +392,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** A heading: the words (wrapped) and a thin rule under them; returns where the writing under it starts. */
 	private int heading(GuiGraphics g, Component c, int x, int y, int w, int color) {
 		int end = wrap(g, c, x, y, w, color, groupCounter++);
-		g.fill(x, end, x + w, end + 1, RULE);
+		if (whole(end, 1)) g.fill(x, end, x + w, end + 1, RULE);
 		return end + HEADING_H - LINE_H;
 	}
 
@@ -402,6 +412,20 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				return ItemStack.EMPTY;
 			}
 		});
+	}
+
+	/** An 8 x 8 (or {@code size}) icon on a page, drawn only when it shows whole. */
+	private void icon(GuiGraphics g, Identifier id, int x, int y, int size, int group) {
+		if (!whole(y, size)) return;
+		ModTextures.blit(g, id, x, y, size);
+		note(AREA_BODY, group, x, y, size, size);
+	}
+
+	/** An item's 16 x 16 icon on a page, drawn only when it shows whole. */
+	private void item(GuiGraphics g, ItemStack stack, int x, int y, int group) {
+		if (!whole(y, 16)) return;
+		if (!stack.isEmpty()) g.renderItem(stack, x, y);
+		note(AREA_BODY, group, x, y, 16, 16);
 	}
 
 	/** A vanilla tooltip at the mouse, wrapped to a readable width. */
@@ -995,7 +1019,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int y = 0;
 		for (PeopleEntry e : peopleEntries()) {
 			if (at >= y && at < y + e.h()) {
-				if (e.kind() != ENTRY_ROW) return false;
+				if (e.kind() != ENTRY_ROW || !wholeRow(r[1] + y - scroll[TAB_VILLAGERS], e.h(), r)) return false;
 				if (e.id().equals(selectedPerson)) {
 					// a second click on the open row closes the page
 					selectedPerson = null;
@@ -1104,7 +1128,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int w = rowWidth(r);
 		int y = r[1] - scroll[TAB_VILLAGERS];
 		for (PeopleEntry e : entries) {
-			if (y + e.h() > r[1] && y < r[1] + r[3]) {
+			if (y >= r[1] && y + e.h() <= r[1] + r[3]) {
 				switch (e.kind()) {
 					case ENTRY_HEADING -> {
 						text(g, e.label(), r[0] + 1, y + 2, w - 2, GOLD, groupCounter++);
@@ -1136,13 +1160,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		boolean dead = p != null && p.kind() == PeopleView.PersonRow.DEAD;
 		if (v != null) {
 			if (v.isWorker() && !v.jobId().isEmpty()) {
-				ModTextures.blit(g, ModTextures.job(v.jobId()), x + 1, y + 2, 8);
-				note(AREA_BODY, grp, x + 1, y + 2, 8, 8);
+				icon(g, ModTextures.job(v.jobId()), x + 1, y + 2, 8, grp);
 			}
 			Identifier icon = statusIcon(v);
 			if (icon != null) {
-				ModTextures.blit(g, icon, right - 8, y + 2, 8);
-				note(AREA_BODY, grp, right - 8, y + 2, 8, 8);
+				icon(g, icon, right - 8, y + 2, 8, grp);
 				right -= 11;
 			}
 			tag = v.isWorker() ? t("people.level_short", v.level()) : jobLine(v);
@@ -1191,8 +1213,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				}
 				int grp = groupCounter++;
 				if (!v.jobId().isEmpty()) {
-					ModTextures.blit(g, ModTextures.job(v.jobId()), x, y, 8);
-					note(AREA_BODY, grp, x, y, 8, 8);
+					icon(g, ModTextures.job(v.jobId()), x, y, 8, grp);
 				}
 				y = wrap(g, line, x + 10, y, w - 10, warns(v) ? RED : INK, grp) + 1;
 			}
@@ -1214,7 +1235,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		scrollbar(g, col, personContentH, personScroll);
 	}
 
-	private boolean showing(int[] col, int y, int h) { return y + h > col[1] && y < col[1] + col[3]; }
+	/** Whether a thing {@code h} high at {@code y} shows whole in the column {@code col} (only whole lines are drawn). */
+	private boolean showing(int[] col, int y, int h) { return y >= col[1] && y + h <= col[1] + col[3]; }
+
+	/** Whether a list row from {@code top} (on screen), {@code h} high, is drawn: only whole rows are (a click on a hidden one does nothing). */
+	private static boolean wholeRow(int top, int h, int[] r) { return top >= r[1] && top + h <= r[1] + r[3]; }
 
 	private int drawPersonColumn(GuiGraphics g, int x, int y, int w, int[] col, int mx, int my) {
 		VillagerRow v = selectedRow();
@@ -1230,7 +1255,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			Component job = jobLine(v);
 			int barW = v.isWorker() ? 36 : 0;
 			int jw = text(g, job, x, y, w - (barW > 0 ? barW + 6 : 0), v.isWorker() ? INK : INK2, grp);
-			if (v.isWorker()) {
+			if (v.isWorker() && whole(y + 1, 6)) {
 				int bx = x + w - barW, by = y + 2;
 				g.fill(bx - 1, by - 1, bx + barW + 1, by + 5, BAR_EDGE);
 				g.fill(bx, by, bx + barW, by + 4, BAR_BG);
@@ -1335,9 +1360,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				cx = x;
 				y += LINE_H;
 			}
-			ModTextures.blit(g, (Identifier) need[0], cx, y, 8);
-			if (!met) for (int i = 0; i < 8; i++) g.fill(cx + i, y + 7 - i, cx + i + 1, y + 8 - i, RED);
-			note(AREA_BODY, grp, cx, y, 8, 8);
+			icon(g, (Identifier) need[0], cx, y, 8, grp);
+			if (!met && whole(y, 8)) for (int i = 0; i < 8; i++) g.fill(cx + i, y + 7 - i, cx + i + 1, y + 8 - i, RED);
 			text(g, word, cx + 10, y, w, met ? INK : RED, grp);
 			cx += ww + 6;
 		}
@@ -1348,10 +1372,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private int linkLine(GuiGraphics g, Component c, UUID id, int x, int y, int w, int color, int[] col) {
 		int grp = groupCounter++;
 		for (FormattedCharSequence line : font.split(c, Math.max(10, w))) {
-			g.drawString(font, line, x, y, color, false);
-			int tw = Math.min(w, font.width(line));
-			note(AREA_BODY, grp, x, y, tw, LINE_H);
-			if (showing(col, y, LINE_H)) {
+			if (whole(y, LINE_H)) {
+				g.drawString(font, line, x, y, color, false);
+				int tw = Math.min(w, font.width(line));
+				note(AREA_BODY, grp, x, y, tw, LINE_H);
 				int top = Math.max(y - 1, col[1]), bottom = Math.min(y - 1 + LINE_H, col[1] + col[3]);
 				if (bottom > top) links.add(new Link(x, top, tw, bottom - top, id));
 			}
@@ -1513,7 +1537,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> {
 				if (!inList) return false;
 				int idx = (int) ((my - r[1] + scroll[TAB_RANKS]) / MEMBER_ROW_H);
-				if (idx < 0 || idx >= snap().members().size()) return false;
+				if (idx < 0 || idx >= snap().members().size() || !wholeRow(r[1] + idx * MEMBER_ROW_H - scroll[TAB_RANKS], MEMBER_ROW_H, r)) return false;
 				UUID id = snap().members().get(idx).id();
 				if (!id.equals(selectedMember)) {
 					pendingConfirm = false;
@@ -1538,7 +1562,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_BUILDINGS -> {
 				if (!inList) return false;
 				int idx = (int) ((my - r[1] + scroll[TAB_BUILDINGS]) / ROW_H);
-				if (idx < 0 || idx >= snap().buildings().size()) return false;
+				if (idx < 0 || idx >= snap().buildings().size() || !wholeRow(r[1] + idx * ROW_H - scroll[TAB_BUILDINGS], ROW_H, r)) return false;
 				BlockPos p = pos(snap().buildings().get(idx));
 				selectedBuilding = p.equals(selectedBuilding) ? null : p;
 				actionsDirty = true;
@@ -1735,8 +1759,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		beginClip(g, new int[] {x, l.y(), w, barTop[0] - l.y()});
 		int y = wrap(g, t("overview.title", o.ownerName()), x, l.y(), w, GOLD, groupCounter++);
 		int tier = groupCounter++;
-		ModTextures.blit(g, ModTextures.tier(o.tier()), x, y, 8);
-		note(AREA_BODY, tier, x, y, 8, 8);
+		icon(g, ModTextures.tier(o.tier()), x, y, 8, tier);
 		y = wrap(g, t("overview.tier", o.tier().displayName()), x + 10, y, w - 10, INK, tier) + 3;
 		boolean ready = !o.goals().isEmpty() && o.goals().stream().allMatch(GoalLine::met);
 		Component next = o.nextTier().isPresent() ? t(ready ? "overview.next_tier_ready" : "overview.next_tier", o.nextTier().get().displayName()) : t("overview.top_tier");
@@ -1746,8 +1769,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		for (GoalLine goal : o.goals()) {
 			if (rows++ >= dev.villageheart.core.heart.HeartLimits.MAX_GOAL_ROWS) break;
 			// an 8 x 8 check (met) or an open box, then the label; a counted goal gets a bar under it
-			ModTextures.blit(g, goal.met() ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, x, y, 8);
-			note(AREA_BODY, boxes, x, y, 8, 8);
+			icon(g, goal.met() ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, x, y, 8, boxes);
 			y = wrap(g, text(goal.label()), x + 10, y, w - 10, goal.met() ? GREEN : INK, groupCounter++);
 			if (counted(goal)) {
 				int bw = w - 10, fill = Math.max(0, Math.min(bw, bw * goal.have() / goal.need()));
@@ -1807,8 +1829,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 					hidden += o.alerts().size() - i;
 					break;
 				}
-				ModTextures.blit(g, a.severity() == Severity.DANGER ? ModTextures.ALERT_DANGER : ModTextures.ALERT_WARNING, x, y, 8);
-				note(AREA_BODY, page, x, y, 8, 8);
+				icon(g, a.severity() == Severity.DANGER ? ModTextures.ALERT_DANGER : ModTextures.ALERT_WARNING, x, y, 8, page);
 				y = wrap(g, line, x + 10, y, w - 10, severityColor(a.severity()), page) + 1;
 			}
 			if (hidden > 0) y = wrap(g, t("overview.more_alerts", hidden), x, y, w, INK2, page);
@@ -1903,7 +1924,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int w = rowWidth(r);
 		int rowY = r[1] - scroll[TAB_GUIDE];
 		for (GuideEntry e : guideEntries()) {
-			if (rowY + e.h() > r[1] && rowY < r[1] + r[3]) {
+			if (rowY >= r[1] && rowY + e.h() <= r[1] + r[3]) {
 				if (e.task() == null) {
 					text(g, t("guide.chapter." + e.chapter().name().toLowerCase(Locale.ROOT)), r[0], rowY + 2, w, GOLD, groupCounter++);
 					g.fill(r[0], rowY + 2 + LINE_H, r[0] + w, rowY + 3 + LINE_H, RULE);
@@ -1913,8 +1934,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 					boolean selected = task.id().equals(selectedGuide);
 					if (selected) g.fill(r[0], rowY, r[0] + w, rowY + e.h(), SELECTED);
 					int grp = groupCounter++;
-					ModTextures.blit(g, checked ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, r[0] + 1, rowY + 1, 8);
-					note(AREA_BODY, grp, r[0] + 1, rowY + 1, 8, 8);
+					icon(g, checked ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, r[0] + 1, rowY + 1, 8, grp);
 					wrap(g, t("guide.task." + task.id()), r[0] + 11, rowY + 1, w - 11, checked ? GREEN : (selected || task.id().equals(current) ? INK : INK2), grp);
 				}
 			}
@@ -1948,7 +1968,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int at = (int) my - r[1] + scroll[TAB_GUIDE];
 		int y = 0;
 		for (GuideEntry e : guideEntries()) {
-			if (at >= y && at < y + e.h()) return e.task() == null ? null : e.task().id();
+			if (at >= y && at < y + e.h()) return e.task() == null || !wholeRow(r[1] + y - scroll[TAB_GUIDE], e.h(), r) ? null : e.task().id();
 			y += e.h();
 		}
 		return null;
@@ -1980,7 +2000,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		// the hint only when the steps and the recipe still fit under it
 		if (y + wrapHeight(hint, w) + 3 + stepsH + gridH <= r.bottom()) y = wrap(g, hint, x, y, w, INK2, groupCounter++) + 3;
 		for (String line : steps) y = wrap(g, Component.literal(line), x, y, w, INK, groupCounter++);
-		if (recipe) {
+		if (recipe && whole(y + 4 - 1, 3 * 18)) {
 			y += 4;
 			int grp = groupCounter++;
 			for (int i = 0; i < 9; i++) {
@@ -2026,10 +2046,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int rowW = rowWidth(r);
 		int y = r[1] - scroll[TAB_RANKS];
 		for (MemberRow m : s.members()) {
-			if (y + MEMBER_ROW_H > r[1] && y < r[1] + r[3]) drawMemberRow(g, m, r[0], y, rowW, mx, my, r);
+			if (y >= r[1] && y + MEMBER_ROW_H <= r[1] + r[3]) drawMemberRow(g, m, r[0], y, rowW, mx, my, r);
 			y += MEMBER_ROW_H;
 		}
-		if (s.moreMembers() > 0 && y + MEMBER_ROW_H > r[1] && y < r[1] + r[3]) {
+		if (s.moreMembers() > 0 && y >= r[1] && y + MEMBER_ROW_H <= r[1] + r[3]) {
 			text(g, t("ranks.more", s.moreMembers()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
 		}
 		endClip(g);
@@ -2045,13 +2065,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		} else {
 			int yy = wrap(g, Component.literal(m.name()), x, rp.y(), w, m.rank() == Rank.OWNER ? GOLD : INK, groupCounter++) + 2;
 			int grp = groupCounter++;
-			ModTextures.blit(g, ModTextures.rank(m.rank()), x, yy, 8);
-			note(AREA_BODY, grp, x, yy, 8, 8);
+			icon(g, ModTextures.rank(m.rank()), x, yy, 8, grp);
 			Component rank = Component.translatable(HeartTexts.key("rank." + m.rank().name().toLowerCase(Locale.ROOT)));
 			yy = wrap(g, rank, x + 10, yy, w - 10, m.rank() == Rank.OWNER ? GOLD : m.rank() == Rank.VISITOR ? INK2 : INK, grp);
 			int dot = groupCounter++;
-			g.fill(x + 2, yy + 2, x + 6, yy + 6, m.online() ? GREEN : FAINT);
-			note(AREA_BODY, dot, x + 2, yy + 2, 4, 4);
+			if (whole(yy, LINE_H)) {
+				g.fill(x + 2, yy + 2, x + 6, yy + 6, m.online() ? GREEN : FAINT);
+				note(AREA_BODY, dot, x + 2, yy + 2, 4, 4);
+			}
 			wrap(g, t(m.online() ? "ranks.online" : "ranks.offline"), x + 10, yy, w - 10, INK2, dot);
 		}
 		endClip(g);
@@ -2081,10 +2102,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int rowW = rowWidth(r);
 		int y = r[1] - scroll[TAB_BUILDINGS];
 		for (BuildingRow b : s.buildings()) {
-			if (y + ROW_H > r[1] && y < r[1] + r[3]) drawBuildingRow(g, b, r[0], y, rowW, mx, my, r);
+			if (y >= r[1] && y + ROW_H <= r[1] + r[3]) drawBuildingRow(g, b, r[0], y, rowW, mx, my, r);
 			y += ROW_H;
 		}
-		if (s.moreBuildings() > 0 && y + ROW_H > r[1] && y < r[1] + r[3]) text(g, t("buildings.more", s.moreBuildings()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
+		if (s.moreBuildings() > 0 && y >= r[1] && y + ROW_H <= r[1] + r[3]) text(g, t("buildings.more", s.moreBuildings()), r[0] + 2, y + 2, rowW - 4, INK2, groupCounter++);
 		endClip(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_BUILDINGS]);
 
@@ -2104,11 +2125,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (selected) g.fill(x, y, x + w, y + ROW_H, SELECTED);
 		else if (hover) g.fill(x, y, x + w, y + ROW_H, HOVER);
 		if (BuildingType.byId(b.typeId()).isPresent()) {
-			ModTextures.blit(g, ModTextures.building(b.typeId()), x + 1, y + 2, 8);
-			note(AREA_BODY, grp, x + 1, y + 2, 8, 8);
+			icon(g, ModTextures.building(b.typeId()), x + 1, y + 2, 8, grp);
 		}
-		ModTextures.blit(g, statusIcon(b), x + w - 10, y + 2, 8);
-		note(AREA_BODY, grp, x + w - 10, y + 2, 8, 8);
+		icon(g, statusIcon(b), x + w - 10, y + 2, 8, grp);
 		text(g, buildingTitle(b), x + 11, y + 2, w - 11 - 13, INK, grp);
 		if (hover) {
 			MutableComponent tip = buildingTitle(b).copy().append(" ").append(t("buildings.coords", b.x(), b.y(), b.z())).append("\n").append(statusName(b));
@@ -2152,8 +2171,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int y = heading(g, buildingTitle(b), x, rp.y(), w, GOLD);
 		y = wrap(g, t("buildings.coords", b.x(), b.y(), b.z()), x, y, w, INK2, groupCounter++) + 2;
 		int grp = groupCounter++;
-		ModTextures.blit(g, statusIcon(b), x, y, 8);
-		note(AREA_BODY, grp, x, y, 8, 8);
+		icon(g, statusIcon(b), x, y, 8, grp);
 		int color = switch (b.status()) {
 			case VALID -> GREEN;
 			case INVALID -> RED;
@@ -2206,8 +2224,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			y = wrap(g, lines.get(0), x, y, w, INK, groupCounter++);
 			y = wrap(g, lines.get(1), x, y, w, INK2, groupCounter++);
 			int grp = groupCounter++;
-			ModTextures.blit(g, stateIcon, x, y, 8);
-			note(AREA_BODY, grp, x, y, 8, 8);
+			icon(g, stateIcon, x, y, 8, grp);
 			y = wrap(g, lines.get(2), x + 10, y, w - 10, color, grp);
 			for (int j = 3; j < lines.size(); j++) y = wrap(g, lines.get(j), x, y, w, b.missing().isEmpty() ? INK2 : YELLOW, groupCounter++);
 			y += 4;
@@ -2227,10 +2244,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int rowW = rowWidth(r);
 		int ry = r[1] - scroll[TAB_STOCKPILE];
 		for (StockLine line : st.items()) {
-			if (ry + STOCK_ROW_H > r[1] && ry < r[1] + r[3]) drawStockRow(g, line, r[0], ry, rowW, mx, my, r);
+			if (ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) drawStockRow(g, line, r[0], ry, rowW, mx, my, r);
 			ry += STOCK_ROW_H;
 		}
-		if (st.moreKinds() > 0 && ry + STOCK_ROW_H > r[1] && ry < r[1] + r[3]) {
+		if (st.moreKinds() > 0 && ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) {
 			text(g, t("stock.more", st.moreKinds()), r[0] + 2, ry + 5, rowW - 4, INK2, groupCounter++);
 		}
 		endClip(g);
@@ -2286,8 +2303,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void drawStockRow(GuiGraphics g, StockLine line, int x, int y, int w, int mx, int my, int[] lr) {
 		int grp = groupCounter++;
 		ItemStack stack = stack(line.itemId());
-		if (!stack.isEmpty()) g.renderItem(stack, x + 1, y + 1);
-		note(AREA_BODY, grp, x + 1, y + 1, 16, 16);
+		item(g, stack, x + 1, y + 1, grp);
 		Component count = t("stock.count", line.count());
 		int countW = font.width(count.getString());
 		Component name = stack.isEmpty() ? Component.literal(line.itemId()) : stack.getHoverName();
@@ -2543,10 +2559,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		var rows = tradePrices();
 		if (rows.isEmpty()) wrap(g, t("trade.no_prices"), r[0] + 2, y + 3, w - 4, INK2, -1);
 		for (var row : rows) {
-			if (y + TRADE_ROW_H > r[1] && y < r[1] + r[3]) drawPriceRow(g, row, r[0], y, w, mx, my, r);
+			if (y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) drawPriceRow(g, row, r[0], y, w, mx, my, r);
 			y += TRADE_ROW_H;
 		}
-		if (tv.morePrices() > 0 && y + TRADE_ROW_H > r[1] && y < r[1] + r[3]) text(g, t("trade.more_prices", tv.morePrices()), r[0] + 2, y + 5, w - 4, INK2, groupCounter++);
+		if (tv.morePrices() > 0 && y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) text(g, t("trade.more_prices", tv.morePrices()), r[0] + 2, y + 5, w - 4, INK2, groupCounter++);
 		endClip(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_TRADE]);
 
@@ -2570,13 +2586,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (tradeContracts) {
 			for (var e : contractEntries()) {
 				int eh = entryH(e);
-				if (oy + eh > o[1] && oy < o[1] + o[3]) drawContractEntry(g, e, o[0], oy, ew, mx, my, o);
+				if (oy >= o[1] && oy + eh <= o[1] + o[3]) drawContractEntry(g, e, o[0], oy, ew, mx, my, o);
 				oy += eh;
 			}
 		} else {
 			if (tv.offers().isEmpty()) wrap(g, t("trade.no_offers"), o[0] + 2, o[1] + 3, o[2] - 4, INK2, -1);
 			for (var of : tv.offers()) {
-				if (oy + TRADE_ROW_H > o[1] && oy < o[1] + o[3]) drawOfferRow(g, of, o[0], oy, ew, mx, my, o);
+				if (oy >= o[1] && oy + TRADE_ROW_H <= o[1] + o[3]) drawOfferRow(g, of, o[0], oy, ew, mx, my, o);
 				oy += TRADE_ROW_H;
 			}
 		}
@@ -2589,8 +2605,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int grp = groupCounter++;
 		if (row.item().equals(selectedPrice)) g.fill(x, y, x + w, y + TRADE_ROW_H, SELECTED);
 		ItemStack stack = stack(row.item());
-		if (!stack.isEmpty()) g.renderItem(stack, x + 1, y + 2);
-		note(AREA_BODY, grp, x + 1, y + 2, 16, 16);
+		item(g, stack, x + 1, y + 2, grp);
 		Component name = stack.isEmpty() ? Component.literal(row.item()) : stack.getHoverName();
 		text(g, name, x + 20, y + 1, w - 22, INK, grp);
 		// a full stack's price (one item for what does not stack): "0.04" each is unreadable, "2.6e" a stack is not
@@ -2625,8 +2640,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (o.id() == selectedOffer) g.fill(x, y, x + w, y + TRADE_ROW_H, SELECTED);
 		if (o.onList()) g.fill(x, y, x + 2, y + TRADE_ROW_H, GREEN);
 		ItemStack stack = stack(o.item());
-		if (!stack.isEmpty()) g.renderItem(stack, x + 3, y + 2);
-		note(AREA_BODY, grp, x + 3, y + 2, 16, 16);
+		item(g, stack, x + 3, y + 2, grp);
 		// the price in its tag's colour, with the tag's arrow: a listing on Sale was listed cheap
 		String arrow = o.tag() == 1 || o.tag() == 2 ? "▼" : o.tag() == 3 ? "▲" : "";
 		Component name = stack.isEmpty() ? Component.literal(o.item()) : stack.getHoverName();
@@ -2810,8 +2824,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		var p = e.posted();
 		g.fill(x, y, x + 2, y + STOCK_ROW_H, LINK_BLUE);
 		ItemStack st = stack(p.item());
-		if (!st.isEmpty()) g.renderItem(st, x + 4, y + 1);
-		note(AREA_BODY, grp, x + 4, y + 1, 16, 16);
+		item(g, st, x + 4, y + 1, grp);
 		double each = p.held() / (double) p.count();
 		// filled of asked, and the whole price held for it ("0/32 for 2e"); the price of one item is in the tooltip
 		Component left = t("trade.posted_row", p.filled(), p.count(), p.held());
@@ -2856,8 +2869,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		for (int i = 0; i < shown; i++) {
 			var gr = goods.get(i);
 			ItemStack st = stack(gr.item());
-			if (!st.isEmpty()) g.renderItem(st, ix, y + 1);
-			note(AREA_BODY, grp, ix, y + 1, 16, 16);
+			item(g, st, ix, y + 1, grp);
 			boolean done = gr.delivered() >= gr.count();
 			text(g, Component.literal(Integer.toString(gr.count())), ix + 18, y + 5, widths[i] - 18, done ? GREEN : INK, grp);
 			ix += widths[i] + GOOD_GAP;
