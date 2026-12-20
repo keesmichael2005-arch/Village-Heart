@@ -522,6 +522,8 @@
 	"gui.villageheart.heart.trade.btn.order": "Order",
 	"gui.villageheart.heart.trade.btn.cancel": "Cancel",
 	"gui.villageheart.heart.trade.search": "Search goods",
+	"gui.villageheart.heart.trade.search_short": "Search",
+	"gui.villageheart.heart.trade.goods": "Your goods",
 	"gui.villageheart.heart.trade.view.goods": "Towns' goods",
 	"gui.villageheart.heart.trade.view.contracts": "Contracts (%s)",
 	"gui.villageheart.heart.trade.contracts.asks": "Towns ask (2 at most):",

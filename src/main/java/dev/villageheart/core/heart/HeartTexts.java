@@ -184,6 +184,8 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.btn.order", "Order");
 		EN.put(PREFIX + "trade.btn.cancel", "Cancel");
 		EN.put(PREFIX + "trade.search", "Search goods");
+		EN.put(PREFIX + "trade.search_short", "Search");
+		EN.put(PREFIX + "trade.goods", "Your goods");
 		EN.put(PREFIX + "trade.view.goods", "Towns' goods");
 		EN.put(PREFIX + "trade.view.contracts", "Contracts (%s)");
 		EN.put(PREFIX + "trade.contracts.asks", "Towns ask (2 at most):");

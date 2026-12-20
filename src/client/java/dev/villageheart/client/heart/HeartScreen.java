@@ -375,6 +375,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		note(AREA_BODY, group, right - w, y, w, LINE_H);
 	}
 
+	/**
+	 * Draws {@code c} on one line: whole when it fits in {@code maxW}, else shortened with "…" (a cut by design, not counted as cut off).
+	 * Hovering it shows {@code tip}, or, with none, the whole line when it was shortened. Returns the drawn width.
+	 */
+	private int line(GuiGraphics g, Component c, Component tip, int x, int y, int maxW, int color, int group, int mx, int my) {
+		String all = c.getString();
+		String s = PageButton.fit(font, all, maxW);
+		int w = font.width(s);
+		if (!whole(y, LINE_H)) return w;
+		g.drawString(font, s, x, y, color, false);
+		note(AREA_BODY, group, x, y, w, LINE_H);
+		Component show = tip != null ? tip : s.equals(all) ? null : c;
+		if (show != null && inside(mx, my, x, y - 1, Math.max(w, maxW), LINE_H)) tip(g, show);
+		return w;
+	}
+
 	/** Writes {@code c} wrapped to {@code w}; returns the y under it. */
 	private int wrap(GuiGraphics g, Component c, int x, int y, int w, int color, int group) {
 		for (FormattedCharSequence line : font.split(c, Math.max(10, w))) {
@@ -464,6 +480,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_VILLAGERS, TAB_POPULATION -> top += HEADING_H + 2;
 			case TAB_RANKS -> top += membersHeaderH();
 			case TAB_GUIDE -> top += guideHeaderH();
+			case TAB_TRADE -> top += HEADING_H + 1;
 			default -> { }
 		}
 		return new int[] {l.x(), top, l.w(), Math.max(0, bottom - top)};
@@ -482,7 +499,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_STOCKPILE -> (s.stock().items().size() + (s.stock().moreKinds() > 0 ? 1 : 0)) * STOCK_ROW_H;
 			case TAB_RANKS -> (s.members().size() + (s.moreMembers() > 0 ? 1 : 0)) * MEMBER_ROW_H;
 			case TAB_GUIDE -> guideContentHeight();
-			case TAB_TRADE -> tradeHeaderH() + (tradePrices().size() + 1) * TRADE_ROW_H;
+			case TAB_TRADE -> (Math.max(1, tradePrices().size()) + (s.trade().morePrices() > 0 ? 1 : 0)) * TRADE_ROW_H;
 			default -> 0;
 		};
 	}
@@ -1611,6 +1628,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	@Override
 	public boolean keyPressed(KeyEvent ev) {
+		// typing in the Market's search box: its letters are not shortcuts (E would close the book)
+		if (tradeSearch != null && tradeSearch.isFocused() && ev.input() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) return super.keyPressed(ev);
 		if (minecraft != null && minecraft.options.keyInventory.matches(ev)) {
 			onClose();
 			return true;
@@ -2354,23 +2373,27 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	 * (or the contract controls) at the foot of the right page.
 	 */
 	private void tradeBar() {
-		List<AbstractWidget> left = new ArrayList<>(), right = new ArrayList<>();
-		tradeSearch = new EditBox(font, 0, 0, 70, PageButton.H, t("trade.search"));
-		tradeSearchHint = t("trade.search");
-		tradeSearch.setHint(tradeSearchHint);
+		List<AbstractWidget> right = new ArrayList<>();
+		boolean edit = allows(Permission.SET_TRADE);
+		var tv = snap().trade();
+		// the guard switch at the right of the left page's foot, as wide for "on" as for "off" so the search box beside it keeps its size
+		Box l = leftPage();
+		int gw = Math.max(PageButton.widthFor(font, t("trade.btn.guard_on")), PageButton.widthFor(font, t("trade.btn.guard_off")));
+		Button guard = new PageButton(t(tv.sendGuard() ? "trade.btn.guard_on" : "trade.btn.guard_off"), gw,
+				b -> ClientPlayNetworking.send(dev.villageheart.heart.net.TradeActionPayload.guard(menu.containerId, !snap().trade().sendGuard())));
+		guard.active = edit;
+		int footY = l.bottom() - PageButton.H;
+		PageSearchBox search = new PageSearchBox(font, l.x(), footY, l.w() - gw - BUTTON_GAP, t("trade.search"), t("trade.search"), t("trade.search_short"));
+		tradeSearch = search;
+		tradeSearchHint = search.placeholder();
 		tradeSearch.setValue(tradeFilter);
 		tradeSearch.setResponder(v -> {
 			tradeFilter = v;
 			scroll[TAB_TRADE] = 0;
 		});
-		left.add(addAction(tradeSearch));
-		boolean edit = allows(Permission.SET_TRADE);
-		var tv = snap().trade();
-		Button guard = button(t(tv.sendGuard() ? "trade.btn.guard_on" : "trade.btn.guard_off"),
-				b -> ClientPlayNetworking.send(dev.villageheart.heart.net.TradeActionPayload.guard(menu.containerId, !snap().trade().sendGuard())));
-		guard.active = edit;
-		left.add(addAction(guard));
-		barTop[0] = flowUp(left, leftPage());
+		addAction(tradeSearch);
+		place(guard, l.right() - gw, footY);
+		barTop[0] = footY - 3;
 		if (tradeContracts) {
 			contractBar(edit, right);
 			barTop[1] = flowUp(right, rightPage());
@@ -2402,7 +2425,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		barTop[1] = flowUp(right, rightPage());
 	}
 
-	/** The caravan's state on the left page: each line with its colour and, for some, the whole story in a tooltip. */
+	/** The caravan's state at the top of the right page: each line with its colour and, for some, the whole story in a tooltip. */
 	private record TradeLine(Component text, int color, Component tip) {}
 
 	private List<TradeLine> tradeLines() {
@@ -2458,19 +2481,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return out;
 	}
 
-	private int tradeTextW() { return rowWidth(listRect()); }
-
-	/** The caravan's lines and the goods' heading, above the goods in the left page's column. */
-	private int tradeHeaderH() {
-		int w = tradeTextW(), h = 0;
-		for (TradeLine l : tradeLines()) h += wrapHeight(l.text(), w) + 2;
-		return h + 2 + headingHeight(t(tradeContracts ? "trade.prices_contracts" : "trade.prices"), w);
-	}
+	/** The top of the right page's Towns / Contracts switch: under the caravan's lines, one line each. */
+	private int tradeSwitchY() { return rightPage().y() + tradeLines().size() * LINE_H + 3; }
 
 	private boolean tradeClick(double mx, double my) {
 		Box rp = rightPage();
-		// the switch over the right page: the towns' goods or the contracts
-		if (my >= rp.y() - 1 && my < rp.y() + LINE_H + 2 && mx >= rp.x() && mx < rp.right()) {
+		// the switch on the right page: the towns' goods or the contracts
+		int sy = tradeSwitchY();
+		if (my >= sy - 1 && my < sy + LINE_H + 2 && mx >= rp.x() && mx < rp.right()) {
 			boolean contracts = mx >= tradeSwitchX;
 			if (contracts != tradeContracts) showTradeContracts(contracts);
 			return true;
@@ -2478,11 +2496,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int[] r = listRect();
 		if (!rightSide(mx)) {
 			if (mx < r[0] || mx >= r[0] + rowWidth(r) || my < r[1] || my >= r[1] + r[3]) return false;
-			int at = (int) (my - r[1] + scroll[TAB_TRADE]) - tradeHeaderH();
-			if (at < 0) return false;
-			int idx = at / TRADE_ROW_H;
+			int idx = (int) (my - r[1] + scroll[TAB_TRADE]) / TRADE_ROW_H;
 			var rows = tradePrices();
-			if (idx >= rows.size()) return false;
+			if (idx < 0 || idx >= rows.size() || !wholeRow(r[1] + idx * TRADE_ROW_H - scroll[TAB_TRADE], TRADE_ROW_H, r)) return false;
 			selectedPrice = rows.get(idx).item();
 			actionsDirty = true;
 			return true;
@@ -2495,7 +2511,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			for (var e : contractEntries()) {
 				int eh = entryH(e);
 				if (at >= top && at < top + eh) {
-					if (e.kind() == 0) return false;
+					if (e.kind() == 0 || !wholeRow(o[1] + top - offerScroll, eh, o)) return false;
 					selectedEntry = e.key();
 					actionsDirty = true;
 					return true;
@@ -2506,7 +2522,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 		int idx = at / TRADE_ROW_H;
 		var offers = snap().trade().offers();
-		if (idx < 0 || idx >= offers.size()) return false;
+		if (idx < 0 || idx >= offers.size() || !wholeRow(o[1] + idx * TRADE_ROW_H - offerScroll, TRADE_ROW_H, o)) return false;
 		selectedOffer = offers.get(idx).id();
 		actionsDirty = true;
 		return true;
@@ -2537,25 +2553,23 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** The right page's column under the switch: {x, y, w, h}. */
 	private int[] offerRect() {
 		Box rp = rightPage();
-		int top = rp.y() + HEADING_H + 3;
+		int top = tradeSwitchY() + HEADING_H + 3;
 		return new int[] {rp.x(), top, rp.w(), Math.max(0, barTop[1] - top)};
 	}
 
 	private void drawTrade(GuiGraphics g, int mx, int my) {
 		if (lockedBody(g)) return;
 		var tv = snap().trade();
-		// left page: the caravan's lines, then your goods, all in one scrolling column
+		// left page: your goods, filling the page; the search box and the guard switch at its foot
+		Box l = leftPage();
+		Component heading = t("trade.goods");
+		int hy = l.y();
+		heading(g, heading, l.x(), hy, l.w(), INK2);
+		if (inside(mx, my, l.x(), hy - 1, font.width(heading.getString()), LINE_H)) tip(g, t(tradeContracts ? "trade.prices_contracts" : "trade.prices"));
 		int[] r = listRect();
 		int w = rowWidth(r);
 		beginClip(g, r);
 		int y = r[1] - scroll[TAB_TRADE];
-		for (TradeLine l : tradeLines()) {
-			int y0 = y;
-			y = wrap(g, l.text(), r[0], y, w, l.color(), groupCounter++) + 2;
-			if (l.tip() != null && inside(mx, my, r[0], y0 - 1, w, y - y0) && my >= r[1] && my < r[1] + r[3]) tip(g, l.tip());
-		}
-		y += 2;
-		y = heading(g, t(tradeContracts ? "trade.prices_contracts" : "trade.prices"), r[0], y, w, INK2);
 		var rows = tradePrices();
 		if (rows.isEmpty()) wrap(g, t("trade.no_prices"), r[0] + 2, y + 3, w - 4, INK2, -1);
 		for (var row : rows) {
@@ -2566,17 +2580,25 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		endClip(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_TRADE]);
 
-		// right page: the switch, then the other towns' goods or the contracts
+		// right page: the caravan's lines (one line each, the whole of a long one in its tooltip), the switch, then the other towns' goods
+		// or the contracts
 		Box rp = rightPage();
+		int ly = rp.y();
+		for (TradeLine tl : tradeLines()) {
+			line(g, tl.text(), tl.tip(), rp.x(), ly, rp.w(), tl.color(), groupCounter++, mx, my);
+			ly += LINE_H;
+		}
+		int sy = tradeSwitchY();
+		g.fill(rp.x(), sy - 2, rp.right(), sy - 1, RULE);
 		int labels = groupCounter++;
-		int gw = text(g, t("book.towns"), rp.x(), rp.y(), rp.w() / 2, tradeContracts ? FAINT : INK, labels);
+		int gw = text(g, t("book.towns"), rp.x(), sy, rp.w() / 2, tradeContracts ? FAINT : INK, labels);
 		tradeSwitchX = rp.x() + gw + 5;
 		int cx = tradeSwitchX + 5;
-		int cw = text(g, t("trade.view.contracts", tv.contracts().stream().filter(c -> c.accepted()).count() + tv.posted().size()), cx, rp.y(),
+		int cw = text(g, t("trade.view.contracts", tv.contracts().stream().filter(c -> c.accepted()).count() + tv.posted().size()), cx, sy,
 				rp.right() - cx, tradeContracts ? INK : FAINT, labels);
-		if (inside(mx, my, rp.x(), rp.y() - 1, gw, LINE_H + 1)) tip(g, t("trade.view.goods"));
-		g.fill(rp.x(), rp.y() + HEADING_H, rp.right(), rp.y() + HEADING_H + 1, RULE);
-		g.fill(tradeContracts ? cx : rp.x(), rp.y() + LINE_H, tradeContracts ? cx + cw : rp.x() + gw, rp.y() + LINE_H + 2, GOLD);
+		if (inside(mx, my, rp.x(), sy - 1, gw, LINE_H + 1)) tip(g, t("trade.view.goods"));
+		g.fill(rp.x(), sy + HEADING_H, rp.right(), sy + HEADING_H + 1, RULE);
+		g.fill(tradeContracts ? cx : rp.x(), sy + LINE_H, tradeContracts ? cx + cw : rp.x() + gw, sy + LINE_H + 2, GOLD);
 		int[] o = offerRect();
 		beginClip(g, o);
 		offerScroll = Math.max(0, Math.min(offerScroll, offerMaxScroll()));
@@ -2607,7 +2629,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		ItemStack stack = stack(row.item());
 		item(g, stack, x + 1, y + 2, grp);
 		Component name = stack.isEmpty() ? Component.literal(row.item()) : stack.getHoverName();
-		text(g, name, x + 20, y + 1, w - 22, INK, grp);
+		line(g, name, null, x + 20, y + 1, w - 22, INK, grp, -1, -1); // the row's tooltip names it in full
 		// a full stack's price (one item for what does not stack): "0.04" each is unreadable, "2.6e" a stack is not
 		int maxStack = stack.isEmpty() ? 1 : stack.getMaxStackSize();
 		double perStack = dev.villageheart.core.market.PriceFormat.stackTotal(row.price(), maxStack);
@@ -2644,7 +2666,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		// the price in its tag's colour, with the tag's arrow: a listing on Sale was listed cheap
 		String arrow = o.tag() == 1 || o.tag() == 2 ? "▼" : o.tag() == 3 ? "▲" : "";
 		Component name = stack.isEmpty() ? Component.literal(o.item()) : stack.getHoverName();
-		text(g, Component.literal(o.count() + " ").append(name), x + 22, y + 1, w - 24, o.onList() ? GREEN : INK, grp);
+		line(g, Component.literal(o.count() + " ").append(name), null, x + 22, y + 1, w - 24, o.onList() ? GREEN : INK, grp, -1, -1); // in full in the row's tooltip
 		text(g, Component.literal(o.price() + "e" + arrow), x + 22, y + 10, w - 24, tagColor(o.tag(), GOLD), grp);
 		if (inside(mx, my, x, y, w, TRADE_ROW_H) && my >= r[1] && my < r[1] + r[3]) {
 			Component offer = t("trade.offer_tip", o.town(), o.count(), name, dev.villageheart.core.Plural.emeralds(o.price()));
