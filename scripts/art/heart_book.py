@@ -9,7 +9,8 @@ It writes, under that folder:
   heart_map_scrap.png             the village map scrap sticking out of the book's left side, an X for the Heart
   sprites/heart/ribbon_<id>.png   the bookmark ribbons, 30 x 16 (cloth, stitched edges, a fold, a shaded swallowtail)
   sprites/heart/sketch_<id>.png   the ink sketch at the end of each title row, 32 x 18; sketch_<id>_big.png for an empty right page
-  sprites/heart/initial_frame.png the gold frame of the illuminated letter, 18 x 18 (the screen fills it with the bookmark's colour)
+  sprites/heart/initial_frame.png the gold frame of the illuminated letter, 18 x 18: 2 px of gold, open inside (the screen fills
+                                  it with the bookmark's colour and writes the letter twice its size, 14 px high, over it)
   sprites/heart/divider.png       the drawn rule under each title, 136 x 3
 
 The geometry is HeartBook's (core/heart/HeartBook.java): paper x 8..158 and 162..311, y 9..190; writing x 16..151 and 168..303,
@@ -877,23 +878,23 @@ def sketch(rows, accent, w):
 
 INITIAL = 18
 FRAME = [
+    "r###############r#",
     "##################",
-    "#r##############r#",
-    "##################",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "###............###",
-    "##################",
-    "#r##############r#",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "##..............##",
+    "r###############r#",
     "##################",
 ]
 

@@ -25,9 +25,9 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Layer 4 for the Heart as a book (#148): a seeded village (a Storage with goods, a Farmhouse, a hired farmer and two villagers with a
  * page in the book), opened by a real right-click, and every bookmark opened by a real click on its ribbon. One frame per bookmark:
- * {@code heart_book_village}, {@code heart_book_people} (Ada's page open), {@code heart_book_buildings} (the Farmhouse chosen),
+ * {@code heart_book_village}, {@code heart_book_people_empty} (nobody chosen: the bigger sketch, #155), {@code heart_book_people} (Ada's page open), {@code heart_book_buildings} (the Farmhouse chosen),
  * {@code heart_book_stores}, {@code heart_book_market}, {@code heart_book_members} (the Owner chosen), {@code heart_book_guide} (a task
- * chosen). Each spread is checked for cut-off text and writing off its page. Ctrl+1 turns back to the Village. Run alone with
+ * chosen). Each spread is checked for cut-off text, writing off its page or on its title row's art, and its title (#155). Ctrl+1 turns back to the Village. Run alone with
  * {@code -Dvillageheart.l4.only=book}.
  */
 final class HeartBookClientTests {
@@ -125,9 +125,15 @@ final class HeartBookClientTests {
 				if (open != HeartBook.TAB_OVERVIEW) throw new AssertionError("the book should open on the Village, opened tab " + open);
 				shot(context, Bookmark.VILLAGE);
 
-				// ---- People: everyone on the left, Ada's page on the right
+				// ---- People: everyone on the left; with nobody chosen the right page shows the bigger sketch (#155), then Ada's page
 				turnTo(context, Bookmark.PEOPLE);
 				await(context, "Ada in the list", s -> s.personRowCentre(ADA) != null);
+				context.waitTicks(3);
+				if (!context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).bigSketchShown())) {
+					throw new AssertionError("People with nobody chosen should show the bigger sketch on its right page");
+				}
+				HeartScreenClientTests.assertClean(context, "the people spread with nobody chosen");
+				HeartScreenClientTests.bookShot(context, "heart_book_people_empty");
 				HeartScreenClientTests.clickAt(context, context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).personRowCentre(ADA)));
 				await(context, "Ada's page", s -> s.shownPage() != null && !s.shownPage().friends().isEmpty());
 				shot(context, Bookmark.PEOPLE);
@@ -202,10 +208,19 @@ final class HeartBookClientTests {
 		if (HeartBook.of(now) != b) throw new AssertionError("the " + b + " ribbon opened tab " + now);
 	}
 
-	/** The spread is clean (nothing cut off, nothing off its page), then its frame. */
+	/**
+	 * The spread is clean (nothing cut off, nothing off its page, nothing on its title row's art), its title row shows its title (#155: the
+	 * village's name on the Village, the bookmark's name on the others), then its frame.
+	 */
 	private static void shot(ClientGameTestContext context, Bookmark b) {
 		context.waitTicks(3);
 		HeartScreenClientTests.assertClean(context, "the " + b.id() + " spread");
+		String title = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).titleShown());
+		String want = context.computeOnClient(mc -> b == Bookmark.VILLAGE
+				? net.minecraft.network.chat.Component.translatable("gui.villageheart.heart.overview.title",
+						HeartScreenClientTests.screen(mc).getMenu().snapshot().overview().ownerName()).getString()
+				: net.minecraft.network.chat.Component.translatable("gui.villageheart.heart." + b.titleKey()).getString());
+		if (!title.equals(want)) throw new AssertionError("the " + b.id() + " spread's title row reads \"" + title + "\", not \"" + want + "\"");
 		HeartScreenClientTests.bookShot(context, "heart_book_" + b.id());
 	}
 

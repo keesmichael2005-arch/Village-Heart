@@ -201,6 +201,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private List<int[]> spans = new ArrayList<>();
 	private int scrollbarRight;
 	private int lastScrollbarRight;
+	/** #155: the title row's art and the bigger sketch drawn this frame (writing must not run onto them), the title as written. */
+	private List<Rect> decor = new ArrayList<>();
+	private List<Rect> lastDecor = List.of();
+	private String titleShown = "", lastTitleShown = "";
+	private boolean bigSketch, lastBigSketch;
 
 	public HeartScreen(HeartMenu menu, Inventory inventory, Component title) {
 		super(title);
@@ -316,7 +321,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	// ---- the book's coordinates -----------------------------------------------------------------
 
-	private Box leftPage() { return lay.leftPage(); }
+	/** The left page's writing: under its title row (#155). */
+	private Box leftPage() { return lay.leftBody(); }
 
 	private Box rightPage() { return lay.rightPage(); }
 
@@ -698,6 +704,16 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			if (!within(leftPage(), r) && !within(rightPage(), r)) out.add("button off its page: " + w.getMessage().getString() + " " + r);
 		}
 		if (lastScrollbarRight > lay.width() - 2) out.add("scrollbar at " + lastScrollbarRight + " is outside the window");
+		// #155: no writing, icon or button on the title row's art (the letter's box, the sketch, the divider) or on a bigger sketch
+		for (Rect d : lastDecor) {
+			for (Rect r : lastFrame) {
+				if (r.area() != AREA_BODY || r.group() == d.group() && d.group() >= 0) continue;
+				if (overlaps(d, r.x(), r.y(), r.w(), r.h())) out.add("on the art of its page: " + r + " on " + d);
+			}
+			for (AbstractWidget w : actionWidgets) {
+				if (overlaps(d, w.getX(), w.getY(), w.getWidth(), w.getHeight())) out.add("a button on the art of its page: " + w.getMessage().getString() + " on " + d);
+			}
+		}
 		// a line or an icon is drawn whole or not at all: the edge of a scroll area or a page never cuts through one
 		for (Rect r : lastCut) out.add("cut by the edge of its area: " + r);
 		// a scroll area shows no hole: scrolled, its first row starts at its top; and no gap taller than a line sits between its rows
@@ -732,6 +748,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 		return out;
 	}
+
+	private static boolean overlaps(Rect a, int x, int y, int w, int h) { return a.x() < x + w && x < a.x() + a.w() && a.y() < y + h && y < a.y() + a.h(); }
 
 	private static boolean within(Box b, Rect r) { return r.x() >= b.x() && r.y() >= b.y() && r.x() + r.w() <= b.right() && r.y() + r.h() <= b.bottom(); }
 
@@ -1203,7 +1221,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (lockedBody(g)) return;
 		links.clear();
 		drawPeopleList(g, mx, my);
-		if (selectedPerson == null) drawRightNow(g);
+		if (selectedPerson == null) bigSketch(g, drawRightNow(g), barTop[1]);
 		else drawPersonPage(g, mx, my);
 	}
 
@@ -1299,8 +1317,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 	}
 
-	/** Nobody is chosen: what each worker is doing, the old Villagers tab's last column. */
-	private void drawRightNow(GuiGraphics g) {
+	/** Nobody is chosen: what each worker is doing, the old Villagers tab's last column. Returns where the writing ends. */
+	private int drawRightNow(GuiGraphics g) {
 		Box rp = rightPage();
 		int[] col = {rp.x(), rp.y(), rp.w(), barTop[1] - rp.y()};
 		beginClip(g, col);
@@ -1318,6 +1336,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				boolean last = i == workers.size() - 1;
 				if (y + h > bottom - (last ? 0 : LINE_H)) {
 					text(g, t("overview.more_alerts", workers.size() - i), x, y, w, INK2, groupCounter++);
+					y = bottom;
 					break;
 				}
 				int grp = groupCounter++;
@@ -1328,6 +1347,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 		}
 		endClip(g);
+		return y;
 	}
 
 	/** The chosen villager's page: who they are and what they do now, then their traits, friends, family and life story. It scrolls. */
@@ -1759,6 +1779,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		groupCounter = 0;
 		lastScrollbarRight = scrollbarRight;
 		scrollbarRight = 0;
+		lastDecor = decor;
+		decor = new ArrayList<>();
+		lastTitleShown = titleShown;
+		lastBigSketch = bigSketch;
+		bigSketch = false;
 		screenMouseX = mouseX;
 		screenMouseY = mouseY;
 		tab();
@@ -1771,6 +1796,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		drawOrnaments(g);
 		drawPageNumbers(g);
 		clip = new int[] {0, 0, 0, 0};
+		drawTitleRow(g, mx, my);
 		switch (tab) {
 			case TAB_OVERVIEW -> drawVillage(g, mx, my);
 			case TAB_VILLAGERS, TAB_POPULATION -> drawPeople(g, mx, my);
@@ -1813,6 +1839,77 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		ModTextures.blitTexture(g, ModTextures.HEART_MAP_SCRAP, scrap.x(), scrap.y(), scrap.w(), scrap.h());
 		ModTextures.blitTexture(g, ModTextures.HEART_SEAL, seal.x(), seal.y(), seal.w(), seal.h());
 	}
+
+	/** The writing on an illuminated letter, its shadow, and the title beside it (#155). */
+	static final int LETTER = 0xFFFBF0D0, LETTER_SHADOW = 0xFF2A1207, TITLE = 0xFF3B2A1A;
+
+	/**
+	 * #155: the title row at the top of the left page: the title's first letter twice its size in a gold-framed box of the bookmark's
+	 * colour, the rest of the title beside it (shortened with "…" when too long, the whole title in its tooltip), the bookmark's ink sketch
+	 * at the row's right end, and a drawn divider under it. The Village's title is the village's name.
+	 */
+	private void drawTitleRow(GuiGraphics g, int mx, int my) {
+		Bookmark b = HeartBook.of(tab);
+		Component title = b == Bookmark.VILLAGE ? t("overview.title", snap().overview().ownerName()) : t(b.titleKey());
+		String[] parts = HeartBook.initial(title.getString());
+		titleShown = parts[0] + parts[1];
+		int grp = groupCounter++;
+		Box ib = lay.initial();
+		int colour = 0xFF000000 | b.colour();
+		g.fill(ib.x() + 2, ib.y() + 2, ib.right() - 2, ib.bottom() - 2, colour);
+		// the box is lit from the top left: its lower right half a shade darker
+		int dark = 0xFF000000 | (int) (((colour >> 16) & 0xFF) * 0.82) << 16 | (int) (((colour >> 8) & 0xFF) * 0.82) << 8 | (int) ((colour & 0xFF) * 0.82);
+		for (int d = 0; d < HeartBook.INITIAL - 4; d++) {
+			int x0 = ib.x() + 2 + Math.max(0, HeartBook.INITIAL - 4 - d), y = ib.y() + 2 + d;
+			if (x0 < ib.right() - 2) g.fill(x0, y, ib.right() - 2, y + 1, dark);
+		}
+		ModTextures.blit(g, ModTextures.INITIAL_FRAME, ib.x(), ib.y(), HeartBook.INITIAL, HeartBook.INITIAL);
+		if (!parts[0].isEmpty()) {
+			float lx = ib.x() + (ib.w() - 2 * (font.width(parts[0]) - 1)) / 2.0F, ly = ib.y() + 2;
+			g.pose().pushMatrix();
+			g.pose().translate(lx + 1, ly + 1);
+			g.pose().scale(2.0F, 2.0F);
+			g.drawString(font, parts[0], 0, 0, LETTER_SHADOW, false);
+			g.pose().popMatrix();
+			g.pose().pushMatrix();
+			g.pose().translate(lx, ly);
+			g.pose().scale(2.0F, 2.0F);
+			g.drawString(font, parts[0], 0, 0, LETTER, false);
+			g.pose().popMatrix();
+		}
+		decor.add(new Rect(AREA_BODY, grp, ib.x(), ib.y(), ib.w(), ib.h()));
+		note(AREA_BODY, grp, ib.x(), ib.y(), ib.w(), ib.h());
+		Box tb = lay.titleText();
+		String rest = parts[1];
+		boolean whole = PageButton.fit(font, rest, tb.w()).equals(rest);
+		line(g, Component.literal(rest), whole ? null : title, tb.x(), ib.y() + 9, tb.w(), TITLE, grp, mx, my);
+		Box sk = lay.sketch();
+		ModTextures.blit(g, ModTextures.sketch(b, false), sk.x(), sk.y(), sk.w(), sk.h());
+		decor.add(new Rect(AREA_BODY, -2, sk.x(), sk.y(), sk.w(), sk.h()));
+		Box dv = lay.divider();
+		ModTextures.blit(g, ModTextures.DIVIDER, dv.x(), dv.y(), dv.w(), dv.h());
+		decor.add(new Rect(AREA_BODY, -2, dv.x(), dv.y(), dv.w(), dv.h()));
+	}
+
+	/**
+	 * #155: a right page with nothing chosen yet (People, Buildings, Members) shows its bookmark's bigger sketch in the paper left free
+	 * under its writing, from {@code top} to {@code bottom}, when it fits there whole.
+	 */
+	private void bigSketch(GuiGraphics g, int top, int bottom) {
+		Bookmark b = HeartBook.of(tab);
+		if (!b.bigSketch() || bottom - top < HeartBook.BIG_SKETCH_H + 8) return;
+		Box rp = rightPage();
+		int x = rp.x() + (rp.w() - HeartBook.BIG_SKETCH_W) / 2, y = top + (bottom - top - HeartBook.BIG_SKETCH_H) / 2;
+		ModTextures.blit(g, ModTextures.sketch(b, true), x, y, HeartBook.BIG_SKETCH_W, HeartBook.BIG_SKETCH_H);
+		decor.add(new Rect(AREA_BODY, -2, x, y, HeartBook.BIG_SKETCH_W, HeartBook.BIG_SKETCH_H));
+		bigSketch = true;
+	}
+
+	/** The title its title row shows, its first letter included (for tests). */
+	public String titleShown() { return lastTitleShown; }
+
+	/** Whether the right page shows the bigger sketch of an empty page (for tests). */
+	public boolean bigSketchShown() { return lastBigSketch; }
 
 	/** Faint page numbers at the foot of each page. */
 	private void drawPageNumbers(GuiGraphics g) {
@@ -1876,7 +1973,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		Box l = leftPage();
 		int x = l.x(), w = l.w();
 		beginClip(g, new int[] {x, l.y(), w, barTop[0] - l.y()});
-		int y = wrap(g, t("overview.title", o.ownerName()), x, l.y(), w, GOLD, groupCounter++);
+		int y = l.y(); // the village's name is the spread's title (#155)
 		int tier = groupCounter++;
 		icon(g, ModTextures.tier(o.tier()), x, y, 8, tier);
 		y = wrap(g, t("overview.tier", o.tier().displayName()), x + 10, y, w - 10, INK, tier) + 3;
@@ -2201,8 +2298,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int x = rp.x(), w = rp.w();
 		beginClip(g, new int[] {x, rp.y(), w, barTop[1] - rp.y()});
 		MemberRow m = selectedMemberRow();
+		int end = -1;
 		if (m == null) {
-			wrap(g, t("members.pick"), x, rp.y(), w, INK2, groupCounter++);
+			end = wrap(g, t("members.pick"), x, rp.y(), w, INK2, groupCounter++) + 4;
 		} else {
 			int yy = wrap(g, Component.literal(m.name()), x, rp.y(), w, m.rank() == Rank.OWNER ? GOLD : INK, groupCounter++) + 2;
 			int grp = groupCounter++;
@@ -2217,6 +2315,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			wrap(g, t(m.online() ? "ranks.online" : "ranks.offline"), x + 10, yy, w - 10, INK2, dot);
 		}
 		endClip(g);
+		if (m == null) bigSketch(g, end, barTop[1]);
 	}
 
 	private void drawMemberRow(GuiGraphics g, MemberRow m, int x, int y, int w, int mx, int my, int[] r) {
@@ -2260,9 +2359,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		beginClip(g, new int[] {rp.x(), rp.y(), rp.w(), barTop[1] - rp.y()});
 		BuildingRow chosen = null;
 		for (BuildingRow b : s.buildings()) if (pos(b).equals(selectedBuilding)) chosen = b;
+		int end = chosen != null ? -1 : drawBuilds(g, s, rp);
 		if (chosen != null) drawBuildingPage(g, chosen, rp);
-		else drawBuilds(g, s, rp);
 		endClip(g);
+		if (chosen == null) bigSketch(g, end, barTop[1]);
 	}
 
 	private void drawBuildingRow(GuiGraphics g, BuildingRow b, int x, int y, int w, int mx, int my, int[] r) {
@@ -2337,11 +2437,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (b.moreReasons() > 0) wrap(g, t("reasons.more", b.moreReasons()), x, y, w, INK2, groupCounter++);
 	}
 
-	/** With no building chosen: the builds under way (M20), each with its status, what it needs and its builder. */
-	private void drawBuilds(GuiGraphics g, HeartSnapshot s, Box rp) {
+	/** With no building chosen: the builds under way (M20), each with its status, what it needs and its builder. Returns where it ends. */
+	private int drawBuilds(GuiGraphics g, HeartSnapshot s, Box rp) {
 		int x = rp.x(), w = rp.w(), bottom = barTop[1];
 		int y = wrap(g, t("buildings.pick"), x, rp.y(), w, INK2, groupCounter++) + 4;
-		if (s.builds().isEmpty()) return;
+		if (s.builds().isEmpty()) return y;
 		y = heading(g, t("buildings.builds"), x, y, w, INK2);
 		for (int i = 0; i < s.builds().size(); i++) {
 			BuildRow b = s.builds().get(i);
@@ -2356,7 +2456,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			boolean last = i == s.builds().size() - 1;
 			if (y + h > bottom - (last ? 0 : LINE_H)) {
 				text(g, t("overview.more_alerts", s.builds().size() - i), x, y, w, INK2, groupCounter++);
-				return;
+				return bottom;
 			}
 			int color = switch (b.state()) {
 				case WAITING_FOR_BUILDER -> INK2;
@@ -2376,6 +2476,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			for (int j = 3; j < lines.size(); j++) y = wrap(g, lines.get(j), x, y, w, b.missing().isEmpty() ? INK2 : YELLOW, groupCounter++);
 			y += 4;
 		}
+		return y;
 	}
 
 	// ---- Stores (the old Stockpile) ------------------------------------------------------------------
