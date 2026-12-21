@@ -223,6 +223,10 @@ public final class AssetGenerator {
 		for (Map.Entry<String, BufferedImage> e : GuiArt.sprites().entrySet()) {
 			out.put(A + e.getKey(), png(e.getValue()));
 		}
+		// the Heart screen's icons, brown ink on its parchment (#155)
+		for (Map.Entry<String, BufferedImage> e : InkArt.sprites().entrySet()) {
+			out.put(A + e.getKey(), png(e.getValue()));
+		}
 
 		// ---- loot tables ----
 		for (String id : blockIds()) {
@@ -374,6 +378,11 @@ public final class AssetGenerator {
 			names.add(n); imgs.add(e.getValue());
 		}
 		for (Map.Entry<String, BufferedImage> e : GuiArt.stagedSprites().entrySet()) {
+			String n = e.getKey();
+			n = n.substring(n.lastIndexOf('/') + 1).replace(".png", "");
+			names.add(n); imgs.add(e.getValue());
+		}
+		for (Map.Entry<String, BufferedImage> e : InkArt.sprites().entrySet()) {
 			String n = e.getKey();
 			n = n.substring(n.lastIndexOf('/') + 1).replace(".png", "");
 			names.add(n); imgs.add(e.getValue());

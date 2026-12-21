@@ -169,6 +169,59 @@ class GeneratedAssetsTest {
 		assertEquals(dev.villageheart.core.heart.HeartBook.DIVIDER_H, divider.getHeight());
 	}
 
+	/** The dark brown ink of the Heart book's icons (#155). */
+	static final int BROWN_INK = 0xFF3B2A1A;
+
+	/**
+	 * #155: the Heart screen's icons are brown ink drawings on its parchment: each has an outline of brown ink and enough pixels that read on
+	 * the page. Status keeps its meaning colours (a tick green, a cross and a stop red, a warning amber), so meaning never rests on shape alone.
+	 */
+	@Test
+	void heartIconsAreInkOnParchment() throws IOException {
+		Path dir = root().resolve("assets/villageheart/textures/gui/sprites/heart");
+		java.util.List<Path> icons = new java.util.ArrayList<>();
+		try (var files = Files.list(dir)) {
+			files.filter(p -> !AssetGenerator.HAND_DRAWN.matcher("assets/villageheart/textures/gui/sprites/heart/" + p.getFileName()).matches())
+					.sorted().forEach(icons::add);
+		}
+		assertTrue(icons.size() >= 40, "the Heart's icons: " + icons.size());
+		for (Path p : icons) {
+			BufferedImage img = ImageIO.read(p.toFile());
+			int ink = 0, reads = 0;
+			for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) {
+				int argb = img.getRGB(x, y);
+				if ((argb >>> 24) < 0x80) continue;
+				if (argb == BROWN_INK) ink++;
+				if (MarkerArt.contrast(argb | 0xFF000000, PAPER) >= 3.0) reads++;
+			}
+			String n = p.getFileName().toString();
+			assertTrue(ink >= 4, n + " is not drawn in brown ink: " + ink + " pixels of it");
+			int need = img.getWidth() >= 16 ? 24 : 10;
+			assertTrue(reads >= need, n + " does not read on the parchment: " + reads + " pixels");
+		}
+		Map<String, java.util.function.IntPredicate> meaning = new java.util.LinkedHashMap<>();
+		java.util.function.IntPredicate green = c -> ((c >> 8) & 0xFF) > ((c >> 16) & 0xFF) + 30 && ((c >> 8) & 0xFF) > (c & 0xFF) + 20;
+		java.util.function.IntPredicate amber = c -> {
+			int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+			return r >= 0xB0 && g >= 0x70 && g <= 0xC8 && b < 0x60 && r - g >= 25;
+		};
+		meaning.put("status_valid", green);
+		meaning.put("goal_met", green);
+		meaning.put("status_invalid", GeneratedAssetsTest::red);
+		meaning.put("status_blocked", GeneratedAssetsTest::red);
+		meaning.put("alert_danger", GeneratedAssetsTest::red);
+		meaning.put("alert_warning", amber);
+		for (var e : meaning.entrySet()) {
+			BufferedImage img = ImageIO.read(dir.resolve(e.getKey() + ".png").toFile());
+			int n = 0;
+			for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) {
+				int argb = img.getRGB(x, y);
+				if ((argb >>> 24) == 0xFF && e.getValue().test(argb)) n++;
+			}
+			assertTrue(n >= 6, e.getKey() + " keeps its meaning colour: " + n + " pixels");
+		}
+	}
+
 	/** The parchment of the pages. */
 	static final int PAPER = 0xFFF4ECD4;
 
@@ -268,7 +321,7 @@ class GeneratedAssetsTest {
 				}
 			}
 		}
-		BufferedImage food = GuiArt.sprites().get("textures/gui/sprites/heart/need_food.png");
+		BufferedImage food = InkArt.sprites().get("textures/gui/sprites/heart/need_food.png");
 		int minX = food.getWidth(), maxX = 0, minY = food.getHeight(), maxY = 0;
 		for (int y = 0; y < food.getHeight(); y++) for (int x = 0; x < food.getWidth(); x++) {
 			if ((food.getRGB(x, y) >>> 24) == 0) continue;
