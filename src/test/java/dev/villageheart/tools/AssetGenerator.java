@@ -223,6 +223,10 @@ public final class AssetGenerator {
 		for (Map.Entry<String, BufferedImage> e : GuiArt.sprites().entrySet()) {
 			out.put(A + e.getKey(), png(e.getValue()));
 		}
+		// the Heart screen's icons, brown ink on its parchment (#155)
+		for (Map.Entry<String, BufferedImage> e : InkArt.sprites().entrySet()) {
+			out.put(A + e.getKey(), png(e.getValue()));
+		}
 
 		// ---- loot tables ----
 		for (String id : blockIds()) {
@@ -272,9 +276,12 @@ public final class AssetGenerator {
 	}
 
 	/** Existing files under {@code root} that this generator owns (so stale ones can be found). */
-	/** Art another tool draws: scripts/art/heart_book.py makes the Heart book and its bookmark ribbons (#148). */
+	/**
+	 * Art another tool draws: scripts/art/heart_book.py makes the Heart book, its bookmark ribbons (#148), its seal, map scrap, sketches,
+	 * the illuminated letter's frame and the title divider (#155).
+	 */
 	static final java.util.regex.Pattern HAND_DRAWN = java.util.regex.Pattern.compile(
-			"assets/villageheart/textures/gui/(heart_book|sprites/heart/ribbon_[a-z]+)\\.png");
+			"assets/villageheart/textures/gui/(heart_book|heart_seal|heart_map_scrap|sprites/heart/(ribbon_[a-z]+|sketch_[a-z_]+|initial_frame|divider))\\.png");
 
 	public static List<String> ownedExisting(Path root) throws IOException {
 		List<String> res = new ArrayList<>();
@@ -371,6 +378,11 @@ public final class AssetGenerator {
 			names.add(n); imgs.add(e.getValue());
 		}
 		for (Map.Entry<String, BufferedImage> e : GuiArt.stagedSprites().entrySet()) {
+			String n = e.getKey();
+			n = n.substring(n.lastIndexOf('/') + 1).replace(".png", "");
+			names.add(n); imgs.add(e.getValue());
+		}
+		for (Map.Entry<String, BufferedImage> e : InkArt.sprites().entrySet()) {
 			String n = e.getKey();
 			n = n.substring(n.lastIndexOf('/') + 1).replace(".png", "");
 			names.add(n); imgs.add(e.getValue());

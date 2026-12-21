@@ -20,25 +20,44 @@ public final class HeartBook {
 
 	/** The bookmarks top to bottom. Map (#138) and Charts (#139) will be appended. */
 	public enum Bookmark {
-		VILLAGE("village", "tab_overview", null, TAB_OVERVIEW),
-		PEOPLE("people", "tab_villagers", Permission.VIEW_DETAILS, TAB_VILLAGERS, TAB_POPULATION),
-		BUILDINGS("buildings", "tab_buildings", Permission.VIEW_DETAILS, TAB_BUILDINGS),
-		STORES("stores", "tab_stockpile", Permission.VIEW_DETAILS, TAB_STOCKPILE),
-		MARKET("market", "building_market", Permission.VIEW_DETAILS, TAB_TRADE),
-		MEMBERS("members", "tab_ranks", Permission.MANAGE_RANKS, TAB_RANKS),
-		GUIDE("guide", "tab_guide", null, TAB_GUIDE);
+		VILLAGE("village", "tab_overview", 0xB03A2E, false, null, TAB_OVERVIEW),
+		PEOPLE("people", "tab_villagers", 0x3D6FB0, true, Permission.VIEW_DETAILS, TAB_VILLAGERS, TAB_POPULATION),
+		BUILDINGS("buildings", "tab_buildings", 0x5F8F2F, true, Permission.VIEW_DETAILS, TAB_BUILDINGS),
+		STORES("stores", "tab_stockpile", 0xB08A2E, false, Permission.VIEW_DETAILS, TAB_STOCKPILE),
+		MARKET("market", "building_market", 0x2F8F86, false, Permission.VIEW_DETAILS, TAB_TRADE),
+		MEMBERS("members", "tab_ranks", 0x7D4FA0, true, Permission.MANAGE_RANKS, TAB_RANKS),
+		GUIDE("guide", "tab_guide", 0xCF6A93, false, null, TAB_GUIDE);
 
 		private final String id;
 		private final String icon;
+		private final int colour;
+		private final boolean bigSketch;
 		private final Permission gate;
 		private final int[] tabs;
 
-		Bookmark(String id, String icon, Permission gate, int... tabs) {
+		Bookmark(String id, String icon, int colour, boolean bigSketch, Permission gate, int... tabs) {
 			this.id = id;
 			this.icon = icon;
+			this.colour = colour;
+			this.bigSketch = bigSketch;
 			this.gate = gate;
 			this.tabs = tabs;
 		}
+
+		/** Its ribbon's cloth, 0xRRGGBB: the illuminated letter's box on its spread is this colour too (#155). */
+		public int colour() { return colour; }
+
+		/** The ink sketch at the right end of its title row (#155): the sprite textures/gui/sprites/heart/{@code sketch}.png. */
+		public String sketch() { return "sketch_" + id; }
+
+		/**
+		 * Whether its right page, with nothing chosen on the left yet, shows a bigger sketch ({@code sketch}_big.png) under its prompt
+		 * instead of blank paper: People, Buildings and Members (#155).
+		 */
+		public boolean bigSketch() { return bigSketch; }
+
+		/** The key (under gui.villageheart.heart.) of its title: its name. The Village's title is the village's name instead. */
+		public String titleKey() { return "book." + id; }
 
 		/** The id its texts and its ribbon sprite are named by. */
 		public String id() { return id; }
@@ -65,6 +84,20 @@ public final class HeartBook {
 
 		/** The faint numbers at the foot of its two pages. */
 		public int[] pageNumbers() { return new int[] {ordinal() * 2 + 1, ordinal() * 2 + 2}; }
+	}
+
+	/** The colour of a locked bookmark's ribbon, 0xRRGGBB: grey, and only that ribbon is grey. */
+	public static final int LOCKED_COLOUR = 0x6B6358;
+
+	/**
+	 * A title as its illuminated first letter and the rest (#155): {"P", "layer0's village"}. The letter is upper case; leading blanks are
+	 * dropped; an empty title has neither.
+	 */
+	public static String[] initial(String title) {
+		String s = title == null ? "" : title.stripLeading();
+		if (s.isEmpty()) return new String[] {"", ""};
+		int end = s.offsetByCodePoints(0, 1);
+		return new String[] {s.substring(0, end).toUpperCase(java.util.Locale.ROOT), s.substring(end)};
 	}
 
 	/** The bookmark that shows tab {@code tab}; the Village for an index that is no tab. */
@@ -97,6 +130,20 @@ public final class HeartBook {
 	/** A ribbon: its height, the step to the next one, the first one's top, how far it hides under the cover, how far it sticks out. */
 	public static final int RIBBON_H = 16, RIBBON_STEP = 20, RIBBON_TOP = 14, RIBBON_TUCK = 8, RIBBON_OUT = 16, RIBBON_OPEN_OUT = 22;
 	public static final int DONE_W = 100, DONE_H = 20, DONE_GAP = 4;
+	/**
+	 * The title row on each spread's left page (#155), from the book's top: it starts 3 px above the writing (in the page's top margin) and
+	 * is {@code TITLE_ROW_H} high: the illuminated letter's square box ({@code INITIAL}) at its left, the sketch ({@code SKETCH_W} x
+	 * {@code SKETCH_H}) at its right, the title between them; the divider ({@code DIVIDER_H} high) right under it. The left page's writing
+	 * starts {@code TITLE_H} under the page's top.
+	 */
+	public static final int TITLE_Y = PAGE_Y - 3, TITLE_ROW_H = 18, INITIAL = 18, SKETCH_W = 32, SKETCH_H = 18, DIVIDER_H = 3, TITLE_H = 20,
+			TITLE_GAP = 3;
+	/** The bigger sketch of an empty right page (#155). */
+	public static final int BIG_SKETCH_W = 56, BIG_SKETCH_H = 36;
+	/** The red wax seal on the book's bottom-right corner (#155), from the book's top left corner. */
+	public static final int SEAL_X = 296, SEAL_Y = 177, SEAL_W = 24, SEAL_H = 25;
+	/** The village map scrap sticking {@code SCRAP_OUT} out of the book's left side (#155), its top from the book's top. */
+	public static final int SCRAP_OUT = 22, SCRAP_Y = 96, SCRAP_W = 36, SCRAP_H = 56;
 	/** The least room around the book and its ribbons. */
 	public static final int EDGE = 4;
 	/** The screen size the book needs unscaled: centred, with a ribbon's width free on both sides. */
@@ -128,6 +175,33 @@ public final class HeartBook {
 		public Box leftPaper() { return new Box(bookX + LEFT_PAPER_X, bookY + PAPER_Y, PAPER_W, PAPER_H); }
 
 		public Box rightPaper() { return new Box(bookX + RIGHT_PAPER_X, bookY + PAPER_Y, PAPER_W, PAPER_H); }
+
+		/** The left page's writing under its title row (#155): the left page less its top {@code TITLE_H}. */
+		public Box leftBody() { return new Box(bookX + LEFT_PAGE_X, bookY + PAGE_Y + TITLE_H, PAGE_W, PAGE_H - TITLE_H); }
+
+		/** The title row: the illuminated letter, the title and the sketch. */
+		public Box titleRow() { return new Box(bookX + LEFT_PAGE_X, bookY + TITLE_Y, PAGE_W, TITLE_ROW_H); }
+
+		/** The illuminated letter's box, at the title row's left. */
+		public Box initial() { return new Box(bookX + LEFT_PAGE_X, bookY + TITLE_Y, INITIAL, INITIAL); }
+
+		/** The sketch, at the title row's right. */
+		public Box sketch() { return new Box(bookX + LEFT_PAGE_X + PAGE_W - SKETCH_W, bookY + TITLE_Y, SKETCH_W, SKETCH_H); }
+
+		/** Where the rest of the title is written: between the letter and the sketch, on the row's last line. */
+		public Box titleText() {
+			int x = bookX + LEFT_PAGE_X + INITIAL + TITLE_GAP;
+			return new Box(x, bookY + TITLE_Y, sketch().x() - TITLE_GAP - x, TITLE_ROW_H);
+		}
+
+		/** The drawn divider under the title row. */
+		public Box divider() { return new Box(bookX + LEFT_PAGE_X, bookY + TITLE_Y + TITLE_ROW_H, PAGE_W, DIVIDER_H); }
+
+		/** The wax seal on the bottom-right corner: off the writing, Done and the ribbons. */
+		public Box seal() { return new Box(bookX + SEAL_X, bookY + SEAL_Y, SEAL_W, SEAL_H); }
+
+		/** The map scrap out of the left side: off the writing. Decoration only, it takes no clicks. */
+		public Box mapScrap() { return new Box(bookX - SCRAP_OUT, bookY + SCRAP_Y, SCRAP_W, SCRAP_H); }
 
 		public Box done() { return new Box(bookX + (BOOK_W - DONE_W) / 2, bookY + BOOK_H + DONE_GAP, DONE_W, DONE_H); }
 

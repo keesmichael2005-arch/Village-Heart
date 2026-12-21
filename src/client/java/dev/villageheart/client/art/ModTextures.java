@@ -33,6 +33,12 @@ public final class ModTextures {
 	public static final Identifier RIBBON_GUIDE = sprite("textures/gui/sprites/heart/ribbon_guide.png");
 	public static final Identifier RIBBON_LOCKED = sprite("textures/gui/sprites/heart/ribbon_locked.png");
 	public static final int RIBBON_W = 30, RIBBON_H = 16;
+	/** The red wax seal on the book's corner and the village map scrap out of its side (#155), drawn by scripts/art/heart_book.py. */
+	public static final Identifier HEART_SEAL = Identifier.fromNamespaceAndPath("villageheart", "textures/gui/heart_seal.png");
+	public static final Identifier HEART_MAP_SCRAP = Identifier.fromNamespaceAndPath("villageheart", "textures/gui/heart_map_scrap.png");
+	/** The gold frame of a spread's illuminated letter and the drawn rule under its title (#155). */
+	public static final Identifier INITIAL_FRAME = sprite("textures/gui/sprites/heart/initial_frame.png");
+	public static final Identifier DIVIDER = sprite("textures/gui/sprites/heart/divider.png");
 
 	public static final Identifier TIER_HAMLET = sprite("textures/gui/sprites/heart/tier_hamlet.png");
 	public static final Identifier TIER_VILLAGE = sprite("textures/gui/sprites/heart/tier_village.png");
@@ -66,6 +72,11 @@ public final class ModTextures {
 	private static Identifier sprite(String file) {
 		String id = file.substring("textures/gui/sprites/".length(), file.length() - ".png".length());
 		return Identifier.fromNamespaceAndPath("villageheart", id);
+	}
+
+	/** The ink icon leading a caravan line on the Market (#155). */
+	public static Identifier caravan(dev.villageheart.core.heart.CaravanLines.Icon icon) {
+		return sprite("textures/gui/sprites/heart/" + icon.sprite() + ".png");
 	}
 
 	public static Identifier job(String jobId) {
@@ -107,6 +118,21 @@ public final class ModTextures {
 
 	/** The icon on a bookmark's ribbon, named by the bookmark (GeneratedAssetsTest checks each one exists and shows on its ribbon). */
 	public static Identifier bookmarkIcon(dev.villageheart.core.heart.HeartBook.Bookmark b) { return BOOKMARK_ICONS[b.ordinal()]; }
+
+	/** A spread's ink sketch (#155): the small one at the end of its title row, or the bigger one of an empty right page. */
+	public static Identifier sketch(dev.villageheart.core.heart.HeartBook.Bookmark b, boolean big) {
+		return sprite("textures/gui/sprites/heart/" + b.sketch() + (big ? "_big" : "") + ".png");
+	}
+
+	/** A whole texture (not a sprite) at its own size {@code w} x {@code h}. */
+	public static void blitTexture(GuiGraphics g, Identifier texture, int x, int y, int w, int h) {
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, w, h, w, h);
+	}
+
+	/** A sprite at {@code w} x {@code h}. */
+	public static void blit(GuiGraphics g, Identifier sprite, int x, int y, int w, int h) {
+		g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, w, h);
+	}
 
 	/** The book texture at the book's size. */
 	public static void blitBook(GuiGraphics g, int x, int y) {

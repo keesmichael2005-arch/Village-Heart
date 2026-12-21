@@ -12,6 +12,7 @@ import dev.villageheart.core.worker.JobType;
 import dev.villageheart.people.PeopleBook;
 import dev.villageheart.worker.HireResult;
 import dev.villageheart.worker.Workers;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
@@ -25,9 +26,9 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Layer 4 for the Heart as a book (#148): a seeded village (a Storage with goods, a Farmhouse, a hired farmer and two villagers with a
  * page in the book), opened by a real right-click, and every bookmark opened by a real click on its ribbon. One frame per bookmark:
- * {@code heart_book_village}, {@code heart_book_people} (Ada's page open), {@code heart_book_buildings} (the Farmhouse chosen),
+ * {@code heart_book_village}, {@code heart_book_people_empty} (nobody chosen: the bigger sketch, #155), {@code heart_book_people} (Ada's page open), {@code heart_book_buildings} (the Farmhouse chosen),
  * {@code heart_book_stores}, {@code heart_book_market}, {@code heart_book_members} (the Owner chosen), {@code heart_book_guide} (a task
- * chosen). Each spread is checked for cut-off text and writing off its page. Ctrl+1 turns back to the Village. Run alone with
+ * chosen). Each spread is checked for cut-off text, writing off its page or on its title row's art, and its title (#155). Ctrl+1 turns back to the Village. Run alone with
  * {@code -Dvillageheart.l4.only=book}.
  */
 final class HeartBookClientTests {
@@ -125,9 +126,15 @@ final class HeartBookClientTests {
 				if (open != HeartBook.TAB_OVERVIEW) throw new AssertionError("the book should open on the Village, opened tab " + open);
 				shot(context, Bookmark.VILLAGE);
 
-				// ---- People: everyone on the left, Ada's page on the right
+				// ---- People: everyone on the left; with nobody chosen the right page shows the bigger sketch (#155), then Ada's page
 				turnTo(context, Bookmark.PEOPLE);
 				await(context, "Ada in the list", s -> s.personRowCentre(ADA) != null);
+				context.waitTicks(3);
+				if (!context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).bigSketchShown())) {
+					throw new AssertionError("People with nobody chosen should show the bigger sketch on its right page");
+				}
+				HeartScreenClientTests.assertClean(context, "the people spread with nobody chosen");
+				HeartScreenClientTests.bookShot(context, "heart_book_people_empty");
 				HeartScreenClientTests.clickAt(context, context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).personRowCentre(ADA)));
 				await(context, "Ada's page", s -> s.shownPage() != null && !s.shownPage().friends().isEmpty());
 				shot(context, Bookmark.PEOPLE);
@@ -144,6 +151,31 @@ final class HeartBookClientTests {
 				shot(context, Bookmark.STORES);
 				turnTo(context, Bookmark.MARKET);
 				shot(context, Bookmark.MARKET);
+				// #155 (Kees, 2026-12-21: "the market one has words cut off"): the caravan's lines are written whole, in the forms chosen by
+				// the default font's width table, and that table is the real font's, glyph by glyph
+				String mismatch = context.computeOnClient(mc -> {
+					for (char c = 32; c < 127; c++) {
+						int real = mc.font.width(String.valueOf(c)), table = dev.villageheart.core.heart.BookFont.width(c);
+						if (real != table) return "'" + c + "' is " + real + " px in the font, " + table + " in BookFont";
+					}
+					char x = dev.villageheart.core.heart.BookFont.TIMES;
+					if (mc.font.width(String.valueOf(x)) != dev.villageheart.core.heart.BookFont.width(x)) {
+						return "'×' is " + mc.font.width(String.valueOf(x)) + " px in the font, " + dev.villageheart.core.heart.BookFont.width(x) + " in BookFont";
+					}
+					return "";
+				});
+				if (!mismatch.isEmpty()) throw new AssertionError(mismatch);
+				List<String> caravan = context.computeOnClient(mc -> {
+					List<String> out = new java.util.ArrayList<>();
+					for (var l : dev.villageheart.core.heart.CaravanLines.of(HeartScreenClientTests.screen(mc).getMenu().snapshot().trade())) {
+						var form = dev.villageheart.core.heart.CaravanLines.choose(l.forms(), t -> dev.villageheart.core.heart.BookFont.width(t.english()),
+								dev.villageheart.core.heart.CaravanLines.room());
+						out.add(form.english());
+					}
+					return out;
+				});
+				List<String> written = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).textsShown());
+				for (String line : caravan) if (!written.contains(line)) throw new AssertionError("the Market should write \"" + line + "\" whole: " + written);
 
 				// ---- Members: the Owner chosen
 				turnTo(context, Bookmark.MEMBERS);
@@ -202,10 +234,33 @@ final class HeartBookClientTests {
 		if (HeartBook.of(now) != b) throw new AssertionError("the " + b + " ribbon opened tab " + now);
 	}
 
-	/** The spread is clean (nothing cut off, nothing off its page), then its frame. */
+	/**
+	 * The spread is clean (nothing cut off, nothing off its page, nothing on its title row's art), its title row shows its title (#155: the
+	 * village's name on the Village, the bookmark's name on the others), then its frame.
+	 */
 	private static void shot(ClientGameTestContext context, Bookmark b) {
 		context.waitTicks(3);
 		HeartScreenClientTests.assertClean(context, "the " + b.id() + " spread");
+		String title = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).titleShown());
+		String want = context.computeOnClient(mc -> b == Bookmark.VILLAGE
+				? net.minecraft.network.chat.Component.translatable("gui.villageheart.heart.overview.title",
+						HeartScreenClientTests.screen(mc).getMenu().snapshot().overview().ownerName()).getString()
+				: net.minecraft.network.chat.Component.translatable("gui.villageheart.heart." + b.titleKey()).getString());
+		String[] parts = HeartBook.initial(want); // the first letter is written upper case
+		want = parts[0] + parts[1];
+		if (!title.equals(want)) throw new AssertionError("the " + b.id() + " spread's title row reads \"" + title + "\", not \"" + want + "\"");
+		// #155: the page's main action is a red ribbon banner, the other buttons stay parchment
+		String main = switch (b) {
+			case VILLAGE -> "deposit_all";
+			case PEOPLE -> "assign";
+			case BUILDINGS -> "check_now";
+			case MARKET -> "trade.btn.order";
+			default -> null;
+		};
+		java.util.List<String> banners = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).bannerLabels());
+		java.util.List<String> wantBanners = main == null ? java.util.List.of()
+				: java.util.List.of(net.minecraft.network.chat.Component.translatable("gui.villageheart.heart." + main).getString());
+		if (!banners.equals(wantBanners)) throw new AssertionError("the " + b.id() + " spread's ribbon banners are " + banners + ", not " + wantBanners);
 		HeartScreenClientTests.bookShot(context, "heart_book_" + b.id());
 	}
 

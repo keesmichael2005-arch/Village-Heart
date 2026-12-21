@@ -77,6 +77,13 @@ class ReferencedTexturesTest {
 			String rel = "assets/villageheart/textures/gui/sprites/heart/" + b.icon() + ".png";
 			if (!Files.isRegularFile(root.resolve(rel))) missing.add(rel);
 		}
+		// #155: the icons of the Market's caravan lines (ModTextures.caravan, named by the line's icon)
+		for (var icon : dev.villageheart.core.heart.CaravanLines.Icon.values()) {
+			String rel = "assets/villageheart/textures/gui/sprites/heart/" + icon.sprite() + ".png";
+			if (!Files.isRegularFile(root.resolve(rel))) missing.add(rel);
+		}
+		// #155: each spread's sketch, and the bigger one of an empty right page (ModTextures.sketch, named by the bookmark)
+		for (String rel : sketches()) if (!Files.isRegularFile(root.resolve("assets/villageheart/" + rel))) missing.add(rel);
 		assertTrue(missing.isEmpty(), "missing textures:\n" + String.join("\n", missing));
 		// the prefix scan above must have seen the sprite directory literal, or a rename would skip the java check
 		String textures = Files.readString(project.resolve("src/client/java/dev/villageheart/client/art/ModTextures.java"));
@@ -119,6 +126,8 @@ class ReferencedTexturesTest {
 		}
 		// the ribbon icons are named by their bookmark (ModTextures.bookmarkIcon)
 		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) referenced.add("textures/gui/sprites/heart/" + b.icon() + ".png");
+		referenced.addAll(sketches());
+		for (var icon : dev.villageheart.core.heart.CaravanLines.Icon.values()) referenced.add("textures/gui/sprites/heart/" + icon.sprite() + ".png");
 		List<String> orphans = new ArrayList<>();
 		Path textures = root.resolve("assets/villageheart/textures");
 		try (Stream<Path> files = Files.walk(textures)) {
@@ -128,6 +137,16 @@ class ReferencedTexturesTest {
 			});
 		}
 		assertTrue(orphans.isEmpty(), "textures nothing references:\n" + String.join("\n", orphans));
+	}
+
+	/** The sketches of the Heart book's spreads (#155): named by their bookmark, not by a literal. */
+	private static List<String> sketches() {
+		List<String> out = new ArrayList<>();
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) {
+			out.add("textures/gui/sprites/heart/" + b.sketch() + ".png");
+			if (b.bigSketch()) out.add("textures/gui/sprites/heart/" + b.sketch() + "_big.png");
+		}
+		return out;
 	}
 
 	/** A {@code minecraft:} texture is the game's, not a file this jar has to contain. */

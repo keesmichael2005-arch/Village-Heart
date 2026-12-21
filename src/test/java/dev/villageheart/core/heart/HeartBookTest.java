@@ -162,6 +162,95 @@ class HeartBookTest {
 		assertEquals(5.0, big.toLayout(5.0));
 	}
 
+	/**
+	 * #155: the art around the pages. The wax seal sits on the book's bottom-right corner, the map scrap sticks out of its left side; both
+	 * stay on the screen on every window size, never cover writing (the page rects), a ribbon, or Done. The scrap sticks out no further
+	 * than an open ribbon, so the room the book needs does not change.
+	 */
+	@Test
+	void theSealAndTheMapScrapStayOffThePages() {
+		assertTrue(HeartBook.SCRAP_OUT <= HeartBook.RIBBON_OPEN_OUT, "the scrap needs no more room than a ribbon");
+		for (int[] size : new int[][] {{427, 240}, {320, 200}, {300, 240}, {427, 180}, {200, 150}, {960, 540}}) {
+			Layout l = HeartBook.layout(size[0], size[1]);
+			String at = " at " + Arrays.toString(size);
+			Box screen = new Box(0, 0, l.width(), l.height());
+			Box seal = l.seal(), scrap = l.mapScrap(), book = l.book();
+			inside(screen, seal, "the seal" + at);
+			inside(screen, scrap, "the map scrap" + at);
+			for (Box page : List.of(l.leftPage(), l.rightPage())) {
+				assertFalse(overlap(seal, page), "the seal covers writing" + at + ": " + seal + " on " + page);
+				assertFalse(overlap(scrap, page), "the map scrap covers writing" + at + ": " + scrap + " on " + page);
+			}
+			assertFalse(overlap(seal, l.done()), "the seal on Done" + at);
+			assertFalse(overlap(scrap, l.done()), "the scrap on Done" + at);
+			for (Bookmark b : Bookmark.values()) {
+				assertFalse(overlap(seal, l.ribbonHit(b)), "the seal on the " + b + " ribbon" + at);
+				assertFalse(overlap(scrap, l.ribbonHit(b)), "the scrap on the " + b + " ribbon" + at);
+			}
+			// the seal on the book's bottom-right corner, the scrap out of its left side
+			assertTrue(seal.contains(book.right() - 6, book.bottom() - 6), "the seal on the bottom-right corner" + at + ": " + seal);
+			assertTrue(scrap.x() < book.x() && scrap.right() > book.x(), "the scrap sticks out of the left side" + at + ": " + scrap);
+			assertEquals(HeartBook.SCRAP_OUT, book.x() - scrap.x());
+		}
+	}
+
+	/**
+	 * #155: each spread's left page opens with a title row: the illuminated first letter, the title, a sketch at its right end and a
+	 * divider under them. The writing of the left page starts under it; the page rects themselves do not move.
+	 */
+	@Test
+	void theTitleRowSitsAboveTheLeftPagesWriting() {
+		Layout l = HeartBook.layout(427, 240);
+		Box page = l.leftPage(), body = l.leftBody(), row = l.titleRow(), initial = l.initial(), title = l.titleText(), sketch = l.sketch(),
+				divider = l.divider();
+		assertEquals(new Box(l.bookX() + HeartBook.LEFT_PAGE_X, l.bookY() + HeartBook.PAGE_Y, HeartBook.PAGE_W, HeartBook.PAGE_H), page, "the page did not move");
+		inside(l.leftPaper(), row, "the title row on the paper");
+		for (Box part : List.of(initial, title, sketch)) inside(row, part, "a part of the title row");
+		inside(l.leftPaper(), divider, "the divider");
+		assertEquals(page.x(), initial.x(), "the initial at the page's left edge");
+		assertEquals(page.right(), sketch.right(), "the sketch at the page's right edge");
+		assertEquals(initial.w(), initial.h(), "the initial's box is square");
+		assertTrue(initial.h() >= 18, "room for a letter drawn twice its size: " + initial);
+		assertFalse(overlap(initial, title) || overlap(title, sketch) || overlap(initial, sketch), "the title row's parts do not overlap");
+		assertTrue(title.w() >= 76, "room for \"layer0's village\" beside its P: " + title);
+		assertEquals(row.bottom(), divider.y() - 0, "the divider right under the row");
+		assertTrue(body.y() >= divider.bottom(), "the writing starts under the divider");
+		assertEquals(page.x(), body.x());
+		assertEquals(page.w(), body.w());
+		assertEquals(page.bottom(), body.bottom(), "the writing still ends at the page's foot");
+		assertEquals(HeartBook.TITLE_H, body.y() - page.y());
+		assertTrue(HeartBook.TITLE_H <= 20, "the title row takes about 18 px: " + HeartBook.TITLE_H);
+		// the bigger sketch of an empty right page fits on it
+		assertTrue(HeartBook.BIG_SKETCH_W <= HeartBook.PAGE_W && HeartBook.BIG_SKETCH_H <= HeartBook.PAGE_H / 3);
+	}
+
+	/** #155: the illuminated letter is the title's first letter, upper case; the rest of the title follows it. */
+	@Test
+	void anInitialAndTheRestOfTheTitle() {
+		assertArrayEquals(new String[] {"P", "layer0's village"}, HeartBook.initial("Player0's village"));
+		assertArrayEquals(new String[] {"P", "eople"}, HeartBook.initial("People"));
+		assertArrayEquals(new String[] {"K", "ees's village"}, HeartBook.initial("kees's village"));
+		assertArrayEquals(new String[] {"G", "uide"}, HeartBook.initial("  Guide"));
+		assertArrayEquals(new String[] {"M", ""}, HeartBook.initial("M"));
+		assertArrayEquals(new String[] {"", ""}, HeartBook.initial(""));
+		assertArrayEquals(new String[] {"", ""}, HeartBook.initial("   "));
+		assertArrayEquals(new String[] {"É", "mile's village"}, HeartBook.initial("émile's village"));
+	}
+
+	/** #155: which spreads show a bigger sketch on an empty right page, and each bookmark's sketch and colour. */
+	@Test
+	void sketchesAndColours() {
+		assertEquals(List.of(PEOPLE, BUILDINGS, MEMBERS), Arrays.stream(Bookmark.values()).filter(Bookmark::bigSketch).toList());
+		List<Integer> colours = new ArrayList<>();
+		for (Bookmark b : Bookmark.values()) {
+			assertEquals("sketch_" + b.id(), b.sketch());
+			assertEquals("book." + b.id(), b.titleKey());
+			assertFalse(colours.contains(b.colour()), b + " shares a colour");
+			colours.add(b.colour());
+			assertNotEquals(HeartBook.LOCKED_COLOUR, b.colour());
+		}
+	}
+
 	@Test
 	void pageNumbersCountThroughTheBook() {
 		assertArrayEquals(new int[] {1, 2}, VILLAGE.pageNumbers());

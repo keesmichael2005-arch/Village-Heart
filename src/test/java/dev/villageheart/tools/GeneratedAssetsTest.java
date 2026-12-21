@@ -74,6 +74,11 @@ class GeneratedAssetsTest {
 			assertEquals(dev.villageheart.core.heart.HeartBook.RIBBON_H, r.getHeight(), n);
 			colours.put(n, ribbonColour(r));
 		}
+		// #155: each ribbon's cloth is its bookmark's colour (the screen fills the illuminated letter's box with it)
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) {
+			assertEquals(hex(b.colour()), hex(colours.get(b.id())), "the " + b.id() + " ribbon's cloth is its bookmark's colour");
+		}
+		assertEquals(hex(dev.villageheart.core.heart.HeartBook.LOCKED_COLOUR), hex(colours.get("locked")));
 		// each ribbon has its own colour; grey means locked, so only the locked ribbon is grey
 		for (var a : colours.entrySet()) {
 			for (var b : colours.entrySet()) {
@@ -99,6 +104,164 @@ class GeneratedAssetsTest {
 			}
 			assertTrue(shows >= 12, "the " + b.id() + " ribbon's icon " + b.icon() + " does not show on " + hex(colours.get(b.id())) + ": " + shows + " pixels");
 		}
+	}
+
+	/**
+	 * #155: the ornate book. Gold corner pieces on the cover's four corners, a red wax seal, a village map scrap with a red X, a small sketch
+	 * per bookmark (a bigger one for an empty People, Buildings and Members page), the illuminated letter's frame and the title's divider,
+	 * each at the size the screen draws it, drawn in ink that shows on the page.
+	 */
+	@Test
+	void heartBookOrnaments() throws IOException {
+		Path root = root();
+		Path gui = root.resolve("assets/villageheart/textures/gui");
+		BufferedImage book = ImageIO.read(gui.resolve("heart_book.png").toFile());
+		int w = book.getWidth(), h = book.getHeight();
+		for (int[] corner : new int[][] {{0, 0}, {w - 16, 0}, {0, h - 16}, {w - 16, h - 16}}) {
+			int gold = 0;
+			for (int y = corner[1]; y < corner[1] + 16; y++) for (int x = corner[0]; x < corner[0] + 16; x++) if (gold(book.getRGB(x, y))) gold++;
+			assertTrue(gold >= 25, "a gold corner piece at " + corner[0] + "," + corner[1] + ": " + gold + " gold pixels");
+		}
+		// the stitched spine: a dark leather strip between the pages, light thread crossing it
+		int thread = 0, leather = 0;
+		for (int y = 12; y < h - 12; y++) for (int x = 158; x < 162; x++) {
+			double lum = luminance(book.getRGB(x, y));
+			if (lum > 0.55) thread++;
+			else if (lum < 0.3) leather++;
+		}
+		assertTrue(thread >= 40, "thread crosses the spine: " + thread + " pixels");
+		assertTrue(leather >= 300, "the spine is dark leather: " + leather + " pixels");
+
+		BufferedImage seal = ImageIO.read(gui.resolve("heart_seal.png").toFile());
+		assertEquals(dev.villageheart.core.heart.HeartBook.SEAL_W, seal.getWidth());
+		assertEquals(dev.villageheart.core.heart.HeartBook.SEAL_H, seal.getHeight());
+		int wax = commonest(seal);
+		assertTrue(red(wax), "the seal is red wax: " + hex(wax));
+
+		BufferedImage scrap = ImageIO.read(gui.resolve("heart_map_scrap.png").toFile());
+		assertEquals(dev.villageheart.core.heart.HeartBook.SCRAP_W, scrap.getWidth());
+		assertEquals(dev.villageheart.core.heart.HeartBook.SCRAP_H, scrap.getHeight());
+		assertTrue(luminance(commonest(scrap)) > 0.6, "the scrap is paper: " + hex(commonest(scrap)));
+		int x = 0, ink = 0;
+		for (int y = 0; y < scrap.getHeight(); y++) for (int xx = 0; xx < scrap.getWidth(); xx++) {
+			int argb = scrap.getRGB(xx, y);
+			if ((argb >>> 24) < 0x80) continue;
+			if (red(argb)) x++;
+			if (MarkerArt.contrast(argb, PAPER) >= 3.0) ink++;
+		}
+		assertTrue(x >= 5, "an X marks the Heart on the map: " + x + " red pixels");
+		assertTrue(ink >= 40, "the map is drawn in ink: " + ink + " pixels");
+
+		Path sprites = gui.resolve("sprites/heart");
+		for (var b : dev.villageheart.core.heart.HeartBook.Bookmark.values()) {
+			sketch(sprites.resolve(b.sketch() + ".png"), dev.villageheart.core.heart.HeartBook.SKETCH_W, dev.villageheart.core.heart.HeartBook.SKETCH_H, 30);
+			Path big = sprites.resolve(b.sketch() + "_big.png");
+			if (b.bigSketch()) sketch(big, dev.villageheart.core.heart.HeartBook.BIG_SKETCH_W, dev.villageheart.core.heart.HeartBook.BIG_SKETCH_H, 80);
+			else assertFalse(Files.exists(big), "no big sketch for " + b.id());
+		}
+		BufferedImage frame = ImageIO.read(sprites.resolve("initial_frame.png").toFile());
+		int n = dev.villageheart.core.heart.HeartBook.INITIAL;
+		assertEquals(n, frame.getWidth());
+		assertEquals(n, frame.getHeight());
+		for (int y = 4; y < n - 4; y++) for (int xx = 4; xx < n - 4; xx++) assertEquals(0, frame.getRGB(xx, y) >>> 24, "the letter's box is open in the middle");
+		BufferedImage divider = ImageIO.read(sprites.resolve("divider.png").toFile());
+		assertEquals(dev.villageheart.core.heart.HeartBook.PAGE_W, divider.getWidth());
+		assertEquals(dev.villageheart.core.heart.HeartBook.DIVIDER_H, divider.getHeight());
+	}
+
+	/** The dark brown ink of the Heart book's icons (#155). */
+	static final int BROWN_INK = 0xFF3B2A1A;
+
+	/**
+	 * #155: the Heart screen's icons are brown ink drawings on its parchment: each has an outline of brown ink and enough pixels that read on
+	 * the page. Status keeps its meaning colours (a tick green, a cross and a stop red, a warning amber), so meaning never rests on shape alone.
+	 */
+	@Test
+	void heartIconsAreInkOnParchment() throws IOException {
+		Path dir = root().resolve("assets/villageheart/textures/gui/sprites/heart");
+		java.util.List<Path> icons = new java.util.ArrayList<>();
+		try (var files = Files.list(dir)) {
+			files.filter(p -> !AssetGenerator.HAND_DRAWN.matcher("assets/villageheart/textures/gui/sprites/heart/" + p.getFileName()).matches())
+					.sorted().forEach(icons::add);
+		}
+		assertTrue(icons.size() >= 40, "the Heart's icons: " + icons.size());
+		for (Path p : icons) {
+			BufferedImage img = ImageIO.read(p.toFile());
+			int ink = 0, reads = 0;
+			for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) {
+				int argb = img.getRGB(x, y);
+				if ((argb >>> 24) < 0x80) continue;
+				if (argb == BROWN_INK) ink++;
+				if (MarkerArt.contrast(argb | 0xFF000000, PAPER) >= 3.0) reads++;
+			}
+			String n = p.getFileName().toString();
+			assertTrue(ink >= 4, n + " is not drawn in brown ink: " + ink + " pixels of it");
+			int need = img.getWidth() >= 16 ? 24 : 10;
+			assertTrue(reads >= need, n + " does not read on the parchment: " + reads + " pixels");
+		}
+		Map<String, java.util.function.IntPredicate> meaning = new java.util.LinkedHashMap<>();
+		java.util.function.IntPredicate green = c -> ((c >> 8) & 0xFF) > ((c >> 16) & 0xFF) + 30 && ((c >> 8) & 0xFF) > (c & 0xFF) + 20;
+		java.util.function.IntPredicate amber = c -> {
+			int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+			return r >= 0xB0 && g >= 0x70 && g <= 0xC8 && b < 0x60 && r - g >= 25;
+		};
+		meaning.put("status_valid", green);
+		meaning.put("goal_met", green);
+		meaning.put("status_invalid", GeneratedAssetsTest::red);
+		meaning.put("status_blocked", GeneratedAssetsTest::red);
+		meaning.put("alert_danger", GeneratedAssetsTest::red);
+		meaning.put("alert_warning", amber);
+		for (var e : meaning.entrySet()) {
+			BufferedImage img = ImageIO.read(dir.resolve(e.getKey() + ".png").toFile());
+			int n = 0;
+			for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) {
+				int argb = img.getRGB(x, y);
+				if ((argb >>> 24) == 0xFF && e.getValue().test(argb)) n++;
+			}
+			assertTrue(n >= 6, e.getKey() + " keeps its meaning colour: " + n + " pixels");
+		}
+	}
+
+	/** The parchment of the pages. */
+	static final int PAPER = 0xFFF4ECD4;
+
+	/** A sketch: its size, a clear background, and at least {@code minInk} pixels of ink that read on the page. */
+	private static void sketch(Path p, int w, int h, int minInk) throws IOException {
+		assertTrue(Files.isRegularFile(p), "missing sketch " + p);
+		BufferedImage img = ImageIO.read(p.toFile());
+		assertEquals(w, img.getWidth(), p.toString());
+		assertEquals(h, img.getHeight(), p.toString());
+		int ink = 0, clear = 0;
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+			int argb = img.getRGB(x, y);
+			if ((argb >>> 24) == 0) clear++;
+			else if (MarkerArt.contrast(argb | 0xFF000000, PAPER) >= 3.0) ink++;
+		}
+		assertTrue(ink >= minInk, p.getFileName() + ": " + ink + " pixels of ink");
+		assertTrue(clear >= w * h / 3, p.getFileName() + " is drawn on the page, not a filled box: " + clear + " clear pixels");
+	}
+
+	private static int commonest(BufferedImage img) {
+		Map<Integer, Integer> count = new java.util.HashMap<>();
+		for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) {
+			int argb = img.getRGB(x, y);
+			if ((argb >>> 24) == 0xFF) count.merge(argb & 0xFFFFFF, 1, Integer::sum);
+		}
+		return count.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
+	}
+
+	static boolean red(int rgb) {
+		int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+		return r > g + 60 && r > b + 50;
+	}
+
+	static boolean gold(int rgb) {
+		int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+		return (rgb >>> 24) == 0xFF && r > b + 70 && g > b + 35 && r >= g && r - g < 80 && r > 0x70;
+	}
+
+	static double luminance(int rgb) {
+		return (0.2126 * ((rgb >> 16) & 0xFF) + 0.7152 * ((rgb >> 8) & 0xFF) + 0.0722 * (rgb & 0xFF)) / 255.0;
 	}
 
 	/** A ribbon's colour: its commonest opaque pixel. */
@@ -158,7 +321,7 @@ class GeneratedAssetsTest {
 				}
 			}
 		}
-		BufferedImage food = GuiArt.sprites().get("textures/gui/sprites/heart/need_food.png");
+		BufferedImage food = InkArt.sprites().get("textures/gui/sprites/heart/need_food.png");
 		int minX = food.getWidth(), maxX = 0, minY = food.getHeight(), maxY = 0;
 		for (int y = 0; y < food.getHeight(); y++) for (int x = 0; x < food.getWidth(); x++) {
 			if ((food.getRGB(x, y) >>> 24) == 0) continue;
