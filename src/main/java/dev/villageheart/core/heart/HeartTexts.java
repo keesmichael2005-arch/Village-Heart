@@ -152,15 +152,12 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.guard_off", "No guard goes: 1 trip in 4 is robbed");
 		EN.put(PREFIX + "trade.no_guard", "Unguarded: no guard is hired, 1 trip in 4 is robbed");
 		EN.put(PREFIX + "trade.orders", "Orders: %s of %s chest slots, cost %s (fee on sales %s)");
-		EN.put(PREFIX + "trade.last", "Last trip %s: sold %s for %s, %s home");
 		EN.put(PREFIX + "trade.last_tip", "Last trip %s: sold %s for %s; %s came home.");
 		EN.put(PREFIX + "trade.last_robbed", "Last trip %s was robbed: the goods and orders were lost");
-		EN.put(PREFIX + "trade.last_dropped", ", %s left off");
 		EN.put(PREFIX + "trade.last_dropped_tip", "%s left off: the treasury could not pay or the chests could not carry them.");
 		EN.put(PREFIX + "trade.last_none", "No trip yet");
 		EN.put(PREFIX + "trade.rumour_glut", "A caravan from %s flooded the market with %s.");
 		EN.put(PREFIX + "trade.rumour_short", "%s is short of %s: the price is up.");
-		EN.put(PREFIX + "trade.rumour_more", " (+%s more)");
 		EN.put(PREFIX + "trade.rumour_none", "No news from the other towns this cycle");
 		// #155: the caravan's short lines on the Market, each designed to fit the page whole (the sentences above are their tooltips)
 		EN.put(PREFIX + "trade.line.none", "No merchant hired");
@@ -225,7 +222,6 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.posted_row", "%s/%s for %se");
 		EN.put(PREFIX + "trade.posted_tip", "You asked for %s %s at %s each (today %s): %s held, %s filled, due on caravan %s. The rest of the money comes back after it.");
 		EN.put(PREFIX + "trade.posted_tip_cancel", "You asked for %s %s at %s each (today %s): %s held, %s filled, due on caravan %s. Cancel before the caravan leaves: all of it comes back.");
-		EN.put(PREFIX + "trade.last_contracts", "; contracts +%se -%se");
 		EN.put(PREFIX + "trade.last_contracts_tip", "Contracts: %s in rewards, %s charged, %s goods came in for your posted contracts.");
 		EN.put(PREFIX + "trade.btn.qty", "Qty %s");
 		EN.put(PREFIX + "trade.btn.price", "%s%%");

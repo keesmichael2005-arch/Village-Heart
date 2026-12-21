@@ -12,6 +12,7 @@ import dev.villageheart.core.worker.JobType;
 import dev.villageheart.people.PeopleBook;
 import dev.villageheart.worker.HireResult;
 import dev.villageheart.worker.Workers;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
@@ -150,6 +151,27 @@ final class HeartBookClientTests {
 				shot(context, Bookmark.STORES);
 				turnTo(context, Bookmark.MARKET);
 				shot(context, Bookmark.MARKET);
+				// #155 (Kees, 2026-12-21: "the market one has words cut off"): the caravan's lines are written whole, in the forms chosen by
+				// the default font's width table, and that table is the real font's, glyph by glyph
+				String mismatch = context.computeOnClient(mc -> {
+					for (char c = 32; c < 127; c++) {
+						int real = mc.font.width(String.valueOf(c)), table = dev.villageheart.core.heart.BookFont.width(c);
+						if (real != table) return "'" + c + "' is " + real + " px in the font, " + table + " in BookFont";
+					}
+					return "";
+				});
+				if (!mismatch.isEmpty()) throw new AssertionError(mismatch);
+				List<String> caravan = context.computeOnClient(mc -> {
+					List<String> out = new java.util.ArrayList<>();
+					for (var l : dev.villageheart.core.heart.CaravanLines.of(HeartScreenClientTests.screen(mc).getMenu().snapshot().trade())) {
+						var form = dev.villageheart.core.heart.CaravanLines.choose(l.forms(), t -> dev.villageheart.core.heart.BookFont.width(t.english()),
+								dev.villageheart.core.heart.CaravanLines.room());
+						out.add(form.english());
+					}
+					return out;
+				});
+				List<String> written = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).textsShown());
+				for (String line : caravan) if (!written.contains(line)) throw new AssertionError("the Market should write \"" + line + "\" whole: " + written);
 
 				// ---- Members: the Owner chosen
 				turnTo(context, Bookmark.MEMBERS);

@@ -1,7 +1,7 @@
 package dev.villageheart.core.heart;
 
 /**
- * How wide writing is in Minecraft's default font (1.21.11, {@code assets/minecraft/textures/font/ascii.png} and the space provider), in GUI
+ * How wide writing is in Minecraft's default font (1.21.11: its ASCII glyph sheet, font/ascii, and the space provider), in GUI
  * pixels: each glyph's drawn width plus one pixel of spacing, a space 4. Printable ASCII only, so a unit test can check that a line the
  * Heart book writes fits its page (Kees, 2026-12-21: nothing in the book is cut off). The Heart book's client test checks this table
  * against the real font, glyph by glyph.

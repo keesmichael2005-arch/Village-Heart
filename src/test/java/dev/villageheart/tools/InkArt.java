@@ -219,6 +219,36 @@ public final class InkArt {
 				".oXXXXo",
 				"..oooo",
 				"...om");
+		// the caravan's lines on the Market (#155): a covered cart, a shield, a chest, a sealed scroll, a quill
+		put(m, "caravan_cart", WOOD,
+				"..oooo",
+				".oyyxXo",
+				"oyxxxxXo",
+				"oooooooo",
+				"olllllmo",
+				"oooooooo",
+				"omo..omo",
+				".o....o");
+		put(m, "caravan_shield", BLUE, shield());
+		put(m, "caravan_chest", GOLD, chest());
+		put(m, "caravan_scroll", RED,
+				".oooooo",
+				"owllllmo",
+				".olmmlo",
+				".ollllo",
+				".olmmlo",
+				".ollxXo",
+				"owllXXmo",
+				".oooooo");
+		put(m, "caravan_quill", AMBER,
+				"......oo",
+				".....oyo",
+				"....oyxo",
+				"...oyxXo",
+				"..oyxXo",
+				"..oxXo",
+				".om",
+				"om");
 		// needs, drawn at the 16 px item slot
 		m.put(GuiArt.ROOT + H + "need_food.png", icon(16, AMBER,
 				"",

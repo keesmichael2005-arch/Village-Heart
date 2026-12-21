@@ -2713,64 +2713,53 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		barTop[1] = flowUp(right, rightPage());
 	}
 
-	/** The caravan's state at the top of the right page: each line with its colour and, for some, the whole story in a tooltip. */
-	private record TradeLine(Component text, int color, Component tip) {}
-
-	private List<TradeLine> tradeLines() {
-		var tv = snap().trade();
-		List<TradeLine> out = new ArrayList<>();
-		Component status = switch (tv.phase()) {
-			case 1 -> t("trade.prep", tv.nextTrip());
-			case 2 -> t(HeartTexts.countSuffix("trade.away", tv.daysLeft()), tv.daysLeft());
-			default -> tv.merchants() == 0 ? t("trade.none") : t("trade.idle");
+	/** The colour of a caravan line's tone. */
+	private static int toneColor(dev.villageheart.core.heart.CaravanLines.Tone tone) {
+		return switch (tone) {
+			case INK -> INK;
+			case INK2 -> INK2;
+			case FAINT -> FAINT;
+			case GOLD -> GOLD;
+			case GREEN -> GREEN;
+			case RED -> RED;
+			case YELLOW -> YELLOW;
 		};
-		out.add(new TradeLine(status, tv.phase() == 1 ? GOLD : INK, null));
-		Component guard = tv.guards() == 0 ? t("trade.no_guard") : t(tv.sendGuard() ? "trade.guard_on" : "trade.guard_off");
-		out.add(new TradeLine(guard, tv.guards() == 0 || !tv.sendGuard() ? RED : GREEN, null));
-		String fee = (tv.feePerMille() / 10) + "." + (tv.feePerMille() % 10) + "%";
-		out.add(new TradeLine(t("trade.orders", tv.slotsUsed(), tv.slotsMax(), dev.villageheart.core.Plural.emeralds(tv.shoppingCost()), fee), INK2, null));
-		// the last trip: a short line, the whole story in its tooltip
-		var last = tv.last();
-		Component lastLine;
-		Component lastTip = null;
-		if (last.trip() == 0) lastLine = t("trade.last_none");
-		else if (last.robbed()) {
-			lastLine = t("trade.last_robbed", last.trip());
-			lastTip = lastLine;
-		} else {
-			String sold = dev.villageheart.core.Plural.count(last.itemsSold(), "item", "items");
-			String emeralds = dev.villageheart.core.Plural.emeralds(last.emeralds());
-			String orders = dev.villageheart.core.Plural.count(last.imports(), "order", "orders");
-			lastLine = t("trade.last", last.trip(), sold, emeralds, orders);
-			lastTip = t("trade.last_tip", last.trip(), sold, emeralds, orders);
-			if (last.dropped() > 0) {
-				lastLine = Component.empty().append(lastLine).append(t("trade.last_dropped", last.dropped()));
-				lastTip = Component.empty().append(lastTip).append(" ").append(t("trade.last_dropped_tip", dev.villageheart.core.Plural.count(last.dropped(), "order", "orders")));
-			}
+	}
+
+	private static Component text(dev.villageheart.core.heart.CaravanLines.Text t) { return t(t.suffix(), t.args().toArray()); }
+
+	/** A caravan line's tooltip: its whole sentence; the news line's lists every rumour of this cycle, a line each. */
+	private Component caravanTip(dev.villageheart.core.heart.CaravanLines.Line l) {
+		MutableComponent all = Component.empty();
+		if (l.rumourTip()) {
+			var rumours = snap().trade().rumours();
+			for (int i = 0; i < rumours.size(); i++) all.append(i > 0 ? "\n" : "").append(rumour(rumours.get(i)));
+			return all;
 		}
-		if (last.trip() != 0 && (last.contractRewards() > 0 || last.contractCharges() > 0 || last.postedItems() > 0)) {
-			lastLine = Component.empty().append(lastLine).append(t("trade.last_contracts", last.contractRewards(), last.contractCharges()));
-			lastTip = Component.empty().append(lastTip).append(" ").append(t("trade.last_contracts_tip", dev.villageheart.core.Plural.emeralds(last.contractRewards()),
-					dev.villageheart.core.Plural.emeralds(last.contractCharges()), last.postedItems()));
+		for (int i = 0; i < l.tip().size(); i++) all.append(i > 0 ? " " : "").append(text(l.tip().get(i)));
+		return all;
+	}
+
+	/**
+	 * #155 (Kees, 2026-12-21: "the market one has words cut off"): the caravan's state at the top of the right page, five short lines from
+	 * {@link dev.villageheart.core.heart.CaravanLines}, each led by its ink icon and written whole (the first of its forms that fits), the
+	 * whole sentence in its tooltip.
+	 */
+	private void drawCaravanLines(GuiGraphics g, int mx, int my) {
+		Box rp = rightPage();
+		int y = rp.y(), room = dev.villageheart.core.heart.CaravanLines.room();
+		for (var l : dev.villageheart.core.heart.CaravanLines.of(snap().trade())) {
+			int grp = groupCounter++;
+			icon(g, ModTextures.caravan(l.icon()), rp.x(), y, 8, grp);
+			var form = dev.villageheart.core.heart.CaravanLines.choose(l.forms(), f -> font.width(text(f).getString()), room);
+			text(g, text(form), rp.x() + dev.villageheart.core.heart.CaravanLines.TEXT_X, y, room, toneColor(l.tone()), grp);
+			if (inside(mx, my, rp.x(), y - 1, rp.w(), LINE_H)) tip(g, caravanTip(l));
+			y += LINE_H;
 		}
-		out.add(new TradeLine(lastLine, last.robbed() ? RED : INK2, lastTip));
-		// the rumour: its own line; every rumour of this cycle in its tooltip
-		if (tv.rumours().isEmpty()) out.add(new TradeLine(t("trade.rumour_none"), FAINT, null));
-		else {
-			Component rumour = rumour(tv.rumours().get(0));
-			if (tv.rumours().size() > 1) rumour = Component.empty().append(rumour).append(t("trade.rumour_more", tv.rumours().size() - 1));
-			MutableComponent all = Component.empty();
-			for (int i = 0; i < tv.rumours().size(); i++) {
-				if (i > 0) all.append("\n");
-				all.append(rumour(tv.rumours().get(i)));
-			}
-			out.add(new TradeLine(rumour, YELLOW, all));
-		}
-		return out;
 	}
 
 	/** The top of the right page's Towns / Contracts switch: under the caravan's lines, one line each. */
-	private int tradeSwitchY() { return rightPage().y() + tradeLines().size() * LINE_H + 3; }
+	private int tradeSwitchY() { return rightPage().y() + dev.villageheart.core.heart.CaravanLines.LINES * LINE_H + 3; }
 
 	private boolean tradeClick(double mx, double my) {
 		Box rp = rightPage();
@@ -2874,14 +2863,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		endScroll(g);
 		scrollbar(g, r, contentHeight(), scroll[TAB_TRADE]);
 
-		// right page: the caravan's lines (one line each, the whole of a long one in its tooltip), the switch, then the other towns' goods
-		// or the contracts
+		// right page: the caravan's lines, the switch, then the other towns' goods or the contracts
 		Box rp = rightPage();
-		int ly = rp.y();
-		for (TradeLine tl : tradeLines()) {
-			line(g, tl.text(), tl.tip(), rp.x(), ly, rp.w(), tl.color(), groupCounter++, mx, my);
-			ly += LINE_H;
-		}
+		drawCaravanLines(g, mx, my);
 		int sy = tradeSwitchY();
 		g.fill(rp.x(), sy - 2, rp.right(), sy - 1, RULE);
 		int labels = groupCounter++;

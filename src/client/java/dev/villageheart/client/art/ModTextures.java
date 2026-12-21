@@ -74,6 +74,11 @@ public final class ModTextures {
 		return Identifier.fromNamespaceAndPath("villageheart", id);
 	}
 
+	/** The ink icon leading a caravan line on the Market (#155). */
+	public static Identifier caravan(dev.villageheart.core.heart.CaravanLines.Icon icon) {
+		return sprite("textures/gui/sprites/heart/" + icon.sprite() + ".png");
+	}
+
 	public static Identifier job(String jobId) {
 		return sprite("textures/gui/sprites/heart/job_" + jobId + ".png");
 	}
