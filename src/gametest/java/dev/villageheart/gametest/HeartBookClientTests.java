@@ -220,6 +220,8 @@ final class HeartBookClientTests {
 				? net.minecraft.network.chat.Component.translatable("gui.villageheart.heart.overview.title",
 						HeartScreenClientTests.screen(mc).getMenu().snapshot().overview().ownerName()).getString()
 				: net.minecraft.network.chat.Component.translatable("gui.villageheart.heart." + b.titleKey()).getString());
+		String[] parts = HeartBook.initial(want); // the first letter is written upper case
+		want = parts[0] + parts[1];
 		if (!title.equals(want)) throw new AssertionError("the " + b.id() + " spread's title row reads \"" + title + "\", not \"" + want + "\"");
 		// #155: the page's main action is a red ribbon banner, the other buttons stay parchment
 		String main = switch (b) {
