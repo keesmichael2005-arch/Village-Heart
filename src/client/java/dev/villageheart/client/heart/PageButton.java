@@ -11,10 +11,11 @@ import net.minecraft.network.chat.Component;
 /**
  * A button written on a page of the Heart book (#148): a small parchment button with dark ink, 14 pixels high, so a page has room for its
  * words and its buttons. It is a vanilla {@link Button} in every other way (tooltips, narration, keyboard, client tests that press it by
- * its label). A label wider than the button is shortened with "…"; the screen gives such a button a tooltip with the whole label.
+ * its label). A label wider than the button is shortened with "…"; the screen gives such a button a tooltip with the whole label. A page's
+ * main action is a {@link BannerButton} (#155).
  */
 @Environment(EnvType.CLIENT)
-final class PageButton extends Button {
+class PageButton extends Button {
 	static final int H = 14;
 	private static final int EDGE = 0xFF5A4528, FACE = 0xFFC6B48A, FACE_HOT = 0xFFD8C69C, FACE_OFF = 0xFFD9CDB0, LIGHT = 0xFFE6D7B0,
 			SHADE = 0xFF9C8760, INK = 0xFF3B2A1A, INK_OFF = 0xFF9C8763;

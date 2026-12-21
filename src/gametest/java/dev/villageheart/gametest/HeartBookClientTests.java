@@ -221,6 +221,18 @@ final class HeartBookClientTests {
 						HeartScreenClientTests.screen(mc).getMenu().snapshot().overview().ownerName()).getString()
 				: net.minecraft.network.chat.Component.translatable("gui.villageheart.heart." + b.titleKey()).getString());
 		if (!title.equals(want)) throw new AssertionError("the " + b.id() + " spread's title row reads \"" + title + "\", not \"" + want + "\"");
+		// #155: the page's main action is a red ribbon banner, the other buttons stay parchment
+		String main = switch (b) {
+			case VILLAGE -> "deposit_all";
+			case PEOPLE -> "assign";
+			case BUILDINGS -> "check_now";
+			case MARKET -> "trade.btn.order";
+			default -> null;
+		};
+		java.util.List<String> banners = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).bannerLabels());
+		java.util.List<String> wantBanners = main == null ? java.util.List.of()
+				: java.util.List.of(net.minecraft.network.chat.Component.translatable("gui.villageheart.heart." + main).getString());
+		if (!banners.equals(wantBanners)) throw new AssertionError("the " + b.id() + " spread's ribbon banners are " + banners + ", not " + wantBanners);
 		HeartScreenClientTests.bookShot(context, "heart_book_" + b.id());
 	}
 

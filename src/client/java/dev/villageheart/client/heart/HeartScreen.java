@@ -759,6 +759,18 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return new PageButton(label, Math.min(leftPage().w(), PageButton.widthFor(font, label)), onPress);
 	}
 
+	/** A page's main action (#155): a red ribbon banner instead of a parchment button. */
+	private PageButton banner(Component label, Button.OnPress onPress) {
+		return new BannerButton(label, Math.min(leftPage().w(), BannerButton.widthFor(font, label)), onPress);
+	}
+
+	/** The labels of the ribbon-banner buttons on the pages, in the order they were added (for tests). */
+	public List<String> bannerLabels() {
+		List<String> out = new ArrayList<>();
+		for (AbstractWidget w : actionWidgets) if (w instanceof BannerButton) out.add(w.getMessage().getString());
+		return out;
+	}
+
 	/**
 	 * Lays {@code ws} out across {@code page}, left to right, a new row when one is full, the last row on the page's foot. Returns the
 	 * top of the buttons (the writing on the page ends above it); the page's foot when there are none.
@@ -812,7 +824,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_BUILDINGS -> {
 				if (allows(Permission.RECHECK_BUILDING) && selectedBuilding != null) {
 					BlockPos p = selectedBuilding;
-					barTop[1] = flowUp(List.of(addAction(button(t("check_now"), b -> ClientPlayNetworking.send(new RecheckBuildingPayload(menu.containerId, p))))),
+					barTop[1] = flowUp(List.of(addAction(banner(t("check_now"), b -> ClientPlayNetworking.send(new RecheckBuildingPayload(menu.containerId, p))))),
 							rightPage());
 				}
 			}
@@ -884,7 +896,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			Optional<BlockPos> at = place == null ? Optional.empty() : Optional.of(new BlockPos(place.x(), place.y(), place.z()));
 			Component label = pendingConfirm ? t("confirm_trades") : Component.translatable(HeartTexts.key("assign"));
-			Button assign = button(label, b -> {
+			Button assign = banner(label, b -> {
 				if (r.hasTraded() && !pendingConfirm) {
 					pendingConfirm = true;
 					actionsDirty = true;
@@ -915,7 +927,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		bar.add(rankButton("ranks.make_visitor", Rank.VISITOR, current, id));
 		boolean member = current == Rank.STEWARD || current == Rank.RESIDENT;
 		Component label = pendingConfirm ? t("ranks.transfer_confirm", m.name()) : t("ranks.transfer");
-		Button transfer = button(label, b -> {
+		Button transfer = banner(label, b -> {
 			if (!pendingConfirm) {
 				pendingConfirm = true;
 				pendingTransferTicks = 100;
@@ -1049,7 +1061,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		where.active = places.size() > 1;
 		if (place != null) where.setTooltip(Tooltip.create(placeTip(place)));
 		bar.add(addAction(where));
-		Button go = button(t("move.confirm"), b -> {
+		Button go = banner(t("move.confirm"), b -> {
 			ClientPlayNetworking.send(new dev.villageheart.heart.net.MoveWorkerPayload(menu.containerId, r.id(), new BlockPos(place.x(), place.y(), place.z())));
 			moving = false;
 			forgetPages();
@@ -1589,7 +1601,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		depositButton = withdrawOneButton = withdrawStackButton = moveHeartButton = null;
 		List<AbstractWidget> money = new ArrayList<>();
 		if (allows(Permission.DEPOSIT_TREASURY)) {
-			depositButton = button(t("deposit_all"), b -> ClientPlayNetworking.send(new TreasuryActionPayload(menu.containerId, false, 0)));
+			depositButton = banner(t("deposit_all"), b -> ClientPlayNetworking.send(new TreasuryActionPayload(menu.containerId, false, 0)));
 			depositButton.setTooltip(Tooltip.create(t("deposit_all.tip")));
 			money.add(addAction(depositButton));
 		}
@@ -2651,7 +2663,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		boolean onList = false;
 		for (var o : tv.offers()) if (o.id() == selectedOffer) onList = o.onList();
 		int offer = selectedOffer;
-		Button order = button(t(onList ? "trade.btn.cancel" : "trade.btn.order"),
+		Button order = banner(t(onList ? "trade.btn.cancel" : "trade.btn.order"),
 				b -> ClientPlayNetworking.send(dev.villageheart.heart.net.TradeActionPayload.order(menu.containerId, offer)));
 		order.active = edit && offer >= 0 && tv.phase() != 2;
 		right.add(addAction(order));
@@ -3038,7 +3050,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int count = DRAFT_QTY[draftQty];
 		int held = row == null ? 0 : draftHeld(count, row.price(), DRAFT_PCT[draftPct]);
 		String item = row == null ? null : row.item();
-		Button post = button(t("trade.btn.post"), b -> {
+		Button post = banner(t("trade.btn.post"), b -> {
 			if (item != null) ClientPlayNetworking.send(dev.villageheart.heart.net.TradeActionPayload.post(menu.containerId, item, count, held, draftAhead));
 		});
 		post.active = edit && row != null && row.price() > 0 && tv.merchants() > 0 && tv.posted().size() < Balance.CARAVAN_POSTED_MAX;
