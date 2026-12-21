@@ -9,8 +9,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The main action of a page of the Heart book (#155), drawn as a red ribbon banner: a red band with forked ends folded behind it, cream
- * writing with a dark shadow. It is a {@link PageButton} in every other way (the same height, the label shortened with "…" when too long,
- * the layout check of its label, tooltips, client tests that press it by its label). A button that cannot be pressed is a faded banner.
+ * writing with a dark shadow. It is a {@link PageButton} in every other way (the same height, the label always written whole, the layout
+ * check of its label, tooltips, client tests that press it by its label). A button that cannot be pressed is a faded banner.
  */
 @Environment(EnvType.CLIENT)
 final class BannerButton extends PageButton {

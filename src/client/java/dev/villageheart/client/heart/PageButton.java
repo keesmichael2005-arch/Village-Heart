@@ -11,8 +11,9 @@ import net.minecraft.network.chat.Component;
 /**
  * A button written on a page of the Heart book (#148): a small parchment button with dark ink, 14 pixels high, so a page has room for its
  * words and its buttons. It is a vanilla {@link Button} in every other way (tooltips, narration, keyboard, client tests that press it by
- * its label). A label wider than the button is shortened with "…"; the screen gives such a button a tooltip with the whole label. A page's
- * main action is a {@link BannerButton} (#155).
+ * its label). Its label is always written whole, never shortened with "…" (Kees, 2026-12-21: nothing in the Heart book is cut off): the
+ * screen gives a long label a shorter designed wording that fits ({@link #pick}), and the layout check fails on a label wider than its
+ * button. A page's main action is a {@link BannerButton} (#155).
  */
 @Environment(EnvType.CLIENT)
 class PageButton extends Button {
@@ -38,16 +39,19 @@ class PageButton extends Button {
 	/** Whether the button has a tooltip of its own. */
 	boolean hasTooltip() { return hasTip; }
 
-	/** The label as it is drawn: whole when it fits inside the button, else shortened with "…". */
-	String shownLabel(Font font) { return fit(font, getMessage().getString(), innerWidth()); }
+	/** The label as it is drawn: always the whole of it. */
+	String shownLabel(Font font) { return getMessage().getString(); }
 
 	/** Whether the whole label fits. */
 	boolean fits(Font font) { return font.width(getMessage().getString()) <= innerWidth(); }
 
-	/** {@code s} whole when it is at most {@code maxW} wide, else cut and ended with "…" so it is. */
-	static String fit(Font font, String s, int maxW) {
-		if (font.width(s) <= maxW) return s;
-		return font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…"))).stripTrailing() + "…";
+	/**
+	 * The first of {@code labels} (from the longest wording to the shortest) whose button, {@code banner} or not, is at most {@code maxW}
+	 * wide; the last when none is.
+	 */
+	static Component pick(Font font, int maxW, boolean banner, Component... labels) {
+		for (Component c : labels) if ((banner ? BannerButton.widthFor(font, c) : widthFor(font, c)) <= maxW) return c;
+		return labels[labels.length - 1];
 	}
 
 	/** The width a label needs to be read whole. */

@@ -159,6 +159,12 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.rumour_glut", "A caravan from %s flooded the market with %s.");
 		EN.put(PREFIX + "trade.rumour_short", "%s is short of %s: the price is up.");
 		EN.put(PREFIX + "trade.rumour_none", "No news from the other towns this cycle");
+		// #155: shorter wordings of button labels too long for a page (nothing in the book is cut off with "…"; the long one is the tooltip)
+		EN.put(PREFIX + "villagers.job_short", "%s (%s free)");
+		EN.put(PREFIX + "place.none_short", "No free slot");
+		EN.put(PREFIX + "move.none_short", "No other free slot");
+		EN.put(PREFIX + "confirm_trades_short", "Confirm (trades lost)");
+		EN.put(PREFIX + "ranks.transfer_confirm_short", "Confirm transfer");
 		// #155: the caravan's short lines on the Market, each designed to fit the page whole (the sentences above are their tooltips)
 		EN.put(PREFIX + "trade.line.none", "No merchant hired");
 		EN.put(PREFIX + "trade.line.idle", "Waiting for prep day");

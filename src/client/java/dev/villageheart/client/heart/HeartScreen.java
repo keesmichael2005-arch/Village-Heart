@@ -206,9 +206,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private List<Rect> lastDecor = List.of();
 	private String titleShown = "", lastTitleShown = "";
 	private boolean bigSketch, lastBigSketch;
-	/** Every piece of writing drawn this frame, as drawn, and every text shortened to fit (Kees, 2026-12-21: nothing in the book is cut off). */
+	/**
+	 * Every piece of writing drawn this frame, as drawn, and every one wider than the room it was given (Kees, 2026-12-21: nothing in the
+	 * book is cut off, so writing that does not fit is a layout problem, never shortened).
+	 */
 	private List<String> texts = new ArrayList<>(), lastTexts = List.of();
-	private List<String> shortened = new ArrayList<>(), lastShortened = List.of();
+	private List<String> tooWide = new ArrayList<>(), lastTooWide = List.of();
 	static final String ELLIPSIS = "…";
 
 	public HeartScreen(HeartMenu menu, Inventory inventory, Component title) {
@@ -406,16 +409,22 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		texts.add(b.toString());
 	}
 
-	/** Draws {@code c} in ink (no shadow on paper), cut with an ellipsis to {@code maxW}; returns the drawn width. */
+	/** Writing {@code w} px wide was given only {@code maxW}: a layout problem (counted). It is drawn whole all the same, never cut. */
+	private void tooWide(String s, int w, int maxW) {
+		clipped++;
+		lastClippedText = "\"" + s + "\" is " + w + " px in " + maxW;
+		if (recordLayout) tooWide.add(lastClippedText);
+	}
+
+	/**
+	 * Draws {@code c} in ink (no shadow on paper), on one line and whole: nothing in the book is cut off (Kees, 2026-12-21). Writing wider
+	 * than {@code maxW} is a layout problem ({@link #tooWide}): where it can be long, the caller wraps it or chooses a shorter designed
+	 * wording. Returns the drawn width.
+	 */
 	private int text(GuiGraphics g, Component c, int x, int y, int maxW, int color, int area, int group) {
 		String s = c.getString();
-		if (font.width(s) > maxW) {
-			s = font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…"))) + "…";
-			clipped++;
-			lastClippedText = c.getString() + " in " + maxW;
-			if (recordLayout) shortened.add(c.getString());
-		}
 		int w = font.width(s);
+		if (w > maxW) tooWide(s, w, maxW);
 		if (!whole(y, LINE_H)) return w;
 		g.drawString(font, s, x, y, color, area == AREA_FOOTER);
 		note(area, group, x, y, w, LINE_H);
@@ -427,34 +436,18 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	private void textRight(GuiGraphics g, Component c, int right, int y, int maxW, int color, int group) {
 		String s = c.getString();
-		if (font.width(s) > maxW) {
-			s = font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…"))) + "…";
-			clipped++;
-			lastClippedText = c.getString() + " in " + maxW;
-			if (recordLayout) shortened.add(c.getString());
-		}
 		int w = font.width(s);
+		if (w > maxW) tooWide(s, w, maxW);
 		if (!whole(y, LINE_H)) return;
 		g.drawString(font, s, right - w, y, color, false);
 		note(AREA_BODY, group, right - w, y, w, LINE_H);
 		wrote(s);
 	}
 
-	/**
-	 * Draws {@code c} on one line: whole when it fits in {@code maxW}, else shortened with "…" (a cut by design, not counted as cut off).
-	 * Hovering it shows {@code tip}, or, with none, the whole line when it was shortened. Returns the drawn width.
-	 */
+	/** Draws {@code c} on one line, whole, like {@link #text}; hovering it shows {@code tip} (when there is one). Returns the drawn width. */
 	private int line(GuiGraphics g, Component c, Component tip, int x, int y, int maxW, int color, int group, int mx, int my) {
-		String all = c.getString();
-		String s = PageButton.fit(font, all, maxW);
-		int w = font.width(s);
-		if (!whole(y, LINE_H)) return w;
-		g.drawString(font, s, x, y, color, false);
-		note(AREA_BODY, group, x, y, w, LINE_H);
-		wrote(s);
-		if (recordLayout && !s.equals(all)) shortened.add(all);
-		Component show = tip != null ? tip : s.equals(all) ? null : c;
-		if (show != null && inside(mx, my, x, y - 1, Math.max(w, maxW), LINE_H)) tip(g, show);
+		int w = text(g, c, x, y, maxW, color, group);
+		if (tip != null && whole(y, LINE_H) && inside(mx, my, x, y - 1, Math.max(w, maxW), LINE_H)) tip(g, tip);
 		return w;
 	}
 
@@ -584,12 +577,18 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return switch (tab) {
 			case TAB_VILLAGERS, TAB_POPULATION -> peopleHeight();
 			case TAB_BUILDINGS -> (s.buildings().size() + (s.moreBuildings() > 0 ? 1 : 0)) * ROW_H;
-			case TAB_STOCKPILE -> (s.stock().items().size() + (s.stock().moreKinds() > 0 ? 1 : 0)) * STOCK_ROW_H;
+			case TAB_STOCKPILE -> sum(stockRowHeights());
 			case TAB_RANKS -> (s.members().size() + (s.moreMembers() > 0 ? 1 : 0)) * MEMBER_ROW_H;
 			case TAB_GUIDE -> guideContentHeight();
-			case TAB_TRADE -> (Math.max(1, tradePrices().size()) + (s.trade().morePrices() > 0 ? 1 : 0)) * TRADE_ROW_H;
+			case TAB_TRADE -> sum(priceRowHeights());
 			default -> 0;
 		};
+	}
+
+	private static int sum(int[] hs) {
+		int h = 0;
+		for (int x : hs) h += x;
+		return h;
 	}
 
 	/**
@@ -602,10 +601,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return switch (tab) {
 			case TAB_VILLAGERS, TAB_POPULATION -> ScrollStops.rows(viewH, peopleEntries().stream().mapToInt(PeopleEntry::h).toArray());
 			case TAB_BUILDINGS -> ScrollStops.uniform(viewH, s.buildings().size() + (s.moreBuildings() > 0 ? 1 : 0), ROW_H);
-			case TAB_STOCKPILE -> ScrollStops.uniform(viewH, s.stock().items().size() + (s.stock().moreKinds() > 0 ? 1 : 0), STOCK_ROW_H);
+			case TAB_STOCKPILE -> ScrollStops.rows(viewH, stockRowHeights());
 			case TAB_RANKS -> ScrollStops.uniform(viewH, s.members().size() + (s.moreMembers() > 0 ? 1 : 0), MEMBER_ROW_H);
 			case TAB_GUIDE -> ScrollStops.rows(viewH, guideEntries().stream().mapToInt(GuideEntry::h).toArray());
-			case TAB_TRADE -> ScrollStops.uniform(viewH, Math.max(1, tradePrices().size()) + (s.trade().morePrices() > 0 ? 1 : 0), TRADE_ROW_H);
+			case TAB_TRADE -> ScrollStops.rows(viewH, priceRowHeights());
 			default -> ScrollStops.rows(viewH);
 		};
 	}
@@ -777,10 +776,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			if (tradeSearchHint.getString().endsWith(ELLIPSIS)) out.add("placeholder cut off with \"" + ELLIPSIS + "\": \"" + tradeSearchHint.getString() + "\"");
 		}
-		// nothing in the book is shown cut off (Kees, 2026-12-21, "the market one has words cut off"): no writing ends in "…", and no text was
-		// shortened to fit its room
+		// nothing in the book is shown cut off (Kees, 2026-12-21, "the market one has words cut off"): no writing ends in "…", and none is
+		// wider than its room (it would run off its page or into its neighbour)
 		for (String t : lastTexts) if (t.stripTrailing().endsWith(ELLIPSIS)) out.add("writing cut off with \"" + ELLIPSIS + "\": \"" + t + "\"");
-		for (String t : lastShortened) out.add("writing shortened to fit: \"" + t + "\"");
+		for (String t : lastTooWide) out.add("writing wider than its room: " + t);
 		return out;
 	}
 
@@ -865,11 +864,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			default -> { }
 		}
-		// a label too long for its button is shortened with "…": its tooltip says the whole of it
-		for (AbstractWidget w : actionWidgets) {
-			if (w instanceof PageButton pb && !pb.fits(font) && !pb.hasTooltip()) pb.setTooltip(Tooltip.create(pb.getMessage()));
-		}
 	}
+
+	/**
+	 * A button's label, whole (Kees, 2026-12-21: nothing in the book is cut off): the first of {@code labels}, from the longest wording to
+	 * the shortest designed one, that fits a button on a page.
+	 */
+	private Component label(boolean banner, Component... labels) { return PageButton.pick(font, rightPage().w(), banner, labels); }
 
 	private <T extends AbstractWidget> T addAction(T w) {
 		actionWidgets.add(w);
@@ -910,7 +911,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			JobChoice c = choices.get(jobIndex);
 			Component jobName = jobName(c.jobId());
-			bar.add(addAction(button(t("villagers.job", jobName, c.freeSlots()), b -> {
+			bar.add(addAction(button(label(false, t("villagers.job", jobName, c.freeSlots()), t("villagers.job_short", jobName, c.freeSlots())), b -> {
 				jobIndex++;
 				pendingConfirm = false;
 				actionsDirty = true;
@@ -921,16 +922,18 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			List<PersonPage.PlaceRow> places = page == null ? List.of() : page.places();
 			PersonPage.PlaceRow place = places.isEmpty() ? null : places.get(Math.floorMod(placeIndex, places.size()));
 			if (!pendingConfirm && usable) {
-				Button where = button(place == null ? t(page == null ? "people.loading" : "place.none") : placeLabel(place), b -> {
-					placeIndex++;
-					actionsDirty = true;
-				});
+				Button where = button(place == null ? (page == null ? t("people.loading") : label(false, t("place.none"), t("place.none_short"))) : placeLabel(place),
+						b -> {
+							placeIndex++;
+							actionsDirty = true;
+						});
 				where.active = places.size() > 1;
 				if (place != null) where.setTooltip(Tooltip.create(placeTip(place)));
+				else if (page != null) where.setTooltip(Tooltip.create(t("place.none")));
 				bar.add(addAction(where));
 			}
 			Optional<BlockPos> at = place == null ? Optional.empty() : Optional.of(new BlockPos(place.x(), place.y(), place.z()));
-			Component label = pendingConfirm ? t("confirm_trades") : Component.translatable(HeartTexts.key("assign"));
+			Component label = pendingConfirm ? label(true, t("confirm_trades"), t("confirm_trades_short")) : Component.translatable(HeartTexts.key("assign"));
 			Button assign = banner(label, b -> {
 				if (r.hasTraded() && !pendingConfirm) {
 					pendingConfirm = true;
@@ -944,6 +947,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			});
 			assign.active = usable;
 			if (!usable) assign.setTooltip(Tooltip.create(t(c.tierLocked() ? "assign.tier_locked" : "assign.no_slot")));
+			else if (pendingConfirm) assign.setTooltip(Tooltip.create(t("confirm_trades")));
 			bar.add(addAction(assign));
 		}
 		barTop[1] = flowUp(bar, rightPage());
@@ -961,7 +965,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		bar.add(rankButton("ranks.make_resident", Rank.RESIDENT, current, id));
 		bar.add(rankButton("ranks.make_visitor", Rank.VISITOR, current, id));
 		boolean member = current == Rank.STEWARD || current == Rank.RESIDENT;
-		Component label = pendingConfirm ? t("ranks.transfer_confirm", m.name()) : t("ranks.transfer");
+		Component label = pendingConfirm ? label(true, t("ranks.transfer_confirm", m.name()), t("ranks.transfer_confirm_short")) : t("ranks.transfer");
 		Button transfer = banner(label, b -> {
 			if (!pendingConfirm) {
 				pendingConfirm = true;
@@ -1089,12 +1093,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		PersonPage page = pageFor(r.id(), r.jobId());
 		List<PersonPage.PlaceRow> places = page == null ? List.of() : page.places();
 		PersonPage.PlaceRow place = places.isEmpty() ? null : places.get(Math.floorMod(placeIndex, places.size()));
-		Button where = button(place == null ? t(page == null ? "people.loading" : "move.none") : placeLabel(place), b -> {
+		Button where = button(place == null ? (page == null ? t("people.loading") : label(false, t("move.none"), t("move.none_short"))) : placeLabel(place), b -> {
 			placeIndex++;
 			actionsDirty = true;
 		});
 		where.active = places.size() > 1;
 		if (place != null) where.setTooltip(Tooltip.create(placeTip(place)));
+		else if (page != null) where.setTooltip(Tooltip.create(t("move.none")));
 		bar.add(addAction(where));
 		Button go = banner(t("move.confirm"), b -> {
 			ClientPlayNetworking.send(new dev.villageheart.heart.net.MoveWorkerPayload(menu.containerId, r.id(), new BlockPos(place.x(), place.y(), place.z())));
@@ -1118,7 +1123,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		List<PeopleEntry> out = new ArrayList<>();
 		PeopleView view = menu.people();
 		if (showRemembered) {
-			for (PeopleView.PersonRow p : view.remembered()) out.add(new PeopleEntry(ENTRY_ROW, null, p.id(), null, p, PEOPLE_ROW_H));
+			for (PeopleView.PersonRow p : view.remembered()) out.add(new PeopleEntry(ENTRY_ROW, null, p.id(), null, p, personRowH(null, p)));
 			return out;
 		}
 		HeartSnapshot s = snap();
@@ -1133,18 +1138,32 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		for (PeopleView.PersonRow p : view.living()) if (p.kind() == PeopleView.PersonRow.BABY && !listed.contains(p.id())) kids.add(p);
 		if (!workers.isEmpty()) {
 			out.add(new PeopleEntry(ENTRY_HEADING, t("people.workers").copy().append(" (" + workers.size() + ")"), null, null, null, HEADING_H + 1));
-			for (VillagerRow v : workers) out.add(new PeopleEntry(ENTRY_ROW, null, v.id(), v, view.row(v.id()).orElse(null), PEOPLE_ROW_H));
+			for (VillagerRow v : workers) out.add(new PeopleEntry(ENTRY_ROW, null, v.id(), v, view.row(v.id()).orElse(null), personRowH(v, null)));
 		}
 		if (!others.isEmpty()) {
 			out.add(new PeopleEntry(ENTRY_HEADING, t("people.no_job").copy().append(" (" + others.size() + ")"), null, null, null, HEADING_H + 1));
-			for (VillagerRow v : others) out.add(new PeopleEntry(ENTRY_ROW, null, v.id(), v, view.row(v.id()).orElse(null), PEOPLE_ROW_H));
+			for (VillagerRow v : others) out.add(new PeopleEntry(ENTRY_ROW, null, v.id(), v, view.row(v.id()).orElse(null), personRowH(v, null)));
 		}
 		if (!kids.isEmpty()) {
 			out.add(new PeopleEntry(ENTRY_HEADING, t("people.children").copy().append(" (" + kids.size() + ")"), null, null, null, HEADING_H + 1));
-			for (PeopleView.PersonRow p : kids) out.add(new PeopleEntry(ENTRY_ROW, null, p.id(), null, p, PEOPLE_ROW_H));
+			for (PeopleView.PersonRow p : kids) out.add(new PeopleEntry(ENTRY_ROW, null, p.id(), null, p, personRowH(null, p)));
 		}
 		if (s.moreVillagers() > 0) out.add(new PeopleEntry(ENTRY_MORE, t("villagers.more", s.moreVillagers()), null, null, null, PEOPLE_ROW_H));
 		return out;
+	}
+
+	/** A People row's name: the villager's, else the person's. */
+	private static String personName(VillagerRow v, PeopleView.PersonRow p) { return v != null ? v.name() : p != null ? p.name() : ""; }
+
+	/** The room for a People row's name: after its job icon, before its status icon (a worker's) and the row's margin. */
+	private int personNameW(VillagerRow v, int w) { return w - 13 - (v != null && statusIcon(v) != null ? 11 : 0); }
+
+	/**
+	 * A People row is one line high; a name too long for it goes on to more lines and the row grows (Kees, 2026-12-21: nothing in the book
+	 * is cut off).
+	 */
+	private int personRowH(VillagerRow v, PeopleView.PersonRow p) {
+		return PEOPLE_ROW_H + (linesOf(Component.literal(personName(v, p)), personNameW(v, rowWidth(listRect()))) - 1) * LINE_H;
 	}
 
 	private int peopleHeight() {
@@ -1321,11 +1340,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private void drawPeopleRow(GuiGraphics g, PeopleEntry e, int x, int y, int w, int mx, int my, int[] r) {
 		int grp = groupCounter++;
 		boolean selected = e.id().equals(selectedPerson);
-		boolean hover = inside(mx, my, x, y, w, PEOPLE_ROW_H) && my >= r[1] && my < r[1] + r[3];
+		int h = e.h();
+		boolean hover = inside(mx, my, x, y, w, h) && my >= r[1] && my < r[1] + r[3];
 		if (selected) {
-			g.fill(x, y, x + w, y + PEOPLE_ROW_H, SELECTED);
-			g.fill(x, y, x + 1, y + PEOPLE_ROW_H, BAR_EDGE);
-		} else if (hover) g.fill(x, y, x + w, y + PEOPLE_ROW_H, HOVER);
+			g.fill(x, y, x + w, y + h, SELECTED);
+			g.fill(x, y, x + 1, y + h, BAR_EDGE);
+		} else if (hover) g.fill(x, y, x + w, y + h, HOVER);
 		VillagerRow v = e.villager();
 		PeopleView.PersonRow p = e.person();
 		int ty = y + 2, right = x + w - 2;
@@ -1347,7 +1367,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			tag = dead ? t("people.day", p.day()) : roleLine(p.kind(), p.jobId(), p.level(), p.day());
 		} else tag = Component.empty();
 		int nameX = x + 11;
-		Component name = Component.literal(v != null ? v.name() : p != null ? p.name() : "");
+		Component name = Component.literal(personName(v, p));
 		int tw = font.width(tag.getString());
 		// the tag only when it fits beside the whole name: the name is never cut for it
 		if (tw > 0 && nameX + font.width(name.getString()) + 6 + tw <= right) {
@@ -1355,7 +1375,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			right -= tw + 6;
 		}
 		int nameColor = dead ? INK2 : v != null && v.nitwit() ? FAINT : INK;
-		text(g, name, nameX, ty, right - nameX, nameColor, grp);
+		// a name too long for the row goes on to more lines (the row grew for it)
+		wrap(g, name, nameX, ty, personNameW(v, w), nameColor, grp);
 		if (hover) {
 			MutableComponent tip = Component.literal(v != null ? v.name() : p != null ? p.name() : "").copy();
 			if (v != null) tip.append("\n").append(jobLine(v)).append("\n").append(activityLine(v));
@@ -1834,8 +1855,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		bigSketch = false;
 		lastTexts = texts;
 		texts = new ArrayList<>();
-		lastShortened = shortened;
-		shortened = new ArrayList<>();
+		lastTooWide = tooWide;
+		tooWide = new ArrayList<>();
 		screenMouseX = mouseX;
 		screenMouseY = mouseY;
 		tab();
@@ -1897,12 +1918,15 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	/**
 	 * #155: the title row at the top of the left page: the title's first letter twice its size in a gold-framed box of the bookmark's
-	 * colour, the rest of the title beside it (shortened with "…" when too long, the whole title in its tooltip), the bookmark's ink sketch
-	 * at the row's right end, and a drawn divider under it. The Village's title is the village's name.
+	 * colour, the rest of the title beside it, the bookmark's ink sketch at the row's right end, and a drawn divider under it. The Village's
+	 * title is the village's name. The title is written whole (Kees, 2026-12-21: nothing in the book is cut off): on two lines when one is
+	 * too short for it; when even two are, the bookmark's name instead, the village's name in its tooltip.
 	 */
 	private void drawTitleRow(GuiGraphics g, int mx, int my) {
 		Bookmark b = HeartBook.of(tab);
-		Component title = b == Bookmark.VILLAGE ? t("overview.title", snap().overview().ownerName()) : t(b.titleKey());
+		Component full = b == Bookmark.VILLAGE ? t("overview.title", snap().overview().ownerName()) : t(b.titleKey());
+		Box tb = lay.titleText();
+		Component title = titleLines(full, tb.w()).size() <= 2 ? full : t(b.titleKey());
 		String[] parts = HeartBook.initial(title.getString());
 		titleShown = parts[0] + parts[1];
 		int grp = groupCounter++;
@@ -1931,10 +1955,15 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 		decor.add(new Rect(AREA_BODY, grp, ib.x(), ib.y(), ib.w(), ib.h()));
 		note(AREA_BODY, grp, ib.x(), ib.y(), ib.w(), ib.h());
-		Box tb = lay.titleText();
-		String rest = parts[1];
-		boolean whole = PageButton.fit(font, rest, tb.w()).equals(rest);
-		line(g, Component.literal(rest), whole ? null : title, tb.x(), ib.y() + 9, tb.w(), TITLE, grp, mx, my);
+		List<FormattedCharSequence> lines = titleLines(title, tb.w());
+		int ty = ib.y() + (lines.size() > 1 ? 0 : 9);
+		for (FormattedCharSequence line : lines) {
+			g.drawString(font, line, tb.x(), ty, TITLE, false);
+			note(AREA_BODY, grp, tb.x(), ty, Math.min(tb.w(), font.width(line)), LINE_H);
+			wrote(line);
+			ty += LINE_H;
+		}
+		if (title != full && inside(mx, my, tb.x(), ib.y(), tb.w(), ib.h())) tip(g, full);
 		Box sk = lay.sketch();
 		ModTextures.blit(g, ModTextures.sketch(b, false), sk.x(), sk.y(), sk.w(), sk.h());
 		decor.add(new Rect(AREA_BODY, -2, sk.x(), sk.y(), sk.w(), sk.h()));
@@ -1957,6 +1986,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		bigSketch = true;
 	}
 
+	/** The rest of {@code title} after its illuminated first letter, wrapped to {@code w}. */
+	private List<FormattedCharSequence> titleLines(Component title, int w) {
+		return font.split(Component.literal(HeartBook.initial(title.getString())[1]), Math.max(10, w));
+	}
+
 	/** The title its title row shows, its first letter included (for tests). */
 	public String titleShown() { return lastTitleShown; }
 
@@ -1977,26 +2011,23 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 	}
 
-	/** The result of the last action, under the book left of Done, for five seconds. */
+	/**
+	 * The result of the last action, under the book left of Done, for five seconds: whole (Kees, 2026-12-21: nothing is cut off), on one or
+	 * two lines beside Done, on three from the book's foot; a longer one runs out of its room, which the layout check reports.
+	 */
 	private void drawStatus(GuiGraphics g) {
 		if (statusTicks <= 0 || status == null) return;
 		Box d = lay.done();
 		int x = HeartBook.EDGE, w = d.x() - 6 - x;
 		List<FormattedCharSequence> lines = font.split(status, Math.max(20, w));
-		int y = d.y() + (lines.size() > 1 ? 1 : 6);
+		int y = lines.size() <= 2 ? d.y() + (lines.size() > 1 ? 1 : 6) : lay.book().bottom() + 1;
+		int step = lines.size() <= 2 ? 10 : LINE_H;
 		int color = statusOk ? STATUS_GREEN : STATUS_RED;
-		if (lines.size() <= 2) {
-			for (FormattedCharSequence line : lines) {
-				g.drawString(font, line, x, y, color, true);
-				note(AREA_FOOTER, -1, x, y, Math.min(w, font.width(line)), LINE_H);
-				wrote(line);
-				y += 10;
-			}
-		} else {
-			g.drawString(font, lines.get(0), x, y, color, true);
-			note(AREA_FOOTER, -1, x, y, Math.min(w, font.width(lines.get(0))), LINE_H);
-			wrote(lines.get(0));
-			text(g, status, x, y + 10, w, color, AREA_FOOTER, -1); // the rest does not fit: cut (and counted)
+		for (FormattedCharSequence line : lines) {
+			g.drawString(font, line, x, y, color, true);
+			note(AREA_FOOTER, -1, x, y, Math.min(w, font.width(line)), LINE_H);
+			wrote(line);
+			y += step;
 		}
 	}
 
@@ -2038,8 +2069,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int rows = 0;
 		for (GoalLine goal : o.goals()) {
 			if (rows++ >= dev.villageheart.core.heart.HeartLimits.MAX_GOAL_ROWS) break;
-			// one line each: an 8 x 8 check (met) or an open box, the goal's name, its count right-aligned; a counted goal gets a bar under it.
-			// A name too long for the line is shortened with "…", the whole goal in its tooltip.
+			// an 8 x 8 check (met) or an open box, the goal's name, its count right-aligned; a counted goal gets a bar under it. A name too
+			// long for its line goes on to a second one (Kees, 2026-12-21: nothing in the book is cut off).
 			int grp = groupCounter++, color = goal.met() ? GREEN : INK;
 			icon(g, goal.met() ? ModTextures.GOAL_MET : ModTextures.GOAL_OPEN, x, y, 8, grp);
 			if (goal.counted()) {
@@ -2047,12 +2078,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				int cw = font.width(count.getString());
 				textRight(g, count, x + w, y, cw + 1, color, grp);
 				Component name = Component.translatableWithFallback(goal.nameKey(), text(goal.label()).getString());
-				int room = w - 10 - cw - 4;
-				line(g, name, font.width(name.getString()) > room ? text(goal.label()) : null, x + 10, y, room, color, grp, mx, my);
+				y = wrap(g, name, x + 10, y, w - 10 - cw - 4, color, grp);
 			} else {
-				line(g, text(goal.label()), null, x + 10, y, w - 10, color, grp, mx, my);
+				y = wrap(g, text(goal.label()), x + 10, y, w - 10, color, grp);
 			}
-			y += LINE_H;
 			if (goal.counted()) {
 				int bw = w - 10, fill = Math.max(0, Math.min(bw, bw * goal.have() / goal.need()));
 				g.fill(x + 10, y, x + 10 + bw, y + 2, BAR_BG);
@@ -2547,11 +2576,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int rowW = rowWidth(r);
 		int ry = r[1] - scroll[TAB_STOCKPILE];
 		for (StockLine line : st.items()) {
-			if (ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) {
-				row(ry, STOCK_ROW_H);
-				drawStockRow(g, line, r[0], ry, rowW, mx, my, r);
+			int h = stockRowH(line);
+			if (ry >= r[1] && ry + h <= r[1] + r[3]) {
+				row(ry, h);
+				drawStockRow(g, line, r[0], ry, rowW, h, mx, my, r);
 			}
-			ry += STOCK_ROW_H;
+			ry += h;
 		}
 		if (st.moreKinds() > 0 && ry >= r[1] && ry + STOCK_ROW_H <= r[1] + r[3]) {
 			row(ry, STOCK_ROW_H);
@@ -2607,16 +2637,44 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		for (AbstractWidget wd : actionWidgets) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
 	}
 
-	private void drawStockRow(GuiGraphics g, StockLine line, int x, int y, int w, int mx, int my, int[] lr) {
+	/** A Stores row's item name: the item's name, or its id when the client does not know it. */
+	private Component stockName(StockLine line) {
+		ItemStack stack = stack(line.itemId());
+		return stack.isEmpty() ? Component.literal(line.itemId()) : stack.getHoverName();
+	}
+
+	/** The room for a Stores row's name: beside the item's icon, left of its count. */
+	private int stockNameW(StockLine line, int w) { return w - 20 - font.width(t("stock.count", line.count()).getString()) - 6; }
+
+	/** A Stores row is one item's icon high; a name too long for one line goes on to the next, and a row with more than two grows. */
+	private int stockRowH(StockLine line) {
+		return Math.max(STOCK_ROW_H, font.split(stockName(line), Math.max(10, stockNameW(line, rowWidth(listRect())))).size() * LINE_H);
+	}
+
+	/** The heights of the Stores rows, the "N more kinds" row included. */
+	private int[] stockRowHeights() {
+		Stock st = snap().stock();
+		int[] out = new int[st.items().size() + (st.moreKinds() > 0 ? 1 : 0)];
+		for (int i = 0; i < out.length; i++) out[i] = i < st.items().size() ? stockRowH(st.items().get(i)) : STOCK_ROW_H;
+		return out;
+	}
+
+	/**
+	 * One item: its icon, its name and its count. The name is written whole (Kees, 2026-12-21: nothing in the book is cut off): a long one
+	 * on two lines in the row, a longer one on more as the row grows.
+	 */
+	private void drawStockRow(GuiGraphics g, StockLine line, int x, int y, int w, int h, int mx, int my, int[] lr) {
 		int grp = groupCounter++;
 		ItemStack stack = stack(line.itemId());
 		item(g, stack, x + 1, y + 1, grp);
 		Component count = t("stock.count", line.count());
 		int countW = font.width(count.getString());
-		Component name = stack.isEmpty() ? Component.literal(line.itemId()) : stack.getHoverName();
-		text(g, name, x + 20, y + 5, w - 20 - countW - 6, INK, grp);
-		textRight(g, count, x + w - 2, y + 5, countW + 2, line.forSale() > 0 ? GREEN : INK2, grp);
-		if (line.forSale() > 0 && inside(mx, my, x, y, w, STOCK_ROW_H) && my >= lr[1] && my < lr[1] + lr[3]) tip(g, t("stock.for_sale", line.forSale()));
+		Component name = stockName(line);
+		int nameW = stockNameW(line, w);
+		int lines = font.split(name, Math.max(10, nameW)).size();
+		wrap(g, name, x + 20, lines == 1 ? y + 5 : y, nameW, INK, grp);
+		textRight(g, count, x + w - 2, lines <= 2 ? y + 5 : y, countW + 2, line.forSale() > 0 ? GREEN : INK2, grp);
+		if (line.forSale() > 0 && inside(mx, my, x, y, w, h) && my >= lr[1] && my < lr[1] + lr[3]) tip(g, t("stock.for_sale", line.forSale()));
 	}
 
 	// ---- Market (the old Trade: caravans #91) ----------------------------------------------------------
@@ -2773,12 +2831,20 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int[] r = listRect();
 		if (!rightSide(mx)) {
 			if (mx < r[0] || mx >= r[0] + rowWidth(r) || my < r[1] || my >= r[1] + r[3]) return false;
-			int idx = (int) (my - r[1] + scroll[TAB_TRADE]) / TRADE_ROW_H;
+			int at = (int) (my - r[1] + scroll[TAB_TRADE]);
 			var rows = tradePrices();
-			if (idx < 0 || idx >= rows.size() || !wholeRow(r[1] + idx * TRADE_ROW_H - scroll[TAB_TRADE], TRADE_ROW_H, r)) return false;
-			selectedPrice = rows.get(idx).item();
-			actionsDirty = true;
-			return true;
+			int top = 0;
+			for (var row : rows) {
+				int h = priceRowH(row);
+				if (at >= top && at < top + h) {
+					if (!wholeRow(r[1] + top - scroll[TAB_TRADE], h, r)) return false;
+					selectedPrice = row.item();
+					actionsDirty = true;
+					return true;
+				}
+				top += h;
+			}
+			return false;
 		}
 		int[] o = offerRect();
 		if (mx < o[0] || mx >= o[0] + o[2] || my < o[1] || my >= o[1] + o[3]) return false;
@@ -2797,12 +2863,18 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			}
 			return false;
 		}
-		int idx = at / TRADE_ROW_H;
-		var offers = snap().trade().offers();
-		if (idx < 0 || idx >= offers.size() || !wholeRow(o[1] + idx * TRADE_ROW_H - offerScroll, TRADE_ROW_H, o)) return false;
-		selectedOffer = offers.get(idx).id();
-		actionsDirty = true;
-		return true;
+		int top = 0;
+		for (var of : snap().trade().offers()) {
+			int h = offerRowH(of);
+			if (at >= top && at < top + h) {
+				if (!wholeRow(o[1] + top - offerScroll, h, o)) return false;
+				selectedOffer = of.id();
+				actionsDirty = true;
+				return true;
+			}
+			top += h;
+		}
+		return false;
 	}
 
 	/** The exact price of one item, for tooltips ("0.04"). */
@@ -2850,11 +2922,12 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		var rows = tradePrices();
 		if (rows.isEmpty()) wrap(g, t("trade.no_prices"), r[0] + 2, y + 3, w - 4, INK2, -1);
 		for (var row : rows) {
-			if (y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) {
-				row(y, TRADE_ROW_H);
-				drawPriceRow(g, row, r[0], y, w, mx, my, r);
+			int h = priceRowH(row);
+			if (y >= r[1] && y + h <= r[1] + r[3]) {
+				row(y, h);
+				drawPriceRow(g, row, r[0], y, w, h, mx, my, r);
 			}
-			y += TRADE_ROW_H;
+			y += h;
 		}
 		if (tv.morePrices() > 0 && y >= r[1] && y + TRADE_ROW_H <= r[1] + r[3]) {
 			row(y, TRADE_ROW_H);
@@ -2895,31 +2968,65 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		} else {
 			if (tv.offers().isEmpty()) wrap(g, t("trade.no_offers"), o[0] + 2, o[1] + 3, o[2] - 4, INK2, -1);
 			for (var of : tv.offers()) {
-				if (oy >= o[1] && oy + TRADE_ROW_H <= o[1] + o[3]) {
-					row(oy, TRADE_ROW_H);
-					drawOfferRow(g, of, o[0], oy, ew, mx, my, o);
+				int h = offerRowH(of);
+				if (oy >= o[1] && oy + h <= o[1] + o[3]) {
+					row(oy, h);
+					drawOfferRow(g, of, o[0], oy, ew, h, mx, my, o);
 				}
-				oy += TRADE_ROW_H;
+				oy += h;
 			}
 		}
 		endScroll(g);
 		scrollbar(g, o, offersH, offerScroll);
 	}
 
-	/** Your goods, two lines a row: the item; then its price a stack (in its tag's colour), the rule, and how many are in Storage. */
-	private void drawPriceRow(GuiGraphics g, dev.villageheart.core.heart.TradeView.PriceRow row, int x, int y, int w, int mx, int my, int[] r) {
+	/** An item's name on a Market row: its name, or its id when the client does not know it. */
+	private Component itemName(String item) {
+		ItemStack stack = stack(item);
+		return stack.isEmpty() ? Component.literal(item) : stack.getHoverName();
+	}
+
+	/** How many lines {@code c} takes wrapped to {@code w}. */
+	private int linesOf(Component c, int w) { return Math.max(1, font.split(c, Math.max(10, w)).size()); }
+
+	/** A row of your goods: the item's name (on as many lines as it needs, Kees 2026-12-21: nothing is cut off), then its price line. */
+	private int priceRowH(dev.villageheart.core.heart.TradeView.PriceRow row) {
+		return TRADE_ROW_H + (linesOf(itemName(row.item()), rowWidth(listRect()) - 22) - 1) * LINE_H;
+	}
+
+	/** The heights of the Market's goods rows (one row's room for "nothing has a price" when there are none), the "N more kinds" row included. */
+	private int[] priceRowHeights() {
+		var rows = tradePrices();
+		int[] out = new int[Math.max(1, rows.size()) + (snap().trade().morePrices() > 0 ? 1 : 0)];
+		for (int i = 0; i < out.length; i++) out[i] = i < rows.size() ? priceRowH(rows.get(i)) : TRADE_ROW_H;
+		return out;
+	}
+
+	/** A town's listing: "64 Cobblestone" (on as many lines as it needs), then its price. */
+	private Component offerName(dev.villageheart.core.heart.TradeView.OfferRow o) { return Component.literal(o.count() + " ").append(itemName(o.item())); }
+
+	/** The room for a listing's name: the column less its scrollbar (whether or not it scrolls), the icon and the margins. */
+	private int offerNameW() { return rowWidth(offerRect()) - 24; }
+
+	private int offerRowH(dev.villageheart.core.heart.TradeView.OfferRow o) { return TRADE_ROW_H + (linesOf(offerName(o), offerNameW()) - 1) * LINE_H; }
+
+	/**
+	 * Your goods, two lines a row: the item (whole, on more lines when it is long); then its price a stack (in its tag's colour), the rule,
+	 * and how many are in Storage.
+	 */
+	private void drawPriceRow(GuiGraphics g, dev.villageheart.core.heart.TradeView.PriceRow row, int x, int y, int w, int h, int mx, int my, int[] r) {
 		int grp = groupCounter++;
-		if (row.item().equals(selectedPrice)) g.fill(x, y, x + w, y + TRADE_ROW_H, SELECTED);
+		if (row.item().equals(selectedPrice)) g.fill(x, y, x + w, y + h, SELECTED);
 		ItemStack stack = stack(row.item());
 		item(g, stack, x + 1, y + 2, grp);
-		Component name = stack.isEmpty() ? Component.literal(row.item()) : stack.getHoverName();
-		line(g, name, null, x + 20, y + 1, w - 22, INK, grp, -1, -1); // the row's tooltip names it in full
+		Component name = itemName(row.item());
+		int py = wrap(g, name, x + 20, y + 1, w - 22, INK, grp); // the price line goes under the name's last line
 		// a full stack's price (one item for what does not stack): "0.04" each is unreadable, "2.6e" a stack is not
 		int maxStack = stack.isEmpty() ? 1 : stack.getMaxStackSize();
 		double perStack = dev.villageheart.core.market.PriceFormat.stackTotal(row.price(), maxStack);
 		String arrow = row.arrow() == 1 ? "▲" : row.arrow() == 2 ? "▼" : "";
 		int px = x + 20;
-		px += text(g, Component.literal(dev.villageheart.core.market.PriceFormat.brief(perStack) + "e" + arrow), px, y + 10, 40, tagColor(row.tag(), INK), grp) + 6;
+		px += text(g, Component.literal(dev.villageheart.core.market.PriceFormat.brief(perStack) + "e" + arrow), px, py, 40, tagColor(row.tag(), INK), grp) + 6;
 		Component stock = Component.literal(Long.toString(row.stock()));
 		int sw = font.width(stock.getString());
 		// the rule is left out while the right page shows the contracts (their bar has no rule buttons)
@@ -2930,29 +3037,29 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				default -> t("trade.rule.keep", row.keep());
 			};
 			int room = x + w - 2 - sw - 6 - px;
-			if (font.width(rule.getString()) <= room) text(g, rule, px, y + 10, room, row.rule() == 1 || row.rule() == 2 ? YELLOW : INK2, grp);
+			if (font.width(rule.getString()) <= room) text(g, rule, px, py, room, row.rule() == 1 || row.rule() == 2 ? YELLOW : INK2, grp);
 		}
-		textRight(g, stock, x + w - 2, y + 10, sw + 1, INK2, grp);
-		if (inside(mx, my, x, y, w, TRADE_ROW_H) && my >= r[1] && my < r[1] + r[3]) {
+		textRight(g, stock, x + w - 2, py, sw + 1, INK2, grp);
+		if (inside(mx, my, x, y, w, h) && my >= r[1] && my < r[1] + r[3]) {
 			String each = emeraldsOf(row.price()) + (row.price() == 1.0 ? " emerald" : " emeralds");
 			tip(g, maxStack > 1 ? t("trade.price_tip", name, each, dev.villageheart.core.market.PriceFormat.brief(perStack), maxStack, tagName(row.tag()), row.stock())
 					: t("trade.price_tip_single", name, each, tagName(row.tag()), row.stock()));
 		}
 	}
 
-	/** Another town's listing, two lines: how many of what; then its price in its tag's colour. */
-	private void drawOfferRow(GuiGraphics g, dev.villageheart.core.heart.TradeView.OfferRow o, int x, int y, int w, int mx, int my, int[] r) {
+	/** Another town's listing, two lines: how many of what (whole, on more lines when it is long); then its price in its tag's colour. */
+	private void drawOfferRow(GuiGraphics g, dev.villageheart.core.heart.TradeView.OfferRow o, int x, int y, int w, int h, int mx, int my, int[] r) {
 		int grp = groupCounter++;
-		if (o.id() == selectedOffer) g.fill(x, y, x + w, y + TRADE_ROW_H, SELECTED);
-		if (o.onList()) g.fill(x, y, x + 2, y + TRADE_ROW_H, GREEN);
+		if (o.id() == selectedOffer) g.fill(x, y, x + w, y + h, SELECTED);
+		if (o.onList()) g.fill(x, y, x + 2, y + h, GREEN);
 		ItemStack stack = stack(o.item());
 		item(g, stack, x + 3, y + 2, grp);
 		// the price in its tag's colour, with the tag's arrow: a listing on Sale was listed cheap
 		String arrow = o.tag() == 1 || o.tag() == 2 ? "▼" : o.tag() == 3 ? "▲" : "";
-		Component name = stack.isEmpty() ? Component.literal(o.item()) : stack.getHoverName();
-		line(g, Component.literal(o.count() + " ").append(name), null, x + 22, y + 1, w - 24, o.onList() ? GREEN : INK, grp, -1, -1); // in full in the row's tooltip
-		text(g, Component.literal(o.price() + "e" + arrow), x + 22, y + 10, w - 24, tagColor(o.tag(), GOLD), grp);
-		if (inside(mx, my, x, y, w, TRADE_ROW_H) && my >= r[1] && my < r[1] + r[3]) {
+		Component name = itemName(o.item());
+		int py = wrap(g, offerName(o), x + 22, y + 1, offerNameW(), o.onList() ? GREEN : INK, grp); // whole, on more lines when long
+		text(g, Component.literal(o.price() + "e" + arrow), x + 22, py, w - 24, tagColor(o.tag(), GOLD), grp);
+		if (inside(mx, my, x, y, w, h) && my >= r[1] && my < r[1] + r[3]) {
 			Component offer = t("trade.offer_tip", o.town(), o.count(), name, dev.villageheart.core.Plural.emeralds(o.price()));
 			if (o.tag() != 0) offer = Component.empty().append(offer).append(" (").append(tagName(o.tag())).append(")");
 			tip(g, offer);
@@ -2990,7 +3097,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	/** The height of the right column's content: the towns' goods or the contracts. */
 	private int offerContentH() {
-		if (!tradeContracts) return snap().trade().offers().size() * TRADE_ROW_H;
+		if (!tradeContracts) {
+			int h = 0;
+			for (var of : snap().trade().offers()) h += offerRowH(of);
+			return h;
+		}
 		int h = 0;
 		for (var e : contractEntries()) h += entryH(e);
 		return h;
@@ -2999,7 +3110,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** Where the right column of the Market may stop scrolling: at the top of a listing, a contract or a heading. */
 	private ScrollStops offerStops() {
 		int viewH = offerRect()[3];
-		if (!tradeContracts) return ScrollStops.uniform(viewH, snap().trade().offers().size(), TRADE_ROW_H);
+		if (!tradeContracts) return ScrollStops.rows(viewH, snap().trade().offers().stream().mapToInt(this::offerRowH).toArray());
 		return ScrollStops.rows(viewH, contractEntries().stream().mapToInt(this::entryH).toArray());
 	}
 
@@ -3143,8 +3254,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		Component left = t("trade.posted_row", p.filled(), p.count(), p.held());
 		Component due = t("trade.contract.due", p.dueTrip());
 		int dw = font.width(due.getString());
-		text(g, left, x + 23, y + 5, w - 23 - dw - 6, each >= p.priceNow() ? INK : YELLOW, grp);
-		textRight(g, due, x + w - 2, y + 5, dw + 1, INK2, grp);
+		// on one line when it fits beside "due N"; else the two on two lines of the row, so neither is cut (Kees, 2026-12-21)
+		boolean oneLine = font.width(left.getString()) <= w - 23 - dw - 6;
+		text(g, left, x + 23, oneLine ? y + 5 : y, oneLine ? w - 23 - dw - 6 : w - 25, each >= p.priceNow() ? INK : YELLOW, grp);
+		textRight(g, due, x + w - 2, oneLine ? y + 5 : y + LINE_H, dw + 1, INK2, grp);
 		if (hover) {
 			tip(g, t(p.cancellable() ? "trade.posted_tip_cancel" : "trade.posted_tip", p.count(), st.getHoverName(), emeraldsOf(each),
 					emeraldsOf(p.priceNow()), dev.villageheart.core.Plural.emeralds(p.held()), p.filled(), p.dueTrip()));
