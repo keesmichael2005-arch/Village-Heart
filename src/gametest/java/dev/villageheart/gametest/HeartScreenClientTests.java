@@ -248,7 +248,8 @@ final class HeartScreenClientTests {
 				}
 				if (!gone) throw new AssertionError("the worker was not fired through the UI: " + snapshot(context).villagers());
 
-				// ---- T-L4-2: a long list scrolls, a long item name is cut with an ellipsis
+				// ---- T-L4-2: a long list scrolls; a long item name shows whole, wrapped onto two lines in its row (Kees, 2026-12-21: nothing in
+				// the book is cut off with "…")
 				for (int i = 0; i < 17; i++) summon(srv, new UUID(1, i), null, 4 + i % 6, y, 6 + i / 6);
 				boolean listed = false;
 				for (int i = 0; i < 100 && !listed; i++) {
@@ -276,7 +277,15 @@ final class HeartScreenClientTests {
 				if (!longName) throw new AssertionError("the long-named item never showed up");
 				context.waitTicks(3);
 				int clipped = context.computeOnClient(mc -> screen(mc).clippedThisFrame());
-				if (clipped != 1) throw new AssertionError("exactly the long item name should be cut, " + clipped + " texts were");
+				if (clipped != 0) throw new AssertionError("nothing should be cut off, " + clipped + " texts were: " + context.computeOnClient(mc -> screen(mc).lastClippedText()));
+				String itemName = context.computeOnClient(mc -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WAXED_WEATHERED_CUT_COPPER_STAIRS)
+						.getHoverName().getString());
+				List<String> written = context.computeOnClient(mc -> screen(mc).textsShown());
+				boolean twoLines = false;
+				for (int i = 0; i + 1 < written.size(); i++) twoLines |= (written.get(i).strip() + " " + written.get(i + 1).strip()).equals(itemName);
+				if (!twoLines || written.contains(itemName)) {
+					throw new AssertionError("the long item name \"" + itemName + "\" should show whole, on two lines in its row: " + written);
+				}
 				List<String> problems = context.computeOnClient(mc -> screen(mc).layoutProblems());
 				if (!problems.isEmpty()) throw new AssertionError("layout problems: " + problems);
 
