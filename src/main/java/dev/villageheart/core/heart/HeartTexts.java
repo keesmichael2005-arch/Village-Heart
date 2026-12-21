@@ -162,6 +162,26 @@ public final class HeartTexts {
 		EN.put(PREFIX + "trade.rumour_short", "%s is short of %s: the price is up.");
 		EN.put(PREFIX + "trade.rumour_more", " (+%s more)");
 		EN.put(PREFIX + "trade.rumour_none", "No news from the other towns this cycle");
+		// #155: the caravan's short lines on the Market, each designed to fit the page whole (the sentences above are their tooltips)
+		EN.put(PREFIX + "trade.line.none", "No merchant hired");
+		EN.put(PREFIX + "trade.line.idle", "Waiting for prep day");
+		EN.put(PREFIX + "trade.line.prep", "Prep: leaves tomorrow");
+		EN.put(PREFIX + "trade.line.away", "Away: home in %s days");
+		EN.put(PREFIX + "trade.line.away.one", "Away: home in %s day");
+		EN.put(PREFIX + "trade.line.away_today", "Away: home today");
+		EN.put(PREFIX + "trade.line.no_guard", "No guard: 1 in %s robbed");
+		EN.put(PREFIX + "trade.line.guard_off", "Guard off: 1 in %s robbed");
+		EN.put(PREFIX + "trade.line.guard_on", "Guard goes with it");
+		EN.put(PREFIX + "trade.line.orders", "Orders: %s/%s slots, %s");
+		EN.put(PREFIX + "trade.line.orders_short", "Orders: %s/%s, %s");
+		EN.put(PREFIX + "trade.line.orders_shortest", "%s/%s slots, %s");
+		EN.put(PREFIX + "trade.line.last_none", "No trip yet");
+		EN.put(PREFIX + "trade.line.last_robbed", "Last trip: robbed");
+		EN.put(PREFIX + "trade.line.last", "Last trip: %s, %s");
+		EN.put(PREFIX + "trade.line.last_short", "Last trip: %s");
+		EN.put(PREFIX + "trade.line.news", "News from %s towns");
+		EN.put(PREFIX + "trade.line.news.one", "News from %s town");
+		EN.put(PREFIX + "trade.line.no_news", "No news this cycle");
 		EN.put(PREFIX + "trade.prices", "Your goods: price a stack, rule");
 		EN.put(PREFIX + "trade.prices_contracts", "Your goods: price a stack");
 		EN.put(PREFIX + "trade.offers", "Other towns' goods");
