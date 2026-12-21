@@ -1058,7 +1058,16 @@ mouse wheel moves one row a notch, the end is the first row from which the rest 
 it (`core/heart/ScrollStops`). Nothing is cut off: a line or a button label too long
 for its place is shortened with "…" and its tooltip has the whole of it; a count of one reads singular ("1 day", "1 player"). A screen smaller than the book plus Done (372 x 232 GUI pixels) draws the book scaled down, and mouse positions go
 through the same scale. The rules (bookmarks, gates, the page turn, the layout) are `core/heart/HeartBook`.
-The spreads: Village: name, tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
+The art (#155, Kees 2026-12-21, `docs/plans/heart-book-art.md`), all hand-drawn pixel grids from `scripts/art/heart_book.py`: a leather cover
+with gold corner pieces and clasps, torn older leaves under the pages, a dark spine with crossed thread stitches; a red wax seal with a heart on
+the bottom-right corner and a village map scrap (an X for the Heart) out of the left side, decoration only and never over the writing. Each
+spread's left page opens with a title row: the title's first letter twice its size in a gold-framed box of the bookmark's colour, the rest
+of the title (the Village's is the village's name), the bookmark's ink sketch at the right end, a drawn divider under it; the left page's
+writing starts under it (`HeartBook.leftBody`). A right page with nothing chosen (People, Buildings, Members) shows a bigger sketch where its
+writing leaves room. Each page's main action is a red ribbon banner (`BannerButton`): Village Deposit all; People Assign and Move here;
+Buildings Check now; Market Order and Post; Members Transfer ownership. The Heart's icons are brown ink drawings with one accent colour
+(`InkArt`); status keeps green, red and amber. Item pictures stay items. Other screens keep their art.
+The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
 at the foot of the left page | Needs you (the alerts; those that do not fit above Today are one "(+N more)" line with the rest in its
 tooltip), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
 (workers by job, no job, children; Living or Remembered) with a status mark | the chosen villager's page (job, level bar, fed / bed / paid, what
