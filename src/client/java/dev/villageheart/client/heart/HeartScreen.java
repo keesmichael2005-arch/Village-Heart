@@ -206,6 +206,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private List<Rect> lastDecor = List.of();
 	private String titleShown = "", lastTitleShown = "";
 	private boolean bigSketch, lastBigSketch;
+	/** Every piece of writing drawn this frame, as drawn, and every text shortened to fit (Kees, 2026-12-21: nothing in the book is cut off). */
+	private List<String> texts = new ArrayList<>(), lastTexts = List.of();
+	private List<String> shortened = new ArrayList<>(), lastShortened = List.of();
+	static final String ELLIPSIS = "…";
 
 	public HeartScreen(HeartMenu menu, Inventory inventory, Component title) {
 		super(title);
@@ -387,6 +391,21 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (area != null) area.rows().add(new int[] {y, h});
 	}
 
+	/** Writing drawn this frame (for {@link #layoutProblems}). */
+	private void wrote(String s) {
+		if (recordLayout) texts.add(s);
+	}
+
+	private void wrote(FormattedCharSequence line) {
+		if (!recordLayout) return;
+		StringBuilder b = new StringBuilder();
+		line.accept((i, style, cp) -> {
+			b.appendCodePoint(cp);
+			return true;
+		});
+		texts.add(b.toString());
+	}
+
 	/** Draws {@code c} in ink (no shadow on paper), cut with an ellipsis to {@code maxW}; returns the drawn width. */
 	private int text(GuiGraphics g, Component c, int x, int y, int maxW, int color, int area, int group) {
 		String s = c.getString();
@@ -394,11 +413,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			s = font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…"))) + "…";
 			clipped++;
 			lastClippedText = c.getString() + " in " + maxW;
+			if (recordLayout) shortened.add(c.getString());
 		}
 		int w = font.width(s);
 		if (!whole(y, LINE_H)) return w;
 		g.drawString(font, s, x, y, color, area == AREA_FOOTER);
 		note(area, group, x, y, w, LINE_H);
+		wrote(s);
 		return w;
 	}
 
@@ -410,11 +431,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			s = font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…"))) + "…";
 			clipped++;
 			lastClippedText = c.getString() + " in " + maxW;
+			if (recordLayout) shortened.add(c.getString());
 		}
 		int w = font.width(s);
 		if (!whole(y, LINE_H)) return;
 		g.drawString(font, s, right - w, y, color, false);
 		note(AREA_BODY, group, right - w, y, w, LINE_H);
+		wrote(s);
 	}
 
 	/**
@@ -428,6 +451,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (!whole(y, LINE_H)) return w;
 		g.drawString(font, s, x, y, color, false);
 		note(AREA_BODY, group, x, y, w, LINE_H);
+		wrote(s);
+		if (recordLayout && !s.equals(all)) shortened.add(all);
 		Component show = tip != null ? tip : s.equals(all) ? null : c;
 		if (show != null && inside(mx, my, x, y - 1, Math.max(w, maxW), LINE_H)) tip(g, show);
 		return w;
@@ -439,6 +464,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			if (whole(y, LINE_H)) {
 				g.drawString(font, line, x, y, color, false);
 				note(AREA_BODY, group, x, y, Math.min(w, font.width(line)), LINE_H);
+				wrote(line);
 			}
 			y += LINE_H;
 		}
@@ -532,6 +558,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	public int currentTab() { return tab; }
 
 	public int clippedThisFrame() { return lastClipped; }
+
+	/** Every piece of writing the last frame drew, line by line, as drawn (for tests). */
+	public List<String> textsShown() { return List.copyOf(lastTexts); }
 
 	/** The scrolling list's rectangle {x, y, w, h} on the current tab: on the left page, under its heading, above its buttons. */
 	private int[] listRect() {
@@ -732,20 +761,26 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				bottom = Math.max(bottom, r[0] + r[1]);
 			}
 		}
-		// every button's label fits inside the button; one that has to be shortened says the whole of it in its tooltip
+		// every button's label fits inside the button whole: never shortened with "…" (Kees, 2026-12-21)
 		for (AbstractWidget w : actionWidgets) {
 			if (w instanceof PageButton pb) {
 				String shown = pb.shownLabel(font), whole = pb.getMessage().getString();
 				int lw = font.width(shown);
 				if (lw > pb.innerWidth()) out.add("label wider than its button: \"" + shown + "\" is " + lw + " px in " + pb.innerWidth());
-				else if (!shown.equals(whole) && !pb.hasTooltip()) out.add("label shortened with no tooltip: \"" + whole + "\"");
+				if (!shown.equals(whole) || shown.endsWith(ELLIPSIS)) out.add("label cut off with \"" + ELLIPSIS + "\": \"" + whole + "\" shows as \"" + shown + "\"");
 			}
 		}
 		// the search box's placeholder fits inside the box
-		if (tradeSearch != null && actionWidgets.contains(tradeSearch) && tradeSearchHint != null
-				&& font.width(tradeSearchHint.getString()) > tradeSearch.getInnerWidth()) {
-			out.add("placeholder wider than its box: \"" + tradeSearchHint.getString() + "\" in " + tradeSearch.getInnerWidth());
+		if (tradeSearch != null && actionWidgets.contains(tradeSearch) && tradeSearchHint != null) {
+			if (font.width(tradeSearchHint.getString()) > tradeSearch.getInnerWidth()) {
+				out.add("placeholder wider than its box: \"" + tradeSearchHint.getString() + "\" in " + tradeSearch.getInnerWidth());
+			}
+			if (tradeSearchHint.getString().endsWith(ELLIPSIS)) out.add("placeholder cut off with \"" + ELLIPSIS + "\": \"" + tradeSearchHint.getString() + "\"");
 		}
+		// nothing in the book is shown cut off (Kees, 2026-12-21, "the market one has words cut off"): no writing ends in "…", and no text was
+		// shortened to fit its room
+		for (String t : lastTexts) if (t.stripTrailing().endsWith(ELLIPSIS)) out.add("writing cut off with \"" + ELLIPSIS + "\": \"" + t + "\"");
+		for (String t : lastShortened) out.add("writing shortened to fit: \"" + t + "\"");
 		return out;
 	}
 
@@ -1520,6 +1555,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				g.drawString(font, line, x, y, color, false);
 				int tw = Math.min(w, font.width(line));
 				note(AREA_BODY, grp, x, y, tw, LINE_H);
+				wrote(line);
 				int top = Math.max(y - 1, col[1]), bottom = Math.min(y - 1 + LINE_H, col[1] + col[3]);
 				if (bottom > top) links.add(new Link(x, top, tw, bottom - top, id));
 			}
@@ -1796,6 +1832,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		lastTitleShown = titleShown;
 		lastBigSketch = bigSketch;
 		bigSketch = false;
+		lastTexts = texts;
+		texts = new ArrayList<>();
+		lastShortened = shortened;
+		shortened = new ArrayList<>();
 		screenMouseX = mouseX;
 		screenMouseY = mouseY;
 		tab();
@@ -1933,6 +1973,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			int x = paper[i].x() + (paper[i].w() - font.width(s)) / 2;
 			g.drawString(font, s, x, y, PAGE_NUMBER, false);
 			note(AREA_BODY, -1, x, y, font.width(s), LINE_H);
+			wrote(s);
 		}
 	}
 
@@ -1948,11 +1989,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			for (FormattedCharSequence line : lines) {
 				g.drawString(font, line, x, y, color, true);
 				note(AREA_FOOTER, -1, x, y, Math.min(w, font.width(line)), LINE_H);
+				wrote(line);
 				y += 10;
 			}
 		} else {
 			g.drawString(font, lines.get(0), x, y, color, true);
 			note(AREA_FOOTER, -1, x, y, Math.min(w, font.width(lines.get(0))), LINE_H);
+			wrote(lines.get(0));
 			text(g, status, x, y + 10, w, color, AREA_FOOTER, -1); // the rest does not fit: cut (and counted)
 		}
 	}
