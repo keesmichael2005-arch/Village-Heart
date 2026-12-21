@@ -158,6 +158,10 @@ final class HeartBookClientTests {
 						int real = mc.font.width(String.valueOf(c)), table = dev.villageheart.core.heart.BookFont.width(c);
 						if (real != table) return "'" + c + "' is " + real + " px in the font, " + table + " in BookFont";
 					}
+					char x = dev.villageheart.core.heart.BookFont.TIMES;
+					if (mc.font.width(String.valueOf(x)) != dev.villageheart.core.heart.BookFont.width(x)) {
+						return "'×' is " + mc.font.width(String.valueOf(x)) + " px in the font, " + dev.villageheart.core.heart.BookFont.width(x) + " in BookFont";
+					}
 					return "";
 				});
 				if (!mismatch.isEmpty()) throw new AssertionError(mismatch);

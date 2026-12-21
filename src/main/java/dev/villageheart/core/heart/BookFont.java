@@ -2,7 +2,7 @@ package dev.villageheart.core.heart;
 
 /**
  * How wide writing is in Minecraft's default font (1.21.11: its ASCII glyph sheet, font/ascii, and the space provider), in GUI
- * pixels: each glyph's drawn width plus one pixel of spacing, a space 4. Printable ASCII only, so a unit test can check that a line the
+ * pixels: each glyph's drawn width plus one pixel of spacing, a space 4. Printable ASCII and the "×" of a count only, so a unit test can check that a line the
  * Heart book writes fits its page (Kees, 2026-12-21: nothing in the book is cut off). The Heart book's client test checks this table
  * against the real font, glyph by glyph.
  */
@@ -25,8 +25,12 @@ public final class BookFont {
 		for (char c : chars.toCharArray()) ADVANCE[c] = w;
 	}
 
-	/** The width of one printable ASCII character. */
+	/** The "×" of a Stores count ("× 64"), from the font's sheet of other glyphs: 6, as wide as a letter. */
+	public static final char TIMES = '\u00d7';
+
+	/** The width of one printable ASCII character or {@link #TIMES}. */
 	public static int width(char c) {
+		if (c == TIMES) return 6;
 		if (c < 32 || c > 126) throw new IllegalArgumentException("not in the width table: U+" + Integer.toHexString(c));
 		return ADVANCE[c];
 	}

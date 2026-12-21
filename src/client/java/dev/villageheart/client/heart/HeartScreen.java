@@ -466,6 +466,27 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	private int wrapHeight(Component c, int w) { return Math.max(1, font.split(c, Math.max(10, w)).size()) * LINE_H; }
 
+	/**
+	 * A row's name in lines (core {@link dev.villageheart.core.heart.BookWrap}): the first beside the row's right column ({@code columnW}:
+	 * a count, a status icon), every later line the whole {@code nameW}.
+	 */
+	private List<String> rowLines(Component name, int nameW, int columnW) {
+		return dev.villageheart.core.heart.BookWrap.beside(name.getString(), Math.max(10, nameW), columnW, font::width);
+	}
+
+	/** Writes {@code lines} one under another from {@code y}; returns the y under them. */
+	private int drawLines(GuiGraphics g, List<String> lines, int x, int y, int color, int group) {
+		for (String l : lines) {
+			if (whole(y, LINE_H)) {
+				g.drawString(font, l, x, y, color, false);
+				note(AREA_BODY, group, x, y, font.width(l), LINE_H);
+				wrote(l);
+			}
+			y += LINE_H;
+		}
+		return y;
+	}
+
 	/** A heading: the words (wrapped) and a thin rule under them; returns where the writing under it starts. */
 	private int heading(GuiGraphics g, Component c, int x, int y, int w, int color) {
 		int end = wrap(g, c, x, y, w, color, groupCounter++);
@@ -1155,15 +1176,20 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** A People row's name: the villager's, else the person's. */
 	private static String personName(VillagerRow v, PeopleView.PersonRow p) { return v != null ? v.name() : p != null ? p.name() : ""; }
 
-	/** The room for a People row's name: after its job icon, before its status icon (a worker's) and the row's margin. */
-	private int personNameW(VillagerRow v, int w) { return w - 13 - (v != null && statusIcon(v) != null ? 11 : 0); }
+	/**
+	 * A People row's name in lines: after its job icon, its first line beside the status icon (a worker's), the later ones to the row's
+	 * margin.
+	 */
+	private List<String> personLines(VillagerRow v, PeopleView.PersonRow p, int w) {
+		return rowLines(Component.literal(personName(v, p)), w - 13, v != null && statusIcon(v) != null ? 11 : 0);
+	}
 
 	/**
 	 * A People row is one line high; a name too long for it goes on to more lines and the row grows (Kees, 2026-12-21: nothing in the book
 	 * is cut off).
 	 */
 	private int personRowH(VillagerRow v, PeopleView.PersonRow p) {
-		return PEOPLE_ROW_H + (linesOf(Component.literal(personName(v, p)), personNameW(v, rowWidth(listRect()))) - 1) * LINE_H;
+		return PEOPLE_ROW_H + (personLines(v, p, rowWidth(listRect())).size() - 1) * LINE_H;
 	}
 
 	private int peopleHeight() {
@@ -1376,7 +1402,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 		int nameColor = dead ? INK2 : v != null && v.nitwit() ? FAINT : INK;
 		// a name too long for the row goes on to more lines (the row grew for it)
-		wrap(g, name, nameX, ty, personNameW(v, w), nameColor, grp);
+		drawLines(g, personLines(v, p, w), nameX, ty, nameColor, grp);
 		if (hover) {
 			MutableComponent tip = Component.literal(v != null ? v.name() : p != null ? p.name() : "").copy();
 			if (v != null) tip.append("\n").append(jobLine(v)).append("\n").append(activityLine(v));
@@ -2078,7 +2104,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				int cw = font.width(count.getString());
 				textRight(g, count, x + w, y, cw + 1, color, grp);
 				Component name = Component.translatableWithFallback(goal.nameKey(), text(goal.label()).getString());
-				y = wrap(g, name, x + 10, y, w - 10 - cw - 4, color, grp);
+				y = drawLines(g, rowLines(name, w - 10, cw + 4), x + 10, y, color, grp); // the count beside its first line only
 			} else {
 				y = wrap(g, text(goal.label()), x + 10, y, w - 10, color, grp);
 			}
@@ -2643,13 +2669,16 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return stack.isEmpty() ? Component.literal(line.itemId()) : stack.getHoverName();
 	}
 
-	/** The room for a Stores row's name: beside the item's icon, left of its count. */
-	private int stockNameW(StockLine line, int w) { return w - 20 - font.width(t("stock.count", line.count()).getString()) - 6; }
+	/**
+	 * A Stores row's name in lines: right of the item's icon; its first line left of the count, the later ones to the row's margin (core
+	 * BookWrap).
+	 */
+	private List<String> stockLines(StockLine line, int w) {
+		return rowLines(stockName(line), w - 22, font.width(t("stock.count", line.count()).getString()) + 4);
+	}
 
 	/** A Stores row is one item's icon high; a name too long for one line goes on to the next, and a row with more than two grows. */
-	private int stockRowH(StockLine line) {
-		return Math.max(STOCK_ROW_H, font.split(stockName(line), Math.max(10, stockNameW(line, rowWidth(listRect())))).size() * LINE_H);
-	}
+	private int stockRowH(StockLine line) { return Math.max(STOCK_ROW_H, stockLines(line, rowWidth(listRect())).size() * LINE_H); }
 
 	/** The heights of the Stores rows, the "N more kinds" row included. */
 	private int[] stockRowHeights() {
@@ -2669,11 +2698,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		item(g, stack, x + 1, y + 1, grp);
 		Component count = t("stock.count", line.count());
 		int countW = font.width(count.getString());
-		Component name = stockName(line);
-		int nameW = stockNameW(line, w);
-		int lines = font.split(name, Math.max(10, nameW)).size();
-		wrap(g, name, x + 20, lines == 1 ? y + 5 : y, nameW, INK, grp);
-		textRight(g, count, x + w - 2, lines <= 2 ? y + 5 : y, countW + 2, line.forSale() > 0 ? GREEN : INK2, grp);
+		List<String> lines = stockLines(line, w);
+		// one line in the middle of the row; a wrapped name from its top, the count beside its first line
+		int ty = lines.size() == 1 ? y + 5 : y;
+		drawLines(g, lines, x + 20, ty, INK, grp);
+		textRight(g, count, x + w - 2, ty, countW + 2, line.forSale() > 0 ? GREEN : INK2, grp);
 		if (line.forSale() > 0 && inside(mx, my, x, y, w, h) && my >= lr[1] && my < lr[1] + lr[3]) tip(g, t("stock.for_sale", line.forSale()));
 	}
 
