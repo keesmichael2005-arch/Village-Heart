@@ -57,6 +57,15 @@ public final class InkArt {
 				".ollllo",
 				"oxxooooo",
 				"oXXo");
+		put(m, "tab_charts", RED,
+				"oooooooo",
+				"owwwwwxo",
+				"owwwwxwo",
+				"owxwxwwo",
+				"oxwxwwwo",
+				"owwwwwwo",
+				"ommmmmmo",
+				"oooooooo");
 		// tiers: a hut, a bell, a tower with a flag
 		put(m, "tier_hamlet", WOOD,
 				"",

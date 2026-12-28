@@ -15,12 +15,12 @@ import org.junit.jupiter.api.Test;
 /** The Heart as a book (#148): the bookmarks, which old tab each shows, who may open it, the page turn and the layout maths. */
 class HeartBookTest {
 	/** The old tab indexes (append-only, the screen and its client tests use them). */
-	private static final int OVERVIEW = 0, VILLAGERS = 1, BUILDINGS_TAB = 2, STOCKPILE = 3, RANKS = 4, GUIDE_TAB = 5, TRADE = 6, POPULATION = 7;
+	private static final int OVERVIEW = 0, VILLAGERS = 1, BUILDINGS_TAB = 2, STOCKPILE = 3, RANKS = 4, GUIDE_TAB = 5, TRADE = 6, POPULATION = 7, CHARTS_TAB = 8;
 
 	@Test
-	void sevenBookmarksInKeessOrder() {
-		assertEquals(List.of(VILLAGE, PEOPLE, BUILDINGS, STORES, MARKET, MEMBERS, GUIDE), Arrays.asList(Bookmark.values()));
-		assertEquals(7, Bookmark.values().length);
+	void eightBookmarksInKeessOrder() {
+		assertEquals(List.of(VILLAGE, PEOPLE, BUILDINGS, STORES, MARKET, MEMBERS, GUIDE, CHARTS), Arrays.asList(Bookmark.values()));
+		assertEquals(8, Bookmark.values().length);
 	}
 
 	@Test
@@ -33,6 +33,7 @@ class HeartBookTest {
 		assertEquals(MARKET, HeartBook.of(TRADE));
 		assertEquals(MEMBERS, HeartBook.of(RANKS));
 		assertEquals(GUIDE, HeartBook.of(GUIDE_TAB));
+		assertEquals(CHARTS, HeartBook.of(CHARTS_TAB));
 		for (int tab = 0; tab < HeartBook.TABS; tab++) {
 			int owners = 0;
 			for (Bookmark b : Bookmark.values()) if (b.shows(tab)) owners++;
@@ -51,7 +52,7 @@ class HeartBookTest {
 		for (Rank r : Rank.values()) {
 			assertTrue(VILLAGE.allowed(r), "Village for " + r);
 			assertTrue(GUIDE.allowed(r), "Guide for " + r);
-			for (Bookmark b : List.of(PEOPLE, BUILDINGS, STORES, MARKET)) assertEquals(Permissions.allows(r, Permission.VIEW_DETAILS), b.allowed(r), b + " for " + r);
+			for (Bookmark b : List.of(PEOPLE, BUILDINGS, STORES, MARKET, CHARTS)) assertEquals(Permissions.allows(r, Permission.VIEW_DETAILS), b.allowed(r), b + " for " + r);
 			assertEquals(Permissions.allows(r, Permission.MANAGE_RANKS), MEMBERS.allowed(r), "Members for " + r);
 		}
 		assertFalse(PEOPLE.allowed(Rank.VISITOR));
@@ -76,9 +77,9 @@ class HeartBookTest {
 
 	@Test
 	void ctrlNumbersFollowTheBookmarks() {
-		for (int n = 1; n <= 7; n++) assertEquals(Bookmark.values()[n - 1], HeartBook.byNumber(n).orElseThrow());
+		for (int n = 1; n <= 8; n++) assertEquals(Bookmark.values()[n - 1], HeartBook.byNumber(n).orElseThrow());
 		assertTrue(HeartBook.byNumber(0).isEmpty());
-		assertTrue(HeartBook.byNumber(8).isEmpty());
+		assertTrue(HeartBook.byNumber(9).isEmpty());
 	}
 
 	/** The test window: 854 x 480 at GUI scale 2. The book fits unscaled, centred, with Done underneath. */
@@ -256,6 +257,7 @@ class HeartBookTest {
 		assertArrayEquals(new int[] {1, 2}, VILLAGE.pageNumbers());
 		assertArrayEquals(new int[] {3, 4}, PEOPLE.pageNumbers());
 		assertArrayEquals(new int[] {13, 14}, GUIDE.pageNumbers());
+		assertArrayEquals(new int[] {15, 16}, CHARTS.pageNumbers());
 	}
 
 	private static void inside(Box outer, Box inner, String what) {

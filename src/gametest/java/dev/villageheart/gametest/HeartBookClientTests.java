@@ -28,7 +28,7 @@ import org.lwjgl.glfw.GLFW;
  * page in the book), opened by a real right-click, and every bookmark opened by a real click on its ribbon. One frame per bookmark:
  * {@code heart_book_village}, {@code heart_book_people_empty} (nobody chosen: the bigger sketch, #155), {@code heart_book_people} (Ada's page open), {@code heart_book_buildings} (the Farmhouse chosen),
  * {@code heart_book_stores}, {@code heart_book_market}, {@code heart_book_members} (the Owner chosen), {@code heart_book_guide} (a task
- * chosen). Each spread is checked for cut-off text, writing off its page or on its title row's art, and its title (#155). Ctrl+1 turns back to the Village. Run alone with
+ * chosen), {@code heart_book_charts} (before the first dawn). Each spread is checked for cut-off text, writing off its page or on its title row's art, and its title (#155). Ctrl+1 turns back to the Village. Run alone with
  * {@code -Dvillageheart.l4.only=book}.
  */
 final class HeartBookClientTests {
@@ -189,6 +189,11 @@ final class HeartBookClientTests {
 				String chosen = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).selectedGuide());
 				if (!chosen.equals("blank_marker")) throw new AssertionError("the click chose " + chosen);
 				shot(context, Bookmark.GUIDE);
+
+				// ---- Charts (#139): no dawn yet, so its one line of text; the charts themselves are in ChartsClientTests
+				turnTo(context, Bookmark.CHARTS);
+				await(context, "the history", s -> s.chartDaysRecorded() == 0);
+				shot(context, Bookmark.CHARTS);
 
 				// ---- Ctrl+1 turns back to the Village; Ctrl+2 to People, where the page stays open
 				context.getInput().holdControl();
