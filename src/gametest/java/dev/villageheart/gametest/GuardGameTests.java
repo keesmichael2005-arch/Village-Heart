@@ -945,6 +945,49 @@ public class GuardGameTests {
 		});
 	}
 
+	/**
+	 * #154: the same jam while the alarm spot jumps every 10 ticks, so the guards' walk gets a new target again and again. Each new target
+	 * started the jam clock over (it needs 30 ticks) and ended the wait of the guard that gave way, so the two stayed jammed. Now and then
+	 * one slips out before any jam, so the scene runs {@code rounds} times and every round must get both out.
+	 */
+	@GameTest(environment = "villageheart-gametest:guards_door_jam_alarm", structure = YARD, skyAccess = true, maxTicks = 2000)
+	public void guardsJammedInTheDoorwayGetOutWhileTheAlarmMoves(GameTestHelper h) {
+		begin(h);
+		int rounds = 6;
+		Villager[] g = new Villager[2];
+		GameTestSequence seq = scene(h, 2).thenExecute(() -> {
+			setTime(h, 6000);
+			g[0] = hireGuard(h, spawnSpot(), Optional.of(Shift.DAY));
+			g[1] = hireGuard(h, spawnSpot().east(), Optional.of(Shift.DAY));
+			for (Villager v : g) arm(v, net.minecraft.world.item.Items.IRON_SWORD);
+		});
+		seq = BuildingTestSupport.awaitWithin(h, seq, 100, "both guards on duty", () -> {
+			for (Villager v : g) h.assertTrue(v.getBrain().isActive(GuardActivities.DUTY), "guard " + v.getId() + " " + v.getBrain().getActiveActivities());
+		});
+		seq = seq.thenExecute(() -> h.onEachTick(() -> {
+			if (h.getTick() % 10 == 0) dev.villageheart.worker.guard.GuardAlarm.raise(h.getLevel(), h.absolutePos(new BlockPos(24, 0, h.getTick() % 20 == 0 ? 14 : 28)));
+		}));
+		for (int round = 1; round <= rounds; round++) {
+			seq = seq.thenExecute(() -> {
+				dev.villageheart.worker.guard.GuardRuntime.resetForTests(); // a fresh walk, as when the alarm calls them out
+				double[] xs = {11.19, 11.82}; // the spots of twoGuardsJammedInTheDoorwayBothGetOut
+				for (int i = 0; i < 2; i++) {
+					var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(xs[i], 1.0, 5.3));
+					g[i].getNavigation().stop();
+					g[i].teleportTo(at.x, at.y, at.z);
+				}
+			}).thenIdle(1);
+			seq = BuildingTestSupport.awaitWithin(h, seq, 240, "round " + round + ": both guards out of the Barracks door", () -> {
+				int yard = h.absolutePos(BlockPos.ZERO).getY();
+				for (Villager v : g) h.assertTrue(v.getBlockY() == yard, "guard " + v.getId() + " still inside at " + v.position());
+			});
+		}
+		seq.thenExecute(() -> {
+			VillageTestSupport.done(h);
+			end(h);
+		});
+	}
+
 	/** A guard chasing a sturdy caged zombie switches to a free zombie that hits it from behind. */
 	@GameTest(environment = "villageheart-gametest:guards_retarget", structure = YARD, skyAccess = true, maxTicks = 1500)
 	public void guardSwitchesToTheMobThatHurtsIt(GameTestHelper h) {

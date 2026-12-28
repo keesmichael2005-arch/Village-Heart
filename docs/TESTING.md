@@ -213,15 +213,18 @@ is loaded before its night.
 **Chunks the threats load (#107).** `ZombieSiegeGameTests.siegeReleasesItsChunks` lays the spawn ring's ground without forcing it, so the
 siege has to make its own cells tick. The ring's chunks are first loaded without being simulated (`TestChunks.loadOnly`, a gametest
 ticket with `FLAG_LOADING` only, waited for with `TestChunks.ready`): read from disk on a busy machine, a cell and its neighbours took
-longer than the siege's 20-tick wait (one of five runs: two of three groups gave up). The test asserts the siege held chunks while it
+longer than the siege's 20-tick wait (one of five runs: two of three groups gave up). That setup wait gets more real time than its ticks
+used to give (#152): while a chunk is missing, `TestChunks.atGameSpeedUntil` lets each tick last up to 50 ms, the real game's speed, because
+1200 test ticks can pass in about a second while the disk is still reading. The 1200-tick bound is unchanged. Slowed-down chunk reads reproduce the
+"not loaded yet" failure; that this was the cause of the original one is not proven. The test asserts the siege held chunks while it
 ran and, after it ends, `ServerLevel.getForceLoadedChunks()` is the
 set from before and `ThreatChunks` holds nothing. Its last step forces the ring with the `pad` helper and runs `VillageTestSupport.reset`:
 the helper's chunks must be gone too. `RandomRaidGameTests.raidRingChunksReleased` does the same for the raid ring once a started raid is
 stopped. **Rule:** a GameTest that force-loads a chunk does it with `TestChunks.force`; `VillageTestSupport.reset` lets go of all of them
 (`SmithTestSupport.force` and `WorkerGameTests`' far chunks keep their own release).
 
-**Leftovers outside the structure (#115).** Every batch starts its first test at the same corner, and vanilla clears only the
-finished test's structure box, so anything a test leaves outside its 32 by 32 yard is still there for the tests after it, inside
+**Leftovers outside the structure (#115).** Each batch gets new ground next to the batches before it, and nothing clears a
+finished test's structure (its blocks and village points stay), so anything a test leaves, in its 32 by 32 yard or outside it, is still there for the tests after it, inside
 their 80-block claim (#115, three CI failures: `heart_screen snapshot_of_seeded_village` 4 not 3, `visitor_only_gets_overview` 2 not 1,
 `sim_action raid_golems_and_guard_level` adults 1 not 0). A full-suite probe found three villagers that outlived their test:
 `randomRaidOnlyWhenLoaded`'s far village (below), `vanillaSiegeSuppressedInClaim`'s control village 200 blocks out (now tracked with
@@ -233,6 +236,11 @@ bell are recorded and taken by `RandomRaidGameTests.clearFarVillages` in `Villag
 (`VillageTestSupport.assertNoVillagerLeftAt`: the shared clean-up, then the chunk loaded again with its entities, then no living villager
 within 16 blocks). **Rule:** a test that puts an entity or a block outside its structure takes it in the shared
 clean-up (`WorkerTestSupport.spawnVillager` or `track` for villagers in loaded chunks).
+
+**A raid's centre and other tests' beds (#154).** Vanilla puts a raid's centre at the average of the occupied village points within 64
+blocks, and a raid whose centre chunk is not loaded never ticks or ends. Twelve taken beds 55 blocks out reproduce `raidVictoryClearsAsWon`'s
+"cleared" at tick 2002; that this was the cause of the original failure is not proven. `RaidGameTests.village` drops the points outside the
+yard (`VillageTestSupport.forgetLeftoverPoi`), `start` fails at once when the centre is not loaded, and `leftoverBedsDoNotMoveTheRaid` guards it.
 
 `RaidLayoutGameTests.raidLayoutValid` (`villageheart-gametest:raid_layout`, structure `raid_yard`) builds `sim/scenarios/raid.json` without the site finder or the raid: grass, the prefabs, the `build` action's walls and gates, the hires. It asserts 438 defence cells, the wall lengths, four guard slots, and a threat score in 400..800.
 
@@ -522,7 +530,7 @@ tests (M17) went with the Hunter. Rules:
   penned so it cannot stroll out of the zombie's range), `newGuardTrainsOneDayThenWorksTheNight`, `traineeSparsAtTheYardAndGainsXp`,
   `guardEatsItsRationToHeal`, `noFoodNoHealingNotEvenInBed`, `offDutyGuardRefillsFromStorageAndHeals`, `guardDeathWakesTheOffDutyGuards`,
   `noGuardIsHiredAtNight`, `seniorGuardsTakeTheNights`, `hurtGuardFallsBackEatsAndRejoins`, `alarmResetsAndKeepsItsDimension`,
-  `fireAndRehireIsNoFreeHeal`, `alarmIgnoresAZombieOutsideAClosedRing` / `alarmRisesForAZombieThatCanGetIn` / `alarmHeldByOneHostileAtMostTwoMinutes` (#19: a two-high cobblestone ring south of the rooms, the guard held with `setNoAi` inside it, the zombie's target set by the test because the wall hides the guard from it; the zombie is discarded at the end, or it keeps the next test's alarm up), `rationOffDutyGuardWalksToTheStorageChest` / `rationOnDutyGuardWithOnePointStays` / `rationOnDutyGuardWithNothingLeftGoes` (#113: where the guard stood when its ration went up), `twoGuardsJammedInTheDoorwayBothGetOut` (#58: two guards pressed against the wall either side of the Barracks door, the alarm spot moving with the zombie; both out within 240 ticks. Before the fix 10 of 30 runs took 243 to 722). L1: `ShiftBalancerTest`, `GuardRationTest` (ration, heal, training, night hire), `GuardScheduleTest`, `GuardPerksTest`.
+  `fireAndRehireIsNoFreeHeal`, `alarmIgnoresAZombieOutsideAClosedRing` / `alarmRisesForAZombieThatCanGetIn` / `alarmHeldByOneHostileAtMostTwoMinutes` (#19: a two-high cobblestone ring south of the rooms, the guard held with `setNoAi` inside it, the zombie's target set by the test because the wall hides the guard from it; the zombie is discarded at the end, or it keeps the next test's alarm up), `rationOffDutyGuardWalksToTheStorageChest` / `rationOnDutyGuardWithOnePointStays` / `rationOnDutyGuardWithNothingLeftGoes` (#113: where the guard stood when its ration went up), `twoGuardsJammedInTheDoorwayBothGetOut` (#58: two guards pressed against the wall either side of the Barracks door, the alarm spot moving with the zombie; both out within 240 ticks. Before the fix 10 of 30 runs took 243 to 722), `guardsJammedInTheDoorwayGetOutWhileTheAlarmMoves` (#154: the same jam, six rounds, the alarm spot jumping every 10 ticks: a walk begun again keeps its jam clock and its give-way wait, and a route walked again from in front of a door opens it). L1: `ShiftBalancerTest`, `GuardRationTest` (ration, heal, training, night hire), `GuardScheduleTest`, `GuardPerksTest`.
 - **Archers (#52)**: `ArcherGameTests` (environments `guards_archer_<name>`): the archer is a hired guard made Bow with `VillageState.withGuardRole` and given a bow with `arm`; victims and blockers are villagers with `setNoAi`. `GuardCombat.shots` / `heldFire` count arrows and held shots per archer. `archerMansAWatchtower` builds the tower with the instant builder on the `GRID` layout (its Storage holds the materials) and records every patrol target the archer takes. The arrow test fires real `Arrow`s owned by the archer at a villager and a zombie. L4 `GuardClientTests.guardRoleButton` (`guard_role_button`, `-Dvillageheart.l4.only=guard_role_button`).
 - **Gate tests are mutation-checked**: `mobsStillCannotPassTheGate` asks for the cell `(16,0,15)` at accuracy 0, which an unhired villager reaches when
   `GatePaths.isHired` is mutated to "any adult villager" (the earlier target `(15,0,16)` at accuracy 1 never reached, so that mutation stayed green).

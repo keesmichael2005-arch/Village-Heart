@@ -99,6 +99,17 @@ public final class WalkTo {
 	/** Jam breaker: where the villager was {@link #JAM_TICKS} ago. */
 	private Vec3 jamAnchor;
 	private long jamAt;
+	/**
+	 * Giving way in a jam: until when this walker stays out of the way (at most {@link #GIVE_WAY_MIN} + {@link #GIVE_WAY_SPREAD} ticks from
+	 * when it stepped back) and where it stepped back to. A new target or a path planned anew does not end it early, nor make it longer; the
+	 * end of the walk does (#154).
+	 */
+	private long giveWayUntil = Long.MIN_VALUE;
+	private Vec3 giveWayTo;
+	private static final int GIVE_WAY_MIN = 30;
+	private static final int GIVE_WAY_SPREAD = 30;
+	/** The last tick this walk was ticked, kept across {@link #begin}: a walk begun again while it is under way is the same walk to a new spot. */
+	private long tickedAt = Long.MIN_VALUE;
 	/** False for a guard on patrol / alarm: the shortest dry way (ground costs the same as road), water still dear. */
 	private boolean preferPath = true;
 	private Mode mode = Mode.NONE;
@@ -186,6 +197,9 @@ public final class WalkTo {
 	 *                fence or water) and the villager is within this distance
 	 */
 	public WalkTo begin(BlockPos target, double reach, double closest, long now) {
+		// A walk under way that gets a new target (the alarm spot follows the hostile) is still held up at the same place: its jam clock and
+		// its wait go on. Starting them again at every new spot kept two guards jammed in a doorway (#154).
+		if (this.target == null || tickedAt == Long.MIN_VALUE || now - tickedAt > 5) forgetJam();
 		this.target = target;
 		this.reach = reach;
 		this.closest = closest;
@@ -194,7 +208,6 @@ public final class WalkTo {
 		this.nextPathAt = now;
 		this.lastTickAt = Long.MIN_VALUE;
 		this.settled = null;
-		this.jamAnchor = null;
 		this.lastPath = null;
 		this.askedId = -1;
 		this.askedFrom = null;
@@ -259,6 +272,16 @@ public final class WalkTo {
 		backedUp = false;
 		wide = false;
 	}
+
+	/** The walk is over, or was not ticked for a while: nobody is held up any more, and nobody waits. */
+	private void forgetJam() {
+		jamAnchor = null;
+		giveWayUntil = Long.MIN_VALUE;
+		giveWayTo = null;
+	}
+
+	/** True while this walker stays out of the way of the one it was jammed with. */
+	private boolean givingWay(long now) { return now < giveWayUntil; }
 
 	private void forgetRoute() {
 		passing = Passing.Action.GO;
@@ -472,6 +495,7 @@ public final class WalkTo {
 	public void clear() {
 		if (WalkLogger.ON) WalkLogger.released(log, -1, "cleared");
 		target = null;
+		forgetJam();
 	}
 
 	/**
@@ -484,6 +508,7 @@ public final class WalkTo {
 		stalled = false;
 		showStall(v); // nobody is walking there any more, so the tab stops saying they cannot get there
 		target = null;
+		forgetJam();
 		forgetRoute();
 		lastPath = null;
 		if (mine != null || v.getBrain().hasMemoryValue(MemoryModuleType.PATH)) {
@@ -631,7 +656,7 @@ public final class WalkTo {
 				|| brain.isActive(net.minecraft.world.entity.schedule.Activity.RAID) || brain.isActive(net.minecraft.world.entity.schedule.Activity.PRE_RAID)
 				|| brain.isActive(net.minecraft.world.entity.schedule.Activity.HIDE);
 		boolean onWalk = w != null && w.target != null && w.walkedAt >= now - 1;
-		boolean stalled = w != null && (w.stalled || w.clock.sinceMoved(now) >= JAM_TICKS);
+		boolean stalled = w != null && (w.stalled || w.clock.sinceMoved(now) >= JAM_TICKS || w.givingWay(now));
 		Long last = LAST_GREET.get(v);
 		return new LivelyRules.Greeter(lively(v), dev.villageheart.worker.guard.Guards.isGuard(v), alarmed, onWalk,
 				w != null && w.passing != Passing.Action.GO, w != null && w.mode == Mode.BACK, stalled, last == null ? Long.MIN_VALUE : last);
@@ -719,11 +744,12 @@ public final class WalkTo {
 			long gap = now - lastTickAt;
 			start += gap;
 			clock.start(now);
-			jamAnchor = null;
+			forgetJam();
 			nextPathAt = now;
 			hopAt = now;
 		}
 		lastTickAt = now;
+		tickedAt = now;
 		PathNavigation nav = v.getNavigation();
 		double d = distance(v, target);
 		if (mode != Mode.BACK) trail(v).record(v.getBlockX(), v.getBlockY(), v.getBlockZ());
@@ -733,6 +759,7 @@ public final class WalkTo {
 			start = now;
 			clock.restart(now);
 			stalled = false;
+			forgetJam();
 			forgetRoute();
 			lastPath = null;
 			return State.ARRIVED;
@@ -750,6 +777,7 @@ public final class WalkTo {
 			v.getBrain().eraseMemory(MemoryModuleType.PATH);
 			// the route is walked: a walk that goes on later (pushed off the spot, or back from a deposit trip far away) plans again or
 			// reuses the route from beside it, never the "last few blocks" to a target that is far off by then
+			forgetJam();
 			forgetRoute();
 			lastPath = null; // and the jam rule never reads the cells ahead from the path that brought it here
 			return State.ARRIVED;
@@ -762,6 +790,7 @@ public final class WalkTo {
 		//   door shuts), even after it was stopped, and vanilla's look for a free bed asks the way to beds far off;
 		// - the same re-plan on a hop of this walk, with the villager's 16-block range, can lead away from the hop.
 		v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+		if (givingWay(now)) return giveWay(v, now);
 		if (!nav.isDone() && nav.getPath() != mine) {
 			nav.stop();
 			mine = null;
@@ -780,7 +809,10 @@ public final class WalkTo {
 					+ ", at " + v.blockPosition();
 			if (WalkLogger.ON) WalkLogger.stall(log, now, v.blockPosition(), d);
 			nav.stop();
-			if (!keepTrying) return State.UNREACHABLE;
+			if (!keepTrying) {
+				forgetJam();
+				return State.UNREACHABLE;
+			}
 			stalled = true;
 			clock.restart(now);
 			nextPathAt = now;
@@ -823,7 +855,9 @@ public final class WalkTo {
 				Vec3 back = yieldSpot(v, cur, walkingNeighbour(v));
 				nav.moveTo(back.x, back.y, back.z, speed(v));
 				mine = nav.getPath();
-				nextPathAt = now + 30 + v.getRandom().nextInt(30);
+				giveWayTo = back;
+				giveWayUntil = now + GIVE_WAY_MIN + v.getRandom().nextInt(GIVE_WAY_SPREAD);
+				nextPathAt = giveWayUntil;
 				hopAt = now;
 			} else {
 				jamAnchor = null;
@@ -865,6 +899,27 @@ public final class WalkTo {
 		} else if (!nav.isDone() && nav.getPath() != null) {
 			v.getBrain().setMemory(MemoryModuleType.PATH, nav.getPath());
 		}
+		return State.WALKING;
+	}
+
+	/**
+	 * One tick of giving way in a jam: on to the spot it steps back to, then standing there. A path this walk did not start (Minecraft's
+	 * navigation plans again when a block near the walker changes, such as the door) is dropped and the step back goes on; before, the walk
+	 * planned its own way again at once and went straight back into the doorway (#154).
+	 */
+	private State giveWay(Villager v, long now) {
+		PathNavigation nav = v.getNavigation();
+		if (clock.observe(v.getX(), v.getY(), v.getZ(), now)) stalled = false;
+		if (jamAnchor == null || flat(v.position(), jamAnchor) >= 0.6) {
+			jamAnchor = v.position();
+			jamAt = now;
+		}
+		if (!nav.isDone() && nav.getPath() != mine) {
+			nav.stop();
+			nav.moveTo(giveWayTo.x, giveWayTo.y, giveWayTo.z, speed(v));
+			mine = nav.getPath();
+		}
+		if (!nav.isDone() && nav.getPath() != null) v.getBrain().setMemory(MemoryModuleType.PATH, nav.getPath());
 		return State.WALKING;
 	}
 
@@ -1324,7 +1379,7 @@ public final class WalkTo {
 		RoutePlanner.Step near = route.get(first);
 		double dx = v.getX() - (near.x() + 0.5), dz = v.getZ() - (near.z() + 0.5), dy = v.getY() - near.y();
 		if (dx * dx + dz * dz + dy * dy > ROUTE_BESIDE * ROUTE_BESIDE) return null;
-		List<net.minecraft.world.level.pathfinder.Node> nodes = new java.util.ArrayList<>(to - first + 1);
+		List<net.minecraft.world.level.pathfinder.Node> nodes = new java.util.ArrayList<>(to - first + 2);
 		WalkMap map = v.level() instanceof ServerLevel level ? WalkMaps.map(level) : null;
 		// a hop over open, level ground: walked straight at its last cell, as Minecraft's walker did (the line itself is checked on the
 		// map, so nothing is cut and a road is never left), not zigzagging cell by cell, diagonal steps first, then straight ones
@@ -1332,6 +1387,17 @@ public final class WalkTo {
 		if (map != null && to - first <= SHORT_STRAIGHT && straightAndLevel(map, first, to)) {
 			straightTo = to;
 			first = to;
+		}
+		// A route walked again starts at the cell ahead of the walker, which can be the door it stands in front of. A path that begins there has
+		// not started for Minecraft, which then does not open the door, and the jam rule skips it too: the walker's own cell goes first, as
+		// one already passed (#154).
+		RoutePlanner.Step ahead = route.get(first);
+		boolean started = straightTo < 0 && (v.getBlockX() != ahead.x() || v.getBlockZ() != ahead.z());
+		if (started) {
+			BlockPos own = BlockPos.containing(v.getX(), v.getY() + 0.5, v.getZ()); // on a chest or a slab: the cell above, as below
+			net.minecraft.world.level.pathfinder.Node n = new net.minecraft.world.level.pathfinder.Node(own.getX(), own.getY(), own.getZ());
+			n.type = PathType.WALKABLE;
+			nodes.add(n);
 		}
 		for (int i = first; i <= to; i++) {
 			RoutePlanner.Step s = route.get(i);
@@ -1343,7 +1409,9 @@ public final class WalkTo {
 			nodes.add(n);
 		}
 		RoutePlanner.Step end = route.get(to);
-		return new Path(nodes, new BlockPos(end.x(), end.y(), end.z()), true);
+		Path path = new Path(nodes, new BlockPos(end.x(), end.y(), end.z()), true);
+		if (started) path.setNextNodeIndex(1);
+		return path;
 	}
 
 	/** At most this many route cells ahead are walked straight at the last one when the line is level, open ground ({@link #straightAndLevel}). */
