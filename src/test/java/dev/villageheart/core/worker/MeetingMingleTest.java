@@ -68,6 +68,15 @@ class MeetingMingleTest {
 	}
 
 	@Test
+	void aStrollThatNeverGotGoingIsTriedAgainSoon() {
+		assertEquals(1000 + 280, MeetingMingle.nextStrollAt(1000, 280, 1090, 6.2, 0.4), "walked to its cell: the whole wait, from its start");
+		assertEquals(1000 + 280, MeetingMingle.nextStrollAt(1000, 280, 1040, 2.0, 5.0), "cut short on the way: the whole wait");
+		assertEquals(1000 + 280, MeetingMingle.nextStrollAt(1000, 280, 1003, 0.2, 1.0), "already beside its cell (a friend's side): the whole wait");
+		assertEquals(1002 + MeetingMingle.STROLL_RETRY_TICKS, MeetingMingle.nextStrollAt(1000, 280, 1002, 0.2, 6.5), "no path, or stopped at once");
+		assertEquals(1001 + MeetingMingle.STROLL_RETRY_TICKS, MeetingMingle.nextStrollAt(1000, 280, 1001, 0, Double.MAX_VALUE), "nowhere to go");
+	}
+
+	@Test
 	void aStrollGoesSomewhereElseNearTheBell() {
 		FakeGrid g = new FakeGrid(-20, -20, 40, 40, Y);
 		List<Long> cells = MeetingMingle.strollCells(g.map(), 0, Y, 0);

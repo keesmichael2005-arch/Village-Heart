@@ -621,6 +621,13 @@ tests (M17) went with the Hunter. Rules:
   with the strict rule. Item pickups pass 0.8, which a villager never reaches (it stops at about 0.85): they take by their own `COLLECT_TAKE` distance and ignore ARRIVED, so they are unaffected.
 - A failing `craftPausesOvernight...` prints a 25-tick trace of the worker (position, decision, progress) in its message; a failing side-by-side run lists the ticks where logs and wear disagree.
 
+- **Measure what the behaviour promises (#123).** `meetingVillagersMingle` failed once in CI ("moved 2.0 blocks from where it arrived", bound 3). It measured from the arrival spot, but a stroll is at
+  least 4 blocks from where it *starts* and can lead right past that spot: a villager that walked 4.6 blocks scored 2.9 (one villager in 2400 probed). Now `Milling` takes the two farthest spots
+  the villager stood at (bound still 3, over the same 600 ticks) and also asks for one finished stroll of its own, so a villager shoved about by the others does not pass. The probe also found a mod
+  bug: 8% of the strolls (320 of 3797) were lost at once and still cost the villager the 6 to 15 seconds to the next one, most of them started during a chat, which overwrote the walk. A stroll now
+  waits for the chat to end and one that never got going is tried again after 40 ticks (`MingleAtBell.Stroll`, `MeetingMingle.nextStrollAt`; L1 `MeetingMingleTest`, L2
+  `aStrollDueDuringAChatComesAfterIt`). The CI failure itself left no trace, so either cause is inferred for it.
+
 ## Guide
 `GuideBookTest` checks the step order (Farmhouse before the field, a marker before its building), that an item in the inventory checks a craft step, and that a recipe grid is the shaped recipe. Layer 4 `GuideClientTests.tasksAndRecipe` (`guide_tasks.png`, `guide_detail.png`; `-Dvillageheart.l4.only=guide`) shows the next three tasks on the left and the Blank Marker recipe after a click, then checks the step off when the item is given.
 
