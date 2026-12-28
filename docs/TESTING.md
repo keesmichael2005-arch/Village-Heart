@@ -621,6 +621,9 @@ tests (M17) went with the Hunter. Rules:
   with the strict rule. Item pickups pass 0.8, which a villager never reaches (it stops at about 0.85): they take by their own `COLLECT_TAKE` distance and ignore ARRIVED, so they are unaffected.
 - A failing `craftPausesOvernight...` prints a 25-tick trace of the worker (position, decision, progress) in its message; a failing side-by-side run lists the ticks where logs and wear disagree.
 
+- **Layer 4: put the player somewhere (#128).** A client test's world spawns its player anywhere within 10 blocks of (0, 0). `greet_pass` failed ("the two walkers never greeted") when that was in a
+  walker's lane before the meeting point: the walker pushed the player along at a fifth of its pace and the other had gone by. The greeting roll was never the cause (the test forces it). Reproduced
+  with the player put at (-7.5, -0.5). `LivelyClientTests.yard` now stands the player at the yard's south edge before anything spawns; a client scene with walkers does the same.
 - **Measure what the behaviour promises (#123).** `meetingVillagersMingle` failed once in CI ("moved 2.0 blocks from where it arrived", bound 3). It measured from the arrival spot, but a stroll is at
   least 4 blocks from where it *starts* and can lead right past that spot: a villager that walked 4.6 blocks scored 2.9 (one villager in 2400 probed). Now `Milling` takes the two farthest spots
   the villager stood at (bound still 3, over the same 600 ticks) and also asks for one finished stroll of its own, so a villager shoved about by the others does not pass. The probe also found a mod

@@ -40,7 +40,11 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class LivelyClientTests {
 	private LivelyClientTests() {}
 
-	/** A flat grass yard round (0, 0), the time frozen at {@code time}, clear weather, creative with night vision. Returns the walk height. */
+	/**
+	 * A flat grass yard round (0, 0), the time frozen at {@code time}, clear weather, creative with night vision. Returns the walk height. The
+	 * player stands at its south edge, in the middle: the world spawns it anywhere within 10 blocks of (0, 0), and a player in a walker's way
+	 * is pushed along at a fifth of the walker's pace, so the other walker had gone by before they could greet (#128).
+	 */
 	private static int yard(TestServerContext srv, long time, int x0, int z0, int x1, int z1) {
 		int y = srv.computeOnServer(server -> server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0));
 		srv.runCommand("time set " + time);
@@ -49,6 +53,7 @@ final class LivelyClientTests {
 		srv.runCommand("difficulty peaceful");
 		srv.runCommand("gamemode creative @a");
 		srv.runCommand("effect give @a minecraft:night_vision infinite 0 true");
+		srv.runCommand("tp @a 0.5 " + y + " " + (z1 - 0.5) + " 180 0");
 		srv.runCommand("fill " + x0 + " " + (y - 1) + " " + z0 + " " + x1 + " " + (y - 1) + " " + z1 + " minecraft:grass_block");
 		srv.runCommand("fill " + x0 + " " + y + " " + z0 + " " + x1 + " " + (y + 8) + " " + z1 + " minecraft:air");
 		return y;
@@ -260,6 +265,8 @@ final class LivelyClientTests {
 				walks.add(wb);
 				return List.of(a, b);
 			});
+			double playerZ = srv.computeOnServer(server -> server.getPlayerList().getPlayers().get(0).getZ());
+			if (playerZ < 6) throw new AssertionError("the player stands in or near the walkers' lanes (z -1 and 1), at z " + playerZ);
 			// on until both have greeted for half a second (they face each other by then)
 			int[] greeting = {0};
 			walkUntil(context, srv, vs, walks, 1200, server -> {
