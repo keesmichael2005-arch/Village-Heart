@@ -57,6 +57,12 @@ public final class MingleAtBell {
 		return Chat.ready(level, v, now) && !v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET);
 	}
 
+	/** Tests: {@code v}'s next stroll is due at game time {@code at}. */
+	public static void setStrollDueForTest(Villager v, long at) { Stroll.NEXT_AT.put(v, at); }
+
+	/** True while {@code v} is in a chat, its own or another's with it (tests read it). */
+	public static boolean chatting(Villager v) { return Chat.chatting(v, v.level().getGameTime()); }
+
 	/** {@code inner}, run only while the villager mills about ({@link MeetAtBell#mingling}); stopped as soon as it does not. */
 	static BehaviorControl<Villager> when(BehaviorControl<? super Villager> inner) { return when(inner, (level, v, now) -> true); }
 
@@ -94,20 +100,50 @@ public final class MingleAtBell {
 	 * A stroll near the bell: to an open cell within the meeting radius ({@link MeetingMingle#strollCells}), else to a spot Minecraft picks
 	 * nearby when it is within the radius. Walked by Minecraft's own walker (the WALK_TARGET memory, as vanilla's stroll). Every 6 to 15
 	 * seconds at most.
+	 *
+	 * <p>One that is due during a chat waits for the chat to end, and one that never got going (no path, stopped at once) is tried again
+	 * after {@link MeetingMingle#STROLL_RETRY_TICKS}: both were lost before, with their whole wait (#123).
 	 */
 	static final class Stroll extends Behavior<Villager> {
-		private long nextAt;
+		/** Longer than Minecraft's walker keeps at one walk target (250 ticks): the stroll ends when its walk does. */
+		private static final int MAX_TICKS = 300;
+		/** When each villager's next stroll is due (none: now). Runtime only. */
+		private static final java.util.Map<Villager, Long> NEXT_AT = new java.util.WeakHashMap<>();
+		private long startedAt;
+		private int wait;
+		private Vec3 from;
+		/** The walk target this stroll set: it lasts as long as that one stands. */
+		private WalkTarget walk;
 
 		Stroll() {
-			super(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryStatus.VALUE_ABSENT));
+			super(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryStatus.VALUE_ABSENT), MAX_TICKS);
+		}
+
+		/** On the ground only: Minecraft finds no path for a villager in the air (hopping at the bell). */
+		@Override
+		protected boolean checkExtraStartConditions(ServerLevel level, Villager v) {
+			return level.getGameTime() >= NEXT_AT.getOrDefault(v, Long.MIN_VALUE) && v.onGround() && !Chat.chatting(v, level.getGameTime());
 		}
 
 		@Override
-		protected boolean checkExtraStartConditions(ServerLevel level, Villager v) { return level.getGameTime() >= nextAt; }
+		protected boolean canStillUse(ServerLevel level, Villager v, long now) {
+			return walk != null && v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElse(null) == walk;
+		}
+
+		@Override
+		protected void stop(ServerLevel level, Villager v, long now) {
+			double went = v.position().subtract(from).horizontalDistance();
+			double left = walk == null ? Double.MAX_VALUE : walk.getTarget().currentPosition().subtract(v.position()).horizontalDistance();
+			NEXT_AT.put(v, MeetingMingle.nextStrollAt(startedAt, wait, now, went, left));
+			walk = null;
+		}
 
 		@Override
 		protected void start(ServerLevel level, Villager v, long now) {
-			nextAt = now + 120 + v.getRandom().nextInt(180);
+			startedAt = now;
+			wait = 120 + v.getRandom().nextInt(180);
+			from = v.position();
+			walk = null;
 			Optional<BlockPos> bell = MeetAtBell.bell(level, v);
 			if (bell.isEmpty()) return;
 			BlockPos b = bell.get();
@@ -126,7 +162,8 @@ public final class MingleAtBell {
 				to = LandRandomPos.getPos(v, 8, 6);
 				if (to == null || !MeetingMingle.near(to.x - (b.getX() + 0.5), to.y - b.getY(), to.z - (b.getZ() + 0.5))) return;
 			}
-			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(to, STROLL_SPEED, 0)); // to the cell itself
+			walk = new WalkTarget(to, STROLL_SPEED, 0); // to the cell itself
+			v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walk);
 		}
 	}
 
@@ -153,7 +190,20 @@ public final class MingleAtBell {
 		private static final int CHAT_REST_TICKS = 200;
 		/** Until when each villager rests from chatting. Runtime only. */
 		private static final java.util.Map<Villager, Long> REST_UNTIL = new java.util.WeakHashMap<>();
+		/** The last tick each villager was in a chat, its own or another's with it. Runtime only. */
+		private static final java.util.Map<Villager, Long> CHATTED_AT = new java.util.WeakHashMap<>();
 		private boolean spoke;
+
+		/** In a chat now, on either side of it (the other's brain may tick after this one, so its last tick counts too). */
+		static boolean chatting(Villager v, long now) {
+			Long at = CHATTED_AT.get(v);
+			return at != null && now - at <= 1 && now >= at;
+		}
+
+		private static void markChatting(Villager v, LivingEntity other, long now) {
+			CHATTED_AT.put(v, now);
+			if (other instanceof Villager o) CHATTED_AT.put(o, now);
+		}
 
 		/** Free to chat again: its last chat, either side of it, ended a while ago. */
 		static boolean ready(ServerLevel level, Villager v, long now) {
@@ -201,13 +251,17 @@ public final class MingleAtBell {
 		@Override
 		protected void start(ServerLevel level, Villager v, long now) {
 			spoke = false;
-			target(v).ifPresent(t -> BehaviorUtils.lockGazeAndWalkToEachOther(v, t, CHAT_SPEED, CHAT_CLOSE));
+			target(v).ifPresent(t -> {
+				markChatting(v, t, now);
+				BehaviorUtils.lockGazeAndWalkToEachOther(v, t, CHAT_SPEED, CHAT_CLOSE);
+			});
 		}
 
 		@Override
 		protected void tick(ServerLevel level, Villager v, long now) {
 			Optional<LivingEntity> t = target(v);
 			if (t.isEmpty()) return;
+			markChatting(v, t.get(), now);
 			double d = t.get().distanceTo(v);
 			if (d <= 5) BehaviorUtils.lockGazeAndWalkToEachOther(v, t.get(), CHAT_SPEED, CHAT_CLOSE);
 			if (!spoke && d <= CHAT_CLOSE + 0.5) {

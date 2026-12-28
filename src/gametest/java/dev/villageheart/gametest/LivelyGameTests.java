@@ -15,6 +15,7 @@ import dev.villageheart.core.Balance;
 import dev.villageheart.core.worker.JobType;
 import dev.villageheart.gametest.VillageWalkGameTests.Leg;
 import dev.villageheart.worker.MeetAtBell;
+import dev.villageheart.worker.MingleAtBell;
 import dev.villageheart.worker.job.WalkTo;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,9 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
@@ -38,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * <ul>
  *   <li>the bell meeting: four hired workers walk to their spots round the bell, then mill about near it (each moves, all stay within
- *       {@link Balance#MEET_RADIUS}, nothing changes hands, and two of them stand face to face);
+ *       {@link Balance#MEET_RADIUS}, nothing changes hands, and two of them stand face to face), and a stroll due during a chat comes after it;
  *   <li>a greeting: two walkers passing on parallel paths stop, face each other, and both still arrive with no stall;
  *   <li>walk speed: two walkers with different speed factors take different times over the same 30-block road;
  *   <li>looking at passers-by: a walker passing a standing villager turns its head toward it while its body follows the path.
@@ -62,13 +65,42 @@ public class LivelyGameTests {
 
 	// ---- the bell meeting (#92) -------------------------------------------------------------------------------------------------------
 
+	/**
+	 * How one villager mills about, observed each tick from its arrival. The two farthest spots it stood at, not its distance from where it
+	 * arrived: a stroll starts anywhere and is at least {@code MeetingMingle.STROLL_MIN} (4) blocks long, so it can lead right past the
+	 * arrival spot and still end 2 blocks from it (#123). And its own strolls: a walk to a cell (never to another villager) that began at
+	 * least 3 blocks from where it ended and got to its cell; a villager pushed about by the others finishes none.
+	 */
+	static final class Milling {
+		private final List<Vec3> spots = new ArrayList<>();
+		private WalkTarget walk;
+		private Vec3 from;
+		double apart;
+		int strolls;
+
+		void observe(Villager v) {
+			Vec3 p = v.position();
+			for (Vec3 s : spots) apart = Math.max(apart, Math.hypot(p.x - s.x, p.z - s.z));
+			spots.add(p);
+			WalkTarget w = v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).filter(t -> !(t.getTarget() instanceof EntityTracker)).orElse(null);
+			if (w == walk) return;
+			if (walk != null && flat(v, walk.getTarget().currentPosition()) < 1.0 && flat(v, from) >= 3.0) strolls++;
+			walk = w;
+			from = p;
+		}
+
+		@Override
+		public String toString() { return strolls + " strolls, " + Math.round(apart * 100) / 100.0 + " blocks between its two farthest spots"; }
+	}
+
 	/** Ticks of the meeting watched after all four have arrived (plan step 2). */
 	static final int MINGLE_TICKS = 600;
 
 	/**
 	 * Four hired workers, each carrying 2 bread (food it keeps: no deposit trip), start 16 blocks out from a bell on open grass at the meeting
-	 * hour. Each walks to its own spot round the bell on the route planner and arrives ({@link MeetAtBell#arrived}). Over the next
-	 * {@link #MINGLE_TICKS} ticks each one moves at least 3 blocks from where it arrived (it strolls, or walks up to another to chat), none
+	 * hour. Each walks to its own spot round the bell on the route planner and arrives ({@link MeetAtBell#arrived}). From there to
+	 * {@link #MINGLE_TICKS} ticks after the last arrival each one finishes a stroll of its own ({@link Milling}: walked to its cell, not
+	 * shoved there) and stands at two spots at least 3 blocks apart, none
 	 * goes farther than {@link Balance#MEET_RADIUS} from the bell, and the bread is still where it was (vanilla's TradeWithVillager, left
 	 * out, would throw food from one to another). At some tick during the meeting two of them stand within 2.5 blocks of each other, each
 	 * looking at the other (vanilla's SocializeAtBell and the chat).
@@ -79,7 +111,7 @@ public class LivelyGameTests {
 		BlockPos[] starts = {new BlockPos(8, 0, 8), new BlockPos(40, 0, 8), new BlockPos(8, 0, 40), new BlockPos(40, 0, 40)};
 		Villager[] v = new Villager[4];
 		Vec3[] arrivedAt = new Vec3[4];
-		double[] moved = new double[4];
+		Milling[] milling = {new Milling(), new Milling(), new Milling(), new Milling()};
 		double[] farthest = new double[4];
 		String[] farthestAt = new String[4];
 		String[] faced = {null};
@@ -96,7 +128,7 @@ public class LivelyGameTests {
 					if (MeetAtBell.arrived(h.getLevel(), v[i])) arrivedAt[i] = v[i].position();
 					continue;
 				}
-				moved[i] = Math.max(moved[i], flat(v[i], arrivedAt[i]));
+				milling[i].observe(v[i]);
 				double d = flat(v[i], b);
 				if (d > farthest[i]) {
 					farthest[i] = d;
@@ -132,7 +164,8 @@ public class LivelyGameTests {
 		seq = seq.thenIdle(MINGLE_TICKS).thenExecute(() -> {
 			h.assertTrue(problems.isEmpty(), "the meeting: " + problems);
 			for (int i = 0; i < 4; i++) {
-				h.assertTrue(moved[i] >= 3.0, "villager " + i + " mills about: moved " + Math.round(moved[i] * 10) / 10.0 + " blocks from where it arrived");
+				h.assertTrue(milling[i].strolls >= 1, "villager " + i + " finishes a stroll of its own: " + milling[i]);
+				h.assertTrue(milling[i].apart >= 3.0, "villager " + i + " mills about: " + milling[i]);
 				h.assertTrue(farthest[i] <= Balance.MEET_RADIUS, "villager " + i + " stays near the bell: " + Math.round(farthest[i] * 10) / 10.0 + " blocks " + farthestAt[i]);
 			}
 		});
@@ -143,8 +176,65 @@ public class LivelyGameTests {
 			for (int i = 0; i < 4; i++) {
 				h.assertValueEqual(2, v[i].getInventory().countItem(Items.BREAD), "villager " + i + " still has its bread");
 			}
-			dev.villageheart.VillageHeart.LOG.info("[lively] meeting: moved {}, farthest {}, faced {}", java.util.Arrays.toString(moved),
+			dev.villageheart.VillageHeart.LOG.info("[lively] meeting: {}, farthest {}, faced {}", java.util.Arrays.toString(milling),
 					java.util.Arrays.toString(farthest), faced[0]);
+			finish(h);
+		});
+	}
+
+	/** A stroll that came due during a chat begins at most this many ticks after it (a hop on the spot is over by then). */
+	static final int AFTER_CHAT_TICKS = 15;
+
+	/**
+	 * Two hired workers at the bell chat ({@code INTERACTION_TARGET} set, as vanilla's SocializeAtBell does), and while they stand chatting the
+	 * next stroll of both comes due. The chat keeps them, and when it is over each begins its stroll within {@link #AFTER_CHAT_TICKS}. Before
+	 * #123 the stroll was started in the chat, overwritten by it in the same tick, and the villager stood for another 6 to 15 seconds.
+	 */
+	@GameTest(environment = "villageheart-gametest:lively_stroll_after_chat", structure = WALK_YARD, skyAccess = true, maxTicks = 1000)
+	public void aStrollDueDuringAChatComesAfterIt(GameTestHelper h) {
+		BlockPos bell = new BlockPos(24, 0, 24);
+		Villager[] v = new Villager[2];
+		long[] dueAt = {-1}, chatEnd = {-1};
+		long[] strollAt = {-1, -1};
+		h.onEachTick(() -> {
+			if (v[1] == null || !MeetAtBell.arrived(h.getLevel(), v[0]) || !MeetAtBell.arrived(h.getLevel(), v[1])) return;
+			boolean chat = MingleAtBell.chatting(v[0]) || MingleAtBell.chatting(v[1]);
+			if (dueAt[0] < 0) {
+				if (chat && v[0].distanceTo(v[1]) <= 2.5) {
+					dueAt[0] = h.getTick();
+					for (Villager x : v) MingleAtBell.setStrollDueForTest(x, h.getLevel().getGameTime());
+				} else if (!chat && !v[0].getBrain().hasMemoryValue(MemoryModuleType.INTERACTION_TARGET)) {
+					v[0].getBrain().setMemory(MemoryModuleType.INTERACTION_TARGET, v[1]);
+				}
+				return;
+			}
+			if (chat) return;
+			if (chatEnd[0] < 0) chatEnd[0] = h.getTick();
+			for (int i = 0; i < 2; i++) if (strollAt[i] < 0 && v[i].getBrain().getMemory(MemoryModuleType.WALK_TARGET)
+					.filter(t -> !(t.getTarget() instanceof EntityTracker)).isPresent()) strollAt[i] = h.getTick();
+		});
+		GameTestSequence seq = startScene(h, () -> {
+			WalkTo.setRouteAllForTest(false);
+			floor(h, 1, 1, 47, 47);
+			ring(h, 0, 0, 48, 48, 1);
+			h.getLevel().setBlock(h.absolutePos(bell), Blocks.BELL.defaultBlockState(), 3);
+		});
+		seq = seq.thenExecute(() -> {
+			long day = h.getLevel().getDayTime() / Balance.DAY_TICKS;
+			h.getLevel().setDayTime(day * Balance.DAY_TICKS + Balance.MEET_START);
+			for (int i = 0; i < 2; i++) {
+				v[i] = spawnVillager(h, new BlockPos(i == 0 ? 20 : 28, 0, 24));
+				hireDirect(h, v[i], JobType.FARMER, new BlockPos(2 + i, 0, 2));
+				MingleAtBell.setStrollDueForTest(v[i], Long.MAX_VALUE); // none until the chat
+				v[i].getBrain().setMemory(MemoryModuleType.MEETING_POINT, GlobalPos.of(h.getLevel().dimension(), h.absolutePos(bell)));
+				v[i].getBrain().setActiveActivityIfPossible(Activity.MEET);
+			}
+		});
+		seq = seq.thenWaitUntil(() -> h.assertTrue(chatEnd[0] >= 0, "the two chat at the bell, and the chat ends"));
+		seq.thenIdle(AFTER_CHAT_TICKS).thenExecute(() -> {
+			for (int i = 0; i < 2; i++) h.assertTrue(strollAt[i] >= 0, "villager " + i + " begins the stroll that came due in the chat within "
+					+ AFTER_CHAT_TICKS + " ticks of its end (due @" + dueAt[0] + ", chat over @" + chatEnd[0] + ")");
+			dev.villageheart.VillageHeart.LOG.info("[lively] stroll after a chat: due @{}, chat over @{}, strolls @{} and @{}", dueAt[0], chatEnd[0], strollAt[0], strollAt[1]);
 			finish(h);
 		});
 	}
