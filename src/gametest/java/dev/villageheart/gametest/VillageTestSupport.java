@@ -146,6 +146,22 @@ public final class VillageTestSupport {
 		}
 	}
 
+	/**
+	 * Forgets the occupied village points (beds, workstations, bells) other tests left within {@code radius} of {@code centre}, outside this
+	 * test's own structure: their buildings stay standing, and vanilla averages those points into a raid's centre (#154). Only the points go,
+	 * no block and no mob. They are removed, not freed: a free bed next door would draw this test's villagers. Batches run one after the
+	 * other, so a test that is alone in its environment is the only one running; a test that shares its environment is refused.
+	 */
+	static void forgetLeftoverPoi(GameTestHelper h, BlockPos centre, int radius) {
+		BuildingTestSupport.assertOwnEnvironment(h);
+		var poi = h.getLevel().getPoiManager();
+		var yard = h.getBounds();
+		for (var rec : poi.getInRange(t -> t.is(net.minecraft.tags.PoiTypeTags.VILLAGE), centre, radius,
+				net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.IS_OCCUPIED).toList()) {
+			if (!yard.contains(net.minecraft.world.phys.Vec3.atCenterOf(rec.getPos()))) poi.remove(rec.getPos());
+		}
+	}
+
 	/** Hands a player joined elsewhere to {@code reset}, so a test that fails part way does not leave them online for the next one. */
 	static void track(ServerPlayer p) { PLAYERS.add(p); }
 

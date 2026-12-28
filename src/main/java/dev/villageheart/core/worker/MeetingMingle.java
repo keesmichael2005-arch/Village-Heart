@@ -24,6 +24,10 @@ public final class MeetingMingle {
 	public static final double STROLL_MIN = 4.0;
 	/** Within this many blocks up or down of the bell counts as at the meeting (not a cellar under it, nor a roof over it). */
 	public static final int MEET_HEIGHT = 4;
+	/** A stroll cut short nearer than this (across) to where it began never got going. */
+	public static final double STROLL_BEGUN = 1.5;
+	/** Ticks until a stroll that never got going (no path, stopped at once, blocked) is tried again: at most one path search each. */
+	public static final int STROLL_RETRY_TICKS = 40;
 	/** Stroll cells are at most this many blocks above or below the bell. */
 	private static final int STROLL_HEIGHT = 2;
 
@@ -96,6 +100,15 @@ public final class MeetingMingle {
 		if (far.isEmpty()) return WalkMap.NONE;
 		int i = (int) Math.floor(Math.max(0, Math.min(0.999999, roll)) * far.size());
 		return far.get(i);
+	}
+
+	/**
+	 * When the next stroll is due, once one has ended at {@code now}: the full {@code wait} from its start when it was walked ({@code went}
+	 * blocks across from where it began, or to within {@link #STROLL_BEGUN} of its cell, {@code left} blocks away), else
+	 * {@link #STROLL_RETRY_TICKS} from now. A stroll that never got going must not cost the villager the whole wait (#123).
+	 */
+	public static long nextStrollAt(long startedAt, int wait, long now, double went, double left) {
+		return went >= STROLL_BEGUN || left < STROLL_BEGUN ? startedAt + wait : now + STROLL_RETRY_TICKS;
 	}
 
 	/**
