@@ -496,6 +496,31 @@ public final class HeartCodecs {
 				PLACE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PLACES)).encode(buf, p.places());
 			});
 
+	/** One day of the history (#139): its day, its raid and siege marks, and each series in order (0: not recorded, else the value + 1). */
+	private static final StreamCodec<ByteBuf, dev.villageheart.core.history.HistoryRow> HISTORY_ROW = codec(
+			buf -> {
+				long day = LONG.decode(buf);
+				boolean raid = BOOL.decode(buf), siege = BOOL.decode(buf);
+				java.util.Map<dev.villageheart.core.history.Series, Integer> values = new java.util.EnumMap<>(dev.villageheart.core.history.Series.class);
+				for (var s : dev.villageheart.core.history.Series.values()) {
+					long v = LONG.decode(buf);
+					if (v < 0 || v > Integer.MAX_VALUE + 1L) throw new DecoderException("bad history value " + v);
+					if (v > 0) values.put(s, (int) (v - 1));
+				}
+				return new dev.villageheart.core.history.HistoryRow(day, raid, siege, values);
+			},
+			(buf, r) -> {
+				LONG.encode(buf, r.day());
+				BOOL.encode(buf, r.raid());
+				BOOL.encode(buf, r.siege());
+				for (var s : dev.villageheart.core.history.Series.values()) {
+					var v = r.value(s);
+					LONG.encode(buf, v.isPresent() ? v.getAsInt() + 1L : 0L);
+				}
+			});
+	public static final StreamCodec<ByteBuf, List<dev.villageheart.core.history.HistoryRow>> HISTORY_ROWS = HISTORY_ROW.apply(
+			ByteBufCodecs.list(dev.villageheart.core.Balance.HISTORY_DAYS));
+
 	public static final StreamCodec<ByteBuf, HeartSnapshot> SNAPSHOT = codec(
 			buf -> new HeartSnapshot(RANK.decode(buf), OVERVIEW.decode(buf), VILLAGERS.decode(buf), INT.decode(buf),
 					JOB_CHOICES.decode(buf), BUILDINGS.decode(buf), INT.decode(buf), STOCK.decode(buf), MEMBERS.decode(buf),

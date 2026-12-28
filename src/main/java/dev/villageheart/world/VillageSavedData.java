@@ -141,6 +141,14 @@ public class VillageSavedData extends SavedData {
 		setDirty();
 	}
 
+	/** The village's numbers over time (#139). */
+	public dev.villageheart.core.history.VillageHistory history() { return claim.history(); }
+
+	public void setHistory(dev.villageheart.core.history.VillageHistory h) {
+		claim.setHistory(h);
+		setDirty();
+	}
+
 	/** Population growth: today's licence, the last birth, the pairs that could not meet (M23). */
 	public dev.villageheart.core.growth.GrowthState growth() { return claim.growth(); }
 

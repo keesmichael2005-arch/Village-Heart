@@ -47,6 +47,12 @@ class ActionGateTest {
 		assertEquals(Optional.of(NO_VILLAGE), check(true, true, true, Optional.empty(), VISITOR, ASSIGN));
 	}
 
+	/** #139: the Charts are for whoever may read the Heart's details. */
+	@Test void theHistoryIsForResidentsAndUp() {
+		assertEquals(Optional.of(NO_PERMISSION), ok(VISITOR, new HeartAction.ViewHistory()));
+		for (UUID p : java.util.List.of(RESIDENT, STEWARD, OWNER)) assertEquals(Optional.empty(), ok(p, new HeartAction.ViewHistory()));
+	}
+
 	@Test void ranksPerAction() {
 		assertEquals(Optional.of(NO_PERMISSION), ok(VISITOR, ASSIGN));
 		assertEquals(Optional.of(NO_PERMISSION), ok(RESIDENT, ASSIGN));

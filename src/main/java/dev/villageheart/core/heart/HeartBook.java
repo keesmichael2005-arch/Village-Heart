@@ -14,11 +14,11 @@ public final class HeartBook {
 
 	/** The old tab indexes, one per kind of content. People shows two of them (Villagers and Population). */
 	public static final int TAB_OVERVIEW = 0, TAB_VILLAGERS = 1, TAB_BUILDINGS = 2, TAB_STOCKPILE = 3, TAB_RANKS = 4, TAB_GUIDE = 5, TAB_TRADE = 6,
-			TAB_POPULATION = 7;
+			TAB_POPULATION = 7, TAB_CHARTS = 8;
 	/** How many tab indexes there are. */
-	public static final int TABS = 8;
+	public static final int TABS = 9;
 
-	/** The bookmarks top to bottom. Map (#138) and Charts (#139) will be appended. */
+	/** The bookmarks top to bottom. Append only (Ctrl+number follows the order); Map (#138) comes next. */
 	public enum Bookmark {
 		VILLAGE("village", "tab_overview", 0xB03A2E, false, null, TAB_OVERVIEW),
 		PEOPLE("people", "tab_villagers", 0x3D6FB0, true, Permission.VIEW_DETAILS, TAB_VILLAGERS, TAB_POPULATION),
@@ -26,7 +26,8 @@ public final class HeartBook {
 		STORES("stores", "tab_stockpile", 0xB08A2E, false, Permission.VIEW_DETAILS, TAB_STOCKPILE),
 		MARKET("market", "building_market", 0x2F8F86, false, Permission.VIEW_DETAILS, TAB_TRADE),
 		MEMBERS("members", "tab_ranks", 0x7D4FA0, true, Permission.MANAGE_RANKS, TAB_RANKS),
-		GUIDE("guide", "tab_guide", 0xCF6A93, false, null, TAB_GUIDE);
+		GUIDE("guide", "tab_guide", 0xCF6A93, false, null, TAB_GUIDE),
+		CHARTS("charts", "tab_charts", 0x343C86, false, Permission.VIEW_DETAILS, TAB_CHARTS);
 
 		private final String id;
 		private final String icon;

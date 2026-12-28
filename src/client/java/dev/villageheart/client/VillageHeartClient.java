@@ -65,6 +65,13 @@ public class VillageHeartClient implements ClientModInitializer {
 				screen.showPage(payload);
 			}
 		});
+		// #139: the village's history for the Charts
+		ClientPlayNetworking.registerGlobalReceiver(dev.villageheart.heart.net.HistoryPayload.TYPE, (payload, ctx) -> {
+			if (ctx.player().containerMenu instanceof HeartMenu m && m.containerId == payload.containerId()
+					&& ctx.client().screen instanceof HeartScreen screen) {
+				screen.showHistory(payload);
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(HeartActionResultPayload.TYPE, (payload, ctx) -> {
 			if (ctx.player().containerMenu instanceof HeartMenu m && m.containerId == payload.containerId()
 					&& ctx.client().screen instanceof HeartScreen screen) {

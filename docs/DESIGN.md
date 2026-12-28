@@ -1046,10 +1046,10 @@ At every tier, tool workers make their own wooden and stone tools (§4.1); the S
 As built in #148 (Kees 2026-12-20, `docs/plans/heart-book.md`): the screen is an open leather book of two parchment pages (320 x 200 GUI
 pixels, `textures/gui/heart_book.png` from `scripts/art/heart_book.py`), centred, with Done underneath. Coloured bookmark ribbons on the right
 edge replace the row of tabs: **Village** (the Overview below), **People** (Villagers and Population together), **Buildings**, **Stores** (the
-Stockpile), **Market** (Trade), **Members** (Ranks), **Guide**; Map and Charts come later as more ribbons. Each ribbon has its own colour and icon (the Guide's is rose with a
+Stockpile), **Market** (Trade), **Members** (Ranks), **Guide**, **Charts** (#139); a Map comes later as one more ribbon. Each ribbon has its own colour and icon (the Guide's is rose with a
 scroll); grey is only for a locked one. Each is a two-page spread with the
 same information and actions as the tab it replaces. Switching to another bookmark plays the vanilla page-turn sound (`BOOK_PAGE_TURN`); the
-open one does not. Ctrl+1..7 open the bookmarks in order. A bookmark the viewer may not open (the old tab rules: Village and Guide for
+open one does not. Ctrl+1..8 open the bookmarks in order. A bookmark the viewer may not open (the old tab rules: Village and Guide for
 everyone, Members for the Owner and Stewards, the rest for Residents and above) is a grey ribbon with the old "locked" tooltip, and a click
 on it does nothing. Writing is dark ink without a shadow; green, red, amber, gold and blue are darker versions with the same meanings. Lists
 scroll inside their page and draw whole lines only (never half a line at the foot). A scroll stops only at the top of a row (a list
@@ -1060,6 +1060,23 @@ off"): a name too long for its row goes on to a second line and the row grows fo
 listings), a long goal name or title wraps, and a button label too long for the page has a shorter designed wording (the long one in its
 tooltip); the layout check fails on any writing that ends in "…" or is wider than its room; a count of one reads singular ("1 day", "1 player"). A screen smaller than the book plus Done (372 x 232 GUI pixels) draws the book scaled down, and mouse positions go
 through the same scale. The rules (bookmarks, gates, the page turn, the layout) are `core/heart/HeartBook`.
+
+**Charts** (#139): the village's numbers over time, for whoever may read the Heart's details (Residents and above). Nothing in the game
+reads them.
+- *What is written down.* One row at each dawn, after wages, tiers, growth and appeal: population, workers, food days, treasury (after wages),
+  babies, wage bill, births, deaths, settlers, caravan emeralds (sales and contract rewards) and appeal. The day is the one that just ended.
+  The first row only notes where the running counters stand, so an old save's earlier deaths and trips are not put on one day. No dawn comes
+  while the Heart's chunk is unloaded, so those days have no row; what was counted then lands on the next one. Mood and reputation are left out.
+  The appeal is the village score as it stood at that dawn; the outdoors part of it is surveyed after the dawn, so it runs one day behind.
+- *How long.* The last `Balance.HISTORY_DAYS` (120) rows, in the order they came, also when `/time set` turns the day back.
+- *The page.* Left: every number with a tick; population, workers, food days and treasury are ticked first (`Series.shownFirst`). Right: one
+  strip per ticked number over the same days, each from 0 to its own highest value, because one scale would flatten the small numbers. The line
+  breaks over days that were not recorded. Pointing at a day shows its numbers on the left. Marks under the strips: red for a raid or a
+  siege, dark for a death. Ranges: 7 days, 30 days, all. The choice is not kept when the book closes. No sharing or export.
+- *Sent* only when the bookmark is opened (`HistoryRequestPayload`), never in the Heart's snapshot; an open page does not refresh.
+- *Saved* on the world claim under the flat optional key `history` (the village's own two key groups are full): the days, their marks, and one
+  column per series under its id. "Not recorded" is -1 and never reads as 0. A new series is one more `Series` constant: old rows have no
+  value for it. Unknown ids are skipped, and a broken column loses only itself. Releasing the Heart forgets the history; packing it keeps it.
 The art (#155, Kees 2026-12-21, `docs/plans/heart-book-art.md`), all hand-drawn pixel grids from `scripts/art/heart_book.py`: a leather cover
 with gold corner pieces and clasps, torn older leaves under the pages, a dark spine with crossed thread stitches; a red wax seal with a heart on
 the bottom-right corner and a village map scrap (an X for the Heart) out of the left side, decoration only and never over the writing. Each

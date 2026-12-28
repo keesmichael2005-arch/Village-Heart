@@ -67,6 +67,11 @@ public final class HeartNetwork {
 				new HeartAction.ViewPerson(p.villager(), p.jobId())));
 		ServerPlayNetworking.registerGlobalReceiver(MoveWorkerPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),
 				new HeartAction.Move(p.villager(), location(ctx.player(), p.building()))));
+		// #139: the Charts bookmark's history, sent when it is asked for
+		PayloadTypeRegistry.playS2C().register(HistoryPayload.TYPE, HistoryPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(HistoryRequestPayload.TYPE, HistoryRequestPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(HistoryRequestPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),
+				new HeartAction.ViewHistory()));
 		// #146: Move the Heart
 		PayloadTypeRegistry.playC2S().register(MoveHeartPayload.TYPE, MoveHeartPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(MoveHeartPayload.TYPE, (p, ctx) -> HeartActions.handle(ctx.player(), p.containerId(),

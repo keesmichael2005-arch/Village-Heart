@@ -98,6 +98,8 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** The villagers' lives (#132): on the People bookmark with the Villagers tab. */
 	public static final int TAB_POPULATION = HeartBook.TAB_POPULATION;
 	public static final int TAB_GUIDE = HeartBook.TAB_GUIDE;
+	/** The village's numbers over time (#139): the Charts bookmark. */
+	public static final int TAB_CHARTS = HeartBook.TAB_CHARTS;
 	/** The caravan (#91): the Market bookmark. */
 	public static final int TAB_TRADE = HeartBook.TAB_TRADE;
 	private static final int TAB_OVERVIEW = HeartBook.TAB_OVERVIEW, TAB_VILLAGERS = HeartBook.TAB_VILLAGERS, TAB_BUILDINGS = HeartBook.TAB_BUILDINGS,
@@ -168,6 +170,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	private final List<Link> links = new ArrayList<>();
 	/** The mouse in screen GUI pixels, for tooltips (they are drawn after the book's scale is undone). */
 	private int screenMouseX, screenMouseY;
+
+	/** The Charts spread (#139). */
+	private final ChartsPage charts = new ChartsPage(this);
 
 	// test hooks
 	private record Rect(int area, int group, int x, int y, int w, int h) {}
@@ -265,6 +270,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		if (actionsDirty) rebuildActions();
 		if (tab == TAB_OVERVIEW) refreshTreasuryButtons();
 		if (tab == TAB_STOCKPILE) refreshReserveButtons();
+		if (tab == TAB_CHARTS) charts.tick();
 	}
 
 	private HeartSnapshot snap() { return menu.snapshot(); }
@@ -281,6 +287,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			pendingConfirm = false;
 			moving = false;
 			actionsDirty = true;
+			if (tab == TAB_CHARTS) charts.open();
 		}
 	}
 
@@ -331,7 +338,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	/** The left page's writing: under its title row (#155). */
 	private Box leftPage() { return lay.leftBody(); }
 
-	private Box rightPage() { return lay.rightPage(); }
+	Box rightPage() { return lay.rightPage(); }
 
 	/** A layout position in GUI pixels (what the client tests click). */
 	private int[] gui(int x, int y) { return new int[] {(int) Math.round(x * lay.scale()), (int) Math.round(y * lay.scale())}; }
@@ -348,7 +355,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	// ---- text helpers -------------------------------------------------------------------------
 
-	private static Component t(String suffix, Object... args) { return Component.translatable(HeartTexts.key(suffix), args); }
+	static Component t(String suffix, Object... args) { return Component.translatable(HeartTexts.key(suffix), args); }
 
 	private static Component workerSlotsLine(BuildingRow b) {
 		String suffix = HeartTexts.workerSlotsSuffix(b.status(), b.workersHere());
@@ -390,7 +397,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** A list entry drawn whole at {@code y}, {@code h} high, in the scroll area being drawn. */
-	private void row(int y, int h) {
+	void row(int y, int h) {
 		if (area != null) area.rows().add(new int[] {y, h});
 	}
 
@@ -432,9 +439,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return w;
 	}
 
-	private int text(GuiGraphics g, Component c, int x, int y, int maxW, int color, int group) { return text(g, c, x, y, maxW, color, AREA_BODY, group); }
+	int text(GuiGraphics g, Component c, int x, int y, int maxW, int color, int group) { return text(g, c, x, y, maxW, color, AREA_BODY, group); }
 
-	private void textRight(GuiGraphics g, Component c, int right, int y, int maxW, int color, int group) {
+	void textRight(GuiGraphics g, Component c, int right, int y, int maxW, int color, int group) {
 		String s = c.getString();
 		int w = font.width(s);
 		if (w > maxW) tooWide(s, w, maxW);
@@ -452,7 +459,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** Writes {@code c} wrapped to {@code w}; returns the y under it. */
-	private int wrap(GuiGraphics g, Component c, int x, int y, int w, int color, int group) {
+	int wrap(GuiGraphics g, Component c, int x, int y, int w, int color, int group) {
 		for (FormattedCharSequence line : font.split(c, Math.max(10, w))) {
 			if (whole(y, LINE_H)) {
 				g.drawString(font, line, x, y, color, false);
@@ -514,7 +521,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** An 8 x 8 (or {@code size}) icon on a page, drawn only when it shows whole. */
-	private void icon(GuiGraphics g, Identifier id, int x, int y, int size, int group) {
+	void icon(GuiGraphics g, Identifier id, int x, int y, int size, int group) {
 		if (!whole(y, size)) return;
 		ModTextures.blit(g, id, x, y, size);
 		note(AREA_BODY, group, x, y, size, size);
@@ -528,9 +535,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** A vanilla tooltip at the mouse, wrapped to a readable width. */
-	private void tip(GuiGraphics g, Component c) { g.setTooltipForNextFrame(font, font.split(c, 240), screenMouseX, screenMouseY); }
+	void tip(GuiGraphics g, Component c) { g.setTooltipForNextFrame(font, font.split(c, 240), screenMouseX, screenMouseY); }
 
-	private static boolean inside(int mx, int my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+	static boolean inside(int mx, int my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
 
 	/** Draws within {x, y, w, h} only (and records only what shows there). */
 	private void beginClip(GuiGraphics g, int[] r) {
@@ -547,14 +554,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	 * Draws a scroll area: within {x, y, w, h} only, scrolled by {@code offset}. A list marks each entry it draws with {@link #row}; with
 	 * {@code lines}, every line drawn is a row (the villager page).
 	 */
-	private void beginScroll(GuiGraphics g, String name, int[] r, int offset, boolean lines) {
+	void beginScroll(GuiGraphics g, String name, int[] r, int offset, boolean lines) {
 		beginClip(g, r);
 		area = new ScrollArea(name, r[0], r[1], r[2], r[3], offset, new ArrayList<>());
 		lineRows = lines;
 		if (lines) spans = new ArrayList<>();
 	}
 
-	private void endScroll(GuiGraphics g) {
+	void endScroll(GuiGraphics g) {
 		endClip(g);
 		if (recordLayout && area != null) areas.add(area);
 		area = null;
@@ -577,7 +584,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	public List<String> textsShown() { return List.copyOf(lastTexts); }
 
 	/** The scrolling list's rectangle {x, y, w, h} on the current tab: on the left page, under its heading, above its buttons. */
-	private int[] listRect() {
+	int[] listRect() {
 		Box l = leftPage();
 		int top = l.y(), bottom = Math.min(l.bottom(), barTop[0]);
 		switch (tab) {
@@ -591,7 +598,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	}
 
 	/** Rows leave room for the scrollbar at the list's right edge. */
-	private static int rowWidth(int[] r) { return r[2] - SCROLLBAR_W - 2; }
+	static int rowWidth(int[] r) { return r[2] - SCROLLBAR_W - 2; }
 
 	private int contentHeight() {
 		HeartSnapshot s = snap();
@@ -602,6 +609,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> (s.members().size() + (s.moreMembers() > 0 ? 1 : 0)) * MEMBER_ROW_H;
 			case TAB_GUIDE -> guideContentHeight();
 			case TAB_TRADE -> sum(priceRowHeights());
+			case TAB_CHARTS -> dev.villageheart.core.history.Series.values().length * ChartsPage.ROW_H;
 			default -> 0;
 		};
 	}
@@ -626,6 +634,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> ScrollStops.uniform(viewH, s.members().size() + (s.moreMembers() > 0 ? 1 : 0), MEMBER_ROW_H);
 			case TAB_GUIDE -> ScrollStops.rows(viewH, guideEntries().stream().mapToInt(GuideEntry::h).toArray());
 			case TAB_TRADE -> ScrollStops.rows(viewH, priceRowHeights());
+			case TAB_CHARTS -> ScrollStops.uniform(viewH, dev.villageheart.core.history.Series.values().length, ChartsPage.ROW_H);
 			default -> ScrollStops.rows(viewH);
 		};
 	}
@@ -810,7 +819,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	// ---- the buttons on the pages -----------------------------------------------------------------
 
-	private PageButton button(Component label, Button.OnPress onPress) {
+	PageButton button(Component label, Button.OnPress onPress) {
 		return new PageButton(label, Math.min(leftPage().w(), PageButton.widthFor(font, label)), onPress);
 	}
 
@@ -876,6 +885,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> membersBar();
 			case TAB_STOCKPILE -> reserveBar();
 			case TAB_TRADE -> tradeBar();
+			case TAB_CHARTS -> {
+				for (PageButton b : charts.buttons()) addAction(b);
+				barTop[1] = flowUp(actionWidgets, rightPage());
+			}
 			case TAB_BUILDINGS -> {
 				if (allows(Permission.RECHECK_BUILDING) && selectedBuilding != null) {
 					BlockPos p = selectedBuilding;
@@ -1027,6 +1040,51 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 	public void showPage(dev.villageheart.heart.net.PersonPagePayload p) {
 		pages.put(pageKey(p.page().id(), p.page().placesJob()), p.page());
 		actionsDirty = true;
+	}
+
+	/** The village's history arrived from the server (#139). */
+	public void showHistory(dev.villageheart.heart.net.HistoryPayload p) { charts.accept(p.rows()); }
+
+	/** The buttons on the pages are made again on the next tick. */
+	void actionsChanged() { actionsDirty = true; }
+
+	/** A new group of things that must not overlap each other (for {@link #layoutProblems}). */
+	int nextGroup() { return groupCounter++; }
+
+	/** How many days of history the Charts have; -1 until the server answered (for tests). */
+	public int chartDaysRecorded() { return charts.recorded(); }
+
+	/** How many days the Charts show in the chosen range (for tests). */
+	public int chartDaysShown() { return charts.daysShown(); }
+
+	/** The numbers whose charts are shown, in their order (for tests). */
+	public List<dev.villageheart.core.history.Series> chartsShown() { return charts.shownSeries(); }
+
+	/** The day under the mouse on the Charts, or -1 (for tests). */
+	public long chartHoveredDay() { return charts.hoveredDay(); }
+
+	/** GUI coordinates of a number's row on the Charts' left page (for tests). */
+	public int[] chartNameCentre(dev.villageheart.core.history.Series s) {
+		int[] c = charts.nameCentre(s);
+		return gui(c[0], c[1]);
+	}
+
+	/** Whether that row is wholly in view (for tests). */
+	public boolean chartNameVisible(dev.villageheart.core.history.Series s) {
+		int[] r = listRect(), c = charts.nameCentre(s);
+		return c[1] - ChartsPage.ROW_H / 2 >= r[1] && c[1] + ChartsPage.ROW_H / 2 <= r[1] + r[3];
+	}
+
+	/** GUI coordinates of the middle of the Charts' left page (for tests). */
+	public int[] chartListCentre() {
+		int[] r = listRect();
+		return gui(r[0] + r[2] / 2, r[1] + r[3] / 2);
+	}
+
+	/** GUI coordinates of the {@code i}-th day shown, in the first chart (for tests). */
+	public int[] chartDayPoint(int i) {
+		int[] c = charts.dayPoint(i);
+		return gui(c[0], c[1]);
 	}
 
 	private void forgetPages() {
@@ -1778,6 +1836,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_TRADE -> {
 				return tradeClick(mx, my);
 			}
+			case TAB_CHARTS -> {
+				return inList && charts.toggle((int) ((my - r[1] + scroll[TAB_CHARTS]) / ChartsPage.ROW_H));
+			}
 			case TAB_VILLAGERS, TAB_POPULATION -> {
 				return peopleClick(mx, my);
 			}
@@ -1821,6 +1882,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int n = notches(sy);
 		if (onPeople() && rightSide(mx) && selectedPerson != null) {
 			personScroll = personStops.step(personScroll, n);
+			return true;
+		}
+		if (tab == TAB_CHARTS && rightSide(mx)) {
+			charts.scroll(n);
 			return true;
 		}
 		if (tab == TAB_TRADE && rightSide(mx)) {
@@ -1903,6 +1968,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case TAB_RANKS -> drawMembers(g, mx, my);
 			case TAB_GUIDE -> drawGuide(g);
 			case TAB_TRADE -> drawTrade(g, mx, my);
+			case TAB_CHARTS -> {
+				if (!lockedBody(g)) charts.draw(g, mx, my);
+			}
 			default -> drawStores(g, mx, my);
 		}
 		clip = new int[] {0, 0, 0, 0};
@@ -2064,7 +2132,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		return true;
 	}
 
-	private void scrollbar(GuiGraphics g, int[] r, int contentH, int scrolled) {
+	void scrollbar(GuiGraphics g, int[] r, int contentH, int scrolled) {
 		if (contentH <= r[3]) return;
 		int x = r[0] + r[2] - SCROLLBAR_W;
 		g.fill(x, r[1], x + SCROLLBAR_W, r[1] + r[3], BAR_BG);

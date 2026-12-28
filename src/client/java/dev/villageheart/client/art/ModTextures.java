@@ -31,6 +31,7 @@ public final class ModTextures {
 	public static final Identifier RIBBON_MARKET = sprite("textures/gui/sprites/heart/ribbon_market.png");
 	public static final Identifier RIBBON_MEMBERS = sprite("textures/gui/sprites/heart/ribbon_members.png");
 	public static final Identifier RIBBON_GUIDE = sprite("textures/gui/sprites/heart/ribbon_guide.png");
+	public static final Identifier RIBBON_CHARTS = sprite("textures/gui/sprites/heart/ribbon_charts.png");
 	public static final Identifier RIBBON_LOCKED = sprite("textures/gui/sprites/heart/ribbon_locked.png");
 	public static final int RIBBON_W = 30, RIBBON_H = 16;
 	/** The red wax seal on the book's corner and the village map scrap out of its side (#155), drawn by scripts/art/heart_book.py. */
@@ -105,6 +106,7 @@ public final class ModTextures {
 			case MARKET -> RIBBON_MARKET;
 			case MEMBERS -> RIBBON_MEMBERS;
 			case GUIDE -> RIBBON_GUIDE;
+			case CHARTS -> RIBBON_CHARTS;
 		};
 	}
 
