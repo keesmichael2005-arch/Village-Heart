@@ -307,6 +307,38 @@ class HeartCodecsTest {
 		assertEquals(ok, roundTrip(HeartCodecs.SNAPSHOT, ok));
 	}
 
+	private static List<dev.villageheart.core.history.HistoryRow> historyRows(int n, int value) {
+		List<dev.villageheart.core.history.HistoryRow> rows = new ArrayList<>();
+		for (int i = 0; i < n; i++) {
+			var values = new java.util.EnumMap<dev.villageheart.core.history.Series, Integer>(dev.villageheart.core.history.Series.class);
+			for (var s : dev.villageheart.core.history.Series.values()) values.put(s, value);
+			rows.add(new dev.villageheart.core.history.HistoryRow(1_000_000 + i, true, true, values));
+		}
+		return rows;
+	}
+
+	/** #139: "not recorded" and 0 stay apart on the wire. */
+	@Test void historyRoundTrip() {
+		var bare = new dev.villageheart.core.history.HistoryRow(3, false, true,
+				java.util.Map.of(dev.villageheart.core.history.Series.DEATHS, 0, dev.villageheart.core.history.Series.FOOD_DAYS, Integer.MAX_VALUE));
+		List<dev.villageheart.core.history.HistoryRow> rows = new ArrayList<>(historyRows(2, 41));
+		rows.add(bare);
+		HistoryPayload p = new HistoryPayload(7, rows);
+		HistoryPayload back = roundTrip(HistoryPayload.CODEC, p);
+		assertEquals(p, back);
+		assertTrue(back.rows().get(2).value(dev.villageheart.core.history.Series.TREASURY).isEmpty());
+		assertEquals(0, back.rows().get(2).value(dev.villageheart.core.history.Series.DEATHS).orElseThrow());
+		assertEquals(new HistoryRequestPayload(7), roundTrip(HistoryRequestPayload.CODEC, new HistoryRequestPayload(7)));
+	}
+
+	@Test void historyIsBounded() {
+		int days = dev.villageheart.core.Balance.HISTORY_DAYS;
+		ByteBuf buf = Unpooled.buffer();
+		HistoryPayload.CODEC.encode(buf, new HistoryPayload(1, historyRows(days, Integer.MAX_VALUE)));
+		assertTrue(buf.readableBytes() < 16 * 1024, "the worst history is " + buf.readableBytes() + " bytes");
+		assertThrows(EncoderException.class, () -> HistoryPayload.CODEC.encode(Unpooled.buffer(), new HistoryPayload(1, historyRows(days + 1, 1))));
+	}
+
 	@Test void badEnumOrdinalIsRejected() {
 		ByteBuf buf = Unpooled.buffer();
 		net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(buf, 99);

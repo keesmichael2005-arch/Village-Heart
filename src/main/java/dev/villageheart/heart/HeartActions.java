@@ -134,6 +134,11 @@ public final class HeartActions {
 				}
 				yield false;
 			}
+			case HeartAction.ViewHistory v -> {
+				// #139: read only, so nothing is refreshed afterwards
+				HeartNetwork.send(player, new dev.villageheart.heart.net.HistoryPayload(containerId, VillageClaims.data(server).history().rows()));
+				yield false;
+			}
 			case HeartAction.Move m -> move(player, containerId, server, heartLevel, m);
 			// #146: the screen closes with the Heart (a new epoch), so there is no reply line; chat tells the village
 			case HeartAction.PackHeart p -> HeartMoves.pack(player, server) || reject(player, containerId, Rejection.STALE, server.getTickCount());

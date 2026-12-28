@@ -738,13 +738,16 @@ public final class VillageCodecs {
 			GUIDE.lenientOptionalFieldOf("guide").forGetter(w -> w.guide().isEmpty() ? Optional.empty() : Optional.of(w.guide())),
 			// #91: flat and optional; a fresh caravan is not written, so an old save's key set stays
 			CaravanCodecs.CARAVAN.lenientOptionalFieldOf("caravan").forGetter(w -> w.caravan().equals(dev.villageheart.core.market.CaravanState.initial())
-					? Optional.empty() : Optional.of(w.caravan()))
-	).apply(i, (schema, village, reserved, pending, dinner, payroll, market, growth, guide, caravan) -> {
+					? Optional.empty() : Optional.of(w.caravan())),
+			// #139: flat and optional; a village with no recorded dawn writes no key, an old save reads as no history, and so does a broken value
+			HistoryCodecs.HISTORY.lenientOptionalFieldOf("history").forGetter(w -> w.history().isEmpty() ? Optional.empty() : Optional.of(w.history()))
+	).apply(i, (schema, village, reserved, pending, dinner, payroll, market, growth, guide, caravan, history) -> {
 		WorldClaim w = new WorldClaim(village, new java.util.LinkedHashSet<>(reserved),
 				new java.util.LinkedHashSet<>(pending), dinner.isPresent() ? java.util.OptionalLong.of(dinner.get()) : java.util.OptionalLong.empty(), payroll,
 				market.orElse(dev.villageheart.core.market.MarketState.initial()), growth.orElse(dev.villageheart.core.growth.GrowthState.EMPTY),
 				guide.orElse(dev.villageheart.core.guide.GuideProgress.EMPTY));
 		caravan.ifPresent(w::setCaravan);
+		history.ifPresent(w::setHistory);
 		return w;
 	}));
 }

@@ -64,6 +64,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.tier.Tiers.register();
 		dev.villageheart.growth.Growth.register(); // M23: after the tiers' dawn listener, and after the needs system
 		dev.villageheart.appeal.VillageAppeal.register(); // #134: Houses scored again at dawn, the outdoors surveyed
+		dev.villageheart.history.HistorySystem.register(); // #139: the dawn's row for the Charts, after every other dawn listener
 		dev.villageheart.siege.SiegeSystem.register();
 		dev.villageheart.world.VillageSystems.register("villageheart:siege", dev.villageheart.siege.SiegeSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:defences", dev.villageheart.defence.DefenceSystem.INSTANCE);

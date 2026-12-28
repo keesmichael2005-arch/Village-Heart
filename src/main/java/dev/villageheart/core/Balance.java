@@ -920,4 +920,8 @@ public final class Balance {
 	public static final int APPEAL_TREE_LOOK = 4;
 	/** A tree is a log with leaves beside its trunk or on top, looked for up to this many logs up. */
 	public static final int APPEAL_TREE_TRUNK_MAX = 16;
+	/** #139: the village keeps the rows of its last this many recorded dawns for the Charts bookmark. */
+	public static final int HISTORY_DAYS = 120;
+	/** The Charts bookmark's short and middle range, in recorded days; the third shows everything kept. */
+	public static final int HISTORY_RANGE_SHORT = 7, HISTORY_RANGE_MIDDLE = 30;
 }

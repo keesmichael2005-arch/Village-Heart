@@ -86,9 +86,14 @@ public final class HeartSnapshotBuilder {
 
 	// ---- overview -----------------------------------------------------------------------------------------------------
 
-	private static Overview overview(VillageFacts f) {
+	/** The Village page's food days in tenths; -1 when there is nobody to feed. The history's dawn row uses it too (#139). */
+	public static int foodDaysTenths(VillageFacts f) {
 		long nutrition = 0;
 		for (StockItemFact i : f.stock().items()) nutrition += i.count() * nutritionEach(i);
+		return FoodDays.tenths(nutrition, f.demand());
+	}
+
+	private static Overview overview(VillageFacts f) {
 		int workers = 0;
 		int invalidWorkplaces = 0;
 		for (VillagerFact v : f.villagers()) {
@@ -132,7 +137,7 @@ public final class HeartSnapshotBuilder {
 
 		return new Overview(HeartLimits.cut(f.ownerName(), HeartLimits.MAX_NAME), f.tier(), f.tierReport().next(), goals(f.tierReport()),
 				f.population(), f.adults(), f.babies(), f.beds(), workers, f.workerSlots(),
-				FoodDays.tenths(nutrition, f.demand()), f.treasury(), f.wageBill(), shown, more, deathRows(f),
+				foodDaysTenths(f), f.treasury(), f.wageBill(), shown, more, deathRows(f),
 				Math.max(0, f.deathsLogged()));
 	}
 
