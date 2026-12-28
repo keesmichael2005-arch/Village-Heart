@@ -245,6 +245,8 @@ public class ZombieSiegeGameTests {
 			before.addAll(h.getLevel().getForceLoadedChunks());
 		});
 		seq = BuildingTestSupport.awaitWithin(h, seq, 1200, "the ring's chunks are loaded", () -> {
+			// #152: setup, not what this test is about: the ticks of this one wait run at the real game's speed
+			TestChunks.atGameSpeedUntil(h.getLevel(), () -> ring.stream().allMatch(c -> TestChunks.ready(h.getLevel(), (int) c[0], (int) c[1])));
 			for (long[] c : ring) h.assertTrue(TestChunks.ready(h.getLevel(), (int) c[0], (int) c[1]), "chunk " + c[0] + "," + c[1] + " not loaded yet");
 		});
 		seq = seq.thenIdle(10).thenExecute(() -> {

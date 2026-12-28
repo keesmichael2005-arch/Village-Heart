@@ -53,6 +53,20 @@ public final class TestChunks {
 		return chunk != null && chunk.getFullStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING) && level.areEntitiesLoaded(ChunkPos.asLong(cx, cz));
 	}
 
+	/**
+	 * Lets this tick take as long as a tick of the real game (at most {@link #GAME_TICK_NANOS} more) while {@code ready} is false, doing the
+	 * server's chunk work meanwhile. Chunks load on other threads in real time, and a GameTest server runs thousands of ticks a second, so a
+	 * bound in ticks on a load can pass within a second (#152). For a wait in a test's setup only: it gives the load more real time.
+	 */
+	static void atGameSpeedUntil(ServerLevel level, java.util.function.BooleanSupplier ready) {
+		long end = System.nanoTime() + GAME_TICK_NANOS;
+		while (!ready.getAsBoolean() && System.nanoTime() < end) {
+			if (!level.getChunkSource().pollTask()) java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+		}
+	}
+
+	private static final long GAME_TICK_NANOS = 50_000_000L;
+
 	public static void releaseAll(ServerLevel level) {
 		for (long key : FORCED) level.setChunkForced(ChunkPos.getX(key), ChunkPos.getZ(key), false);
 		FORCED.clear();

@@ -210,7 +210,10 @@ is loaded before its night.
 **Chunks the threats load (#107).** `ZombieSiegeGameTests.siegeReleasesItsChunks` lays the spawn ring's ground without forcing it, so the
 siege has to make its own cells tick. The ring's chunks are first loaded without being simulated (`TestChunks.loadOnly`, a gametest
 ticket with `FLAG_LOADING` only, waited for with `TestChunks.ready`): read from disk on a busy machine, a cell and its neighbours took
-longer than the siege's 20-tick wait (one of five runs: two of three groups gave up). The test asserts the siege held chunks while it
+longer than the siege's 20-tick wait (one of five runs: two of three groups gave up). That setup wait gets more real time than its ticks
+used to give (#152): while a chunk is missing, `TestChunks.atGameSpeedUntil` lets each tick last up to 50 ms, the real game's speed, because
+1200 test ticks can pass in about a second while the disk is still reading. The 1200-tick bound is unchanged. Slowed-down chunk reads reproduce the
+"not loaded yet" failure; that this was the cause of the original one is not proven. The test asserts the siege held chunks while it
 ran and, after it ends, `ServerLevel.getForceLoadedChunks()` is the
 set from before and `ThreatChunks` holds nothing. Its last step forces the ring with the `pad` helper and runs `VillageTestSupport.reset`:
 the helper's chunks must be gone too. `RandomRaidGameTests.raidRingChunksReleased` does the same for the raid ring once a started raid is
