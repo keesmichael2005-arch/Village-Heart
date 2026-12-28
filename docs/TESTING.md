@@ -217,8 +217,8 @@ the helper's chunks must be gone too. `RandomRaidGameTests.raidRingChunksRelease
 stopped. **Rule:** a GameTest that force-loads a chunk does it with `TestChunks.force`; `VillageTestSupport.reset` lets go of all of them
 (`SmithTestSupport.force` and `WorkerGameTests`' far chunks keep their own release).
 
-**Leftovers outside the structure (#115).** Every batch starts its first test at the same corner, and vanilla clears only the
-finished test's structure box, so anything a test leaves outside its 32 by 32 yard is still there for the tests after it, inside
+**Leftovers outside the structure (#115).** Each batch gets new ground next to the batches before it, and nothing clears a
+finished test's structure (its blocks and village points stay), so anything a test leaves, in its 32 by 32 yard or outside it, is still there for the tests after it, inside
 their 80-block claim (#115, three CI failures: `heart_screen snapshot_of_seeded_village` 4 not 3, `visitor_only_gets_overview` 2 not 1,
 `sim_action raid_golems_and_guard_level` adults 1 not 0). A full-suite probe found three villagers that outlived their test:
 `randomRaidOnlyWhenLoaded`'s far village (below), `vanillaSiegeSuppressedInClaim`'s control village 200 blocks out (now tracked with
@@ -230,6 +230,11 @@ bell are recorded and taken by `RandomRaidGameTests.clearFarVillages` in `Villag
 (`VillageTestSupport.assertNoVillagerLeftAt`: the shared clean-up, then the chunk loaded again with its entities, then no living villager
 within 16 blocks). **Rule:** a test that puts an entity or a block outside its structure takes it in the shared
 clean-up (`WorkerTestSupport.spawnVillager` or `track` for villagers in loaded chunks).
+
+**A raid's centre and other tests' beds (#154).** Vanilla puts a raid's centre at the average of the occupied village points within 64
+blocks, and a raid whose centre chunk is not loaded never ticks or ends. Twelve taken beds 55 blocks out reproduce `raidVictoryClearsAsWon`'s
+"cleared" at tick 2002; that this was the cause of the original failure is not proven. `RaidGameTests.village` drops the points outside the
+yard (`VillageTestSupport.forgetLeftoverPoi`), `start` fails at once when the centre is not loaded, and `leftoverBedsDoNotMoveTheRaid` guards it.
 
 `RaidLayoutGameTests.raidLayoutValid` (`villageheart-gametest:raid_layout`, structure `raid_yard`) builds `sim/scenarios/raid.json` without the site finder or the raid: grass, the prefabs, the `build` action's walls and gates, the hires. It asserts 438 defence cells, the wall lengths, four guard slots, and a threat score in 400..800.
 
