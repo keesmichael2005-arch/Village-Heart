@@ -1,0 +1,548 @@
+{
+  "schema": 1,
+  "village": {
+    "death_log": {
+      "entries": [
+        {
+          "seq": 0,
+          "villager": "00000000-0000-0003-0000-000000000003",
+          "name": "Ada",
+          "job": "farmer",
+          "cause": "minecraft:zombie",
+          "by_mob": true,
+          "game_time": 100,
+          "during_raid": true
+        }
+      ],
+      "next_seq": 1,
+      "in_claim_logged": 1
+    },
+    "people": {
+      "living": [
+        {
+          "id": "00000000-b00c-0001-0000-000000000001",
+          "name": "Ma",
+          "traits": [
+            13,
+            9
+          ],
+          "origin": 1,
+          "first_day": 2,
+          "children": [
+            "00000000-b00c-0003-0000-000000000003"
+          ],
+          "story": [
+            {
+              "kind": 11,
+              "day": 4,
+              "args": [
+                "Kid"
+              ]
+            },
+            {
+              "kind": 0,
+              "day": 2
+            }
+          ],
+          "last_seen": 2
+        },
+        {
+          "id": "00000000-b00c-0002-0000-000000000002",
+          "name": "Pa",
+          "traits": [
+            10,
+            13
+          ],
+          "origin": 1,
+          "first_day": 2,
+          "children": [
+            "00000000-b00c-0003-0000-000000000003"
+          ],
+          "story": [
+            {
+              "kind": 12,
+              "day": 8,
+              "args": [
+                "Gone"
+              ]
+            },
+            {
+              "kind": 7,
+              "day": 7,
+              "args": [
+                "minecraft:farmer",
+                "2"
+              ]
+            },
+            {
+              "kind": 11,
+              "day": 4,
+              "args": [
+                "Kid"
+              ]
+            },
+            {
+              "kind": 0,
+              "day": 2
+            }
+          ],
+          "last_seen": 2
+        },
+        {
+          "id": "00000000-b00c-0003-0000-000000000003",
+          "name": "Kid",
+          "traits": [
+            2,
+            10
+          ],
+          "origin": 2,
+          "first_day": 4,
+          "parents": [
+            "00000000-b00c-0001-0000-000000000001",
+            "00000000-b00c-0002-0000-000000000002"
+          ],
+          "story": [
+            {
+              "kind": 1,
+              "day": 4,
+              "args": [
+                "Ma",
+                "Pa"
+              ]
+            }
+          ],
+          "last_seen": 4
+        },
+        {
+          "id": "00000000-b00c-0005-0000-000000000005",
+          "name": "Newcomer",
+          "traits": [
+            5,
+            10
+          ],
+          "origin": 3,
+          "first_day": 6,
+          "story": [
+            {
+              "kind": 2,
+              "day": 6
+            }
+          ],
+          "last_seen": 6
+        }
+      ],
+      "bonds": [
+        {
+          "a": "00000000-b00c-0001-0000-000000000001",
+          "b": "00000000-b00c-0003-0000-000000000003",
+          "score": 400,
+          "last_day": 4
+        },
+        {
+          "a": "00000000-b00c-0001-0000-000000000001",
+          "b": "00000000-b00c-0005-0000-000000000005",
+          "score": -420,
+          "last_day": 6
+        },
+        {
+          "a": "00000000-b00c-0002-0000-000000000002",
+          "b": "00000000-b00c-0003-0000-000000000003",
+          "score": 400,
+          "last_day": 4
+        }
+      ],
+      "remembered": [
+        {
+          "person": {
+            "id": "00000000-b00c-0004-0000-000000000004",
+            "name": "Gone",
+            "traits": [
+              9,
+              13
+            ],
+            "origin": 3,
+            "first_day": 3,
+            "story": [
+              {
+                "kind": 20,
+                "day": 8,
+                "args": [
+                  "minecraft:zombie"
+                ]
+              },
+              {
+                "kind": 2,
+                "day": 3
+              }
+            ],
+            "last_seen": 3
+          },
+          "job": "lumberjack",
+          "died_day": 8,
+          "cause": "minecraft:zombie"
+        }
+      ],
+      "since": 2
+    },
+    "packed_token": 77,
+    "appeal": {
+      "houses": [
+        {
+          "marker": {
+            "dim": "minecraft:overworld",
+            "x": 10,
+            "y": 64,
+            "z": 10
+          },
+          "floor": 20,
+          "lit": 14,
+          "beds": 1,
+          "decor": 3,
+          "windows": 2
+        }
+      ],
+      "outdoor": {
+        "buildings": 4,
+        "linked": 2,
+        "road": 300,
+        "lit_road": 40,
+        "ground": 12000,
+        "lit_ground": 400,
+        "greenery": 9
+      }
+    },
+    "heart": {
+      "dim": "minecraft:the_nether",
+      "x": -12,
+      "y": -5,
+      "z": -300
+    },
+    "owner": "11111111-1111-1111-1111-111111111111",
+    "owner_name": "alice",
+    "claimed_at": 5000000000,
+    "ranks": {
+      "22222222-2222-2222-2222-222222222222": "steward",
+      "33333333-3333-3333-3333-333333333333": "resident"
+    },
+    "known_players": [
+      {
+        "id": "22222222-2222-2222-2222-222222222222",
+        "name": "stew",
+        "last_seen": 7
+      },
+      {
+        "id": "33333333-3333-3333-3333-333333333333",
+        "name": "res",
+        "last_seen": 9
+      }
+    ],
+    "treasury": 1234,
+    "tier": "town",
+    "buildings": [
+      {
+        "type": "house",
+        "marker": {
+          "dim": "minecraft:overworld",
+          "x": 10,
+          "y": 64,
+          "z": 10
+        }
+      },
+      {
+        "type": "farm",
+        "marker": {
+          "dim": "minecraft:the_nether",
+          "x": -12,
+          "y": -5,
+          "z": -300
+        }
+      }
+    ],
+    "workers": [
+      {
+        "villager": "33333333-3333-3333-3333-333333333333",
+        "job": "farmer",
+        "building": {
+          "dim": "minecraft:the_nether",
+          "x": -12,
+          "y": -5,
+          "z": -300
+        },
+        "job_block": {
+          "dim": "minecraft:the_nether",
+          "x": -10,
+          "y": -5,
+          "z": -300
+        }
+      }
+    ]
+  },
+  "reserved_job_blocks": [
+    {
+      "dim": "minecraft:overworld",
+      "x": 11,
+      "y": 65,
+      "z": 11
+    }
+  ],
+  "last_dinner_day": 11,
+  "payroll": {
+    "last_wage_day": 12,
+    "paid_today": [
+      "44444444-4444-4444-4444-444444444444"
+    ],
+    "unpaid": [
+      {
+        "villager": "55555555-5555-5555-5555-555555555555",
+        "wage": 2
+      }
+    ]
+  },
+  "market": {
+    "food_reserve_days": 5,
+    "item_reserve": 32,
+    "ledger": {
+      "day": 4
+    }
+  },
+  "growth": {
+    "licence": {
+      "day": 12,
+      "a": "00000000-0000-0001-0000-000000000001",
+      "b": "00000000-0000-0001-0000-000000000002",
+      "state": "SEEDED",
+      "seeds": 2,
+      "aborts": 1,
+      "bed": 4243,
+      "prior_food_a": 7,
+      "prior_food_b": 9
+    },
+    "last_birth_day": 11,
+    "births_total": 5,
+    "failed_pairs": [
+      {
+        "a": "00000000-0000-0001-0000-000000000001",
+        "b": "00000000-0000-0001-0000-000000000003",
+        "day": 10
+      }
+    ]
+  },
+  "guide": [
+    "open_heart"
+  ],
+  "caravan": {
+    "clock": {
+      "phase": "AWAY",
+      "last_day": 41,
+      "days_away": 1,
+      "trip": 4
+    },
+    "rules": {
+      "items": [
+        {
+          "item": "minecraft:sand",
+          "kind": "NEVER"
+        },
+        {
+          "item": "minecraft:dirt",
+          "kind": "KEEP"
+        },
+        {
+          "item": "minecraft:oak_log",
+          "kind": "KEEP",
+          "keep": 10
+        }
+      ]
+    },
+    "shopping": [
+      1,
+      0
+    ],
+    "send_guard": false,
+    "prices": {
+      "cycle": 4,
+      "pressure": [
+        {
+          "item": "minecraft:oak_log",
+          "p": -0.25
+        }
+      ],
+      "pressure_then": [
+        {
+          "item": "minecraft:wheat",
+          "p": 0.1
+        }
+      ],
+      "events": [
+        {
+          "town": "Ashford",
+          "item": "minecraft:wheat",
+          "kind": "GLUT",
+          "factor": 0.7
+        }
+      ],
+      "events_then": [
+        {
+          "town": "Ironvale",
+          "item": "minecraft:coal",
+          "kind": "SHORTAGE",
+          "factor": 1.4
+        }
+      ]
+    },
+    "listings": {
+      "cycle": 4,
+      "listings": [
+        {
+          "id": 0,
+          "town": "Ashford",
+          "item": "minecraft:andesite",
+          "count": 64,
+          "price": 3
+        }
+      ]
+    },
+    "trip": {
+      "number": 4,
+      "spot": {
+        "dim": "minecraft:overworld",
+        "x": 140,
+        "y": 70,
+        "z": 12
+      },
+      "cargo": [
+        {
+          "chest": {
+            "dim": "minecraft:overworld",
+            "x": 10,
+            "y": 64,
+            "z": 12
+          },
+          "item": "minecraft:oak_log",
+          "count": 90
+        }
+      ],
+      "items_sold": 90,
+      "emeralds": 10,
+      "imports": [
+        {
+          "id": 1,
+          "town": "Brindlemere",
+          "item": "minecraft:glass",
+          "count": 32,
+          "price": 2
+        }
+      ],
+      "paid": 2,
+      "guards": 1,
+      "deliveries": [
+        {
+          "contract": 37,
+          "chest": {
+            "dim": "minecraft:overworld",
+            "x": 10,
+            "y": 64,
+            "z": 12
+          },
+          "item": "minecraft:wheat",
+          "count": 44
+        }
+      ]
+    },
+    "away": [
+      {
+        "villager": "00000000-0000-0005-0000-000000000001",
+        "role": "MERCHANT",
+        "data": "{UUID:[I;0,5,0,1],Health:20.0f}"
+      },
+      {
+        "villager": "00000000-0000-0005-0000-000000000002",
+        "role": "GUARD"
+      }
+    ],
+    "last_result": {
+      "trip": 3,
+      "items_sold": 120,
+      "emeralds": 14,
+      "imports": [
+        {
+          "id": 0,
+          "town": "Ashford",
+          "item": "minecraft:andesite",
+          "count": 64,
+          "price": 3
+        }
+      ],
+      "paid": 3,
+      "robbed": true,
+      "dropped": [
+        {
+          "id": 1,
+          "town": "Brindlemere",
+          "item": "minecraft:glass",
+          "count": 32,
+          "price": 2
+        }
+      ],
+      "contract_rewards": 30,
+      "contract_charges": 5,
+      "posted_items": 16
+    },
+    "change": 0.375,
+    "contract_offers": [
+      {
+        "id": 40,
+        "town": "Ironvale",
+        "difficulty": "HARD",
+        "goods": [
+          {
+            "item": "minecraft:chiseled_tuff_bricks",
+            "count": 32,
+            "worth": 12.5
+          },
+          {
+            "item": "minecraft:diamond",
+            "count": 3,
+            "worth": 15.0
+          }
+        ],
+        "reward": 69,
+        "due_trip": 6
+      }
+    ],
+    "contracts": [
+      {
+        "id": 37,
+        "town": "Ashford",
+        "difficulty": "MEDIUM",
+        "goods": [
+          {
+            "item": "minecraft:wheat",
+            "count": 64,
+            "worth": 6.4,
+            "delivered": 20
+          },
+          {
+            "item": "minecraft:glass",
+            "count": 16,
+            "worth": 3.2
+          }
+        ],
+        "reward": 20,
+        "due_trip": 5
+      }
+    ],
+    "posted": [
+      {
+        "id": 3,
+        "item": "minecraft:iron_ingot",
+        "count": 24,
+        "held": 30,
+        "first_trip": 5,
+        "due_trip": 6,
+        "filled": 8
+      }
+    ],
+    "next_posted_id": 4
+  }
+}
