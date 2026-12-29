@@ -8,6 +8,7 @@ base {
 
 repositories {
 	mavenCentral()
+	maven { url = 'https://api.modrinth.com/maven' }
 }
 
 loom {
@@ -57,6 +58,9 @@ dependencies {
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	modImplementation "maven.modrinth:entity-model-features:3.3.17-fabric-1.21.11"
+	modImplementation "maven.modrinth:entitytexturefeatures:7.2.11-fabric-1.21.11"
 
 	// Layer 1: plain unit tests for the village "brain" (no Minecraft needed)
 	testImplementation platform("org.junit:junit-bom:5.11.4")
