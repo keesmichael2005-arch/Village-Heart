@@ -290,4 +290,70 @@ final class LivelyClientTests {
 			srv.runCommand("kill @e[type=minecraft:villager]");
 		}
 	}
+
+	// ---- greet_video (probe, #162) ------------------------------------------------------------------------------------------------------
+
+	/** Two frames a tick (40 a second) into build/video-frames. */
+	private static void film(ClientGameTestContext context, int[] n) {
+		for (float d : new float[] {0.0F, 0.5F}) {
+			context.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions.of(String.format("f%05d", n[0]++))
+					.disableCounterPrefix().withTickDelta(d).withSize(1280, 720).withDestinationDir(FRAMES));
+		}
+	}
+
+	private static final java.nio.file.Path FRAMES = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "vh-frames");
+
+	/** The greet_pass scene, filmed from the side: they walk up, stop, greet and walk on. */
+	static void greetVideo(ClientGameTestContext context) {
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getClientWorld().waitForChunksRender();
+			TestServerContext srv = sp.getServer();
+			int y = yard(srv, 6000, -24, -12, 24, 12);
+			context.waitTicks(5);
+			List<WalkTo> walks = new ArrayList<>();
+			final int fy = y;
+			List<Villager> vs = srv.computeOnServer(server -> {
+				ServerLevel level = server.overworld();
+				WalkTo.setRouteAllForTest(true);
+				Villager a = walker(level, new UUID(0x6EE7_0000_0000_0001L, 1), -12, fy, -1, -90.0F);
+				Villager b = walker(level, new UUID(0x6EE7_0000_0000_0002L, 2), 12, fy, 1, 90.0F);
+				for (Villager v : List.of(a, b)) WalkTo.setLivelyForTest(v, 1.0, 1.0);
+				WalkTo wa = new WalkTo(), wb = new WalkTo();
+				wa.begin(new BlockPos(20, fy, -1), 1.5, level.getGameTime());
+				wb.begin(new BlockPos(-20, fy, 1), 1.5, level.getGameTime());
+				walks.add(wa);
+				walks.add(wb);
+				for (net.minecraft.server.level.ServerPlayer p : server.getPlayerList().getPlayers()) {
+					p.getAbilities().mayfly = true;
+					p.getAbilities().flying = true;
+					p.onUpdateAbilities();
+				}
+				return List.of(a, b);
+			});
+			walkUntil(context, srv, vs, walks, 600, server -> vs.get(1).getX() - vs.get(0).getX() < 9);
+			double mx = srv.computeOnServer(server -> (vs.get(0).getX() + vs.get(1).getX()) / 2);
+			context.runOnClient(mc -> { mc.options.hideGui = true; mc.options.fov().set(40); });
+			srv.runCommand("tp @a " + mx + " " + (y + 0.6) + " 9.5 180 7");
+			context.waitTicks(3);
+			sp.getClientWorld().waitForChunksRender();
+			int[] n = {0};
+			int greeted = 0, after = 0;
+			for (int t = 0; t < 240 && after < 40; t++) {
+				boolean g = srv.computeOnServer(server -> {
+					long now = server.overworld().getGameTime();
+					for (int k = 0; k < 2; k++) walks.get(k).tick(vs.get(k), now);
+					return WalkTo.greeting(vs.get(0)) && WalkTo.greeting(vs.get(1));
+				});
+				if (g) greeted++;
+				else if (greeted > 0) after++;
+				context.waitTicks(1);
+				film(context, n);
+			}
+			System.out.println("[video] frames " + n[0] + ", greeting ticks " + greeted);
+			if (greeted == 0) throw new AssertionError("the two walkers never greeted on film");
+			srv.computeOnServer(server -> { WalkTo.setRouteAllForTest(false); return null; });
+			srv.runCommand("gamerule advance_time true");
+			srv.runCommand("kill @e[type=minecraft:villager]");
+		}
+	}
 }
