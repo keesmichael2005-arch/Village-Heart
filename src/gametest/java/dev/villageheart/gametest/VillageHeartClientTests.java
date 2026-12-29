@@ -19,8 +19,8 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			BuildClientTests.builderFlow(context);
 			return;
 		}
-		if ("video".equals(System.getProperty("villageheart.l4.only"))) {
-			LivelyClientTests.greetVideo(context);
+		if (System.getProperty("villageheart.l4.only", "").startsWith("video")) {
+			LivelyClientTests.greetVideo(context, Integer.parseInt(System.getProperty("villageheart.l4.only").substring(5)));
 			return;
 		}
 		if ("getBook".equals(System.getProperty("villageheart.l4.only"))) {

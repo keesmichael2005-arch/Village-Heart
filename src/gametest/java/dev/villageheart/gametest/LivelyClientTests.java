@@ -304,7 +304,7 @@ final class LivelyClientTests {
 	private static final java.nio.file.Path FRAMES = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "vh-frames");
 
 	/** The greet_pass scene, filmed from the side: they walk up, stop, greet and walk on. */
-	static void greetVideo(ClientGameTestContext context) {
+	static void greetVideo(ClientGameTestContext context, int from) {
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getClientWorld().waitForChunksRender();
 			TestServerContext srv = sp.getServer();
@@ -315,8 +315,8 @@ final class LivelyClientTests {
 			List<Villager> vs = srv.computeOnServer(server -> {
 				ServerLevel level = server.overworld();
 				WalkTo.setRouteAllForTest(true);
-				Villager a = walker(level, new UUID(0x6EE7_0000_0000_0001L, 1), -12, fy, -1, -90.0F);
-				Villager b = walker(level, new UUID(0x6EE7_0000_0000_0002L, 2), 12, fy, 1, 90.0F);
+				Villager a = walker(level, new UUID(0x6EE7_0000_0000_0001L, 1), -from, fy, -1, -90.0F);
+				Villager b = walker(level, new UUID(0x6EE7_0000_0000_0002L, 2), from, fy, 1, 90.0F);
 				for (Villager v : List.of(a, b)) WalkTo.setLivelyForTest(v, 1.0, 1.0);
 				WalkTo wa = new WalkTo(), wb = new WalkTo();
 				wa.begin(new BlockPos(20, fy, -1), 1.5, level.getGameTime());
@@ -341,7 +341,9 @@ final class LivelyClientTests {
 			for (int t = 0; t < 240 && after < 40; t++) {
 				boolean g = srv.computeOnServer(server -> {
 					long now = server.overworld().getGameTime();
-					for (int k = 0; k < 2; k++) walks.get(k).tick(vs.get(k), now);
+					WalkTo.State s0 = walks.get(0).tick(vs.get(0), now), s1 = walks.get(1).tick(vs.get(1), now);
+					if (n[0] % 20 == 0) System.out.println(String.format("[video] frame %d time %d a (%.2f, %.2f) %s b (%.2f, %.2f) %s", n[0], now,
+							vs.get(0).getX(), vs.get(0).getZ(), s0, vs.get(1).getX(), vs.get(1).getZ(), s1));
 					return WalkTo.greeting(vs.get(0)) && WalkTo.greeting(vs.get(1));
 				});
 				if (g) greeted++;
