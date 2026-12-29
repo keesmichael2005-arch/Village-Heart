@@ -109,16 +109,16 @@ final class TalkProbe {
 			context.waitTicks(30);
 			sp.getClientWorld().waitForChunksRender();
 			long t0 = srv.computeOnServer(server -> server.overworld().getGameTime());
-			for (int f = 0; f < loud[0].length; f++) {
-				loudLeft = loud[0][f];
-				loudRight = loud[1][f];
-				time = f / 40F;
-				if (f % 2 == 0) context.waitTicks(1);
-				context.takeScreenshot(TestScreenshotOptions.of(String.format("t%05d", f)).disableCounterPrefix().withTickDelta(f % 2 * 0.5F)
+			// a screenshot takes one game tick, so one frame a tick at 20 a second is real speed
+			for (int f = 0; f * 2 < loud[0].length; f++) {
+				loudLeft = loud[0][f * 2];
+				loudRight = loud[1][f * 2];
+				time = f / 20F;
+				context.takeScreenshot(TestScreenshotOptions.of(String.format("t%05d", f)).disableCounterPrefix().withTickDelta(1.0F)
 						.withSize(1280, 720).withDestinationDir(Path.of("/tmp/vh-talk")));
 			}
 			long t1 = srv.computeOnServer(server -> server.overworld().getGameTime());
-			System.out.println("[talk] frames " + loud[0].length + " game ticks " + (t1 - t0));
+			System.out.println("[talk] frames " + loud[0].length / 2 + " game ticks " + (t1 - t0));
 		}
 	}
 }

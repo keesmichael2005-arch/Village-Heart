@@ -20,9 +20,9 @@ jobs:
       - run: set -o pipefail; xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest -Dvillageheart.l4.only=talk 2>&1 | tee out/run.log | tail -40
       - if: always()
         run: |
-          ffmpeg -y -loglevel error -framerate 40 -i /tmp/vh-talk/t%05d.png -i probe/talk.wav -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 160k -movflags +faststart -shortest out/talk.mp4
-          ffmpeg -y -loglevel error -i /tmp/vh-talk/t%05d.png -vf "select=not(mod(n\\,20)),scale=480:-1,tile=4x4" -frames:v 1 out/sheet.png
-          cp /tmp/vh-talk/t00030.png /tmp/vh-talk/t00050.png out/
+          ffmpeg -y -loglevel error -framerate 20 -i /tmp/vh-talk/t%05d.png -i probe/talk.wav -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 160k -movflags +faststart -shortest out/talk.mp4
+          ffmpeg -y -loglevel error -i /tmp/vh-talk/t%05d.png -vf "select=not(mod(n\\,10)),scale=480:-1,tile=4x4" -frames:v 1 out/sheet.png
+          cp /tmp/vh-talk/t00015.png /tmp/vh-talk/t00025.png /tmp/vh-talk/t00110.png out/
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: talk, path: out/ }
