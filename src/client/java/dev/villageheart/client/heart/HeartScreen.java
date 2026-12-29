@@ -7,6 +7,8 @@ import dev.villageheart.core.building.BuildingType;
 import dev.villageheart.core.guide.GuideRecipes;
 import dev.villageheart.core.guide.GuideTask;
 import dev.villageheart.core.heart.AlertLine;
+import dev.villageheart.core.heart.AppealLines;
+import dev.villageheart.core.heart.AppealView;
 import dev.villageheart.core.heart.BuildRow;
 import dev.villageheart.core.heart.BuildingRow;
 import dev.villageheart.core.heart.DeathCauseText;
@@ -2207,7 +2209,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 		endClip(g);
 
-		// right page: what needs you, today's numbers, the treasury buttons at the foot
+		// right page: what needs you, the village's appeal, today's numbers, the treasury buttons at the foot
 		Box r = rightPage();
 		x = r.x();
 		w = r.w();
@@ -2223,8 +2225,13 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		int page = groupCounter++;
 		beginClip(g, new int[] {x, r.y(), w, barTop[1] - r.y()});
 		y = heading(g, t("book.needs_you"), x, r.y(), w, INK2);
-		// the alerts end above Today, never on it: those that do not fit become one "(+N more)" line, with the rest in its tooltip
-		int budget = todayTop - 3;
+		// #134: the appeal has its section above Today while every alert shows whole above it; else its score goes beside the word Today, so
+		// it never takes an alert's room
+		AppealView appeal = o.appeal();
+		int appealTop = todayTop - 3 - appealHeight(appeal, w);
+		boolean appealSection = y + alertsHeight(o, w) + 3 <= appealTop;
+		// the alerts end above that, never on it: those that do not fit become one "(+N more)" line, with the rest in its tooltip
+		int budget = (appealSection ? appealTop : todayTop) - 3;
 		if (o.alerts().isEmpty()) {
 			y = wrap(g, t("overview.no_alerts"), x, y, w, INK2, page);
 		} else {
@@ -2247,7 +2254,10 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				y += LINE_H;
 			}
 		}
-		y = heading(g, t("book.today"), x, Math.max(y + 3, todayTop), w, INK2);
+		if (appealSection) y = drawAppeal(g, appeal, x, appealTop, w, page, mx, my);
+		y = Math.max(y + 3, todayTop);
+		if (!appealSection) appealBeside(g, t("book.today"), appeal, x, y, w, page, mx, my);
+		y = heading(g, t("book.today"), x, y, w, INK2);
 		for (int i = 0; i < today.size(); i++) {
 			Component c = today.get(i);
 			int color = i == 4 && o.wageBill() >= 0 && o.treasury() < o.wageBill() ? RED : i == 4 ? INK2 : INK;
@@ -2257,6 +2267,41 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		}
 		endClip(g);
 		for (AbstractWidget wd : actionWidgets) if (wd != moveHeartButton) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
+	}
+
+	/** How high the alerts of Needs you are when every one of them shows whole. */
+	private int alertsHeight(Overview o, int w) {
+		if (o.alerts().isEmpty()) return wrapHeight(t("overview.no_alerts"), w);
+		int h = o.moreAlerts() > 0 ? LINE_H : -1; // each alert has a pixel under it; the last one's is part of the gap below
+		for (AlertLine a : o.alerts()) h += wrapHeight(text(a.text()), w - 10) + 1;
+		return h;
+	}
+
+	private int appealHeight(AppealView v, int w) {
+		int h = headingHeight(text(AppealLines.village(v)), w);
+		for (var part : AppealLines.villageParts(v)) h += wrapHeight(text(part), w);
+		return h;
+	}
+
+	/** #134: the Village page's appeal section: the score and its band as the heading, the parts under it; returns the y under it. */
+	private int drawAppeal(GuiGraphics g, AppealView v, int x, int top, int w, int grp, int mx, int my) {
+		int y = heading(g, text(AppealLines.village(v)), x, top, w, INK2);
+		for (var part : AppealLines.villageParts(v)) y = wrap(g, text(part), x, y, w, INK, grp);
+		if (inside(mx, my, x, top, w, y - top)) tip(g, text(AppealLines.villageTip()));
+		return y;
+	}
+
+	/** #134: with no room for its section, the village's appeal at the right end of the line of {@code heading}; its parts are in its tooltip. */
+	private void appealBeside(GuiGraphics g, Component heading, AppealView v, int x, int y, int w, int grp, int mx, int my) {
+		int room = w - font.width(heading.getString()) - AppealLines.GAP;
+		Component shown = text(dev.villageheart.core.heart.CaravanLines.choose(AppealLines.villageShort(v),
+				form -> font.width(text(form).getString()), room));
+		textRight(g, shown, x + w, y, room, INK, grp);
+		int sw = font.width(shown.getString());
+		if (!inside(mx, my, x + w - sw, y - 1, sw, LINE_H)) return;
+		MutableComponent tip = text(AppealLines.village(v)).copy();
+		for (var part : AppealLines.villageParts(v)) tip.append("\n").append(text(part));
+		tip(g, tip.append("\n").append(text(AppealLines.villageTip())));
 	}
 
 	/** "%s (%s): %s, day %s" and, during a raid, " (raid)". A job with no id reads as Villager. */
@@ -2610,6 +2655,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case NONE -> Component.empty();
 		};
 		if (!detail.getString().isEmpty()) y = wrap(g, detail, x, y, w, INK, groupCounter++);
+		// #134: a House's appeal, then what would raise it the most
+		List<dev.villageheart.core.heart.CaravanLines.Text> appeal = AppealLines.house(b);
+		for (int i = 0; i < appeal.size(); i++) y = wrap(g, text(appeal.get(i)), x, y, w, i == 0 ? INK : INK2, groupCounter++);
 		y += 3;
 		for (TextLine reason : b.reasons()) y = wrap(g, text(reason), x, y, w, b.status() == dev.villageheart.core.heart.RowStatus.INVALID ? RED : INK2, groupCounter++) + 1;
 		if (b.moreReasons() > 0) wrap(g, t("reasons.more", b.moreReasons()), x, y, w, INK2, groupCounter++);

@@ -138,7 +138,7 @@ public final class HeartSnapshotBuilder {
 		return new Overview(HeartLimits.cut(f.ownerName(), HeartLimits.MAX_NAME), f.tier(), f.tierReport().next(), goals(f.tierReport()),
 				f.population(), f.adults(), f.babies(), f.beds(), workers, f.workerSlots(),
 				foodDaysTenths(f), f.treasury(), f.wageBill(), shown, more, deathRows(f),
-				Math.max(0, f.deathsLogged()));
+				Math.max(0, f.deathsLogged()), AppealView.of(f.appeal()));
 	}
 
 	/** The newest death rows, re-cut, and never more than the screen shows. */
@@ -230,7 +230,8 @@ public final class HeartSnapshotBuilder {
 		for (BuildingFact b : sorted) {
 			int shown = Math.min(b.reasons().size(), HeartLimits.MAX_REASONS);
 			rows.add(new BuildingRow(HeartLimits.cut(b.typeId(), HeartLimits.MAX_ID), b.x(), b.y(), b.z(), b.status(),
-					b.reasons().subList(0, shown), b.reasons().size() - shown, b.detail(), b.detailCount(), b.workersHere()));
+					b.reasons().subList(0, shown), b.reasons().size() - shown, b.detail(), b.detailCount(), b.workersHere(),
+					b.status() == RowStatus.INVALID ? Optional.empty() : b.appeal().map(AppealRow::of)));
 		}
 		return rows;
 	}

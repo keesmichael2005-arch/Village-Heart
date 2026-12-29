@@ -251,4 +251,43 @@ public class AppealGameTests {
 			VillageTestSupport.done(h);
 		});
 	}
+
+	// ---- the Heart book (step 5) ----------------------------------------------------------------------
+
+	private static dev.villageheart.core.heart.HeartSnapshot snapshot(GameTestHelper h) {
+		return dev.villageheart.core.heart.HeartSnapshotBuilder.build(
+				dev.villageheart.heart.HeartFacts.collect(h.getLevel().getServer()).orElseThrow(), dev.villageheart.core.Rank.OWNER);
+	}
+
+	private static java.util.Optional<dev.villageheart.core.heart.AppealRow> shown(GameTestHelper h, BlockPos markerRel) {
+		BlockPos p = h.absolutePos(markerRel);
+		return snapshot(h).buildings().stream().filter(b -> b.x() == p.getX() && b.y() == p.getY() && b.z() == p.getZ()).findFirst()
+				.orElseThrow(() -> h.assertionException("the House is in the snapshot")).appeal();
+	}
+
+	/** The Heart's snapshot carries the House's score and the village's once surveyed; a House that turns invalid loses its line. */
+	@GameTest(environment = "villageheart-gametest:appeal_book", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void theHeartSnapshotShowsTheAppeal(GameTestHelper h) {
+		BlockPos m = GrowthTestSupport.marker(HOUSE);
+		OutdoorFacts[] out = new OutdoorFacts[1];
+		GameTestSequence seq = begin(h).thenExecute(() -> {
+			grassYard(h);
+			GrowthTestSupport.buildHouse(h, HOUSE, 1);
+		}).thenWaitUntil(() -> {
+			assertStatus(h, m, MarkerStatus.VALID);
+			HouseFacts f = mustHave(h, m);
+			h.assertValueEqual(java.util.Optional.of(dev.villageheart.core.heart.AppealRow.of(f)), shown(h, m), "the House's line");
+			h.assertFalse(snapshot(h).overview().appeal().scored(), "no village score before a survey");
+		});
+		survey(h, seq, out).thenExecute(() -> {
+			var v = snapshot(h).overview().appeal();
+			h.assertValueEqual(book(h).village().orElseThrow(), v.village(), "the village's score");
+			h.assertValueEqual(score(h, m).total(), v.houses(), "the Houses' average of one House");
+			h.setBlock(inside(HOUSE, 2, 0, 3), Blocks.AIR); // its torch
+			recheck(h, m);
+		}).thenWaitUntil(() -> {
+			assertStatus(h, m, MarkerStatus.INVALID);
+			h.assertValueEqual(java.util.Optional.empty(), shown(h, m), "an invalid House's line");
+		}).thenExecute(() -> VillageTestSupport.done(h));
+	}
 }

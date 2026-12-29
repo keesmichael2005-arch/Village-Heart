@@ -2,11 +2,15 @@ package dev.villageheart.heart.net;
 
 import dev.villageheart.core.Rank;
 import dev.villageheart.core.Tier;
+import dev.villageheart.core.appeal.AppealHint;
+import dev.villageheart.core.appeal.AppealPart;
 import dev.villageheart.core.blueprint.BuildStatus;
 import dev.villageheart.core.heart.ActivityKind;
 import dev.villageheart.core.heart.BuildRow;
 import dev.villageheart.core.heart.AlertCode;
 import dev.villageheart.core.heart.AlertLine;
+import dev.villageheart.core.heart.AppealRow;
+import dev.villageheart.core.heart.AppealView;
 import dev.villageheart.core.heart.BuildingRow;
 import dev.villageheart.core.heart.DeathRow;
 import dev.villageheart.core.heart.DetailKind;
@@ -134,10 +138,22 @@ public final class HeartCodecs {
 			});
 	private static final StreamCodec<ByteBuf, List<DeathRow>> DEATHS = DEATH_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_DEATH_ROWS));
 
+	/** The village's appeal (#134). */
+	private static final StreamCodec<ByteBuf, AppealView> APPEAL_VIEW = codec(
+			buf -> new AppealView(INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf)),
+			(buf, a) -> {
+				INT.encode(buf, a.village());
+				INT.encode(buf, a.houses());
+				INT.encode(buf, a.roads());
+				INT.encode(buf, a.light());
+				INT.encode(buf, a.greenery());
+			});
+
 	public static final StreamCodec<ByteBuf, Overview> OVERVIEW = codec(
 			buf -> new Overview(NAME.decode(buf), TIER.decode(buf), NEXT_TIER.decode(buf), GOALS.decode(buf), INT.decode(buf),
 					INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf),
-					INT.decode(buf), INT.decode(buf), ALERTS.decode(buf), INT.decode(buf), DEATHS.decode(buf), LONG.decode(buf)),
+					INT.decode(buf), INT.decode(buf), ALERTS.decode(buf), INT.decode(buf), DEATHS.decode(buf), LONG.decode(buf),
+					APPEAL_VIEW.decode(buf)),
 			(buf, o) -> {
 				NAME.encode(buf, o.ownerName());
 				TIER.encode(buf, o.tier());
@@ -156,6 +172,7 @@ public final class HeartCodecs {
 				INT.encode(buf, o.moreAlerts());
 				DEATHS.encode(buf, o.recentDeaths());
 				LONG.encode(buf, o.deathsLogged());
+				APPEAL_VIEW.encode(buf, o.appeal());
 			});
 
 	private static final StreamCodec<ByteBuf, NeedsFlags> NEEDS = codec(
@@ -200,9 +217,26 @@ public final class HeartCodecs {
 
 	private static final StreamCodec<ByteBuf, List<TextLine>> REASONS = TEXT_LINE.apply(ByteBufCodecs.list(HeartLimits.MAX_REASONS));
 
+	private static final StreamCodec<ByteBuf, AppealPart> APPEAL_PART = enumCodec(AppealPart.class);
+	private static final StreamCodec<ByteBuf, AppealHint> APPEAL_HINT = codec(
+			buf -> new AppealHint(APPEAL_PART.decode(buf), INT.decode(buf), INT.decode(buf)),
+			(buf, h) -> {
+				APPEAL_PART.encode(buf, h.part());
+				INT.encode(buf, h.have());
+				INT.encode(buf, h.need());
+			});
+	private static final StreamCodec<ByteBuf, Optional<AppealHint>> APPEAL_HINTS = ByteBufCodecs.optional(APPEAL_HINT);
+	/** A House's appeal (#134), or none. */
+	private static final StreamCodec<ByteBuf, Optional<AppealRow>> APPEAL_ROW = ByteBufCodecs.optional(codec(
+			buf -> new AppealRow(INT.decode(buf), APPEAL_HINTS.decode(buf)),
+			(buf, a) -> {
+				INT.encode(buf, a.score());
+				APPEAL_HINTS.encode(buf, a.hint());
+			}));
+
 	public static final StreamCodec<ByteBuf, BuildingRow> BUILDING_ROW = codec(
 			buf -> new BuildingRow(ID.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), ROW_STATUS.decode(buf),
-					REASONS.decode(buf), INT.decode(buf), DETAIL.decode(buf), INT.decode(buf), INT.decode(buf)),
+					REASONS.decode(buf), INT.decode(buf), DETAIL.decode(buf), INT.decode(buf), INT.decode(buf), APPEAL_ROW.decode(buf)),
 			(buf, b) -> {
 				ID.encode(buf, b.typeId());
 				INT.encode(buf, b.x());
@@ -214,6 +248,7 @@ public final class HeartCodecs {
 				DETAIL.encode(buf, b.detail());
 				INT.encode(buf, b.detailCount());
 				INT.encode(buf, b.workersHere());
+				APPEAL_ROW.encode(buf, b.appeal());
 			});
 
 	private static final StreamCodec<ByteBuf, BuildStatus> BUILD_STATUS = enumCodec(BuildStatus.class);

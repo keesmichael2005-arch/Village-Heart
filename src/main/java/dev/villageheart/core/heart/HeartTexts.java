@@ -55,6 +55,23 @@ public final class HeartTexts {
 		EN.put(PREFIX + "charts.tip.settlers", "Villagers who came to the village that day and were not born here.");
 		EN.put(PREFIX + "charts.tip.caravan", "Emeralds a caravan brought home: sales and contract rewards.");
 		EN.put(PREFIX + "charts.tip.appeal", "The village's appeal, 0 to 100.");
+		// #134: appeal, on a House's page and on the Village page (AppealLines)
+		EN.put(PREFIX + "appeal.score", "Appeal %s (%s)");
+		EN.put(PREFIX + "appeal.none", "Appeal: not scored yet");
+		EN.put(PREFIX + "appeal.short", "Appeal %s");
+		EN.put(PREFIX + "appeal.short_none", "Appeal: -");
+		EN.put(PREFIX + "appeal.houses", "Houses' average %s");
+		EN.put(PREFIX + "appeal.no_houses", "No House scored yet");
+		EN.put(PREFIX + "appeal.roads_light", "Roads %s, light %s");
+		EN.put(PREFIX + "appeal.greenery", "Flowers and trees %s");
+		EN.put(PREFIX + "appeal.at_dawn", "Scored at the next dawn");
+		EN.put(PREFIX + "appeal.tip", "Out of 100: %s%% the average of its Houses, %s%% its outdoors (roads that join buildings, light, and flowers and trees by the roads).");
+		EN.put(PREFIX + "appeal.hint.light", "Brighter floor: %s dark spots");
+		EN.put(PREFIX + "appeal.hint.light.one", "Brighter floor: %s dark spot");
+		EN.put(PREFIX + "appeal.hint.space", "More room: %s beds on %s floor");
+		EN.put(PREFIX + "appeal.hint.space.one", "More room: %s bed on %s floor");
+		EN.put(PREFIX + "appeal.hint.decor", "Decorate: flower pots, paintings, carpets and more");
+		EN.put(PREFIX + "appeal.hint.windows", "Add windows: %s of %s");
 		EN.put(PREFIX + "people.workers", "Workers");
 		EN.put(PREFIX + "people.no_job", "No job");
 		EN.put(PREFIX + "people.children", "Children");
