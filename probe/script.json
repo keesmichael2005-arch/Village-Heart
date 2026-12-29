@@ -1,0 +1,651 @@
+{
+ "voices": {
+  "barley": "A cheerful, slightly dim old farmer with a nasal, wobbly voice and a rural British accent. Comic cartoon character, warm and bouncy.",
+  "mort": "A grumpy middle-aged workman, low gravelly voice, dry and deadpan, passive-aggressive, sighing. Comic character.",
+  "prue": "A nosy village gossip, an older woman with a high, theatrical, nasal voice and a British accent, teasing and delighted with herself.",
+  "pip": "A nervous young man, high cracking voice, fast and stammering, easily frightened, sweet. Comic cartoon character.",
+  "bram": "A booming, pompous man who thinks he is a great hero, deep theatrical voice, grand and ridiculous, like a bad stage actor.",
+  "dottie": "A dreamy, gentle, slightly eerie woman with a soft airy sing-song voice, always a little too calm. Whimsical comic character.",
+  "cuthbert": "A snooty, know-it-all scholar, thin nasal posh British voice, precise and condescending, constantly correcting people. Comic character.",
+  "greta": "A blunt, tough, loud middle-aged woman with a strong husky voice and a northern English accent, no-nonsense, laughs at danger. Comic character."
+ },
+ "lines": [
+  {
+   "id": "pass_barley",
+   "gender": "male",
+   "situation": "pass",
+   "character": "barley",
+   "text": "Hello, boss! Lovely day to stand in a field."
+  },
+  {
+   "id": "problem_barley",
+   "gender": "male",
+   "situation": "problem",
+   "character": "barley",
+   "text": "Storage is full, so I'm just holding things now."
+  },
+  {
+   "id": "rain_barley",
+   "gender": "male",
+   "situation": "rain",
+   "character": "barley",
+   "text": "Free water! From the sky!"
+  },
+  {
+   "id": "hungry_barley",
+   "gender": "male",
+   "situation": "hungry",
+   "character": "barley",
+   "text": "I looked at a carrot today, and the carrot looked back."
+  },
+  {
+   "id": "night_barley",
+   "gender": "male",
+   "situation": "night",
+   "character": "barley",
+   "text": "Ooh, it's dark. Who did that?"
+  },
+  {
+   "id": "raid_barley",
+   "gender": "male",
+   "situation": "raid",
+   "character": "barley",
+   "text": "Zombies! Shall I offer them a turnip?"
+  },
+  {
+   "id": "won_barley",
+   "gender": "male",
+   "situation": "won",
+   "character": "barley",
+   "text": "We won! What did we win?"
+  },
+  {
+   "id": "shoved_barley",
+   "gender": "male",
+   "situation": "shoved",
+   "character": "barley",
+   "text": "Oh! You've walked into me. Well done!"
+  },
+  {
+   "id": "pass_mort",
+   "gender": "male",
+   "situation": "pass",
+   "character": "mort",
+   "text": "Oh good. You're back."
+  },
+  {
+   "id": "problem_mort",
+   "gender": "male",
+   "situation": "problem",
+   "character": "mort",
+   "text": "Storage is full again. I'm just saying."
+  },
+  {
+   "id": "rain_mort",
+   "gender": "male",
+   "situation": "rain",
+   "character": "mort",
+   "text": "Rain. Wonderful. My favourite."
+  },
+  {
+   "id": "hungry_mort",
+   "gender": "male",
+   "situation": "hungry",
+   "character": "mort",
+   "text": "I'm not hungry. I'm just dying slowly."
+  },
+  {
+   "id": "night_mort",
+   "gender": "male",
+   "situation": "night",
+   "character": "mort",
+   "text": "Another day done. Only all the rest to go."
+  },
+  {
+   "id": "raid_mort",
+   "gender": "male",
+   "situation": "raid",
+   "character": "mort",
+   "text": "A raid. On my day off."
+  },
+  {
+   "id": "won_mort",
+   "gender": "male",
+   "situation": "won",
+   "character": "mort",
+   "text": "We lived. Back to work, then."
+  },
+  {
+   "id": "shoved_mort",
+   "gender": "male",
+   "situation": "shoved",
+   "character": "mort",
+   "text": "Don't mind me. I only live here."
+  },
+  {
+   "id": "pass_prue",
+   "gender": "female",
+   "situation": "pass",
+   "character": "prue",
+   "text": "Ooh, is that a new hat? No? Just your head, then."
+  },
+  {
+   "id": "problem_prue",
+   "gender": "female",
+   "situation": "problem",
+   "character": "prue",
+   "text": "I'm not one to talk, but Storage is a disgrace."
+  },
+  {
+   "id": "rain_prue",
+   "gender": "female",
+   "situation": "rain",
+   "character": "prue",
+   "text": "My hair! Nobody look at my hair!"
+  },
+  {
+   "id": "hungry_prue",
+   "gender": "female",
+   "situation": "hungry",
+   "character": "prue",
+   "text": "I'd never complain, but I am starving, and I am complaining."
+  },
+  {
+   "id": "night_prue",
+   "gender": "female",
+   "situation": "night",
+   "character": "prue",
+   "text": "I can see everyone's windows from here. Lovely."
+  },
+  {
+   "id": "raid_prue",
+   "gender": "female",
+   "situation": "raid",
+   "character": "prue",
+   "text": "Monsters! And me in my old coat!"
+  },
+  {
+   "id": "won_prue",
+   "gender": "female",
+   "situation": "won",
+   "character": "prue",
+   "text": "I saw who hid under the bed. I'm telling everyone."
+  },
+  {
+   "id": "shoved_prue",
+   "gender": "female",
+   "situation": "shoved",
+   "character": "prue",
+   "text": "Well! Buy me dinner first!"
+  },
+  {
+   "id": "pass_pip",
+   "gender": "male",
+   "situation": "pass",
+   "character": "pip",
+   "text": "Oh! Hello! Sorry! Hello!"
+  },
+  {
+   "id": "problem_pip",
+   "gender": "male",
+   "situation": "problem",
+   "character": "pip",
+   "text": "I think I broke something. Don't look. Please don't look."
+  },
+  {
+   "id": "rain_pip",
+   "gender": "male",
+   "situation": "rain",
+   "character": "pip",
+   "text": "Was that thunder? That was thunder!"
+  },
+  {
+   "id": "hungry_pip",
+   "gender": "male",
+   "situation": "hungry",
+   "character": "pip",
+   "text": "Is it dinner? It feels like it should be dinner."
+  },
+  {
+   "id": "night_pip",
+   "gender": "male",
+   "situation": "night",
+   "character": "pip",
+   "text": "It's fine. It's just the dark. The big, big dark."
+  },
+  {
+   "id": "raid_pip",
+   "gender": "male",
+   "situation": "raid",
+   "character": "pip",
+   "text": "Zombies! Everybody inside! Why is nobody inside?"
+  },
+  {
+   "id": "won_pip",
+   "gender": "male",
+   "situation": "won",
+   "character": "pip",
+   "text": "Are they gone? Can I open my eyes?"
+  },
+  {
+   "id": "shoved_pip",
+   "gender": "male",
+   "situation": "shoved",
+   "character": "pip",
+   "text": "Sorry! My fault! I was standing!"
+  },
+  {
+   "id": "pass_bram",
+   "gender": "male",
+   "situation": "pass",
+   "character": "bram",
+   "text": "Behold! It is I! The one from next door!"
+  },
+  {
+   "id": "problem_bram",
+   "gender": "male",
+   "situation": "problem",
+   "character": "bram",
+   "text": "A hero needs tools. I have a stick."
+  },
+  {
+   "id": "rain_bram",
+   "gender": "male",
+   "situation": "rain",
+   "character": "bram",
+   "text": "The sky weeps, for it fears me!"
+  },
+  {
+   "id": "hungry_bram",
+   "gender": "male",
+   "situation": "hungry",
+   "character": "bram",
+   "text": "Even legends must have a sandwich."
+  },
+  {
+   "id": "night_bram",
+   "gender": "male",
+   "situation": "night",
+   "character": "bram",
+   "text": "Sleep well, village. I shall also be asleep."
+  },
+  {
+   "id": "raid_bram",
+   "gender": "male",
+   "situation": "raid",
+   "character": "bram",
+   "text": "At last! Hold my bread!"
+  },
+  {
+   "id": "won_bram",
+   "gender": "male",
+   "situation": "won",
+   "character": "bram",
+   "text": "Did you see me? I was very nearly there!"
+  },
+  {
+   "id": "shoved_bram",
+   "gender": "male",
+   "situation": "shoved",
+   "character": "bram",
+   "text": "You dare! Oh, it's you. Carry on."
+  },
+  {
+   "id": "pass_dottie",
+   "gender": "female",
+   "situation": "pass",
+   "character": "dottie",
+   "text": "The chickens told me you'd come."
+  },
+  {
+   "id": "problem_dottie",
+   "gender": "female",
+   "situation": "problem",
+   "character": "dottie",
+   "text": "I had a tool once. We've grown apart."
+  },
+  {
+   "id": "rain_dottie",
+   "gender": "female",
+   "situation": "rain",
+   "character": "dottie",
+   "text": "The clouds are doing their crying again."
+  },
+  {
+   "id": "hungry_dottie",
+   "gender": "female",
+   "situation": "hungry",
+   "character": "dottie",
+   "text": "I ate a flower. It was mostly fine."
+  },
+  {
+   "id": "night_dottie",
+   "gender": "female",
+   "situation": "night",
+   "character": "dottie",
+   "text": "Goodnight, moon. Goodnight, thing behind the tree."
+  },
+  {
+   "id": "raid_dottie",
+   "gender": "female",
+   "situation": "raid",
+   "character": "dottie",
+   "text": "Oh, visitors. They look a bit green."
+  },
+  {
+   "id": "won_dottie",
+   "gender": "female",
+   "situation": "won",
+   "character": "dottie",
+   "text": "They've gone home now. In pieces."
+  },
+  {
+   "id": "shoved_dottie",
+   "gender": "female",
+   "situation": "shoved",
+   "character": "dottie",
+   "text": "You're very solid, aren't you?"
+  },
+  {
+   "id": "pass_cuthbert",
+   "gender": "male",
+   "situation": "pass",
+   "character": "cuthbert",
+   "text": "Actually, it's pronounced hrrm."
+  },
+  {
+   "id": "problem_cuthbert",
+   "gender": "male",
+   "situation": "problem",
+   "character": "cuthbert",
+   "text": "I have made a list of everything wrong here. It's a long list."
+  },
+  {
+   "id": "rain_cuthbert",
+   "gender": "male",
+   "situation": "rain",
+   "character": "cuthbert",
+   "text": "Technically, this is only drizzle."
+  },
+  {
+   "id": "hungry_cuthbert",
+   "gender": "male",
+   "situation": "hungry",
+   "character": "cuthbert",
+   "text": "I require food. Preferably with a fork."
+  },
+  {
+   "id": "night_cuthbert",
+   "gender": "male",
+   "situation": "night",
+   "character": "cuthbert",
+   "text": "The stars are out. Eleven of them are incorrect."
+  },
+  {
+   "id": "raid_cuthbert",
+   "gender": "male",
+   "situation": "raid",
+   "character": "cuthbert",
+   "text": "Statistically, one of us is about to be bitten."
+  },
+  {
+   "id": "won_cuthbert",
+   "gender": "male",
+   "situation": "won",
+   "character": "cuthbert",
+   "text": "As I predicted. After it happened."
+  },
+  {
+   "id": "shoved_cuthbert",
+   "gender": "male",
+   "situation": "shoved",
+   "character": "cuthbert",
+   "text": "Personal space! It is one block. One!"
+  },
+  {
+   "id": "pass_greta",
+   "gender": "female",
+   "situation": "pass",
+   "character": "greta",
+   "text": "You look tired. Good. Means you're working."
+  },
+  {
+   "id": "problem_greta",
+   "gender": "female",
+   "situation": "problem",
+   "character": "greta",
+   "text": "Give me an axe or get out of my way."
+  },
+  {
+   "id": "rain_greta",
+   "gender": "female",
+   "situation": "rain",
+   "character": "greta",
+   "text": "It's only water. Stop crying."
+  },
+  {
+   "id": "hungry_greta",
+   "gender": "female",
+   "situation": "hungry",
+   "character": "greta",
+   "text": "Bread. Now. I'll not ask twice."
+  },
+  {
+   "id": "night_greta",
+   "gender": "female",
+   "situation": "night",
+   "character": "greta",
+   "text": "Bed! All of you! I'm not carrying anyone."
+  },
+  {
+   "id": "raid_greta",
+   "gender": "female",
+   "situation": "raid",
+   "character": "greta",
+   "text": "Right. Who wants a slap first?"
+  },
+  {
+   "id": "won_greta",
+   "gender": "female",
+   "situation": "won",
+   "character": "greta",
+   "text": "Is that it? I'd only just warmed up."
+  },
+  {
+   "id": "shoved_greta",
+   "gender": "female",
+   "situation": "shoved",
+   "character": "greta",
+   "text": "Push me again and I'll plant you."
+  },
+  {
+   "id": "chat1_1_mort",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 1,
+   "part": 1,
+   "character": "mort",
+   "text": "Did you see the golem? He gave me a flower."
+  },
+  {
+   "id": "chat1_2_prue",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 1,
+   "part": 2,
+   "character": "prue",
+   "text": "He never gives me flowers."
+  },
+  {
+   "id": "chat1_3_mort",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 1,
+   "part": 3,
+   "character": "mort",
+   "text": "I know. We talked about it."
+  },
+  {
+   "id": "chat2_1_pip",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 2,
+   "part": 1,
+   "character": "pip",
+   "text": "What was that noise?"
+  },
+  {
+   "id": "chat2_2_bram",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 2,
+   "part": 2,
+   "character": "bram",
+   "text": "That was my stomach. A mighty beast."
+  },
+  {
+   "id": "chat3_1_barley",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 3,
+   "part": 1,
+   "character": "barley",
+   "text": "I named the cow after you."
+  },
+  {
+   "id": "chat3_2_cuthbert",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 3,
+   "part": 2,
+   "character": "cuthbert",
+   "text": "I'm honoured."
+  },
+  {
+   "id": "chat3_3_barley",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 3,
+   "part": 3,
+   "character": "barley",
+   "text": "She's not very clever."
+  },
+  {
+   "id": "chat4_1_greta",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 4,
+   "part": 1,
+   "character": "greta",
+   "text": "You're late."
+  },
+  {
+   "id": "chat4_2_dottie",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 4,
+   "part": 2,
+   "character": "dottie",
+   "text": "Time is a circle."
+  },
+  {
+   "id": "chat4_3_greta",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 4,
+   "part": 3,
+   "character": "greta",
+   "text": "So is your face. Get to work."
+  },
+  {
+   "id": "chat5_1_prue",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 5,
+   "part": 1,
+   "character": "prue",
+   "text": "Don't look now, but the boss is behind you."
+  },
+  {
+   "id": "chat5_2_barley",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 5,
+   "part": 2,
+   "character": "barley",
+   "text": "Where? Oh! Hello, boss!"
+  },
+  {
+   "id": "chat6_1_cuthbert",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 6,
+   "part": 1,
+   "character": "cuthbert",
+   "text": "I've written a poem about our village."
+  },
+  {
+   "id": "chat6_2_mort",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 6,
+   "part": 2,
+   "character": "mort",
+   "text": "I'm suddenly very busy."
+  },
+  {
+   "id": "chat7_1_bram",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 7,
+   "part": 1,
+   "character": "bram",
+   "text": "I once fought ten zombies."
+  },
+  {
+   "id": "chat7_2_greta",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 7,
+   "part": 2,
+   "character": "greta",
+   "text": "It was a sheep."
+  },
+  {
+   "id": "chat7_3_bram",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 7,
+   "part": 3,
+   "character": "bram",
+   "text": "It was dark!"
+  },
+  {
+   "id": "chat8_1_dottie",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 8,
+   "part": 1,
+   "character": "dottie",
+   "text": "I had a dream about you."
+  },
+  {
+   "id": "chat8_2_pip",
+   "gender": "male",
+   "situation": "chat",
+   "chat": 8,
+   "part": 2,
+   "character": "pip",
+   "text": "Was it nice?"
+  },
+  {
+   "id": "chat8_3_dottie",
+   "gender": "female",
+   "situation": "chat",
+   "chat": 8,
+   "part": 3,
+   "character": "dottie",
+   "text": "You were soup."
+  }
+ ]
+}

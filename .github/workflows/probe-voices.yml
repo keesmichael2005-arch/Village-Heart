@@ -7,7 +7,7 @@ permissions:
 jobs:
   speak:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: { who: [barley, mort, prue, pip, bram, dottie, cuthbert, greta] }
@@ -16,10 +16,10 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - run: |
-          sudo apt-get update -q && sudo apt-get install -y -q sox libsox-fmt-all
+          sudo apt-get update -q && sudo apt-get install -y -q sox libsox-fmt-all ffmpeg
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install -q qwen-tts soundfile
-      - run: python probe/speak.py ${{ matrix.who }}
+          pip install -q qwen-tts soundfile faster-whisper
+      - run: python probe/record.py ${{ matrix.who }}
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "voice-${{ matrix.who }}", path: out/ }
