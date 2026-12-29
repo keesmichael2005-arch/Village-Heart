@@ -14,7 +14,8 @@ for n,l in enumerate([l for l in d['lines'] if l['character']==k]):
     for take in range(4):
         torch.manual_seed(162+100*n+take); w,sr=m.generate_voice_design(text=l['text'],language='English',instruct=d['voices'][k],max_new_tokens=130)
         w=trim(np.asarray(w[0],dtype=np.float32),sr); sf.write('take.wav',w,sr)
-        heard=' '.join(s.text for s in asr.transcribe('take.wav',language='en',beam_size=5)[0]).strip()
+        subprocess.run(['ffmpeg','-y','-loglevel','error','-i','take.wav','-ar','16000','-ac','1','take16.wav'],check=True)
+        heard=' '.join(s.text for s in asr.transcribe(sf.read('take16.wav',dtype='float32')[0],language='en',beam_size=5)[0]).strip()
         score=difflib.SequenceMatcher(None,''.join(want),''.join(norm(heard))).ratio(); sec=len(w)/sr
         if sec>1.2+0.75*len(want): score-=.3   # rambling or a long silence
         if best is None or score>best[0]: best=(score,w,sr,heard,sec,take)
