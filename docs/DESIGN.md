@@ -241,10 +241,15 @@ Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are
 - **Saved** under one flat optional key, `appeal`, of the village (`world/AppealCodecs`): each scored House's facts by its marker (floor, lit
   floor, beds, decoration, windows) and the last outdoor facts. Scores are worked out from the facts when shown, so a changed number applies
   at once. An old save has no key: its Houses read "not scored yet" until their next check, the village until the next dawn.
-- **Shown only in the Heart book** (with #148's book; not drawn yet):
-  - A House's **Buildings page**: "Appeal 62 (Cosy)" and a hint naming the part that misses the most points (at least 1), for example
-    "Brighter floor: 6 dark spots", "More room: 3 beds on 14 floor", "Decorate: flower pots, paintings, carpets..." or "Add windows".
-  - The **Village page**: the village's appeal and band, the Houses' average, and the three outdoor parts.
+- **Shown only in the Heart book.** The server puts the scores in the Heart snapshot (`AppealRow` on a House's row, `AppealView` on the
+  overview); `core/heart/AppealLines` words them.
+  - A House's **Buildings page**: "Appeal 46 (Cosy)" and a hint naming the part that misses the most points (at least 1):
+    "Brighter floor: 6 dark spots", "More room: 3 beds on 14 floor", "Decorate: flower pots, paintings, carpets and more" or
+    "Add windows: 1 of 3". A House with no score yet reads "Appeal: not scored yet"; an invalid House has no line.
+  - The **Village page**, for every rank, above Today: "Appeal 56 (Cosy)" as a heading, then "Houses' average 62", "Roads 50, light 38" and
+    "Flowers and trees 51", with the 60% / 40% mix in the tooltip. With no scored House it reads "No House scored yet"; before the first
+    survey "Appeal: not scored yet" and "Scored at the next dawn". Alerts come first: when they would not all show whole above this section,
+    it gives way to the score alone at the right end of the Today heading, with the parts in its tooltip.
 - Out of scope: any game effect, scores for other buildings, chat lines, particles and wishes.
 
 ## 4. Villagers and jobs (common rules)
@@ -1088,10 +1093,10 @@ Buildings Check now; Market Order and Post; Members Transfer ownership. The Hear
 (`InkArt`); status keeps green, red and amber. Item pictures stay items. Other screens keep their art.
 The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
 at the foot of the left page | Needs you (the alerts; those that do not fit above Today are one "(+N more)" line with the rest in its
-tooltip), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
+tooltip), the village's appeal (§3.5), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
 (workers by job, no job, children; Living or Remembered) with a status mark | the chosen villager's page (job, level bar, fed / bed / paid, what
 it is doing, team, traits, friends, dislikes, family, life story; it scrolls) with its buttons at the foot, or with nobody chosen what every
-worker is doing. Buildings: the list with a status mark | the chosen building (place, valid or not, slots or containers, what it needs, Check
+worker is doing. Buildings: the list with a status mark | the chosen building (place, valid or not, slots or containers, a House's appeal, what it needs, Check
 now), or the builds in progress. Stores: the goods | totals, free slots, food days, the market line, the keep controls. Market: your goods
 (the whole page scrolls with them), search and the guard switch at the foot | the caravan's lines at the top (five short lines, each led by an
 ink icon and designed to fit whole in every state, `core/heart/CaravanLines`: a cart, where the caravan is; a shield, its guard; a chest, the

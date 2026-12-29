@@ -81,6 +81,26 @@ class HeartCodecsTest {
 		assertEquals(s, roundTrip(HeartCodecs.SNAPSHOT, s));
 	}
 
+	/** #134: the appeal of the village and of each House, with every hint, and none at all. */
+	@Test void appealRoundTrips() {
+		HeartSnapshot f = full();
+		var view = new dev.villageheart.core.heart.AppealView(56, 62, 50, 38, 51);
+		Overview o = f.overview().withAppeal(view);
+		assertEquals(view, roundTrip(HeartCodecs.OVERVIEW, o).appeal());
+		assertEquals(o, roundTrip(HeartCodecs.OVERVIEW, o));
+		assertEquals(dev.villageheart.core.heart.AppealView.NONE, roundTrip(HeartCodecs.OVERVIEW, f.overview()).appeal());
+		List<Optional<dev.villageheart.core.heart.AppealRow>> rows = new ArrayList<>();
+		rows.add(Optional.empty());
+		rows.add(Optional.of(new dev.villageheart.core.heart.AppealRow(100, Optional.empty())));
+		for (var part : dev.villageheart.core.appeal.AppealPart.values()) {
+			rows.add(Optional.of(new dev.villageheart.core.heart.AppealRow(62, Optional.of(new dev.villageheart.core.appeal.AppealHint(part, 3, 14)))));
+		}
+		for (var appeal : rows) {
+			BuildingRow row = new BuildingRow("house", 1, 2, 3, RowStatus.VALID, List.of(), 0, DetailKind.HOMES, 1, 0, appeal);
+			assertEquals(appeal, roundTrip(HeartCodecs.BUILDING_ROW, row).appeal());
+		}
+	}
+
 	@Test void roundTripEmptyAndEveryEnum() {
 		Overview o = new Overview("", Tier.TOWN, Optional.empty(), List.of(), 0, 0, 0, 0, 0, 0, -1, 0, -1, List.of(), 0);
 		HeartSnapshot s = new HeartSnapshot(Rank.VISITOR, o, List.of(), 0, List.of(), List.of(), 0, Stock.EMPTY, List.of(), 0);
@@ -148,7 +168,8 @@ class HeartCodecsTest {
 		}
 		Overview o = new Overview(s(HeartLimits.MAX_NAME), Tier.TOWN, Optional.of(Tier.TOWN), goals, Integer.MIN_VALUE,
 				Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
-				Integer.MIN_VALUE, Integer.MIN_VALUE, alerts, Integer.MIN_VALUE, deaths, Long.MAX_VALUE);
+				Integer.MIN_VALUE, Integer.MIN_VALUE, alerts, Integer.MIN_VALUE, deaths, Long.MAX_VALUE)
+				.withAppeal(new dev.villageheart.core.heart.AppealView(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE));
 		List<VillagerRow> v = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_VILLAGERS; i++) {
 			v.add(new VillagerRow(UUID.randomUUID(), s(HeartLimits.MAX_NAME), s(HeartLimits.MAX_ID), s(HeartLimits.MAX_ID),
@@ -162,7 +183,9 @@ class HeartCodecsTest {
 		List<BuildingRow> b = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_BUILDINGS; i++) {
 			b.add(new BuildingRow(s(HeartLimits.MAX_ID), Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, RowStatus.INVALID,
-					reasons, Integer.MIN_VALUE, DetailKind.CONTAINERS, Integer.MIN_VALUE, Integer.MIN_VALUE));
+					reasons, Integer.MIN_VALUE, DetailKind.CONTAINERS, Integer.MIN_VALUE, Integer.MIN_VALUE,
+					Optional.of(new dev.villageheart.core.heart.AppealRow(Integer.MIN_VALUE, Optional.of(new dev.villageheart.core.appeal.AppealHint(
+							dev.villageheart.core.appeal.AppealPart.WINDOWS, Integer.MIN_VALUE, Integer.MIN_VALUE))))));
 		}
 		List<StockLine> items = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_STOCK_KINDS; i++) items.add(new StockLine(s(HeartLimits.MAX_ID), Long.MIN_VALUE, Integer.MIN_VALUE));

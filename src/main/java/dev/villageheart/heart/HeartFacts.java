@@ -221,7 +221,7 @@ public final class HeartFacts {
 			int count = verdict.map(Verdict::slots).orElse(0);
 			if (status == RowStatus.VALID && b.type() == BuildingType.HOUSE) beds += count;
 			buildings.add(new BuildingFact(b.type().id(), loc.x(), loc.y(), loc.z(), status, reasons, detail, count,
-					state.workersAt(loc).size()));
+					state.workersAt(loc).size(), state.appeal().house(loc)));
 		}
 
 		// Jobs and slots
@@ -254,7 +254,7 @@ public final class HeartFacts {
 				villagers, jobs, buildings, stock(server, state, eats), extra, members(server, state), builds(server),
 				dev.villageheart.core.economy.WageRules.bill(levels), strikers, tierInputs.population(),
 				dev.villageheart.core.tier.TierGoals.evaluate(state.tier(), tierInputs, state.tierProgress()), deaths,
-				state.deaths().nextSeq(), eats, people(server, state, census, villagers)));
+				state.deaths().nextSeq(), eats, people(server, state, census, villagers), state.appeal()));
 	}
 
 	/**
