@@ -45,6 +45,11 @@ In cloud or CI sessions, keep `--no-daemon` on every Gradle call.
 
 [File an issue](https://github.com/keesmichael2005-arch/Village-Heart/issues/new/choose) (Bug, Idea or Balance). How issues become fixes and releases: [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
+## Credits
+
+- **[Fresh Animations](https://modrinth.com/resourcepack/fresh-animations)** by FreshLX: the resource pack that gives villagers a mouth and a brow to talk with. It is not part of this mod: the mod downloads it from its page on Modrinth on the first start.
+- **[Entity Model Features](https://github.com/Traben-0/Entity_Model_Features)** and **[Entity Texture Features](https://github.com/Traben-0/Entity_Texture_Features)** by Traben, both under the [LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html) (source at those links), are inside our jar, unchanged, to play that pack's animations. To use another version, put it in your `mods` folder: Fabric loads the newest.
+
 ## License
 
 [CC0 1.0](LICENSE).
