@@ -36,6 +36,9 @@ public final class WorldClaim {
 	/** The village's numbers over time (#139): a row per dawn, for the Charts bookmark. Belongs to the village. */
 	private dev.villageheart.core.history.VillageHistory history = dev.villageheart.core.history.VillageHistory.EMPTY;
 
+	/** Everyone's mood (#133): scores and the raw facts behind them. Belongs to the village, so a new claim starts everyone at the middle. */
+	private dev.villageheart.core.mood.MoodBook mood = dev.villageheart.core.mood.MoodBook.EMPTY;
+
 	/** Guide tasks already earned. Belongs to the village, so a new claim starts with none. */
 	private dev.villageheart.core.guide.GuideProgress guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 
@@ -104,6 +107,10 @@ public final class WorldClaim {
 
 	public void setHistory(dev.villageheart.core.history.VillageHistory h) { history = Objects.requireNonNull(h, "history"); }
 
+	public dev.villageheart.core.mood.MoodBook mood() { return mood; }
+
+	public void setMood(dev.villageheart.core.mood.MoodBook m) { mood = Objects.requireNonNull(m, "mood"); }
+
 	public dev.villageheart.core.market.MarketState market() { return market; }
 
 	public void setMarket(dev.villageheart.core.market.MarketState m) { market = Objects.requireNonNull(m, "market"); }
@@ -151,6 +158,7 @@ public final class WorldClaim {
 			growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 			guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 			history = dev.villageheart.core.history.VillageHistory.EMPTY;
+			mood = dev.villageheart.core.mood.MoodBook.EMPTY;
 		}
 		return r;
 	}
@@ -167,6 +175,7 @@ public final class WorldClaim {
 		growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 		guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 		history = dev.villageheart.core.history.VillageHistory.EMPTY;
+		mood = dev.villageheart.core.mood.MoodBook.EMPTY;
 		return Optional.of(released);
 	}
 
@@ -192,13 +201,14 @@ public final class WorldClaim {
 		growth = dev.villageheart.core.growth.GrowthState.EMPTY;
 		guide = dev.villageheart.core.guide.GuideProgress.EMPTY;
 		history = dev.villageheart.core.history.VillageHistory.EMPTY;
+		mood = dev.villageheart.core.mood.MoodBook.EMPTY;
 	}
 
 	@Override public boolean equals(Object o) {
 		return o instanceof WorldClaim w && Objects.equals(village, w.village) && reservedJobBlocks.equals(w.reservedJobBlocks)
 				&& pendingTicketReleases.equals(w.pendingTicketReleases) && Objects.equals(lastDinnerDay, w.lastDinnerDay)
 				&& Objects.equals(payroll, w.payroll) && market.equals(w.market) && caravan.equals(w.caravan) && growth.equals(w.growth) && guide.equals(w.guide)
-				&& history.equals(w.history);
+				&& history.equals(w.history) && mood.equals(w.mood);
 	}
 
 	@Override public int hashCode() {

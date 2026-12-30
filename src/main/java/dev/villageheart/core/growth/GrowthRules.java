@@ -8,7 +8,10 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 
-/** The dawn decision of M23 (plan 3.2 #1-#4): may the village have a baby today, and who are the parents. Pure. */
+/**
+ * The dawn decision of M23 (plan 3.2 #1-#4): may the village have a baby today, and who are the parents. Among the ready pairs the happiest
+ * one is chosen (#133: the highest average mood), a tie goes to the nearest pair. A low mood never stops a birth. Pure.
+ */
 public final class GrowthRules {
 	private GrowthRules() {}
 
@@ -30,14 +33,16 @@ public final class GrowthRules {
 		if (ready.size() < 2) return new Decision(Optional.empty(), Reason.TOO_FEW_READY);
 		BreedingPair best = null, bestAny = null;
 		double bestD = Double.MAX_VALUE, bestAnyD = Double.MAX_VALUE;
+		int bestMood = -1, bestAnyMood = -1; // both parents' moods together: the same order as their average
 		for (int i = 0; i < ready.size(); i++) {
 			for (int j = i + 1; j < ready.size(); j++) {
 				Candidate x = ready.get(i), y = ready.get(j);
 				if (x.id().equals(y.id())) continue;
 				BreedingPair p = BreedingPair.of(x.id(), y.id());
 				double d = x.distanceSq(y);
-				if (better(p, d, bestAny, bestAnyD)) { bestAny = p; bestAnyD = d; }
-				if (!skipPairs.contains(p) && better(p, d, best, bestD)) { best = p; bestD = d; }
+				int mood = x.mood() + y.mood();
+				if (better(p, mood, d, bestAny, bestAnyMood, bestAnyD)) { bestAny = p; bestAnyMood = mood; bestAnyD = d; }
+				if (!skipPairs.contains(p) && better(p, mood, d, best, bestMood, bestD)) { best = p; bestMood = mood; bestD = d; }
 			}
 		}
 		BreedingPair pick = best != null ? best : bestAny;
@@ -47,8 +52,10 @@ public final class GrowthRules {
 
 	private static final Comparator<BreedingPair> PAIR_ORDER = Comparator.comparing(BreedingPair::a).thenComparing(BreedingPair::b);
 
-	private static boolean better(BreedingPair p, double d, BreedingPair cur, double curD) {
-		if (cur == null || d < curD) return true;
+	private static boolean better(BreedingPair p, int mood, double d, BreedingPair cur, int curMood, double curD) {
+		if (cur == null || mood > curMood) return true;
+		if (mood < curMood) return false;
+		if (d < curD) return true;
 		return d == curD && PAIR_ORDER.compare(p, cur) < 0;
 	}
 

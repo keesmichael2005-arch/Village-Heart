@@ -53,7 +53,7 @@ public final class Growth {
 
 	private Growth() {}
 
-	/** Wires the dawn listener (after M14's tiers) and the per-tick system. */
+	/** Wires the dawn listener (after M14's tiers and the moods, #133) and the per-tick system. */
 	public static void register() {
 		VillageDawn.register(ID, Growth::onDawn);
 		VillageSystems.register(ID, GrowthSystem.INSTANCE);
@@ -141,7 +141,8 @@ public final class Growth {
 		Optional<HeartLocation> own = Optional.ofNullable(v.getAttached(WorkerAttachments.WORKER)).map(WorkerData::building);
 		boolean fed = DietAttachments.read(v, village.claimedAtGameTime()).fed();
 		boolean housed = Housing.housed(server, v, own);
-		return new Candidate(v.getUUID(), v.getX(), v.getY(), v.getZ(), GrowthRules.ready(fed, housed, v.getAge()), kindOf(v));
+		return new Candidate(v.getUUID(), v.getX(), v.getY(), v.getZ(), GrowthRules.ready(fed, housed, v.getAge()), kindOf(v),
+				dev.villageheart.mood.Moods.score(server, v.getUUID()));
 	}
 
 	/** The role and meeting point decide when the villager is in its IDLE activity (plan 3.2 #5). */

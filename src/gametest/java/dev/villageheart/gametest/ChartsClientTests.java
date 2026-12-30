@@ -46,6 +46,7 @@ final class ChartsClientTests {
 			v.put(Series.SETTLERS, d % 20 == 0 ? 1 : 0);
 			v.put(Series.CARAVAN, d % 6 == 0 ? 24 : 0);
 			v.put(Series.APPEAL, Math.min(100, 20 + d / 2));
+			if (d >= 100) v.put(Series.MOOD, 45 + d % 20);
 			rows.add(new HistoryRow(d, d == RAID_DAY, d == SIEGE_DAY, v));
 		}
 		return new VillageHistory(rows, Optional.of(new VillageHistory.Marks(0, 0, -1, -1)));
@@ -87,6 +88,10 @@ final class ChartsClientTests {
 				if (!shown.equals(List.of(Series.POPULATION, Series.WORKERS, Series.FOOD_DAYS, Series.TREASURY))) throw new AssertionError("shown first: " + shown);
 				expectDays(context, Balance.HISTORY_RANGE_MIDDLE);
 				HeartScreenClientTests.assertClean(context, "the Charts spread");
+				// #133: with the mood there are twelve names, and all of them show without scrolling
+				if (context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).maxScrollAmount()) != 0) throw new AssertionError("the names should fit on the left page");
+				List<String> names = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).textsShown());
+				if (!names.contains("Mood") || !names.contains(Integer.toString(45 + LAST_DAY % 20))) throw new AssertionError("Mood and its number should be written: " + names);
 				HeartScreenClientTests.bookShot(context, "heart_charts");
 
 				// ---- the mouse on the raid's day: its number, and its values on the left page

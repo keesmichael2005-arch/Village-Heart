@@ -71,11 +71,13 @@ public final class PeopleHooks {
 		long day = PeopleBook.day(server);
 		String name = PeopleBook.name(child);
 		PeopleBook.update(server, p -> p.born(child.getUUID(), name, parents, day));
+		dev.villageheart.mood.Moods.born(server, name, parents); // #133
 	}
 
 	/** A villager died: its story ends, it is remembered, its friends and family are told. */
 	public static void died(MinecraftServer server, UUID villager, String jobId, String cause) {
 		long day = PeopleBook.day(server);
+		dev.villageheart.mood.Moods.died(server, villager); // #133: first, its bonds go with it
 		PeopleBook.update(server, p -> p.died(villager, jobId, cause, day));
 	}
 

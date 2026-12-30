@@ -924,4 +924,41 @@ public final class Balance {
 	public static final int HISTORY_DAYS = 120;
 	/** The Charts bookmark's short and middle range, in recorded days; the third shows everything kept. */
 	public static final int HISTORY_RANGE_SHORT = 7, HISTORY_RANGE_MIDDLE = 30;
+
+	// ---- #133: mood (0 to 100). Kees approved these numbers on 2026-12-30 (docs/plans/mood.md): do not change them without him.
+
+	/** Everyone's mood starts here, and the reasons' points are added to it for the target. */
+	public static final int MOOD_START = 50;
+	public static final int MOOD_MAX = 100;
+	/** Each dawn mood moves one part in this many of the way to its target (at least a point). */
+	public static final int MOOD_STEP_PART = 3;
+	/** Where Unhappy, Content, Happy and Joyful start (below the first: Miserable). */
+	public static final int[] MOOD_BAND_FROM = {20, 40, 60, 80};
+	/** Work speed per band, Miserable to Joyful. */
+	public static final double[] MOOD_SPEED = {0.90, 0.95, 1.00, 1.05, 1.10};
+	public static final int MOOD_COOKED_DINNER = 5;
+	/** This many different foods in the last {@link #MOOD_FOOD_DINNERS} dinners give {@link #MOOD_VARIED_FOOD}. */
+	public static final int MOOD_VARIED_FOODS = 3;
+	public static final int MOOD_FOOD_DINNERS = 3;
+	public static final int MOOD_VARIED_FOOD = 10;
+	/** One missed dinner, and two or more in a row. */
+	public static final int MOOD_MISSED_ONE = -15, MOOD_MISSED_MORE = -30;
+	/** A House with this appeal changes nothing; up to 100 it gives up to {@link #MOOD_HOUSE_BEST}, down to 0 up to {@link #MOOD_HOUSE_WORST}, linear. */
+	public static final int MOOD_HOUSE_NEUTRAL = 40;
+	public static final int MOOD_HOUSE_BEST = 15, MOOD_HOUSE_WORST = -10;
+	public static final int MOOD_NO_HOME = -15;
+	/** Dinner at the Tavern last night: anyone, a Social villager, a Homebody. */
+	public static final int MOOD_TAVERN = 10, MOOD_TAVERN_SOCIAL = 15, MOOD_TAVERN_HOMEBODY = 5;
+	/** A Homebody's house points and a Glutton's food points count this many times. */
+	public static final int MOOD_TRAIT_DOUBLE = 2;
+	/** Each friend, for at most this many of them. */
+	public static final int MOOD_FRIEND = 4, MOOD_FRIENDS_MAX = 3;
+	/** Each disliked coworker in the same building, for at most this many of them. */
+	public static final int MOOD_DISLIKED = -5, MOOD_DISLIKED_MAX = 3;
+	public static final int MOOD_UNPAID = -20;
+	/** What happened, and over how many days it fades to 0. */
+	public static final int MOOD_RAID_WON = 10, MOOD_RAID_WON_DAYS = 3;
+	public static final int MOOD_NEW_BABY = 15, MOOD_NEW_BABY_DAYS = 5;
+	public static final int MOOD_FRIEND_DIED = -15, MOOD_FRIEND_DIED_DAYS = 5;
+	public static final int MOOD_FAMILY_DIED = -25, MOOD_FAMILY_DIED_DAYS = 5;
 }

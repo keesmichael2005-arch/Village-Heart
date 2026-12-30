@@ -15,14 +15,20 @@ import dev.villageheart.core.heart.HeartLimits;
 import dev.villageheart.core.heart.HeartSnapshot;
 import dev.villageheart.core.heart.JobChoice;
 import dev.villageheart.core.heart.MemberRow;
+import dev.villageheart.core.heart.MoodView;
 import dev.villageheart.core.heart.NeedsFlags;
 import dev.villageheart.core.heart.Overview;
+import dev.villageheart.core.heart.PeopleView;
+import dev.villageheart.core.heart.PersonPage;
 import dev.villageheart.core.heart.RowStatus;
 import dev.villageheart.core.heart.Severity;
 import dev.villageheart.core.heart.Stock;
 import dev.villageheart.core.heart.StockLine;
 import dev.villageheart.core.heart.TextLine;
 import dev.villageheart.core.heart.VillagerRow;
+import dev.villageheart.core.mood.MoodKind;
+import dev.villageheart.core.mood.MoodReason;
+import dev.villageheart.core.mood.VillageMood;
 import dev.villageheart.core.stock.StorageAlert;
 import dev.villageheart.heart.HeartOpenData;
 import io.netty.buffer.ByteBuf;
@@ -32,6 +38,7 @@ import io.netty.handler.codec.EncoderException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
@@ -79,6 +86,46 @@ class HeartCodecsTest {
 	@Test void roundTripFullSnapshot() {
 		HeartSnapshot s = full();
 		assertEquals(s, roundTrip(HeartCodecs.SNAPSHOT, s));
+	}
+
+	/** #134: the appeal of the village and of each House, with every hint, and none at all. */
+	@Test void appealRoundTrips() {
+		HeartSnapshot f = full();
+		var view = new dev.villageheart.core.heart.AppealView(56, 62, 50, 38, 51);
+		Overview o = f.overview().withAppeal(view);
+		assertEquals(view, roundTrip(HeartCodecs.OVERVIEW, o).appeal());
+		assertEquals(o, roundTrip(HeartCodecs.OVERVIEW, o));
+		assertEquals(dev.villageheart.core.heart.AppealView.NONE, roundTrip(HeartCodecs.OVERVIEW, f.overview()).appeal());
+		List<Optional<dev.villageheart.core.heart.AppealRow>> rows = new ArrayList<>();
+		rows.add(Optional.empty());
+		rows.add(Optional.of(new dev.villageheart.core.heart.AppealRow(100, Optional.empty())));
+		for (var part : dev.villageheart.core.appeal.AppealPart.values()) {
+			rows.add(Optional.of(new dev.villageheart.core.heart.AppealRow(62, Optional.of(new dev.villageheart.core.appeal.AppealHint(part, 3, 14)))));
+		}
+		for (var appeal : rows) {
+			BuildingRow row = new BuildingRow("house", 1, 2, 3, RowStatus.VALID, List.of(), 0, DetailKind.HOMES, 1, 0, appeal);
+			assertEquals(appeal, roundTrip(HeartCodecs.BUILDING_ROW, row).appeal());
+		}
+	}
+
+	/** #133: the village's mood, with every complaint, without one, and with nobody. */
+	@Test void villageMoodRoundTrips() {
+		Overview o = full().overview();
+		assertEquals(VillageMood.NONE, roundTrip(HeartCodecs.OVERVIEW, o).mood());
+		List<VillageMood> all = new ArrayList<>(List.of(new VillageMood(OptionalInt.of(0), Optional.empty()), new VillageMood(OptionalInt.of(100), Optional.empty())));
+		for (MoodKind k : MoodKind.values()) all.add(new VillageMood(OptionalInt.of(62), Optional.of(new VillageMood.Complaint(k, 3))));
+		for (VillageMood m : all) assertEquals(m, roundTrip(HeartCodecs.OVERVIEW, o.withMood(m)).mood());
+	}
+
+	/** #133: a villager's mood on its page: every reason with its names, both signs, and none for the remembered. */
+	@Test void aVillagersMoodRoundTrips() {
+		var page = new PersonPage(id(1), "Ada", "farmer", 2, PeopleView.PersonRow.WORKER, 9, 1, 2, 0, List.of(), List.of(), List.of(), List.of(), "", List.of());
+		assertEquals(Optional.empty(), roundTrip(HeartCodecs.PERSON_PAGE, page).mood());
+		List<MoodReason> reasons = new ArrayList<>();
+		for (MoodKind k : MoodKind.values()) reasons.add(new MoodReason(k, k.ordinal() % 2 == 0 ? 15 : -30, k == MoodKind.FRIENDS ? List.of("Bram", "Til", "Os") : List.of("2")));
+		MoodView mood = new MoodView(72, reasons, 1);
+		assertEquals(reasons, mood.reasons(), "every kind at once is under the cap");
+		assertEquals(Optional.of(mood), roundTrip(HeartCodecs.PERSON_PAGE, page.withMood(mood)).mood());
 	}
 
 	@Test void roundTripEmptyAndEveryEnum() {
@@ -148,7 +195,9 @@ class HeartCodecsTest {
 		}
 		Overview o = new Overview(s(HeartLimits.MAX_NAME), Tier.TOWN, Optional.of(Tier.TOWN), goals, Integer.MIN_VALUE,
 				Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
-				Integer.MIN_VALUE, Integer.MIN_VALUE, alerts, Integer.MIN_VALUE, deaths, Long.MAX_VALUE);
+				Integer.MIN_VALUE, Integer.MIN_VALUE, alerts, Integer.MIN_VALUE, deaths, Long.MAX_VALUE)
+				.withAppeal(new dev.villageheart.core.heart.AppealView(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE))
+				.withMood(new VillageMood(OptionalInt.of(Integer.MIN_VALUE), Optional.of(new VillageMood.Complaint(MoodKind.FAMILY_DIED, Integer.MIN_VALUE))));
 		List<VillagerRow> v = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_VILLAGERS; i++) {
 			v.add(new VillagerRow(UUID.randomUUID(), s(HeartLimits.MAX_NAME), s(HeartLimits.MAX_ID), s(HeartLimits.MAX_ID),
@@ -162,7 +211,9 @@ class HeartCodecsTest {
 		List<BuildingRow> b = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_BUILDINGS; i++) {
 			b.add(new BuildingRow(s(HeartLimits.MAX_ID), Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, RowStatus.INVALID,
-					reasons, Integer.MIN_VALUE, DetailKind.CONTAINERS, Integer.MIN_VALUE, Integer.MIN_VALUE));
+					reasons, Integer.MIN_VALUE, DetailKind.CONTAINERS, Integer.MIN_VALUE, Integer.MIN_VALUE,
+					Optional.of(new dev.villageheart.core.heart.AppealRow(Integer.MIN_VALUE, Optional.of(new dev.villageheart.core.appeal.AppealHint(
+							dev.villageheart.core.appeal.AppealPart.WINDOWS, Integer.MIN_VALUE, Integer.MIN_VALUE))))));
 		}
 		List<StockLine> items = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_STOCK_KINDS; i++) items.add(new StockLine(s(HeartLimits.MAX_ID), Long.MIN_VALUE, Integer.MIN_VALUE));
@@ -213,7 +264,10 @@ class HeartCodecsTest {
 		List<dev.villageheart.core.heart.PersonPage.PlaceRow> places = new ArrayList<>();
 		for (int i = 0; i < HeartLimits.MAX_PLACES; i++) places.add(new dev.villageheart.core.heart.PersonPage.PlaceRow(-1, 2, -3, s(HeartLimits.MAX_ID), 4, -10, mates));
 		var page = new dev.villageheart.core.heart.PersonPage(UUID.randomUUID(), s(HeartLimits.MAX_NAME), s(HeartLimits.MAX_ID), 3, 3, 99, 1, 2, 0, links,
-				links.subList(0, HeartLimits.MAX_LINKS), links.subList(0, HeartLimits.MAX_LINKS), story, s(HeartLimits.MAX_ID), places);
+				links.subList(0, HeartLimits.MAX_LINKS), links.subList(0, HeartLimits.MAX_LINKS), story, s(HeartLimits.MAX_ID), places)
+				.withMood(new MoodView(Integer.MIN_VALUE, java.util.Collections.nCopies(HeartLimits.MAX_MOOD_REASONS, new MoodReason(MoodKind.FRIENDS, Integer.MIN_VALUE,
+						java.util.Collections.nCopies(HeartLimits.MAX_MOOD_ARGS, s(HeartLimits.MAX_NAME)))), Integer.MAX_VALUE));
+		assertEquals(HeartLimits.MAX_MOOD_REASONS, page.mood().orElseThrow().reasons().size());
 		assertEquals(page, roundTrip(HeartCodecs.PERSON_PAGE, page));
 		io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
 		HeartCodecs.PERSON_PAGE.encode(buf, page);

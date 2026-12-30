@@ -3,12 +3,14 @@ package dev.villageheart.heart;
 import dev.villageheart.core.BuildingRecord;
 import dev.villageheart.core.VillageState;
 import dev.villageheart.core.WorkerRecord;
+import dev.villageheart.core.heart.MoodView;
 import dev.villageheart.core.heart.PeoplePages;
 import dev.villageheart.core.heart.PeopleView;
 import dev.villageheart.core.heart.PersonPage;
 import dev.villageheart.core.worker.JobSlots;
 import dev.villageheart.core.worker.JobType;
 import dev.villageheart.core.worker.SiteView;
+import dev.villageheart.mood.Moods;
 import dev.villageheart.people.PeopleBook;
 import dev.villageheart.people.PeopleSwitch;
 import dev.villageheart.worker.Workers;
@@ -40,13 +42,14 @@ public final class PersonPages {
 		return out;
 	}
 
-	/** The page, or empty when the book does not know the villager. */
+	/** The page with the villager's mood now (#133; none for the dead), or empty when the book does not know the villager. */
 	public static Optional<PersonPage> page(MinecraftServer server, VillageState state, UUID villager, String jobId) {
 		Optional<PeopleView.PersonRow> row = HeartFacts.cached(server).flatMap(f -> f.people().row(villager));
 		Optional<PeoplePages.Resident> now = row.map(r -> new PeoplePages.Resident(r.id(), r.name(), r.jobId(), r.level(), r.kind()));
 		Optional<JobType> job = JobType.byId(jobId);
 		List<PersonPage.PlaceRow> places = job.isEmpty() ? List.of()
 				: PeoplePages.places(state.people(), villager, places(server, state, villager, job.get()), PeopleSwitch.live);
-		return PeoplePages.page(state.people(), villager, now, PeopleBook.day(server), job.map(JobType::id).orElse(""), places);
+		return PeoplePages.page(state.people(), villager, now, PeopleBook.day(server), job.map(JobType::id).orElse(""), places)
+				.map(p -> p.withMood(MoodView.of(Moods.of(server, state, villager))));
 	}
 }

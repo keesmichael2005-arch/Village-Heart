@@ -37,6 +37,8 @@ public final class HeartLimits {
 	public static final int MAX_BUILD_ARG = 32;
 	/** The Population tab (#132): villagers listed, the remembered, coworkers named per team effect, and the parts of one villager's page. */
 	public static final int MAX_PEOPLE = 100, MAX_REMEMBERED = 32, MAX_MATES = 6, MAX_FAMILY = 18, MAX_LINKS = 4, MAX_STORY = 40, MAX_PLACES = 16;
+	/** A villager's mood on its page (#133): reasons listed, and the names (or the one number) each carries. */
+	public static final int MAX_MOOD_REASONS = 16, MAX_MOOD_ARGS = 3;
 	/** Longest job id a client may send. */
 	public static final int MAX_JOB_ID = 32;
 
