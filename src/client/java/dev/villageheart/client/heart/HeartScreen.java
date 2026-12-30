@@ -1735,11 +1735,11 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 	// ---- Village: the treasury (M12) and Move the Heart (#146) -----------------------------------------
 
-	private Button depositButton, withdrawOneButton, withdrawStackButton, moveHeartButton;
+	private Button depositButton, withdrawOneButton, withdrawStackButton, moveHeartButton, voicesButton;
 
 	/** Deposit all for Residents and above, Withdraw 1 and 64 for the Owner and Stewards, under Today on the right page; Move the Heart on the left. */
 	private void treasuryBar() {
-		depositButton = withdrawOneButton = withdrawStackButton = moveHeartButton = null;
+		depositButton = withdrawOneButton = withdrawStackButton = moveHeartButton = voicesButton = null;
 		List<AbstractWidget> money = new ArrayList<>();
 		if (allows(Permission.DEPOSIT_TREASURY)) {
 			depositButton = banner(t("deposit_all"), b -> ClientPlayNetworking.send(new TreasuryActionPayload(menu.containerId, false, 0)));
@@ -1766,8 +1766,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		moveHeartButton = button(t("move_heart"), b -> ClientPlayNetworking.send(new dev.villageheart.heart.net.MoveHeartPayload(menu.containerId)));
 		moveHeartButton.setTooltip(Tooltip.create(t(may ? "move_heart.tip" : "move_heart.not_allowed")));
 		moveHeartButton.active = may;
-		barTop[0] = flowUp(List.of(addAction(moveHeartButton)), leftPage());
+		// #162: beside it, for every rank: the setting is the player's own (a short label: both buttons fit one row)
+		voicesButton = button(t("voices"), b -> minecraft.setScreen(new dev.villageheart.client.talk.VoicesScreen(this)));
+		voicesButton.setTooltip(Tooltip.create(t("voices.tip")));
+		barTop[0] = flowUp(List.of(addAction(moveHeartButton), addAction(voicesButton)), leftPage());
 	}
+
+	/** GUI coordinates of the middle of the Villager voices button, or null when the Village does not show it (client tests). */
+	public int[] voicesButtonCentre() { return voicesButton == null || !actionWidgets.contains(voicesButton) ? null : centre(voicesButton); }
 
 	/** GUI coordinates of the middle of the Move the Heart button, or null when the Village does not show it (client tests). */
 	public int[] moveHeartButtonCentre() {
@@ -2256,7 +2262,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			if (i == 0 && inside(mx, my, x, y0, w, y - y0)) tip(g, t("overview.population_tip"));
 		}
 		endClip(g);
-		for (AbstractWidget wd : actionWidgets) if (wd != moveHeartButton) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
+		for (AbstractWidget wd : actionWidgets) if (wd != moveHeartButton && wd != voicesButton) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
 	}
 
 	/** "%s (%s): %s, day %s" and, during a raid, " (raid)". A job with no id reads as Villager. */

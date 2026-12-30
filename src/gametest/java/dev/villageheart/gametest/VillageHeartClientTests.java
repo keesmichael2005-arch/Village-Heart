@@ -149,6 +149,11 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 			ChartsClientTests.charts(context); // #139
 			return;
 		}
+		if ("talk".equals(System.getProperty("villageheart.l4.only"))) {
+			TalkClientTests.talking(context); // #162
+			TalkClientTests.settings(context);
+			return;
+		}
 		if ("art".equals(System.getProperty("villageheart.l4.only"))) {
 			placedHeart(context);
 			MarkerClientTests.markerWall(context);
@@ -209,6 +214,8 @@ public class VillageHeartClientTests implements FabricClientGameTest {
 		HeartMoveClientTests.heartMove(context);
 		HeartBookClientTests.bookmarks(context);
 		ChartsClientTests.charts(context);
+		TalkClientTests.talking(context);
+		TalkClientTests.settings(context);
 	}
 
 	/**
