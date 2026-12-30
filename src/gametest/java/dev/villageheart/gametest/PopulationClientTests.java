@@ -32,7 +32,7 @@ final class PopulationClientTests {
 			OS = new UUID(0x1320, 5), GONE = new UUID(0x1320, 6);
 
 	/** A Farmhouse with {@code slots} composters and as many chests: shell x0..x0+6, z 6..11, its marker at (x0+3, y+2, 12). */
-	private static void farmhouse(TestServerContext srv, int x0, int y, int slots) {
+	static void farmhouse(TestServerContext srv, int x0, int y, int slots) {
 		HeartScreenClientTests.room(srv, x0, y, 5, 4, "farmhouse_marker");
 		srv.runCommand("setblock " + (x0 + 1) + " " + y + " 7 minecraft:composter");
 		srv.runCommand("setblock " + (x0 + 5) + " " + y + " 10 minecraft:chest");

@@ -78,6 +78,7 @@ public final class VillageTestSupport {
 		dev.villageheart.worker.farm.FarmJob.testKeepAll = i -> false;
 		dev.villageheart.worker.job.WorkerStatuses.clearAll();
 		dev.villageheart.people.PeopleSwitch.live = false; // #132: neutral traits and no relationships unless a test turns them on
+		dev.villageheart.mood.MoodSwitch.live = false; // #133: nobody has a mood unless a test turns it on
 		dev.villageheart.people.PeopleSystem.resetForTests();
 		dev.villageheart.people.PeopleBook.resetForTests();
 		dev.villageheart.people.PeopleHooks.resetForTests();
@@ -162,6 +163,28 @@ public final class VillageTestSupport {
 		for (var rec : poi.getInRange(t -> t.is(net.minecraft.tags.PoiTypeTags.VILLAGE), centre, radius,
 				net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.IS_OCCUPIED).toList()) {
 			if (!yard.contains(net.minecraft.world.phys.Vec3.atCenterOf(rec.getPos()))) poi.remove(rec.getPos());
+		}
+	}
+
+	/** Vanilla puts a new raid's centre at the average of the occupied village points this close to where it is started. */
+	static final int RAID_CENTRE_REACH = 64;
+
+	/** A raid whose centre chunk is not loaded never ticks: say so when it starts, not as something else when the test runs out of ticks (#154). */
+	static void assertRaidTicks(GameTestHelper h, net.minecraft.world.entity.raid.Raid raid, BlockPos startedAt) {
+		h.assertTrue(h.getLevel().hasChunkAt(raid.getCenter()), "the raid's centre " + raid.getCenter().toShortString() + " is in a chunk that is not loaded; yard "
+				+ h.getBounds() + ", occupied village points " + h.getLevel().getPoiManager().getInRange(t -> t.is(net.minecraft.tags.PoiTypeTags.VILLAGE),
+						startedAt, RAID_CENTRE_REACH, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.IS_OCCUPIED)
+						.map(p -> p.getPos().toShortString()).toList());
+	}
+
+	/** Twelve taken beds about 55 blocks from the Heart, as another test's houses leave them: they pull a raid's centre into an unloaded chunk (#154). */
+	static void leaveBeds(GameTestHelper h) {
+		var poi = h.getLevel().getPoiManager();
+		var home = net.minecraft.core.registries.BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME);
+		for (int i = 0; i < 12; i++) {
+			BlockPos at = h.absolutePos(new BlockPos(3 + i, 1, -55));
+			if (!poi.exists(at, t -> true)) poi.add(at, home);
+			poi.take(t -> true, (t, p) -> p.equals(at), at, 1);
 		}
 	}
 

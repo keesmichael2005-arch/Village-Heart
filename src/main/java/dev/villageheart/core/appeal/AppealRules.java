@@ -6,7 +6,7 @@ import java.util.Optional;
 /**
  * Village appeal (#134, DESIGN "Village appeal"): a House scores 0 to 100 from its light, space, decoration and windows, 25 points each;
  * the village scores 60% the Houses' average and 40% the outdoors (roads, light, flowers and trees, a third each). Pure; every number is
- * in {@link Balance}. For now it is only a number: nothing in the game reads it yet.
+ * in {@link Balance}. Mood (#133) reads the Houses' scores.
  */
 public final class AppealRules {
 	private AppealRules() {}

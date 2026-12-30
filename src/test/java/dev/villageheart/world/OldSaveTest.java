@@ -41,4 +41,18 @@ class OldSaveTest {
 		assertEquals(1234, w.village().orElseThrow().treasury());
 		assertEquals(o, VillageCodecsTest.enc(VillageCodecs.WORLD_CLAIM, w), "every key where it was, and no new one");
 	}
+
+	/** #133: a save from before mood: everyone starts in the middle, and the first mood adds its own key and touches no other. */
+	@Test
+	void anOldSaveStartsEveryoneAtFifty() {
+		JsonObject o = pre139();
+		WorldClaim w = VillageCodecsTest.dec(VillageCodecs.WORLD_CLAIM, o);
+		assertTrue(w.mood().isEmpty());
+		assertEquals(50, w.mood().of(new java.util.UUID(1, 1)).score());
+		w.setMood(MoodCodecsTest.some());
+		JsonObject now = VillageCodecsTest.enc(VillageCodecs.WORLD_CLAIM, w).getAsJsonObject();
+		assertEquals(w, VillageCodecsTest.dec(VillageCodecs.WORLD_CLAIM, now));
+		assertNotNull(now.remove("mood"), "saved under its own key");
+		assertEquals(o, now);
+	}
 }

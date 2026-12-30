@@ -3,7 +3,7 @@ package dev.villageheart.core.history;
 import java.util.Optional;
 
 /**
- * One number the village writes down every dawn (#139). Saved by {@link #id()}, never by ordinal, so a later series (mood, reputation) is
+ * One number the village writes down every dawn (#139). Saved by {@link #id()}, never by ordinal, so a later series (reputation) is
  * one more constant: older rows simply have no value for it. Append only: the order is the order on the Charts page and on the wire. An id
  * never changes and is never used again for something else.
  */
@@ -22,7 +22,9 @@ public enum Series {
 	SETTLERS("settlers", false),
 	/** Emeralds the caravan brought home: its sales and the rewards of contracts. */
 	CARAVAN("caravan", false),
-	APPEAL("appeal", false);
+	APPEAL("appeal", false),
+	/** The villagers' average mood after the dawn (#133). */
+	MOOD("mood", false);
 
 	private final String id;
 	private final boolean shownFirst;

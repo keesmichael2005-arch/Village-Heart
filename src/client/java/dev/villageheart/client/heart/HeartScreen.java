@@ -7,6 +7,14 @@ import dev.villageheart.core.building.BuildingType;
 import dev.villageheart.core.guide.GuideRecipes;
 import dev.villageheart.core.guide.GuideTask;
 import dev.villageheart.core.heart.AlertLine;
+import dev.villageheart.core.heart.AppealLines;
+import dev.villageheart.core.heart.AppealView;
+import dev.villageheart.core.heart.MoodLines;
+import dev.villageheart.core.heart.MoodView;
+import dev.villageheart.core.heart.VillageRoom;
+import dev.villageheart.core.heart.VillageRoom.MoodPlace;
+import dev.villageheart.core.mood.MoodReason;
+import dev.villageheart.core.mood.VillageMood;
 import dev.villageheart.core.heart.BuildRow;
 import dev.villageheart.core.heart.BuildingRow;
 import dev.villageheart.core.heart.DeathCauseText;
@@ -1582,6 +1590,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			text(g, t("people.loading"), x, y, w, INK2, -1);
 			return y + LINE_H;
 		}
+		if (page.mood().isPresent()) y = drawMood(g, page.mood().get(), x, y, w, col, mx, my) + 2;
 		// traits, each with its (i)
 		y = heading(g, t("people.traits"), x, y, w, INK2);
 		for (int ord : new int[] {page.traitA(), page.traitB()}) {
@@ -1627,6 +1636,35 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			y = wrap(g, c, x, y, w, INK, groupCounter++);
 		}
 		return y + 2;
+	}
+
+	/**
+	 * #133: a villager's mood as a heading ("Mood 72 (Happy)"), then its reasons, strongest first: the points in a column of their own, green for
+	 * a plus and red for a minus. A long list ends in a "(+N more)" line with the rest in its tooltip, so the traits and family stay near.
+	 */
+	private int drawMood(GuiGraphics g, MoodView m, int x, int y, int w, int[] col, int mx, int my) {
+		if (inside(mx, my, x, y, w, LINE_H) && showing(col, y, LINE_H)) tip(g, text(MoodLines.personTip()));
+		y = heading(g, text(MoodLines.score(m.score())), x, y, w, INK2);
+		if (m.reasons().isEmpty()) return wrap(g, t("mood.no_reason"), x, y, w, INK2, groupCounter++);
+		int shown = MoodLines.shown(m), hidden = m.reasons().size() + m.more() - shown;
+		for (MoodReason r : m.reasons().subList(0, shown)) {
+			int grp = groupCounter++;
+			textRight(g, Component.literal(MoodLines.points(r.points())), x + MoodLines.POINTS_W, y, MoodLines.POINTS_W, r.points() > 0 ? GREEN : RED, grp);
+			y = wrap(g, text(MoodLines.reason(r)), x + MoodLines.TEXT_X, y, w - MoodLines.TEXT_X, INK, grp);
+		}
+		if (hidden == 0) return y;
+		List<Component> rest = new ArrayList<>();
+		for (MoodReason r : m.reasons().subList(shown, m.reasons().size())) rest.add(Component.literal(MoodLines.points(r.points()) + " ").append(text(MoodLines.reason(r))));
+		if (m.more() > 0) rest.add(t("overview.more_alerts", m.more()));
+		line(g, t("overview.more_alerts", hidden), stacked(rest), x + MoodLines.TEXT_X, y, w - MoodLines.TEXT_X, INK2, groupCounter++, mx, my);
+		return y + LINE_H;
+	}
+
+	/** One text under another, for a tooltip. */
+	private static Component stacked(List<Component> lines) {
+		MutableComponent out = Component.empty();
+		for (int i = 0; i < lines.size(); i++) out.append(i > 0 ? "\n" : "").append(lines.get(i));
+		return out;
 	}
 
 	/** Fed, a bed, paid: an icon and a word each, crossed out in red when it is missing. */
@@ -2213,7 +2251,7 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 
 		endClip(g);
 
-		// right page: what needs you, today's numbers, the treasury buttons at the foot
+		// right page: what needs you, the village's appeal, today's numbers and mood, the treasury buttons at the foot
 		Box r = rightPage();
 		x = r.x();
 		w = r.w();
@@ -2225,12 +2263,20 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		today.add(o.wageBill() < 0 ? t("overview.wages_none") : t("overview.wages", o.wageBill()));
 		int todayH = headingHeight(t("book.today"), w);
 		for (Component c : today) todayH += wrapHeight(c, w);
-		int todayTop = barTop[1] - todayH;
 		int page = groupCounter++;
 		beginClip(g, new int[] {x, r.y(), w, barTop[1] - r.y()});
 		y = heading(g, t("book.needs_you"), x, r.y(), w, INK2);
-		// the alerts end above Today, never on it: those that do not fit become one "(+N more)" line, with the rest in its tooltip
-		int budget = todayTop - 3;
+		// #134: the appeal has its section above Today while every alert shows whole above it; else its score goes beside the word Today. #133:
+		// the mood goes beside the word Today or on the lines under it. Neither ever takes an alert's room (core VillageRoom)
+		AppealView appeal = o.appeal();
+		Component mood = MoodLines.village(o.mood()).map(HeartScreen::text).orElse(null), complaint = MoodLines.complaint(o.mood()).map(HeartScreen::text).orElse(null);
+		int moodH = mood == null ? 0 : wrapHeight(mood, w), complaintH = complaint == null ? 0 : wrapHeight(complaint, w);
+		VillageRoom room = VillageRoom.of(barTop[1] - todayH - y, alertsHeight(o, w), appealHeight(appeal, w), moodH, complaintH);
+		boolean appealSection = room.appealSection();
+		int todayTop = barTop[1] - todayH - room.moodHeight(moodH, complaintH);
+		int appealTop = todayTop - VillageRoom.GAP - appealHeight(appeal, w);
+		// the alerts end above that, never on it: those that do not fit become one "(+N more)" line, with the rest in its tooltip
+		int budget = (appealSection ? appealTop : todayTop) - VillageRoom.GAP;
 		if (o.alerts().isEmpty()) {
 			y = wrap(g, t("overview.no_alerts"), x, y, w, INK2, page);
 		} else {
@@ -2253,7 +2299,14 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 				y += LINE_H;
 			}
 		}
-		y = heading(g, t("book.today"), x, Math.max(y + 3, todayTop), w, INK2);
+		if (appealSection) y = drawAppeal(g, appeal, x, appealTop, w, page, mx, my);
+		y = Math.max(y + VillageRoom.GAP, todayTop);
+		besideToday(g, o, room, x, y, w, page, mx, my);
+		y = heading(g, t("book.today"), x, y, w, INK2);
+		int moodTop = y;
+		if (room.mood() == MoodPlace.LINE) y = wrap(g, mood, x, y, w, INK, page);
+		if (room.complaint()) y = wrap(g, complaint, x, y, w, INK2, page);
+		if (inside(mx, my, x, moodTop, w, y - moodTop)) tip(g, moodTip(o.mood()));
 		for (int i = 0; i < today.size(); i++) {
 			Component c = today.get(i);
 			int color = i == 4 && o.wageBill() >= 0 && o.treasury() < o.wageBill() ? RED : i == 4 ? INK2 : INK;
@@ -2264,6 +2317,67 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 		endClip(g);
 		for (AbstractWidget wd : actionWidgets) if (wd != moveHeartButton && wd != voicesButton) note(AREA_BODY, page, wd.getX(), wd.getY(), wd.getWidth(), wd.getHeight());
 	}
+
+	/** How high the alerts of Needs you are when every one of them shows whole. */
+	private int alertsHeight(Overview o, int w) {
+		if (o.alerts().isEmpty()) return wrapHeight(t("overview.no_alerts"), w);
+		int h = o.moreAlerts() > 0 ? LINE_H : -1; // each alert has a pixel under it; the last one's is part of the gap below
+		for (AlertLine a : o.alerts()) h += wrapHeight(text(a.text()), w - 10) + 1;
+		return h;
+	}
+
+	private int appealHeight(AppealView v, int w) {
+		int h = headingHeight(text(AppealLines.village(v)), w);
+		for (var part : AppealLines.villageParts(v)) h += wrapHeight(text(part), w);
+		return h;
+	}
+
+	/** #134: the Village page's appeal section: the score and its band as the heading, the parts under it; returns the y under it. */
+	private int drawAppeal(GuiGraphics g, AppealView v, int x, int top, int w, int grp, int mx, int my) {
+		int y = heading(g, text(AppealLines.village(v)), x, top, w, INK2);
+		for (var part : AppealLines.villageParts(v)) y = wrap(g, text(part), x, y, w, INK, grp);
+		if (inside(mx, my, x, top, w, y - top)) tip(g, text(AppealLines.villageTip()));
+		return y;
+	}
+
+	/**
+	 * At the right end of the line of the word Today: the average mood with its band (#133), or the appeal's score when it has no section (#134),
+	 * or both short when the alerts fill the page. What they leave out is in their tooltips.
+	 */
+	private void besideToday(GuiGraphics g, Overview o, VillageRoom places, int x, int y, int w, int grp, int mx, int my) {
+		int right = x + w, room = w - font.width(t("book.today").getString()) - AppealLines.GAP;
+		java.util.function.ToIntFunction<dev.villageheart.core.heart.CaravanLines.Text> width = form -> font.width(text(form).getString());
+		if (places.mood() == MoodPlace.SHARED) {
+			MoodLines.Shared both = MoodLines.shared(o.appeal(), o.mood(), width, room);
+			int moodW = beside(g, text(both.mood()), moodTip(o.mood()), right, y, room, grp, mx, my);
+			// the appeal stands in the middle of what is left between the word Today and the mood
+			int gap = Math.max(AppealLines.GAP, (room + AppealLines.GAP - moodW - width.applyAsInt(both.appeal())) / 2);
+			beside(g, text(both.appeal()), appealTip(o.appeal()), right - moodW - gap, y, room - moodW - gap, grp, mx, my);
+		} else if (places.mood() == MoodPlace.BESIDE) {
+			beside(g, text(MoodLines.village(o.mood()).orElseThrow()), moodTip(o.mood()), right, y, room, grp, mx, my);
+		} else if (!places.appealSection()) {
+			beside(g, text(dev.villageheart.core.heart.CaravanLines.choose(AppealLines.villageShort(o.appeal()), width, room)), appealTip(o.appeal()), right, y,
+					room, grp, mx, my);
+		}
+	}
+
+	/** Writes {@code shown} so that it ends at {@code right}, with its tooltip; returns its width. */
+	private int beside(GuiGraphics g, Component shown, Component tip, int right, int y, int maxW, int grp, int mx, int my) {
+		textRight(g, shown, right, y, maxW, INK, grp);
+		int sw = font.width(shown.getString());
+		if (inside(mx, my, right - sw, y - 1, sw, LINE_H)) tip(g, tip);
+		return sw;
+	}
+
+	/** The village's appeal with its parts and how they are weighed. */
+	private static Component appealTip(AppealView v) {
+		List<Component> lines = new ArrayList<>(List.of(text(AppealLines.village(v))));
+		for (var part : AppealLines.villageParts(v)) lines.add(text(part));
+		lines.add(text(AppealLines.villageTip()));
+		return stacked(lines);
+	}
+
+	private static Component moodTip(VillageMood m) { return stacked(MoodLines.villageTip(m).stream().map(HeartScreen::text).toList()); }
 
 	/** "%s (%s): %s, day %s" and, during a raid, " (raid)". A job with no id reads as Villager. */
 	private static Component deathLine(DeathRow d) {
@@ -2616,6 +2730,9 @@ public class HeartScreen extends Screen implements MenuAccess<HeartMenu> {
 			case NONE -> Component.empty();
 		};
 		if (!detail.getString().isEmpty()) y = wrap(g, detail, x, y, w, INK, groupCounter++);
+		// #134: a House's appeal, then what would raise it the most
+		List<dev.villageheart.core.heart.CaravanLines.Text> appeal = AppealLines.house(b);
+		for (int i = 0; i < appeal.size(); i++) y = wrap(g, text(appeal.get(i)), x, y, w, i == 0 ? INK : INK2, groupCounter++);
 		y += 3;
 		for (TextLine reason : b.reasons()) y = wrap(g, text(reason), x, y, w, b.status() == dev.villageheart.core.heart.RowStatus.INVALID ? RED : INK2, groupCounter++) + 1;
 		if (b.moreReasons() > 0) wrap(g, t("reasons.more", b.moreReasons()), x, y, w, INK2, groupCounter++);

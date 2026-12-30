@@ -67,12 +67,14 @@ public class StuckRaiderGameTests {
 		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 		Raid raid = RaidStart.start(BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 0, 1)), 1);
 		RaidStart.holdWaves(raid);
+		VillageTestSupport.assertRaidTicks(h, raid, h.absolutePos(new BlockPos(3, 0, 1)));
 		return raid;
 	}
 
 	/** Vanilla counts a spot as a village only while one of its POIs is occupied. Nobody is hired here, so the bell is taken. */
 	private static GameTestSequence village(GameTestHelper h, GameTestSequence seq) {
 		seq = seq.thenExecute(() -> {
+			VillageTestSupport.forgetLeftoverPoi(h, h.absolutePos(new BlockPos(3, 0, 1)), VillageTestSupport.RAID_CENTRE_REACH);
 			BlockPos bell = h.absolutePos(BuildingTestSupport.BELL);
 			h.getLevel().getPoiManager().take(type -> type.is(net.minecraft.tags.PoiTypeTags.VILLAGE), (type, pos) -> pos.equals(bell), bell, 1);
 		});
@@ -99,13 +101,19 @@ public class StuckRaiderGameTests {
 	 * {@code GRACE} more it flees: gone, with the chat line, not counted as a guard kill, and the raid no longer counts it.
 	 */
 	@GameTest(environment = "villageheart-gametest:stuck_raider_flees", structure = YARD, skyAccess = true, maxTicks = 3000)
-	public void sealedRaiderGlowsThenFlees(GameTestHelper h) {
+	public void sealedRaiderGlowsThenFlees(GameTestHelper h) { glowsThenFlees(h, () -> {}); }
+
+	/** The same with other tests' beds still taken nearby: the raid's centre stays here, so the raid ticks and drops the raider (#154). */
+	@GameTest(environment = "villageheart-gametest:stuck_raider_beds", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void sealedRaiderFleesBesideLeftoverBeds(GameTestHelper h) { glowsThenFlees(h, () -> VillageTestSupport.leaveBeds(h)); }
+
+	private void glowsThenFlees(GameTestHelper h, Runnable beforeRaid) {
 		begin(h);
 		Raider[] raider = new Raider[1];
 		Raid[] raid = new Raid[1];
 		List<Note> notes = new ArrayList<>();
 		int[] t0 = new int[1];
-		GameTestSequence seq = village(h, scene(h)).thenExecute(() -> {
+		GameTestSequence seq = village(h, scene(h).thenExecute(beforeRaid)).thenExecute(() -> {
 			listen(notes);
 			BlockPos feet = new BlockPos(28, 1, 28);
 			seal(h, feet);

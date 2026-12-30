@@ -84,7 +84,7 @@ class HistoryCodecsTest {
 		JsonObject o = saved();
 		JsonArray c = new JsonArray();
 		for (int i = 0; i < 3; i++) c.add(50);
-		o.getAsJsonObject("series").add("mood", c);
+		o.getAsJsonObject("series").add("reputation", c);
 		assertEquals(three(), dec(HistoryCodecs.HISTORY, o));
 	}
 

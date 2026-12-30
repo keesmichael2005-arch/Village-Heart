@@ -207,8 +207,8 @@ table, brewing stand, loom, cauldron, barrel and smithing table. The same workst
 building behaves exactly as in vanilla.
 
 ### 3.5 Village appeal (#134)
-**Decision (Kees, 2026-12-20):** each House gets an appeal score of 0 to 100, and so does the village. For now it is only a number: no game
-effect (not on births, beds, work speed or tiers). Mood (#133) is its first user; reputation (#137) and the City tier (#136) may read it later.
+**Decision (Kees, 2026-12-20):** each House gets an appeal score of 0 to 100, and so does the village. It has no effect
+of its own on births, beds, work speed or tiers; a House's score feeds the mood of who sleeps there (§4.3). Reputation (#137) and the City tier (#136) may read it later.
 Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are `core/appeal/AppealRules`.
 
 - **A House: four parts of 25 points.** From the House's room scan (the one its check already makes):
@@ -241,10 +241,15 @@ Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are
 - **Saved** under one flat optional key, `appeal`, of the village (`world/AppealCodecs`): each scored House's facts by its marker (floor, lit
   floor, beds, decoration, windows) and the last outdoor facts. Scores are worked out from the facts when shown, so a changed number applies
   at once. An old save has no key: its Houses read "not scored yet" until their next check, the village until the next dawn.
-- **Shown only in the Heart book** (with #148's book; not drawn yet):
-  - A House's **Buildings page**: "Appeal 62 (Cosy)" and a hint naming the part that misses the most points (at least 1), for example
-    "Brighter floor: 6 dark spots", "More room: 3 beds on 14 floor", "Decorate: flower pots, paintings, carpets..." or "Add windows".
-  - The **Village page**: the village's appeal and band, the Houses' average, and the three outdoor parts.
+- **Shown only in the Heart book.** The server puts the scores in the Heart snapshot (`AppealRow` on a House's row, `AppealView` on the
+  overview); `core/heart/AppealLines` words them.
+  - A House's **Buildings page**: "Appeal 46 (Cosy)" and a hint naming the part that misses the most points (at least 1):
+    "Brighter floor: 6 dark spots", "More room: 3 beds on 14 floor", "Decorate: flower pots, paintings, carpets and more" or
+    "Add windows: 1 of 3". A House with no score yet reads "Appeal: not scored yet"; an invalid House has no line.
+  - The **Village page**, for every rank, above Today: "Appeal 56 (Cosy)" as a heading, then "Houses' average 62", "Roads 50, light 38" and
+    "Flowers and trees 51", with the 60% / 40% mix in the tooltip. With no scored House it reads "No House scored yet"; before the first
+    survey "Appeal: not scored yet" and "Scored at the next dawn". Alerts come first: when they would not all show whole above this section,
+    it gives way to the score alone at the right end of the Today heading, with the parts in its tooltip.
 - Out of scope: any game effect, scores for other buildings, chat lines, particles and wishes.
 
 ## 4. Villagers and jobs (common rules)
@@ -315,7 +320,7 @@ Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are
   in chat (at most 3 lines per tick, then one "and N more" line), and moves the vanilla level badge on the villager's belt (stone, iron, gold).
   The first time a worker has the XP for a level its tier forbids, the same members hear "needs a Village / a Town"; the Villagers tab shows
   that worker's XP bar full and gold, with a tooltip.
-- **Needs** (status icons on the Heart screen, not a mood number):
+- **Needs** (status icons on the Heart screen; the mood score of §4.3 is separate):
   - **Fed**: ate ≥10 nutrition at the last dinner. Hungry 1 day → work at ×0.5. Hungry 2+ days → stops
     working. **Never dies of hunger.**
   - **Housed**: has a bed in a valid House or their own building. If not → work at ×0.75 and cannot have children.
@@ -334,7 +339,7 @@ Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are
   location on the record. A House is a home. A guard wanders only while already off duty and awake; a raid still calls them up;
   they still sleep. A merchant never wage-strikes. With no Market they wander, stay paid, and go with the caravan again when a stall is free.
   A tool craft in progress still refunds to Storage when its building is unregistered. The worker stays hired.
-- **Work speed** = tool × level × needs multipliers, × the worker's traits and team (§4.2). All of this rate math is in `core/` and unit-tested.
+- **Work speed** = tool × level × needs multipliers, × the worker's traits and team (§4.2) and mood (§4.3). All of this rate math is in `core/` and unit-tested.
 - **Which tool a worker gets** (#37, Kees 2026-12-18, `core.job.ToolRules.rank`): the tools in a camp's chests go out best first, workers in
   hiring order. Best is the faster tool (wood ×1, stone ×2, copper ×2.5, iron ×3, diamond ×4, netherite ×4.5), except **gold**: although the
   fastest (×6, 32 durability), a worker takes a golden tool only when no other usable tool is left. Among equals the more worn one goes first.
@@ -343,7 +348,7 @@ Only Houses are scored. Every number is in `Balance` (`APPEAL_*`); the rules are
 ### 4.2 People: traits, likes and dislikes, families and life stories (#132)
 **Decision (Kees, 2026-12-18):** everyone in the claim is a person (unemployed villagers, nitwits and babies too), with two traits, people
 they like and dislike, a known family and a life story, all visible so the player can build good teams. This lifts the "personalities and
-relationships" line of §11. Couples are parked (#141), mood and wishes are #133, the Cemetery is #142. No book item.
+relationships" line of §11. Couples are parked (#141), mood is §4.3, wishes come later (#133), the Cemetery is #142. No book item.
 
 - **The book of people** (`core/people/People`) is saved under one flat optional key, `people`, of the village. A villager enters it the
   first time the mod sees it in the claim (`PeopleSystem`, every 100 ticks). On the first look at a fresh claim everyone *was here when
@@ -378,7 +383,62 @@ relationships" line of §11. Couples are parked (#141), mood and wishes are #133
 - **GameTests** run with the people switch off (`PeopleSwitch.live`): neutral traits and no relationship events, so older timing tests keep
   their pace; a #132 test turns it on. L3 simulations run with it on (the real game).
 
-### 4.3 Villagers talk (#162)
+### 4.3 Mood (#133)
+**Decision (Kees, 2026-12-30, `docs/plans/mood.md`):** everyone in the claim (unemployed villagers, nitwits and babies too) has a mood of 0 to
+100 with reasons the player can act on. It makes a worker at most 10% faster or slower and picks the parents; it never stops work, never makes
+anyone leave and never blocks a birth. Every number is in `Balance` (`MOOD_*`); the rules are `core/mood/MoodRules`.
+
+- **Everyone starts at 50.** Each dawn the reasons are added to 50 and kept within 0 to 100: that is the target. The mood moves a third of the
+  way to it (rounded), at least 1 point while it is not there.
+
+| Reason | Points |
+|---|---|
+| Cooked dinner (fed, and nothing raw in the meal: `Balance.FOOD_RAW`) | +5 |
+| 3 different foods in the last 3 dinners | +10 |
+| House appeal (§3.5) above 40 / below 40 | up to +15 at 100 / up to -10 at 0, linear |
+| Tavern last night | +10 |
+| Each friend (score +30 or more) | +4, at most +12 |
+| Raid won | +10, fades over 3 days |
+| New baby (its parents) | +15, fades over 5 days |
+| Missed the last dinner / the last two or more | -15 / -30 |
+| No home (no bed in a valid House or its own building) | -15 |
+| Not paid at the last dawn (a merchant never strikes, so never) | -20 |
+| Each disliked coworker in the same building | -5, at most -15 |
+| A friend died | -15, fades over 5 days |
+| A parent or child died (not also as a friend) | -25, fades over 5 days |
+
+- **Traits:** Social gets +15 from the Tavern. Homebody gets +5 from it, and its House points, both ways, count double (no home does not). A
+  Glutton's cooked dinner, varied food and missed dinners count double. A House not scored yet, and a bed in the Barracks, give 0.
+- **Fading:** an event counts in full until the first dawn after it and at that dawn, then loses an equal part each dawn: a won raid is
+  worth 10, 7, 3, 0. Two deaths count twice.
+- **Bands and work speed:** Miserable 0-19 ×0.90, Unhappy 20-39 ×0.95, Content 40-59 ×1.00, Happy 60-79 ×1.05, Joyful 80-100 ×1.10. One more
+  factor in `Needs.speed`; the Cheerful morning (×1.25) stacks with it.
+- **Births** (§7): of the ready pairs, the one with the highest average mood; a tie goes to the nearest pair.
+- **The order of a dawn:** wages, then the `VillageDawn` listeners: tiers, appeal (Houses queued for a new check), **mood**, growth, history. The
+  mood listener first runs the people pass (friendships of the day, §4.2) and looks at the beds, so it reads this morning's pay, homes and
+  friends; growth then chooses with this morning's moods, and the Charts write them down. A House's score is the one of its last check.
+- **Not seen at a dawn** (not loaded, or outside the claim): the mood stands still, and so do its reasons. Food is remembered by the last 3
+  *dinners* the villager was there for, not by days, and the last known home stays, so nobody loses points for being away. What fades does
+  fade by days, and catches up at the first dawn back. No dawn comes while the Heart's chunk is unloaded. Right after a restart, while a House
+  has not been checked yet, a villager whose bed is in none of the known Houses keeps its last known home.
+- **Saved** under one flat optional key, `mood`, of the claim (`world/MoodCodecs`): per villager the score, and only facts nothing else
+  knows: the foods of its last 3 dinners, its home and House, its last Tavern day, the events with their day and name, and the last dawn it was
+  seen. Points are never saved, so a new number in `Balance` applies at once. Friends, coworkers, pay and appeal are read from the village. A
+  missing key or a broken value means 50, and never costs the claim.
+- **Reading it:** `mood/Moods.of` gives a villager's score, band and reasons (strongest first, each with its points and names), and
+  `mood/Moods.village` the village's average and the complaint most villagers share. The average is one of the Charts' numbers.
+- **In the Heart book** (`core/heart/MoodLines` has the texts):
+  - *A villager's page* (`MoodView` on `PersonPage`, sent when the page is opened, never in the snapshot): "Mood 72 (Happy)" above the traits,
+    then the reasons with their points, strongest first. Up to 7 show; of more, the first 6 and a "(+N more)" line with the rest in its
+    tooltip, so traits, friends and family stay near. The unemployed and babies have one too, the remembered none.
+  - *The Village page* (`VillageMood` on `Overview`): the average with its band, and the complaint most villagers share with how many have
+    it. Nobody in the village: nothing. The room is shared by `core/heart/VillageRoom`: alerts first, then the appeal's section (§3.5), then
+    the mood. With the appeal's section shown, the mood stands at the right of the word Today and the complaint on the line under it, if one is
+    left. With the appeal's score beside Today, the mood takes the line under it, and the complaint the next one if there is room. With no
+    line left, "Appeal 56" and "Mood 62" share the line of Today. What is left out is in the tooltips.
+- **GameTests** run with the mood switch off (`MoodSwitch.live`): everyone counts as 50. L3 simulations run with it on.
+
+### 4.4 Villagers talk (#162)
 **Decision (Kees, 2026-12-30, `docs/plans/villager-talk.md`):** villagers speak recorded lines out loud, to the player and to each other.
 No speech bubbles or any other text over a villager. Nothing a village does changes with it, except that a greeting or a bell chat that
 turns into a conversation lasts until its last word.
@@ -962,11 +1022,11 @@ Rules as built (M23):
   `growth.BreedingGate`: a villager standing in the claim sphere can breed only as a parent of today's licence. Feeding villagers bread does
   nothing there. Outside the claim vanilla is untouched, except that a villager outside cannot take a bed inside the claim (the make-love
   hook gives it back). The only birth path left is the licence; `GrowthStats.unlicensedBirths` counts any other and stays 0.
-- **The dawn decision** (`VillageDawn` listener `villageheart:growth`, after the tiers; `core.growth.GrowthRules`): checked in this order,
+- **The dawn decision** (`VillageDawn` listener `villageheart:growth`, after the moods; `core.growth.GrowthRules`): checked in this order,
   *nobody* (no adult resident), *no free House bed* (a bed head of a valid House, loaded, nobody in it, a HOME POI with a free ticket),
   *low food* (the Overview's food days, adults 10 and babies 5 a day, must be >= `GROWTH_MIN_FOOD_DAYS` = 3.0), *too few ready* (an adult is
   ready when it is fed, housed in a valid House or its own building, and its vanilla breeding cooldown is over). Then the two ready adults
-  closest to each other get the licence; a pair that lapsed `CANNOT_MEET` in the last 3 days is skipped while another pair exists. One
+  with the highest average mood (§4.3) get the licence, a tie going to the two closest to each other; a pair that lapsed `CANNOT_MEET` in the last 3 days is skipped while another pair exists. One
   licence a day, and a parent is on a 6000-tick cooldown after a birth.
 - **The baby's bed** is the free House bed nearest to the pair's midpoint; its POI ticket is taken at dawn (so no homeless villager and no
   re-homing takes it) and handed to vanilla's make-love behaviour, which makes it the baby's HOME. Vanilla would take the first free bed in
@@ -1086,10 +1146,10 @@ through the same scale. The rules (bookmarks, gates, the page turn, the layout) 
 
 **Charts** (#139): the village's numbers over time, for whoever may read the Heart's details (Residents and above). Nothing in the game
 reads them.
-- *What is written down.* One row at each dawn, after wages, tiers, growth and appeal: population, workers, food days, treasury (after wages),
-  babies, wage bill, births, deaths, settlers, caravan emeralds (sales and contract rewards) and appeal. The day is the one that just ended.
+- *What is written down.* One row at each dawn, after wages, tiers, appeal, mood and growth: population, workers, food days, treasury (after wages),
+  babies, wage bill, births, deaths, settlers, caravan emeralds (sales and contract rewards), appeal and average mood. The day is the one that just ended.
   The first row only notes where the running counters stand, so an old save's earlier deaths and trips are not put on one day. No dawn comes
-  while the Heart's chunk is unloaded, so those days have no row; what was counted then lands on the next one. Mood and reputation are left out.
+  while the Heart's chunk is unloaded, so those days have no row; what was counted then lands on the next one. Reputation is left out.
   The appeal is the village score as it stood at that dawn; the outdoors part of it is surveyed after the dawn, so it runs one day behind.
 - *How long.* The last `Balance.HISTORY_DAYS` (120) rows, in the order they came, also when `/time set` turns the day back.
 - *The page.* Left: every number with a tick; population, workers, food days and treasury are ticked first (`Series.shownFirst`). Right: one
@@ -1109,12 +1169,12 @@ writing starts under it (`HeartBook.leftBody`). A right page with nothing chosen
 writing leaves room. Each page's main action is a red ribbon banner (`BannerButton`): Village Deposit all; People Assign and Move here;
 Buildings Check now; Market Order and Post; Members Transfer ownership. The Heart's icons are brown ink drawings with one accent colour
 (`InkArt`); status keeps green, red and amber. Item pictures stay items. Other screens keep their art.
-The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart and Voices (4.3)
+The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart and Voices (§4.4)
 at the foot of the left page | Needs you (the alerts; those that do not fit above Today are one "(+N more)" line with the rest in its
-tooltip), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
+tooltip), the village's appeal (§3.5), Today (the average mood and the most common complaint (§4.3), population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
 (workers by job, no job, children; Living or Remembered) with a status mark | the chosen villager's page (job, level bar, fed / bed / paid, what
-it is doing, team, traits, friends, dislikes, family, life story; it scrolls) with its buttons at the foot, or with nobody chosen what every
-worker is doing. Buildings: the list with a status mark | the chosen building (place, valid or not, slots or containers, what it needs, Check
+it is doing, team, mood and its reasons (§4.3), traits, friends, dislikes, family, life story; it scrolls) with its buttons at the foot, or with nobody chosen what every
+worker is doing. Buildings: the list with a status mark | the chosen building (place, valid or not, slots or containers, a House's appeal, what it needs, Check
 now), or the builds in progress. Stores: the goods | totals, free slots, food days, the market line, the keep controls. Market: your goods
 (the whole page scrolls with them), search and the guard switch at the foot | the caravan's lines at the top (five short lines, each led by an
 ink icon and designed to fit whole in every state, `core/heart/CaravanLines`: a cart, where the caravan is; a shield, its guard; a chest, the

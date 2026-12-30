@@ -195,15 +195,7 @@ public class RaidGameTests {
 	 */
 	@GameTest(environment = "villageheart-gametest:raid_leftover_beds", structure = YARD, skyAccess = true, maxTicks = 2000)
 	public void leftoverBedsDoNotMoveTheRaid(GameTestHelper h) {
-		victory(h, () -> {
-			var poi = h.getLevel().getPoiManager();
-			var home = net.minecraft.core.registries.BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME);
-			for (int i = 0; i < 12; i++) {
-				BlockPos at = h.absolutePos(new BlockPos(3 + i, 1, -55));
-				if (!poi.exists(at, t -> true)) poi.add(at, home);
-				poi.take(t -> true, (t, p) -> p.equals(at), at, 1);
-			}
-		});
+		victory(h, () -> VillageTestSupport.leaveBeds(h));
 	}
 
 	private void victory(GameTestHelper h, Runnable beforeRaid) {
@@ -663,23 +655,16 @@ public class RaidGameTests {
 	/** Vanilla only starts a raid at a spot it already calls a village. The bell's POI is not ready on the claim tick. */
 	private static GameTestSequence village(GameTestHelper h, GameTestSequence seq) {
 		BlockPos at = new BlockPos(3, 0, 1);
-		seq = seq.thenExecute(() -> VillageTestSupport.forgetLeftoverPoi(h, h.absolutePos(at), RAID_CENTRE_REACH));
+		seq = seq.thenExecute(() -> VillageTestSupport.forgetLeftoverPoi(h, h.absolutePos(at), VillageTestSupport.RAID_CENTRE_REACH));
 		return BuildingTestSupport.awaitWithin(h, seq, 200, "vanilla treats the spot by the Heart as a village", () ->
 				h.assertTrue(h.getLevel().isVillage(h.absolutePos(at)), "not a village yet"));
 	}
-
-	/** Vanilla puts a new raid's centre at the average of the occupied village points this close to where it is started. */
-	private static final int RAID_CENTRE_REACH = 64;
 
 	private static Raid start(GameTestHelper h) {
 		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 		Raid raid = RaidStart.start(BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 0, 1)), 1);
 		RaidStart.holdWaves(raid);
-		// A raid whose centre chunk is not loaded never ticks: say so now, not as "cleared" when the test runs out of ticks (#154).
-		h.assertTrue(h.getLevel().hasChunkAt(raid.getCenter()), "the raid's centre " + raid.getCenter().toShortString() + " is in a chunk that is not loaded; yard "
-				+ h.getBounds() + ", occupied village points " + h.getLevel().getPoiManager().getInRange(t -> t.is(net.minecraft.tags.PoiTypeTags.VILLAGE),
-						h.absolutePos(new BlockPos(3, 0, 1)), RAID_CENTRE_REACH, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.IS_OCCUPIED)
-						.map(p -> p.getPos().toShortString()).toList());
+		VillageTestSupport.assertRaidTicks(h, raid, h.absolutePos(new BlockPos(3, 0, 1)));
 		return raid;
 	}
 

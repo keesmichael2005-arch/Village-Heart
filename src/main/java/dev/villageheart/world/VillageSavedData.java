@@ -149,6 +149,15 @@ public class VillageSavedData extends SavedData {
 		setDirty();
 	}
 
+	/** Everyone's mood (#133). */
+	public dev.villageheart.core.mood.MoodBook mood() { return claim.mood(); }
+
+	public void setMood(dev.villageheart.core.mood.MoodBook m) {
+		if (m.equals(claim.mood())) return;
+		claim.setMood(m);
+		setDirty();
+	}
+
 	/** Population growth: today's licence, the last birth, the pairs that could not meet (M23). */
 	public dev.villageheart.core.growth.GrowthState growth() { return claim.growth(); }
 
