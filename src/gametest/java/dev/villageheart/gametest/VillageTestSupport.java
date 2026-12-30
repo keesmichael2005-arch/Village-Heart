@@ -114,6 +114,9 @@ public final class VillageTestSupport {
 		dev.villageheart.growth.GrowthStats.reset();
 		dev.villageheart.growth.BreedTrace.reset();
 		dev.villageheart.heart.HeartMoves.resetForTests(); // #146: no first break armed from another test
+		dev.villageheart.talk.Talks.clear(); // #162: nobody is told a line until its test sets a player's level
+		dev.villageheart.talk.VoiceBook.setForTest(null);
+		dev.villageheart.heart.net.HeartNetwork.setSenderForTest(null);
 		VillageClaims.data(server).setPendingTicketReleases(java.util.Set.of()); // stale entries of failed runs in this reused world
 		VillageClaims.data(server).clear();
 		h.getLevel().getGameRules().set(GameRules.BLOCK_DROPS, true, server);

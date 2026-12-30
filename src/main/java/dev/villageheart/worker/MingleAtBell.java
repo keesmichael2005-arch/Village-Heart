@@ -179,7 +179,8 @@ public final class MingleAtBell {
 	/**
 	 * Two villagers chat: the one it walked up to ({@code INTERACTION_TARGET}, set by {@link SocializeAtBell}) and it walk up to each other,
 	 * face each other ({@link BehaviorUtils#lockGazeAndWalkToEachOther}, as vanilla's {@code TradeWithVillager}) and say something (the
-	 * villager's own ambient sound), 3 to 5 seconds; nothing changes hands. A player left as the interaction target after walking off is
+	 * villager's own ambient sound), 3 to 5 seconds; nothing changes hands. With a player near enough to hear it two hired villagers may have a
+	 * recorded conversation (#162, {@link dev.villageheart.talk.Talks#converse}): the chat then lasts until it is over. A player left as the interaction target after walking off is
 	 * forgotten, so the villager can socialise again.
 	 */
 	static final class Chat extends Behavior<Villager> {
@@ -193,6 +194,8 @@ public final class MingleAtBell {
 		/** The last tick each villager was in a chat, its own or another's with it. Runtime only. */
 		private static final java.util.Map<Villager, Long> CHATTED_AT = new java.util.WeakHashMap<>();
 		private boolean spoke;
+		/** Until when this chat's conversation (#162) lasts; 0 for none. */
+		private long talkUntil;
 
 		/** In a chat now, on either side of it (the other's brain may tick after this one, so its last tick counts too). */
 		static boolean chatting(Villager v, long now) {
@@ -251,6 +254,7 @@ public final class MingleAtBell {
 		@Override
 		protected void start(ServerLevel level, Villager v, long now) {
 			spoke = false;
+			talkUntil = 0;
 			target(v).ifPresent(t -> {
 				markChatting(v, t, now);
 				BehaviorUtils.lockGazeAndWalkToEachOther(v, t, CHAT_SPEED, CHAT_CLOSE);
@@ -266,14 +270,23 @@ public final class MingleAtBell {
 			if (d <= 5) BehaviorUtils.lockGazeAndWalkToEachOther(v, t.get(), CHAT_SPEED, CHAT_CLOSE);
 			if (!spoke && d <= CHAT_CLOSE + 0.5) {
 				spoke = true;
-				v.playAmbientSound();
+				int talk = t.get() instanceof Villager o && WorkerAttachments.isWorker(v) && WorkerAttachments.isWorker(o)
+						? dev.villageheart.talk.Talks.converse(v, o, now) : 0;
+				if (talk > 0) talkUntil = now + talk;
+				else v.playAmbientSound();
 				// #132: a chat at the bell
 				dev.villageheart.people.PeopleBook.event(level.getServer(), v.getUUID(), t.get().getUUID(), dev.villageheart.core.people.RelationEvent.BELL_CHAT);
 			}
 		}
 
+		/** A chat with a conversation ends with it, neither sooner nor later. */
+		@Override
+		protected boolean timedOut(long now) { return talkUntil > 0 ? now >= talkUntil : super.timedOut(now); }
+
 		@Override
 		protected void stop(ServerLevel level, Villager v, long now) {
+			if (talkUntil > 0) dev.villageheart.talk.Talks.stopConversing(v); // broken off: the parts left are not said
+			talkUntil = 0;
 			Optional<LivingEntity> other = target(v);
 			v.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET);
 			v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET); // the chat is over: free to stroll

@@ -84,6 +84,7 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.world.VillageSystems.register("villageheart:guide", dev.villageheart.guide.GuideSystem.INSTANCE);
 		dev.villageheart.raid.VillageThreats.install();
 		dev.villageheart.raid.RaiderKills.register();
+		dev.villageheart.talk.Talks.register(); // #162: villagers speak to the player and to each other
 		LOG.info("Village Heart loaded");
 	}
 }

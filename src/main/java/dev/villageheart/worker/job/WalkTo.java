@@ -677,7 +677,7 @@ public final class WalkTo {
 				if (old) w.lookAt = null;
 				return old;
 			});
-			GREETING.values().removeIf(g -> g.until() < now - 200 || g.until() > now + Balance.GREET_TICKS_MAX);
+			GREETING.values().removeIf(g -> g.until() < now - 200 || g.until() > now + Math.max(Balance.GREET_TICKS_MAX, Balance.TALK_CHAT_MAX));
 		}
 		LivelyRules.Greeter me = greeter(v, this, now);
 		if (!me.free(now)) return false;
@@ -695,12 +695,15 @@ public final class WalkTo {
 					: greetChance(v, o); // #132: Chatty and Shy
 
 			if (!LivelyRules.greets(v.getRandom().nextDouble(), chance)) continue;
-			long until = now + LivelyRules.greetTicks(v.getRandom().nextDouble());
+			int ticks = LivelyRules.greetTicks(v.getRandom().nextDouble());
+			// #162: with a player near enough to hear it the two may have a conversation, and stand until it is over
+			int talk = dev.villageheart.talk.Talks.converse(v, o, now);
+			long until = now + Math.max(ticks, talk);
 			GREETING.put(v, new Greeting(o, until));
 			GREETING.put(o, new Greeting(v, until));
 			LAST_GREET.put(v, now);
 			LAST_GREET.put(o, now);
-			v.playAmbientSound();
+			if (talk == 0) v.playAmbientSound();
 			if (v.level().getServer() != null) {
 				dev.villageheart.people.PeopleBook.event(v.level().getServer(), v.getUUID(), o.getUUID(), dev.villageheart.core.people.RelationEvent.GREETING);
 			}
@@ -717,8 +720,14 @@ public final class WalkTo {
 		Greeting g = GREETING.get(v);
 		if (g == null) return false;
 		PathNavigation nav = v.getNavigation();
-		if (now >= g.until() || !g.other().isAlive() || g.other().level() != v.level()) {
+		// a conversation (#162) lasts longer than a greeting: an alarm ends it for both at once
+		boolean alarmed = dev.villageheart.talk.Talks.conversing(v) && (greeter(v, this, now).alarmed() || greeter(g.other(), null, now).alarmed());
+		if (now >= g.until() || !g.other().isAlive() || g.other().level() != v.level() || alarmed) {
 			GREETING.remove(v);
+			if (alarmed) {
+				GREETING.remove(g.other());
+				dev.villageheart.talk.Talks.stopConversing(v);
+			}
 			if (!nav.isDone()) nav.stop();
 			mine = null;
 			nextPathAt = now;
