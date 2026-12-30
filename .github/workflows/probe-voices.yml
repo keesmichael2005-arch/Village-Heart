@@ -1,7 +1,7 @@
 name: probe-voices
 on:
   push:
-    branches: ['probe/162-voices']
+    branches: ['probe/162-goofy']
 permissions:
   contents: read
 jobs:
@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { who: [barley, mort, prue, pip, bram, dottie, cuthbert, greta] }
+      matrix: { who: [a, b, c] }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -19,7 +19,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q sox libsox-fmt-all ffmpeg
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q qwen-tts soundfile faster-whisper
-      - run: python probe/record.py ${{ matrix.who }}
+      - run: python probe/goofy.py ${{ matrix.who }}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "voice-${{ matrix.who }}", path: out/ }
+        with: { name: "goofy-${{ matrix.who }}", path: out/ }
