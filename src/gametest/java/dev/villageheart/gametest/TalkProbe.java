@@ -108,17 +108,27 @@ final class TalkProbe {
 			context.runOnClient(mc -> { mc.options.hideGui = true; mc.options.fov().set(48); });
 			context.waitTicks(30);
 			sp.getClientWorld().waitForChunksRender();
-			long t0 = srv.computeOnServer(server -> server.overworld().getGameTime());
-			// a screenshot takes one game tick, so one frame a tick at 20 a second is real speed
-			for (int f = 0; f * 2 < loud[0].length; f++) {
-				loudLeft = loud[0][f * 2];
-				loudRight = loud[1][f * 2];
-				time = f / 20F;
-				context.takeScreenshot(TestScreenshotOptions.of(String.format("t%05d", f)).disableCounterPrefix().withTickDelta(1.0F)
-						.withSize(1280, 720).withDestinationDir(Path.of("/tmp/vh-talk")));
+			context.runOnClient(mc -> mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(0.0));
+			long n0 = System.nanoTime();
+			context.waitTicks(100);
+			System.out.println("[sound] 100 ticks unpaced took " + (System.nanoTime() - n0) / 1_000_000 + " ms");
+			System.out.println("[sound] START " + System.currentTimeMillis());
+			long start = System.nanoTime();
+			int[] frames = {0};
+			for (int t = 0; t < 200; t++) {
+				if (t % 40 == 10) {
+					srv.runCommand("playsound minecraft:entity.villager.ambient neutral @a " + (t % 80 == 10 ? "-2" : "2") + " " + y + " 1 1 1");
+					System.out.println("[sound] played at ms " + (System.nanoTime() - start) / 1_000_000);
+				}
+				loudLeft = t % 80 >= 10 && t % 80 < 25 ? 1 : 0;
+				loudRight = t % 80 >= 50 && t % 80 < 65 ? 1 : 0;
+				time = t / 20F;
+				context.waitTicks(1);
+				// real time: a tick every 50 ms, so the sound and the picture keep step
+				long wait = 50_000_000L * (t + 1) - (System.nanoTime() - start);
+				if (wait > 0) java.util.concurrent.locks.LockSupport.parkNanos(wait);
 			}
-			long t1 = srv.computeOnServer(server -> server.overworld().getGameTime());
-			System.out.println("[talk] frames " + loud[0].length / 2 + " game ticks " + (t1 - t0));
+			System.out.println("[sound] 200 ticks took " + (System.nanoTime() - start) / 1_000_000 + " ms, fps " + context.computeOnClient(mc -> mc.getFps()));
 		}
 	}
 }

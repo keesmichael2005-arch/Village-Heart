@@ -1,7 +1,7 @@
 name: probe-video
 on:
   push:
-    branches: ['probe/162-video']
+    branches: ['probe/162-sound']
 permissions:
   contents: read
 jobs:
@@ -15,14 +15,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/msprod.list
-          sudo apt-get update -q && sudo apt-get install -y -q xvfb ffmpeg
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb ffmpeg pulseaudio pulseaudio-utils
           curl -sfL -o /tmp/fa.zip "$(cat probe/pack-url.txt)" && cp probe/loud.txt /tmp/loud.txt && mkdir -p out
-      - run: set -o pipefail; xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest -Dvillageheart.l4.only=talk 2>&1 | tee out/run.log | tail -40
-      - if: always()
-        run: |
-          ffmpeg -y -loglevel error -framerate 20 -i /tmp/vh-talk/t%05d.png -i probe/talk.wav -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 160k -movflags +faststart -shortest out/talk.mp4
-          ffmpeg -y -loglevel error -i /tmp/vh-talk/t%05d.png -vf "select=not(mod(n\\,10)),scale=480:-1,tile=4x4" -frames:v 1 out/sheet.png
-          cp /tmp/vh-talk/t00015.png /tmp/vh-talk/t00025.png /tmp/vh-talk/t00110.png out/
+      - run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=game rate=48000 && pactl set-default-sink game
+          pactl list short sinks
+          printf '[general]\ndrivers = pulse\n' > ~/.alsoftrc
+          Xvfb :99 -screen 0 1280x720x24 & sleep 2
+          export DISPLAY=:99
+          ./gradlew --no-daemon runClientGameTest -Dvillageheart.l4.only=talk > out/run.log 2>&1 &
+          G=$!
+          for i in $(seq 900); do grep -q "sound. START" out/run.log && break; kill -0 $G || break; sleep 0.2; done
+          timeout 25 ffmpeg -y -loglevel warning -thread_queue_size 1024 -f x11grab -framerate 30 -video_size 1280x720 -i :99 -thread_queue_size 1024 -f pulse -i game.monitor -t 10 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac out/live.mp4 || true
+          wait $G || true
+          grep -aE "\[sound\]|OpenAL|BUILD|error:" out/run.log | head -30
+          ffmpeg -i out/live.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "volume|Duration"
+          ffmpeg -i out/live.mp4 -vf mpdecimate -an -f null - 2>&1 | grep -E "frame=" | tail -1
+          ffmpeg -y -loglevel error -i out/live.mp4 -vf "fps=1.6,scale=480:-1,tile=4x4" -frames:v 1 out/sheet.png
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: talk, path: out/ }
