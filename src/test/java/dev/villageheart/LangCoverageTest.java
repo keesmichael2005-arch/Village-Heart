@@ -48,6 +48,31 @@ class LangCoverageTest {
 		assertEquals("Move the Heart", lang.get(dev.villageheart.core.heart.HeartTexts.key("move_heart")));
 	}
 
+	/**
+	 * Every text the Heart book asks for by a fixed name, {@code t("...")}, is in {@code HeartTexts}: a missing one stops the game as the book
+	 * opens (#162, the Voices button), and only a client test would see it.
+	 */
+	@Test
+	void heartBookTextsAreAllKnown() throws Exception {
+		java.util.List<String> missing = new java.util.ArrayList<>();
+		int seen = 0;
+		try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(java.nio.file.Path.of("src/client/java/dev/villageheart/client/heart"))) {
+			for (java.nio.file.Path f : files.filter(x -> x.toString().endsWith(".java")).toList()) {
+				var m = java.util.regex.Pattern.compile("(?<![\\w.])t\\(\"([a-z0-9_.]+)\"[,)]").matcher(java.nio.file.Files.readString(f));
+				while (m.find()) {
+					seen++;
+					try {
+						dev.villageheart.core.heart.HeartTexts.key(m.group(1));
+					} catch (IllegalArgumentException e) {
+						missing.add(f.getFileName() + ": " + m.group(1));
+					}
+				}
+			}
+		}
+		assertTrue(seen > 50, "the search finds the book's texts: " + seen);
+		assertEquals(java.util.List.of(), missing, "asked for, but not in HeartTexts");
+	}
+
 	/** Heart screen texts the server builds: each key exists and its English matches the fallback the server sends. */
 	@Test
 	void heartScreenServerTexts() throws Exception {

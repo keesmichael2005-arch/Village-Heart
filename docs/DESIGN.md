@@ -438,6 +438,29 @@ anyone leave and never blocks a birth. Every number is in `Balance` (`MOOD_*`); 
     line left, "Appeal 56" and "Mood 62" share the line of Today. What is left out is in the tooltips.
 - **GameTests** run with the mood switch off (`MoodSwitch.live`): everyone counts as 50. L3 simulations run with it on.
 
+### 4.4 Villagers talk (#162)
+**Decision (Kees, 2026-12-30, `docs/plans/villager-talk.md`):** villagers speak recorded lines out loud, to the player and to each other.
+No speech bubbles or any other text over a villager. Nothing a village does changes with it, except that a greeting or a bell chat that
+turns into a conversation lasts until its last word.
+- **Lines**: `voice_lines.json` and `sounds/voice/*.ogg`, made outside the game. One pool; a villager's voice (male or female) comes from its
+  id and nothing is saved. Situations, highest first: raid, won, shoved, problem (a missing tool, a full Storage), hungry, rain, night, pass.
+- **To the player**: an awake grown villager of the village, hired or not, within `TALK_RANGE` (5) with a clear line of sight. It turns its
+  head and speaks; its walk or work goes on. Babies, sleepers and villagers in a trade window are quiet.
+- **How often**: a player hears a line every `TALK_PLAYER_GAP` (1200) ticks, a quarter more or less; 200 in a raid and while a won one is celebrated; being shoved skips that gap
+  and has its own of 100. One villager speaks every 2400 (raid and shoved lines aside). No line comes back until half its pool was used,
+  and no two villagers within 16 blocks of a player talk at once.
+- **To each other**: two hired villagers that stop to greet or chat at the bell, with a player within `TALK_HEAR_RANGE` (24), may have one of
+  the conversations that fits their voices, the parts 8 ticks apart. The stop lasts until the last part ends (at most `TALK_CHAT_MAX`, 260)
+  and never counts as a stall. At most one every 2400 ticks for each player. An alarm breaks it off.
+- **Setting** for each player, on the client (`config/villageheart-client.json`), told to the server on joining and on a change: Off, Quiet
+  (gaps ×3), Normal, Lots (gaps ÷3). A client that told nothing (one without the mod) counts as Off.
+- **The server decides** and sends the villager and the line; the client plays the sound (Voice/Speech slider; the line is the subtitle) and
+  moves the villager by the loudness of the voice. The villager's "hrmm" is not played while it talks.
+- **Movement**: on top of a resource pack's own animation through Entity Model Features (mouth, brow, nose, head, arms, body), else on
+  Minecraft's model (head and arms). Never both.
+- **Fresh Animations** (FreshLX) is never in the repository or the jar: the first client start downloads one fixed version from Modrinth,
+  checks its SHA-512, switches it on and says so once. Only once: a player who turns it off keeps it off.
+
 ### 4.1 Where tools come from: self-made wooden and stone tools (M19a)
 **Decision (owner, 2026-11-09):** "I like that smithy unlocks at tier three but before then villagers can make wooden and stone tools
 themselves, just slowly, and then the smithy unlocks better tools." Clarified the same day: "They start with wood and as the miners bring
@@ -1146,7 +1169,7 @@ writing starts under it (`HeartBook.leftBody`). A right page with nothing chosen
 writing leaves room. Each page's main action is a red ribbon banner (`BannerButton`): Village Deposit all; People Assign and Move here;
 Buildings Check now; Market Order and Post; Members Transfer ownership. The Heart's icons are brown ink drawings with one accent colour
 (`InkArt`); status keeps green, red and amber. Item pictures stay items. Other screens keep their art.
-The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
+The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart and Voices (§4.4)
 at the foot of the left page | Needs you (the alerts; those that do not fit above Today are one "(+N more)" line with the rest in its
 tooltip), the village's appeal (§3.5), Today (the average mood and the most common complaint (§4.3), population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
 (workers by job, no job, children; Living or Remembered) with a status mark | the chosen villager's page (job, level bar, fed / bed / paid, what
@@ -1223,7 +1246,7 @@ builder's line is that. Recent deaths are at most three rows.
 - Real tunnel mining and minecart logistics (the cosmetic minecart haul was dropped, #130)
 - Multiple villages per world, founding a village without a bell
 - Marriage and couples (#141). Personalities, relationships and families came with #132: Kees lifted this line on 2026-12-18
-- Custom villager models and animations (vanilla models + held items + particles only)
+- Custom villager models and animations (vanilla models + held items + particles only). Talking (4.3, #162) moves the model that is there
 - Copying a build from the overworld; stretch-to-length walls; auto markers; more than one sandbox per village
 - Bow-wielding guards, ranged combat AI
 - Catch-up simulation while chunks are unloaded

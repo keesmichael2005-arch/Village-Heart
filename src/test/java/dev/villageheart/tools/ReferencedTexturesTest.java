@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Every texture a model or a screen actually names must be a file in the jar. A miss is the purple-and-black
- * missing texture. Minecraft's own textures are not checked.
+ * missing texture. Minecraft's own textures are not checked. The recordings sounds.json names must be there too.
  */
 class ReferencedTexturesTest {
 	private static final Pattern JAVA_PNG = Pattern.compile("textures/[a-z0-9_./]+\\.png");
@@ -84,7 +84,7 @@ class ReferencedTexturesTest {
 		}
 		// #155: each spread's sketch, and the bigger one of an empty right page (ModTextures.sketch, named by the bookmark)
 		for (String rel : sketches()) if (!Files.isRegularFile(root.resolve("assets/villageheart/" + rel))) missing.add(rel);
-		assertTrue(missing.isEmpty(), "missing textures:\n" + String.join("\n", missing));
+		assertTrue(missing.isEmpty(), "missing textures or sounds:\n" + String.join("\n", missing));
 		// the prefix scan above must have seen the sprite directory literal, or a rename would skip the java check
 		String textures = Files.readString(project.resolve("src/client/java/dev/villageheart/client/art/ModTextures.java"));
 		assertTrue(JAVA_SPRITE_PREFIX.matcher(textures).find(), "ModTextures no longer names textures/gui/sprites/");
@@ -200,7 +200,8 @@ class ReferencedTexturesTest {
 				if (value instanceof String s && s.startsWith("villageheart:")) {
 					String path = s.substring("villageheart:".length());
 					boolean model = key.equals("parent") || key.equals("model");
-					String rel = model ? "assets/villageheart/models/" + path + ".json" : "assets/villageheart/textures/" + path + ".png";
+					// #162: a name in sounds.json is a recording, not a texture
+					String rel = from.equals("sounds.json") ? "assets/villageheart/sounds/" + path + ".ogg" : model ? "assets/villageheart/models/" + path + ".json" : "assets/villageheart/textures/" + path + ".png";
 					if (!Files.isRegularFile(root.resolve(rel))) missing.add(from + " " + key + " " + s + " -> " + rel);
 				} else {
 					walk(root, from, value, missing);

@@ -29,6 +29,7 @@
 		"VillagerBreedingGateMixin",
 		"VillagerFoodAccess",
 		"VillagerTradeTitleMixin",
+		"VillagerAmbientMixin",
 		"ArcherArrowFriendlyMixin",
 		"SandboxPortalMixin",
 		"SandboxGrowthMixin"

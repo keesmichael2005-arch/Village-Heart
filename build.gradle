@@ -8,6 +8,11 @@ base {
 
 repositories {
 	mavenCentral()
+	// #162: only the two mods named below come from here
+	exclusiveContent {
+		forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+		filter { includeGroup 'maven.modrinth' }
+	}
 }
 
 loom {
@@ -57,6 +62,13 @@ dependencies {
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// #162: a talking villager moves on top of a resource pack's animation. Both are LGPL-3.0, unchanged inside our jar (README, Credits),
+	// and client only: a dedicated server loads neither.
+	modClientImplementation "maven.modrinth:entity-model-features:${project.emf_version}"
+	modClientImplementation "maven.modrinth:entitytexturefeatures:${project.etf_version}"
+	include "maven.modrinth:entity-model-features:${project.emf_version}"
+	include "maven.modrinth:entitytexturefeatures:${project.etf_version}"
 
 	// Layer 1: plain unit tests for the village "brain" (no Minecraft needed)
 	testImplementation platform("org.junit:junit-bom:5.11.4")
@@ -133,4 +145,7 @@ tasks.register('genAssets', JavaExec) {
 tasks.named('runClientGameTest') {
 	def only = System.getProperty('villageheart.l4.only')
 	if (only != null && !only.isBlank()) systemProperty 'villageheart.l4.only', only
+	// #162: only for filming with the Fresh Animations pack; the tests never fetch it
+	def fresh = System.getProperty('villageheart.freshAnimations')
+	if (fresh != null) systemProperty 'villageheart.freshAnimations', fresh
 }

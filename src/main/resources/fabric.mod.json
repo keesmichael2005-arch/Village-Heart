@@ -17,7 +17,7 @@
 		"main": ["dev.villageheart.VillageHeart"],
 		"client": ["dev.villageheart.client.VillageHeartClient"]
 	},
-	"mixins": ["villageheart.mixins.json"],
+	"mixins": ["villageheart.mixins.json", { "config": "villageheart.client.mixins.json", "environment": "client" }],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~1.21.11",

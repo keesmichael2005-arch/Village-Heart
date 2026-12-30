@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "dev.villageheart.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"ModelPartChildren",
+		"VillagerModelTalkMixin",
+		"VillagerRendererTalkMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

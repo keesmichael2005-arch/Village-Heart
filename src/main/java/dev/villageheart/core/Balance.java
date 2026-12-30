@@ -924,6 +924,33 @@ public final class Balance {
 	public static final int HISTORY_DAYS = 120;
 	/** The Charts bookmark's short and middle range, in recorded days; the third shows everything kept. */
 	public static final int HISTORY_RANGE_SHORT = 7, HISTORY_RANGE_MIDDLE = 30;
+	/** #162, villagers talk: a villager speaks to a player this many blocks away or nearer, in plain sight. */
+	public static final double TALK_RANGE = 5.0;
+	/** A line is sent to (and heard by) the players within this many blocks; two villagers have a conversation only with a player this near. */
+	public static final double TALK_HEAR_RANGE = 24.0;
+	/** A player is spoken to about once in this many ticks (a minute), a quarter more or less... */
+	public static final int TALK_PLAYER_GAP = 1200;
+	public static final double TALK_PLAYER_GAP_SPREAD = 0.25;
+	/** ...in a raid or a siege, and while a won one is celebrated, once in this many ticks; and when it walks into a villager, at most once in this many. */
+	public static final int TALK_RAID_GAP = 200;
+	public static final int TALK_SHOVED_GAP = 100;
+	/** One villager speaks at most once in this many ticks (not counted in a raid or when shoved). */
+	public static final int TALK_VILLAGER_GAP = 2400;
+	/** A player never hears two lines at once from villagers this many blocks away or nearer. */
+	public static final double TALK_ALONE_RANGE = 16.0;
+	/** A player hears a conversation of two villagers at most once in this many ticks. */
+	public static final int TALK_CHAT_GAP = 2400;
+	/** Ticks between two parts of a conversation, and the longest the two stand still for one. */
+	public static final int TALK_CHAT_PAUSE = 8;
+	public static final int TALK_CHAT_MAX = 260;
+	/** The setting Quiet makes a player's gaps this many times longer, Lots this many times shorter. */
+	public static final int TALK_SETTING_FACTOR = 3;
+	/** A player walks into a villager when it moves toward it this many blocks a tick or more (walking is 0.22, sneaking 0.07)... */
+	public static final double TALK_SHOVE_SPEED = 0.1;
+	/** ...and no more than this in all: a teleport is no shove. */
+	public static final double TALK_SHOVE_SPEED_MAX = 1.5;
+	/** The players are looked round for a villager to speak every this many ticks. */
+	public static final int TALK_SCAN_TICKS = 5;
 
 	// ---- #133: mood (0 to 100). Kees approved these numbers on 2026-12-30 (docs/plans/mood.md): do not change them without him.
 
