@@ -15,7 +15,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/msprod.list
-          sudo apt-get update -q && sudo apt-get install -y -q xvfb ffmpeg pulseaudio pulseaudio-utils
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb ffmpeg pulseaudio pulseaudio-utils x11-utils
           curl -sfL -o /tmp/fa.zip "$(cat probe/pack-url.txt)" && cp probe/loud.txt /tmp/loud.txt && mkdir -p out
       - run: |
           pulseaudio --start --exit-idle-time=-1
@@ -26,12 +26,18 @@ jobs:
           export DISPLAY=:99
           ./gradlew --no-daemon runClientGameTest -Dvillageheart.l4.only=talk > out/run.log 2>&1 &
           G=$!
-          for i in $(seq 900); do grep -q "sound. START" out/run.log && break; kill -0 $G || break; sleep 0.2; done
-          timeout 25 ffmpeg -y -loglevel warning -thread_queue_size 1024 -f x11grab -framerate 30 -video_size 1280x720 -i :99 -thread_queue_size 1024 -f pulse -i game.monitor -t 10 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac out/live.mp4 || true
+          for i in $(seq 900); do grep -q "sound. READY" out/run.log && break; kill -0 $G || break; sleep 0.2; done
+          sleep 1; ls /tmp/.X11-unix; pgrep -a Xvfb; xwininfo -root -tree | tee out/windows.txt
+          timeout 30 ffmpeg -y -f pulse -i game.monitor -t 18 out/game.wav 2> out/audio.log &
+          timeout 30 ffmpeg -y -loglevel warning -f x11grab -framerate 30 -video_size 1280x720 -i :99 -t 14 -c:v libx264 -preset ultrafast -pix_fmt yuv420p out/grab.mp4 || true
           wait $G || true
-          grep -aE "\[sound\]|OpenAL|BUILD|error:" out/run.log | head -30
-          ffmpeg -i out/live.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "volume|Duration"
-          ffmpeg -i out/live.mp4 -vf mpdecimate -an -f null - 2>&1 | grep -E "frame=" | tail -1
+          grep -aE "\[sound\]|OpenAL|BUILD|error:" out/run.log | head -40
+          grep -E "start:" out/audio.log
+          ffmpeg -i out/grab.mp4 -vf mpdecimate -an -f null - 2>&1 | grep -E "frame=" | tail -1
+          START=$(grep -aoE "START [0-9]+" out/run.log | grep -oE "[0-9]+"); A=$(grep -oE "start: [0-9.]+" out/audio.log | head -1 | cut -c8-)
+          OFF=$(python3 -c "print(max(0, $START/1000 - $A))"); echo "sound offset $OFF"
+          ffmpeg -y -loglevel error -framerate 20 -i /tmp/shots/%03d.png -ss "$OFF" -i out/game.wav -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 160k -shortest out/live.mp4
+          ffmpeg -i out/live.mp4 -vf mpdecimate -af volumedetect -f null - 2>&1 | grep -E "frame=|volume|Duration" | tail -4
           ffmpeg -y -loglevel error -i out/live.mp4 -vf "fps=1.6,scale=480:-1,tile=4x4" -frames:v 1 out/sheet.png
       - uses: actions/upload-artifact@v7
         if: always()

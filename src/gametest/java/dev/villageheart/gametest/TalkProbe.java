@@ -109,12 +109,24 @@ final class TalkProbe {
 			context.waitTicks(30);
 			sp.getClientWorld().waitForChunksRender();
 			context.runOnClient(mc -> mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(0.0));
+			context.runOnClient(mc -> {
+				long h = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+				int[] w = {0}, hh = {0}, x = {0}, yy = {0};
+				org.lwjgl.glfw.GLFW.glfwGetWindowSize(h, w, hh);
+				org.lwjgl.glfw.GLFW.glfwGetWindowPos(h, x, yy);
+				System.out.println("[sound] window visible " + org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(h, org.lwjgl.glfw.GLFW.GLFW_VISIBLE) + " iconified "
+						+ org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(h, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) + " platform " + org.lwjgl.glfw.GLFW.glfwGetPlatform()
+						+ " size " + w[0] + "x" + hh[0] + " at " + x[0] + "," + yy[0] + " DISPLAY " + System.getenv("DISPLAY"));
+				mc.getWindow().setWindowed(1280, 720);
+				org.lwjgl.glfw.GLFW.glfwShowWindow(h);
+			});
+			System.out.println("[sound] READY");
 			long n0 = System.nanoTime();
 			context.waitTicks(100);
 			System.out.println("[sound] 100 ticks unpaced took " + (System.nanoTime() - n0) / 1_000_000 + " ms");
 			System.out.println("[sound] START " + System.currentTimeMillis());
 			long start = System.nanoTime();
-			int[] frames = {0};
+			com.mojang.blaze3d.platform.NativeImage[] shots = new com.mojang.blaze3d.platform.NativeImage[200];
 			for (int t = 0; t < 200; t++) {
 				if (t % 40 == 10) {
 					srv.runCommand("playsound minecraft:entity.villager.ambient neutral @a " + (t % 80 == 10 ? "-2" : "2") + " " + y + " 1 1 1");
@@ -124,11 +136,22 @@ final class TalkProbe {
 				loudRight = t % 80 >= 50 && t % 80 < 65 ? 1 : 0;
 				time = t / 20F;
 				context.waitTicks(1);
+				int shot = t;
+				context.runOnClient(mc -> net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), img -> shots[shot] = img));
 				// real time: a tick every 50 ms, so the sound and the picture keep step
 				long wait = 50_000_000L * (t + 1) - (System.nanoTime() - start);
 				if (wait > 0) java.util.concurrent.locks.LockSupport.parkNanos(wait);
 			}
 			System.out.println("[sound] 200 ticks took " + (System.nanoTime() - start) / 1_000_000 + " ms, fps " + context.computeOnClient(mc -> mc.getFps()));
+			context.waitTicks(5);
+			try {
+				Files.createDirectories(Path.of("/tmp/shots"));
+				int saved = 0;
+				for (int t = 0; t < 200; t++) if (shots[t] != null) { shots[t].writeToFile(Path.of(String.format("/tmp/shots/%03d.png", t))); shots[t].close(); saved++; }
+				System.out.println("[sound] saved " + saved + " frames");
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
 		}
 	}
 }
