@@ -52,6 +52,17 @@ public class TalkGameTests {
 	/** Ticks a made-up line lasts. */
 	private static final int LINE = 40;
 
+	/** The recorder of the talk test that ran last, or null. */
+	private static HeartNetwork.Sender recorder;
+
+	/** Takes this class's recorder out, also after a failed test ({@code VillageTestSupport.reset}); another test's stays. */
+	static void stopRecording() {
+		if (recorder == null) return;
+		HeartNetwork.Sender installed = HeartNetwork.setSenderForTest(null);
+		if (installed != recorder) HeartNetwork.setSenderForTest(installed);
+		recorder = null;
+	}
+
 	/** Three lines for every situation and voice, and one conversation of three parts for every pair of voices: {@code chat<n>_<part>}. */
 	private static VoiceLines table() {
 		StringBuilder b = new StringBuilder("[");
@@ -85,9 +96,10 @@ public class TalkGameTests {
 			h.assertValueEqual(ClaimRules.Result.CLAIMED, VillageClaims.claim(level, h.absolutePos(heart), owner), "the claim");
 			level.setDayTime(level.getDayTime() / Balance.DAY_TICKS * Balance.DAY_TICKS + 5000);
 			VoiceBook.setForTest(table());
-			HeartNetwork.setSenderForTest((p, payload) -> {
+			recorder = (p, payload) -> {
 				if (payload instanceof TalkPayload t) said.add(new Said(level.getGameTime(), p, t.villager(), t.line()));
-			});
+			};
+			HeartNetwork.setSenderForTest(recorder);
 		});
 	}
 
