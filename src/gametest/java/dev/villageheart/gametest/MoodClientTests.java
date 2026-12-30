@@ -112,9 +112,10 @@ final class MoodClientTests {
 				HeartScreenClientTests.clickAt(context, context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).personRowCentre(ADA)));
 				MoodView ada = page(context, srv, ADA);
 				if (ada.reasons().size() != 7) throw new AssertionError("Ada should have seven reasons: " + ada);
+				// Pip is a friend too: a child starts at +40 with its parents, and +30 is a friend
 				List<String> read = readPage(context); // the page at every stop, its writing joined, so a wrapped reason is found whole
 				for (String want : new String[] {"Mood 72 (Happy)", "-25 Grieving Wil (family)", "-15 Grieving Bramda", "+10 Varied food: 3 kinds",
-						"+10 Tavern last night", "+8 Friends: Bram, Mara", "+5 Cooked dinner"}) {
+						"+10 Tavern last night", "+12 Friends: Bram, Pip, Mara", "+5 Cooked dinner"}) {
 					if (read.stream().noneMatch(stop -> stop.contains(want))) throw new AssertionError("\"" + want + "\" should be on Ada's page: " + read);
 				}
 				for (MoodReason r : ada.reasons()) {
