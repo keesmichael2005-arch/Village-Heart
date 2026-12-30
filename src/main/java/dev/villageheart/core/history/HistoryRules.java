@@ -22,7 +22,7 @@ public final class HistoryRules {
 	 * @param foodDaysTenths -1 when there is nobody to feed
 	 */
 	public record Dawn(long day, int population, int workers, int babies, int foodDaysTenths, int treasury, int wageBill, People people,
-			long deathsLogged, Optional<TripResult> lastTrip, int lastRaidEndDay, int lastSiegeDay, OptionalInt appeal) {}
+			long deathsLogged, Optional<TripResult> lastTrip, int lastRaidEndDay, int lastSiegeDay, OptionalInt appeal, OptionalInt mood) {}
 
 	/**
 	 * The history with this dawn's row. The first row (a new village, or an old save) only notes where the counters stand: what they counted
@@ -41,6 +41,7 @@ public final class HistoryRules {
 		v.put(Series.BIRTHS, came(h, d, Origin.BORN, Series.BIRTHS));
 		v.put(Series.SETTLERS, came(h, d, Origin.ARRIVED, Series.SETTLERS));
 		d.appeal().ifPresent(a -> v.put(Series.APPEAL, a));
+		d.mood().ifPresent(m -> v.put(Series.MOOD, m));
 		before.ifPresent(m -> {
 			v.put(Series.DEATHS, (int) Math.max(0, Math.min(Integer.MAX_VALUE, d.deathsLogged() - m.deaths())));
 			v.put(Series.CARAVAN, trip == m.trip() ? 0 : d.lastTrip().map(t -> t.emeralds() + t.contractRewards()).orElse(0));

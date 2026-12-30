@@ -7,6 +7,7 @@ import dev.villageheart.core.heart.VillageFacts;
 import dev.villageheart.core.history.HistoryRules;
 import dev.villageheart.economy.VillageDawn;
 import dev.villageheart.heart.HeartFacts;
+import dev.villageheart.mood.Moods;
 import dev.villageheart.world.VillageClaims;
 import dev.villageheart.world.VillageSavedData;
 import java.util.Optional;
@@ -32,6 +33,6 @@ public final class HistorySystem {
 		VillageSavedData data = VillageClaims.data(server);
 		data.setHistory(HistoryRules.record(data.history(), new HistoryRules.Dawn(day, f.population(), v.workers().size(), f.babies(),
 				HeartSnapshotBuilder.foodDaysTenths(f), v.treasury(), wages.bill(), v.people(), v.deaths().inClaimLogged(),
-				data.caravan().lastResult(), v.threats().lastRaidEndDay(), v.threats().lastSiegeDay(), v.appeal().village())));
+				data.caravan().lastResult(), v.threats().lastRaidEndDay(), v.threats().lastSiegeDay(), v.appeal().village(), Moods.average(server, v))));
 	}
 }

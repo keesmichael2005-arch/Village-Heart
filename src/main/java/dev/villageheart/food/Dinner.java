@@ -114,14 +114,17 @@ public final class Dinner {
 		}
 
 		int fedCount = 0;
+		Map<UUID, List<String>> eaten = new HashMap<>();
 		for (Meal<StackKey> m : plan.meals()) {
 			Villager v = byId.get(m.eater());
 			boolean ok = fed.get(m.eater());
 			if (ok) fedCount++;
+			eaten.put(m.eater(), ok ? m.items().keySet().stream().map(StackKey::id).toList() : List.of());
 			DietAttachments.write(v, DietAttachments.read(v, claim).afterDinner(ok, ok ? m.nutrition() : 0, day));
 			dev.villageheart.tavern.Taverns.onDinner(level, v, ok, m.items(), day); // #116: a goer at the tavern shows eating
 		}
 		VillageClaims.data(server).setLastDinnerDay(day);
+		dev.villageheart.mood.Moods.dinner(server, eaten); // #133
 		NeedsSystem.mirror(server, VillageClaims.current(server).orElse(village));
 		long eatenNutrition = plan.eatenNutrition(), eatenItems = plan.eatenItems();
 		FoodStats.record(plan.diners(), fedCount, plan.diners() - fedCount, eatenNutrition, eatenItems);

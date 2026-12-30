@@ -35,6 +35,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "charts.settlers", "Settlers");
 		EN.put(PREFIX + "charts.caravan", "Caravan");
 		EN.put(PREFIX + "charts.appeal", "Appeal");
+		EN.put(PREFIX + "charts.mood", "Mood");
 		EN.put(PREFIX + "charts.none", "-");
 		EN.put(PREFIX + "charts.max", "max %s");
 		EN.put(PREFIX + "charts.not_recorded", "not recorded");
@@ -55,6 +56,7 @@ public final class HeartTexts {
 		EN.put(PREFIX + "charts.tip.settlers", "Villagers who came to the village that day and were not born here.");
 		EN.put(PREFIX + "charts.tip.caravan", "Emeralds a caravan brought home: sales and contract rewards.");
 		EN.put(PREFIX + "charts.tip.appeal", "The village's appeal, 0 to 100.");
+		EN.put(PREFIX + "charts.tip.mood", "The average mood of everyone in the village, 0 to 100.");
 		EN.put(PREFIX + "people.workers", "Workers");
 		EN.put(PREFIX + "people.no_job", "No job");
 		EN.put(PREFIX + "people.children", "Children");

@@ -25,6 +25,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
  */
 public final class Housing {
 	private static HouseBeds beds = HouseBeds.empty();
+	/** False while a valid House has no cached scan. */
+	private static boolean scanned = true;
 	private static MinecraftServer builtFor;
 
 	private Housing() {}
@@ -33,7 +35,9 @@ public final class Housing {
 	public static void rebuild(MinecraftServer server) {
 		Map<HeartLocation, Set<Long>> byBuilding = new HashMap<>();
 		Set<HeartLocation> houses = new HashSet<>();
+		scanned = true;
 		for (Buildings.BuildingView b : Buildings.all(server)) {
+			if (b.status() == BuildingStatus.VALID && b.type() == BuildingType.HOUSE && b.latestScan().isEmpty()) scanned = false;
 			if (b.status() != BuildingStatus.VALID || b.latestScan().isEmpty()) continue;
 			HeartLocation loc = VillageClaims.locate(b.level(), b.marker());
 			Set<Long> set = new HashSet<>();
@@ -50,12 +54,23 @@ public final class Housing {
 		return beds;
 	}
 
+	/** True when the beds of every valid House are known; right after a restart they are not yet. */
+	public static boolean scanned(MinecraftServer server) {
+		beds(server);
+		return scanned;
+	}
+
 	public static void reset() {
 		beds = HouseBeds.empty();
 		builtFor = null;
 	}
 
 	public static Optional<GlobalPos> home(Villager v) { return v.getBrain().getMemory(MemoryModuleType.HOME); }
+
+	/** The marker of the valid House the villager's bed (its HOME) is in. */
+	public static Optional<HeartLocation> house(MinecraftServer server, Villager v) {
+		return home(v).filter(g -> g.dimension().equals(v.level().dimension())).flatMap(g -> beds(server).houseOf(g.pos().asLong()));
+	}
 
 	/** True when the villager's bed (its HOME) is in a valid House, or in {@code ownBuilding}. */
 	public static boolean housed(MinecraftServer server, Villager v, Optional<HeartLocation> ownBuilding) {
