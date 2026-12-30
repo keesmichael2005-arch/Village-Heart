@@ -1,0 +1,39 @@
+name: probe-video
+on:
+  push:
+    branches: ['probe/162-film']
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: 'temurin' }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/msprod.list
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb ffmpeg pulseaudio pulseaudio-utils
+          mkdir -p out
+      - run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=game rate=48000 && pactl set-default-sink game
+          printf '[general]\ndrivers = pulse\n' > ~/.alsoftrc
+          ./gradlew --no-daemon runClientGameTest -Dvillageheart.l4.only=film -Dvillageheart.freshAnimations=true > out/run.log 2>&1 &
+          G=$!
+          for i in $(seq 1800); do grep -q "sound. READY" out/run.log && break; kill -0 $G || break; sleep 0.2; done
+          timeout 45 ffmpeg -y -f pulse -i game.monitor -t 36 out/game.wav 2> out/audio.log &
+          wait $G || true
+          cp build/run/clientGameTest/screenshots/*.png out/ || true
+          grep -aE "\[sound\]|\[film\]|\[talk\]|OpenAL|BUILD|error:|Exception|AssertionError" out/run.log | head -60
+          START=$(grep -aoE "START [0-9]+" out/run.log | grep -oE "[0-9]+"); A=$(grep -oE "start: [0-9.]+" out/audio.log | head -1 | cut -c8-)
+          # 0.12: the sound card's own delay, measured on the sound probe
+          OFF=$(python3 -c "print(max(0, $START/1000 - $A + 0.12))"); echo "sound offset $OFF"
+          ffmpeg -y -loglevel error -framerate 20 -i /tmp/shots/%03d.png -ss "$OFF" -i out/game.wav -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k -shortest out/live.mp4
+          ffmpeg -i out/live.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "mean_volume|max_volume|Duration"
+          ffmpeg -y -loglevel error -i out/live.mp4 -vf "fps=1,scale=480:-1,tile=5x5" -frames:v 1 out/sheet.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: film, path: out/ }
