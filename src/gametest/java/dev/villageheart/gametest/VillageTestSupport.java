@@ -78,6 +78,7 @@ public final class VillageTestSupport {
 		dev.villageheart.worker.farm.FarmJob.testKeepAll = i -> false;
 		dev.villageheart.worker.job.WorkerStatuses.clearAll();
 		dev.villageheart.people.PeopleSwitch.live = false; // #132: neutral traits and no relationships unless a test turns them on
+		dev.villageheart.mood.MoodSwitch.live = false; // #133: nobody has a mood unless a test turns it on
 		dev.villageheart.people.PeopleSystem.resetForTests();
 		dev.villageheart.people.PeopleBook.resetForTests();
 		dev.villageheart.people.PeopleHooks.resetForTests();

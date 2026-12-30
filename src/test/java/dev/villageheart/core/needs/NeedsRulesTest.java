@@ -75,6 +75,8 @@ class NeedsRulesTest {
 		assertTrue(beds.otherBuildingBed(p(9, 64, 9)));
 		assertFalse(beds.otherBuildingBed(p(1, 64, 1)));
 		assertFalse(beds.otherBuildingBed(p(5, 64, 5)));
+		assertEquals(Optional.of(HOUSE), beds.houseOf(p(1, 64, 1)));
+		assertEquals(Optional.empty(), beds.houseOf(p(9, 64, 9)), "a Barracks is no House");
 	}
 
 	@Test void homeTimeKeepsALooseBedAndSkipsABarracksBed() {

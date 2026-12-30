@@ -17,7 +17,7 @@ class HistoryRulesTest {
 	private static final People PARENTS = People.EMPTY.start(1).see(MA, "Ma", 1, true).see(PA, "Pa", 1, true);
 
 	private static HistoryRules.Dawn dawn(long day, People people, long deaths, TripResult trip, int raid, int siege) {
-		return new HistoryRules.Dawn(day, 9, 4, 2, 35, 120, 6, people, deaths, Optional.ofNullable(trip), raid, siege, OptionalInt.of(61));
+		return new HistoryRules.Dawn(day, 9, 4, 2, 35, 120, 6, people, deaths, Optional.ofNullable(trip), raid, siege, OptionalInt.of(61), OptionalInt.of(54));
 	}
 
 	private static HistoryRules.Dawn quiet(long day) { return dawn(day, PARENTS, 0, null, -1, -1); }
@@ -40,15 +40,17 @@ class HistoryRulesTest {
 		assertEquals(120, r.value(Series.TREASURY).orElseThrow());
 		assertEquals(6, r.value(Series.WAGES).orElseThrow());
 		assertEquals(61, r.value(Series.APPEAL).orElseThrow());
+		assertEquals(54, r.value(Series.MOOD).orElseThrow());
 		assertEquals(0, r.value(Series.BIRTHS).orElseThrow());
 		assertFalse(r.marked());
 	}
 
 	@Test void nobodyToFeedAndNoHousesAreNotRecorded() {
 		HistoryRow r = last(HistoryRules.record(VillageHistory.EMPTY,
-				new HistoryRules.Dawn(5, 0, 0, 0, -1, 0, 0, People.EMPTY, 0, Optional.empty(), -1, -1, OptionalInt.empty())));
+				new HistoryRules.Dawn(5, 0, 0, 0, -1, 0, 0, People.EMPTY, 0, Optional.empty(), -1, -1, OptionalInt.empty(), OptionalInt.empty())));
 		assertTrue(r.value(Series.FOOD_DAYS).isEmpty());
 		assertTrue(r.value(Series.APPEAL).isEmpty());
+		assertTrue(r.value(Series.MOOD).isEmpty());
 		assertEquals(0, r.value(Series.POPULATION).orElseThrow(), "nobody is a number");
 	}
 

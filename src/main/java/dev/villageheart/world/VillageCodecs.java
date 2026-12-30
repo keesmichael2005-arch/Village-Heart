@@ -740,14 +740,18 @@ public final class VillageCodecs {
 			CaravanCodecs.CARAVAN.lenientOptionalFieldOf("caravan").forGetter(w -> w.caravan().equals(dev.villageheart.core.market.CaravanState.initial())
 					? Optional.empty() : Optional.of(w.caravan())),
 			// #139: flat and optional; a village with no recorded dawn writes no key, an old save reads as no history, and so does a broken value
-			HistoryCodecs.HISTORY.lenientOptionalFieldOf("history").forGetter(w -> w.history().isEmpty() ? Optional.empty() : Optional.of(w.history()))
-	).apply(i, (schema, village, reserved, pending, dinner, payroll, market, growth, guide, caravan, history) -> {
+			HistoryCodecs.HISTORY.lenientOptionalFieldOf("history").forGetter(w -> w.history().isEmpty() ? Optional.empty() : Optional.of(w.history())),
+			// #133: flat and optional, as the history: missing or broken, everyone's mood starts in the middle
+			// (looked up late: MoodCodecs needs this class's codecs, so neither may need the other while it loads)
+			Codec.lazyInitialized(() -> MoodCodecs.MOOD).lenientOptionalFieldOf("mood").forGetter(w -> w.mood().isEmpty() ? Optional.empty() : Optional.of(w.mood()))
+	).apply(i, (schema, village, reserved, pending, dinner, payroll, market, growth, guide, caravan, history, mood) -> {
 		WorldClaim w = new WorldClaim(village, new java.util.LinkedHashSet<>(reserved),
 				new java.util.LinkedHashSet<>(pending), dinner.isPresent() ? java.util.OptionalLong.of(dinner.get()) : java.util.OptionalLong.empty(), payroll,
 				market.orElse(dev.villageheart.core.market.MarketState.initial()), growth.orElse(dev.villageheart.core.growth.GrowthState.EMPTY),
 				guide.orElse(dev.villageheart.core.guide.GuideProgress.EMPTY));
 		caravan.ifPresent(w::setCaravan);
 		history.ifPresent(w::setHistory);
+		mood.ifPresent(w::setMood);
 		return w;
 	}));
 }

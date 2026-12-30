@@ -62,8 +62,9 @@ public class VillageHeart implements ModInitializer {
 		dev.villageheart.world.VillageSystems.register("villageheart:wages", dev.villageheart.economy.WageSystem.INSTANCE);
 		dev.villageheart.world.VillageSystems.register("villageheart:kitchen", dev.villageheart.worker.cook.KitchenSystem.INSTANCE);
 		dev.villageheart.tier.Tiers.register();
-		dev.villageheart.growth.Growth.register(); // M23: after the tiers' dawn listener, and after the needs system
 		dev.villageheart.appeal.VillageAppeal.register(); // #134: Houses scored again at dawn, the outdoors surveyed
+		dev.villageheart.mood.Moods.register(); // #133: after pay and appeal
+		dev.villageheart.growth.Growth.register(); // M23: after the tiers' dawn listener and the needs system, and after the moods that choose the parents
 		dev.villageheart.history.HistorySystem.register(); // #139: the dawn's row for the Charts, after every other dawn listener
 		dev.villageheart.siege.SiegeSystem.register();
 		dev.villageheart.world.VillageSystems.register("villageheart:siege", dev.villageheart.siege.SiegeSystem.INSTANCE);

@@ -51,10 +51,11 @@ public final class NeedsSystem implements VillageSystem {
 		boolean paid = PaidSource.paid(server, rec);
 		boolean cheerful = dev.villageheart.tavern.Taverns.cheerful(v); // #116: the morning after a dinner at the tavern
 		double person = dev.villageheart.people.PeopleBook.workFactor(server, rec.villager()); // #132: traits and team
-		if (NeedsOverride.forceDefaultNeeds) return Needs.of(0, true, paid).withCheerful(cheerful).withPerson(person);
+		double mood = dev.villageheart.mood.Moods.workFactor(server, rec.villager()); // #133
+		if (NeedsOverride.forceDefaultNeeds) return Needs.of(0, true, paid).withCheerful(cheerful).withPerson(person).withMood(mood);
 		Diet diet = DietAttachments.read(v, village.claimedAtGameTime());
 		boolean housed = Housing.housed(server, v, Optional.of(data.building()));
-		return Needs.of(diet.hungryDays(), housed, paid).withCheerful(cheerful).withPerson(person);
+		return Needs.of(diet.hungryDays(), housed, paid).withCheerful(cheerful).withPerson(person).withMood(mood);
 	}
 
 	/** Writes the derived needs of every loaded worker (only when they changed). */

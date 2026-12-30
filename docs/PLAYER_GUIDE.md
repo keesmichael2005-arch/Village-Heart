@@ -342,7 +342,7 @@ Town tier. Needs a valid Smithy (blast furnace, anvil, chest). The blacksmith wo
 
 ## Food, needs, and dinner
 
-Three needs. They show as icons on a worker's page (People). There is no mood score.
+Three needs. They show as icons on a worker's page (People). How a villager feels is separate: see [Mood](#mood).
 
 | Need | Rule | If it fails |
 |---|---|---|
@@ -398,11 +398,11 @@ On the way up, everyone online at Resident or above gets a chat line and a sound
 
 Babies count toward population and eat half a meal.
 
-**Growth.** Inside the claim, feeding villagers does not make babies. At each dawn the village starts at most one birth, and only if there is a free bed in a valid House, at least **3 days of food**, and two adults who are fed and housed. The two adults who are closest to each other get a licence for the day, walk to each other, and the baby is born into the free bed. A parent rests for a while after a birth. Outside the claim, vanilla breeding is unchanged. Babies grow up and can be hired like anyone else.
+**Growth.** Inside the claim, feeding villagers does not make babies. At each dawn the village starts at most one birth, and only if there is a free bed in a valid House, at least **3 days of food**, and two adults who are fed and housed. The two happiest of them (the pair with the highest average [mood](#mood); if equal, the two closest to each other) get a licence for the day, walk to each other, and the baby is born into the free bed. A parent rests for a while after a birth. Outside the claim, vanilla breeding is unchanged. Babies grow up and can be hired like anyone else.
 
 ## Appeal: how lovely the village is
 
-Every House has an **appeal** of 0 to 100, and so does the village. For now it is only a score to aim for: it changes nothing in the game yet.
+Every House has an **appeal** of 0 to 100, and so does the village. A villager in a House above 40 is happier for it, one in a House below 40 less happy: see [Mood](#mood).
 
 A House gets up to 25 points for each of four things:
 
@@ -419,6 +419,41 @@ The Heart book shows it in two places:
 
 - **A House:** on the Buildings page, click the House. It reads, for example, "Appeal 46 (Cosy)", and under it the one thing that would raise it the most: "Brighter floor: 6 dark spots", "More room: 3 beds on 14 floor", "Decorate: flower pots, paintings, carpets and more" or "Add windows: 1 of 3". A House that is not scored yet says so (press Check now), and an invalid House shows no score.
 - **The village:** on the Village page, above Today: its appeal, its Houses' average, and its roads, light, and flowers and trees, each out of 100. When many things need you there is no room for all that, so only the score shows, beside the word Today; hover it for the rest. A new village gets its first score at the next dawn.
+
+## Mood
+
+Everyone in the village has a **mood** from 0 to 100, babies and the unemployed too. It starts at 50. Every morning the things below are added to 50, and the mood moves a third of the way there, so one bad day does not ruin a villager and one good dinner does not cure it.
+
+| What | Points |
+|---|---|
+| A cooked dinner (nothing raw in it; bread is fine) | +5 |
+| 3 different foods in the last 3 dinners | +10 |
+| A House with an appeal above 40 | up to +15, at 100 |
+| Dinner at the Tavern last night | +10 |
+| Each friend | +4, at most +12 |
+| The village won a raid | +10, gone after 3 days |
+| Had a baby | +15, gone after 5 days |
+| Missed dinner | -15; two or more in a row -30 |
+| No bed in a House (or in its own building) | -15 |
+| A House with an appeal below 40 | up to -10, at 0 |
+| Not paid | -20 |
+| Each coworker in its building it dislikes | -5, at most -15 |
+| A friend died | -15, gone after 5 days |
+| A parent or child died | -25, gone after 5 days |
+
+Social villagers get +15 from the Tavern. For a Homebody the Tavern gives only +5, but its House counts double, for better or worse. For a Glutton everything about dinner counts double.
+
+| Mood | Score | Work speed |
+|---|---|---|
+| Miserable | 0-19 | 10% slower |
+| Unhappy | 20-39 | 5% slower |
+| Content | 40-59 | normal |
+| Happy | 60-79 | 5% faster |
+| Joyful | 80-100 | 10% faster |
+
+The happiest pair that is ready for a baby has it. A low mood never stops a birth, and nobody refuses work or leaves because of it. A villager who is away with the caravan keeps its mood until it is back.
+
+The village's average mood is one of the numbers on the **Charts** page. The Heart book does not show each villager's mood yet.
 
 ## Caravans
 
@@ -676,7 +711,7 @@ The Heart opens as a book: two parchment pages, with a coloured ribbon for each 
 - **Market** (teal). Left: **Your goods**, filling the page, each with its price a stack, an arrow if it moved, the colour of its tag (green Sale, blue Flooded, gold In demand), its rule and how many are in Storage. At the foot: the search box and the guard switch. Right: at the top the caravan, five short lines, each with a small ink picture: a cart (no merchant, waiting, prep day, or away and home in how many days), a shield (a guard goes with it, or 1 trip in 4 is robbed), a chest (your orders: slots used of the chests' slots, and their cost in emeralds), a scroll (the last trip: emeralds made and orders brought home, or robbed) and a quill (how many towns sent news). Hover a line for the whole story: the news line lists each rumour with its town and goods. Under them **Towns** (the towns' listings; Order or Cancel) or **Contracts** (the towns' offers, Accept; and yours: Qty, price, Due, Post for the goods selected on the left; Cancel). At the foot of the right page: -16 / +16, Sell all, Never or Reset for the goods selected on the left. The Owner and Stewards change it; Residents can look.
 - **Members** (purple). Owner and Stewards. Left: every player with their rank and a dot when they are online. Click one for their rank and the buttons to change it, and Transfer ownership.
 - **Guide** (rose). Left: the next step, what the village is waiting on, and the list of steps from the first marker to a Town. Right: the step you clicked, with what to do and the recipe when it is a craft. Each building is craft the marker, then make the building count. After Storage, lay a path between two buildings (cobble or similar, unbroken from one to the other). The field comes after the Farmhouse. Crafting checks off when the item is in your inventory. The next three steps sit on the left of the game screen under an underlined Tasks, numbered 1, 2, 3. H, shown beside that word, folds them up. Finishing a step plays the advancement sound. After a builder is hired, the next craft is the Blueprint Book. Save a plan in the sandbox, stock its materials, then place it with the hologram. The wall, gate, lamp post and watchtower steps only show if you had already finished them. The village can ask for emeralds before dawn, a planted field, or a Training Yard. Guards gain no training experience without a yard. Place two targets yourself after the Barracks is built.
-- **Charts** (dark blue). How the village has done, day by day. Left: every number it writes down at dawn. The ticked ones have a chart on the right; click a name to tick it or untick it. Population, workers, food days and treasury are ticked when you open the book; babies, wage bill, births, deaths, settlers, caravan emeralds and appeal are there to add. Right: one chart for each, all over the same days, each drawn from 0 up to its own highest number (written at its top right). Scroll when there are more than fit. Point at a day to read that day's numbers on the left page. A red mark under the charts is a day with a raid or a zombie siege, a dark one a day someone died; point at it to read which. At the foot: the last 7 days, 30 days, or all of them; the village keeps 120. The charts begin at the first dawn after you claim the village (or after you update the mod). A day is only written down if the area around the Heart is loaded at dawn, so days you spend far away leave a gap in the line; births, deaths and emeralds from those days are added to the next day that is written down.
+- **Charts** (dark blue). How the village has done, day by day. Left: every number it writes down at dawn. The ticked ones have a chart on the right; click a name to tick it or untick it. Population, workers, food days and treasury are ticked when you open the book; babies, wage bill, births, deaths, settlers, caravan emeralds, appeal and average mood are there to add. Right: one chart for each, all over the same days, each drawn from 0 up to its own highest number (written at its top right). Scroll when there are more than fit. Point at a day to read that day's numbers on the left page. A red mark under the charts is a day with a raid or a zombie siege, a dark one a day someone died; point at it to read which. At the foot: the last 7 days, 30 days, or all of them; the village keeps 120. The charts begin at the first dawn after you claim the village (or after you update the mod). A day is only written down if the area around the Heart is loaded at dawn, so days you spend far away leave a gap in the line; births, deaths and emeralds from those days are added to the next day that is written down.
 
 A Visitor can open the Village and the Guide.
 
