@@ -174,6 +174,8 @@ public class TalkGameTests {
 		});
 		seq = seq.thenWaitUntil(() -> h.assertTrue(!said.isEmpty(), "the passing line")).thenExecute(() -> {
 			h.assertTrue(said.get(0).line().startsWith("pass_"), "a passing line first: " + said);
+			// in a siege a villager runs for the nearest shelter, and a room another test left standing in the claim is one: it stays beside the player
+			v[0].setNoAi(true);
 			server.setDifficulty(Difficulty.NORMAL, true);
 			h.getLevel().getGameRules().set(SiegeGamerules.SIEGES, true, server);
 			int day = ThreatRoll.day(h.getLevel().getGameTime());
