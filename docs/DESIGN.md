@@ -386,7 +386,7 @@ turns into a conversation lasts until its last word.
   id and nothing is saved. Situations, highest first: raid, won, shoved, problem (a missing tool, a full Storage), hungry, rain, night, pass.
 - **To the player**: an awake grown villager of the village, hired or not, within `TALK_RANGE` (5) with a clear line of sight. It turns its
   head and speaks; its walk or work goes on. Babies, sleepers and villagers in a trade window are quiet.
-- **How often**: a player hears a line every `TALK_PLAYER_GAP` (1200) ticks, a quarter more or less; 200 in a raid; being shoved skips that gap
+- **How often**: a player hears a line every `TALK_PLAYER_GAP` (1200) ticks, a quarter more or less; 200 in a raid and while a won one is celebrated; being shoved skips that gap
   and has its own of 100. One villager speaks every 2400 (raid and shoved lines aside). No line comes back until half its pool was used,
   and no two villagers within 16 blocks of a player talk at once.
 - **To each other**: two hired villagers that stop to greet or chat at the bell, with a player within `TALK_HEAR_RANGE` (24), may have one of

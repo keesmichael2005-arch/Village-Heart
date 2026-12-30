@@ -90,7 +90,10 @@ public final class Celebrations {
 		return on;
 	}
 
-	/** True while this villager has a celebration (tests). */
+	/** True while anybody celebrates. */
+	public static boolean any() { return !PARTY.isEmpty(); }
+
+	/** True while this villager has a celebration. */
 	public static boolean marked(Villager v) { return PARTY.containsKey(v.getUUID()); }
 
 	/** The bell this worker celebrates at, if the village has one. */

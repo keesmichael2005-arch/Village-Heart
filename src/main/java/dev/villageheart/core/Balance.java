@@ -931,7 +931,7 @@ public final class Balance {
 	/** A player is spoken to about once in this many ticks (a minute), a quarter more or less... */
 	public static final int TALK_PLAYER_GAP = 1200;
 	public static final double TALK_PLAYER_GAP_SPREAD = 0.25;
-	/** ...in a raid or a siege once in this many ticks; and when it walks into a villager, at most once in this many. */
+	/** ...in a raid or a siege, and while a won one is celebrated, once in this many ticks; and when it walks into a villager, at most once in this many. */
 	public static final int TALK_RAID_GAP = 200;
 	public static final int TALK_SHOVED_GAP = 100;
 	/** One villager speaks at most once in this many ticks (not counted in a raid or when shoved). */

@@ -36,7 +36,7 @@ public final class TalkRules {
 	 */
 	public static long gap(Situation situation, TalkLevel level, double roll) {
 		if (situation == Situation.SHOVED) return Balance.TALK_SHOVED_GAP;
-		if (situation == Situation.RAID) return scaled(Balance.TALK_RAID_GAP, level);
+		if (situation == Situation.RAID || situation == Situation.WON) return scaled(Balance.TALK_RAID_GAP, level);
 		return scaled(Math.round(Balance.TALK_PLAYER_GAP * (1 + Balance.TALK_PLAYER_GAP_SPREAD * (2 * roll - 1))), level);
 	}
 

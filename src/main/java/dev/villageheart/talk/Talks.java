@@ -175,9 +175,9 @@ public final class Talks implements VillageSystem {
 
 	/** Of the villagers in plain sight within {@link Balance#TALK_RANGE}, the one with the most pressing thing to say (then the nearest) speaks. */
 	private static void lookRound(MinecraftServer server, VillageState village, ServerLevel level, ServerPlayer p, TalkLevel setting, long now) {
-		// in a raid the gap is the shortest: while even that one runs there is nothing to look for
-		boolean attack = village.threats().underAttack();
-		if (!MEMORY.playerReady(p.getUUID(), attack ? Situation.RAID : Situation.PASS, setting, now)) return;
+		// in a raid and after a won one the gap is the shortest: while even that one runs there is nothing to look for
+		boolean raid = village.threats().underAttack() || Celebrations.any();
+		if (!MEMORY.playerReady(p.getUUID(), raid ? Situation.RAID : Situation.PASS, setting, now)) return;
 		double r = Balance.TALK_RANGE;
 		record Candidate(Villager villager, Situation situation) {}
 		List<Candidate> near = new ArrayList<>();

@@ -123,9 +123,15 @@ class TalkRulesTest {
 	void aPlayerHearsAboutOneLineAMinute() {
 		assertEquals(900, TalkRules.gap(Situation.PASS, TalkLevel.NORMAL, 0));
 		assertEquals(1200, TalkRules.gap(Situation.HUNGRY, TalkLevel.NORMAL, 0.5));
-		assertEquals(1500, TalkRules.gap(Situation.WON, TalkLevel.NORMAL, 1));
+		assertEquals(1500, TalkRules.gap(Situation.NIGHT, TalkLevel.NORMAL, 1));
 		assertEquals(Balance.TALK_RAID_GAP, TalkRules.gap(Situation.RAID, TalkLevel.NORMAL, 0.9));
 		assertEquals(Balance.TALK_SHOVED_GAP, TalkRules.gap(Situation.SHOVED, TalkLevel.NORMAL, 0.9));
+	}
+
+	/** The celebration is over within {@link Balance#CELEBRATE_TICKS}: with the ordinary gap after the raid's last line nobody would mention it. */
+	@Test
+	void aWonRaidIsTalkedAboutWhileItIsCelebrated() {
+		assertEquals(Balance.TALK_RAID_GAP, TalkRules.gap(Situation.WON, TalkLevel.NORMAL, 0.9));
 	}
 
 	@Test
