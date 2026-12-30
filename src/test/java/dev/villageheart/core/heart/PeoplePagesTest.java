@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.villageheart.core.HeartLocation;
 import dev.villageheart.core.heart.PeopleView.PersonRow;
 import dev.villageheart.core.heart.PersonPage.LinkRow;
+import dev.villageheart.core.mood.MoodKind;
+import dev.villageheart.core.mood.MoodReason;
 import dev.villageheart.core.people.People;
 import dev.villageheart.core.people.StoryKind;
 import dev.villageheart.core.people.Trait;
@@ -94,5 +96,21 @@ class PeoplePagesTest {
 		assertEquals(-10, rows.get(1).team(), "with a dislike: Team -10%");
 		assertEquals(List.of(new PeopleView.MateRow("Os", -35)), rows.get(1).mates());
 		assertEquals(2, rows.get(1).free());
+	}
+
+	/** #133: everyone in the village has a mood on its page, with or without a job; the remembered have none. */
+	@Test
+	void theLivingHaveAMoodAndTheRememberedNone() {
+		MoodView mood = new MoodView(72, List.of(new MoodReason(MoodKind.TAVERN, 10, List.of())), 0);
+		People b = book().born(id(5), "Kid", List.of(id(1)), 3).died(id(3), "miner", "minecraft:zombie", 4);
+		for (int kind : new int[] {PersonRow.WORKER, PersonRow.UNEMPLOYED, PersonRow.NITWIT, PersonRow.BABY}) {
+			var now = Optional.of(new PeoplePages.Resident(id(5), "Kid", "", 0, kind));
+			PersonPage p = PeoplePages.page(b, id(5), now, 10, "", List.of()).orElseThrow().withMood(mood);
+			assertEquals(Optional.of(mood), p.mood(), "kind " + kind);
+			assertEquals("Kid", p.name());
+		}
+		PersonPage dead = PeoplePages.page(b, id(3), Optional.empty(), 10, "", List.of()).orElseThrow();
+		assertEquals(PersonRow.DEAD, dead.kind());
+		assertEquals(Optional.empty(), dead.withMood(mood).mood());
 	}
 }

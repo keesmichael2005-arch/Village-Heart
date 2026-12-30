@@ -29,7 +29,8 @@ import net.minecraft.network.chat.Component;
  */
 @Environment(EnvType.CLIENT)
 final class ChartsPage {
-	static final int ROW_H = 12;
+	/** A name on the left page: two pixels and a line. All twelve show without scrolling. */
+	static final int ROW_H = 11;
 	/** A strip: its name and highest value on one line, the plot, a gap. Four fit on the page. */
 	private static final int PLOT_H = 19, STRIP_H = HeartScreen.LINE_H + PLOT_H + 3;
 	private static final int HEAD_H = HeartScreen.HEADING_H, AXIS_H = 6;

@@ -426,8 +426,16 @@ anyone leave and never blocks a birth. Every number is in `Balance` (`MOOD_*`); 
   seen. Points are never saved, so a new number in `Balance` applies at once. Friends, coworkers, pay and appeal are read from the village. A
   missing key or a broken value means 50, and never costs the claim.
 - **Reading it:** `mood/Moods.of` gives a villager's score, band and reasons (strongest first, each with its points and names), and
-  `mood/Moods.village` the village's average and the complaint most villagers share. The average is one of the Charts' numbers. The Heart book
-  does not show a villager's mood or its reasons yet.
+  `mood/Moods.village` the village's average and the complaint most villagers share. The average is one of the Charts' numbers.
+- **In the Heart book** (`core/heart/MoodLines` has the texts):
+  - *A villager's page* (`MoodView` on `PersonPage`, sent when the page is opened, never in the snapshot): "Mood 72 (Happy)" above the traits,
+    then the reasons with their points, strongest first. Up to 7 show; of more, the first 6 and a "(+N more)" line with the rest in its
+    tooltip, so traits, friends and family stay near. The unemployed and babies have one too, the remembered none.
+  - *The Village page* (`VillageMood` on `Overview`): the average with its band, and the complaint most villagers share with how many have
+    it. Nobody in the village: nothing. The room is shared by `core/heart/VillageRoom`: alerts first, then the appeal's section (§3.5), then
+    the mood. With the appeal's section shown, the mood stands at the right of the word Today and the complaint on the line under it, if one is
+    left. With the appeal's score beside Today, the mood takes the line under it, and the complaint the next one if there is room. With no
+    line left, "Appeal 56" and "Mood 62" share the line of Today. What is left out is in the tooltips.
 - **GameTests** run with the mood switch off (`MoodSwitch.live`): everyone counts as 50. L3 simulations run with it on.
 
 ### 4.1 Where tools come from: self-made wooden and stone tools (M19a)
@@ -1140,9 +1148,9 @@ Buildings Check now; Market Order and Post; Members Transfer ownership. The Hear
 (`InkArt`); status keeps green, red and amber. Item pictures stay items. Other screens keep their art.
 The spreads: Village: tier, goals (one line each, the count right-aligned, a bar under a counted goal) and recent deaths, Move the Heart
 at the foot of the left page | Needs you (the alerts; those that do not fit above Today are one "(+N more)" line with the rest in its
-tooltip), the village's appeal (§3.5), Today (population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
+tooltip), the village's appeal (§3.5), Today (the average mood and the most common complaint (§4.3), population and beds, workers, food days, treasury, wages tomorrow), the treasury buttons. People: everyone, grouped
 (workers by job, no job, children; Living or Remembered) with a status mark | the chosen villager's page (job, level bar, fed / bed / paid, what
-it is doing, team, traits, friends, dislikes, family, life story; it scrolls) with its buttons at the foot, or with nobody chosen what every
+it is doing, team, mood and its reasons (§4.3), traits, friends, dislikes, family, life story; it scrolls) with its buttons at the foot, or with nobody chosen what every
 worker is doing. Buildings: the list with a status mark | the chosen building (place, valid or not, slots or containers, a House's appeal, what it needs, Check
 now), or the builds in progress. Stores: the goods | totals, free slots, food days, the market line, the keep controls. Market: your goods
 (the whole page scrolls with them), search and the guard switch at the foot | the caravan's lines at the top (five short lines, each led by an
