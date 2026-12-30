@@ -166,9 +166,11 @@ public class TalkGameTests {
 	public void aRaidLineBeatsAPassingLine(GameTestHelper h) {
 		List<Said> said = new ArrayList<>();
 		MinecraftServer server = h.getLevel().getServer();
+		Villager[] v = new Villager[1];
+		ServerPlayer[] p = new ServerPlayer[1];
 		GameTestSequence seq = scene(h, new BlockPos(30, 0, 30), said).thenExecute(() -> {
-			walker(h, new BlockPos(30, 0, 20));
-			listener(h, new BlockPos(30, 0, 17), TalkLevel.NORMAL);
+			v[0] = walker(h, new BlockPos(30, 0, 20));
+			p[0] = listener(h, new BlockPos(30, 0, 17), TalkLevel.NORMAL);
 		});
 		seq = seq.thenWaitUntil(() -> h.assertTrue(!said.isEmpty(), "the passing line")).thenExecute(() -> {
 			h.assertTrue(said.get(0).line().startsWith("pass_"), "a passing line first: " + said);
@@ -178,7 +180,9 @@ public class TalkGameTests {
 			// a recorded siege with one zombie to kill: it stays on without one here (TavernGameTests)
 			VillageClaims.data(server).update(s -> s.withThreats(s.threats().withSiege(Optional.of(new SiegeRecord(day, List.of(), 1, 0, 0)))));
 		});
-		seq = seq.thenWaitUntil(() -> h.assertTrue(said.size() >= 3, "two lines in the siege, so far " + said));
+		seq = seq.thenWaitUntil(() -> h.assertTrue(said.size() >= 3, "two lines in the siege, so far " + said + "; siege on: "
+				+ VillageClaims.current(server).map(x -> x.threats().siege().isPresent()).orElse(false) + ", the villager alive: " + v[0].isAlive() + ", asleep: "
+				+ v[0].isSleeping() + ", " + v[0].distanceTo(p[0]) + " blocks off, in sight: " + v[0].hasLineOfSight(p[0])));
 		seq.thenExecute(() -> {
 			long most = Math.round(Balance.TALK_RAID_GAP * (1 + Balance.TALK_PLAYER_GAP_SPREAD)) + 2 * Balance.TALK_SCAN_TICKS;
 			for (int i = 1; i < 3; i++) {
