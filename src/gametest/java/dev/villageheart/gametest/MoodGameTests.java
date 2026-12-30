@@ -3,7 +3,11 @@ package dev.villageheart.gametest;
 import static dev.villageheart.gametest.GrowthTestSupport.*;
 
 import dev.villageheart.core.Balance;
+import dev.villageheart.core.Rank;
 import dev.villageheart.core.growth.Reason;
+import dev.villageheart.core.heart.HeartSnapshotBuilder;
+import dev.villageheart.core.heart.MoodView;
+import dev.villageheart.core.heart.PersonPage;
 import dev.villageheart.core.history.HistoryRow;
 import dev.villageheart.core.history.Series;
 import dev.villageheart.core.job.ToolTier;
@@ -14,10 +18,13 @@ import dev.villageheart.core.mood.MoodKind;
 import dev.villageheart.core.mood.MoodReason;
 import dev.villageheart.core.mood.MoodRecord;
 import dev.villageheart.core.mood.MoodRules;
+import dev.villageheart.core.mood.VillageMood;
 import dev.villageheart.core.raid.RaidFacts;
 import dev.villageheart.core.raid.RaidOutcome;
 import dev.villageheart.food.Dinner;
 import dev.villageheart.growth.GrowthStats;
+import dev.villageheart.heart.HeartFacts;
+import dev.villageheart.heart.PersonPages;
 import dev.villageheart.mood.MoodSwitch;
 import dev.villageheart.mood.Moods;
 import dev.villageheart.needs.NeedsOverride;
@@ -29,6 +36,7 @@ import dev.villageheart.world.VillageClaims;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -306,6 +314,57 @@ public class MoodGameTests {
 						"parent " + i);
 			}
 			h.assertTrue(reason(h, v[1], MoodKind.NEW_BABY).isEmpty(), "not the third one");
+			end(h);
+		});
+	}
+
+	// ---- the Heart book ------------------------------------------------------------------------------
+
+	private static PersonPage page(GameTestHelper h, UUID id) {
+		return PersonPages.page(server(h), village(h), id, "").orElseThrow(() -> h.assertionException("no page for " + id));
+	}
+
+	private static VillageMood overview(GameTestHelper h) {
+		return HeartSnapshotBuilder.build(HeartFacts.collect(server(h)).orElseThrow(), Rank.VISITOR).overview().mood();
+	}
+
+	/** The page and the snapshot say what {@link Moods} says, for these villagers. */
+	private static void assertShown(GameTestHelper h, List<Villager> living) {
+		for (Villager v : living) h.assertValueEqual(Optional.of(MoodView.of(mood(h, v))), page(h, v.getUUID()).mood(), "the mood on the page of " + PeopleBook.name(v));
+		h.assertValueEqual(Moods.village(server(h), village(h)), overview(h), "the village's mood in the snapshot");
+	}
+
+	/**
+	 * The Heart book carries the server's moods: the page of someone without a job and of a baby has the score and its reasons, the snapshot the
+	 * average and the most common complaint, before and after a dawn moved them. A villager that died is remembered without a mood.
+	 */
+	@GameTest(environment = "villageheart-gametest:mood_heart_book", structure = YARD, skyAccess = true, maxTicks = 1200)
+	public void theHeartBookCarriesTheMoods(GameTestHelper h) {
+		@SuppressWarnings("unchecked") List<Villager>[] v = new List[1]; // the one that dies, its friend, a baby
+		GameTestSequence seq = scene(h, 0, 0, 0).thenExecute(() -> {
+			start(h);
+			h.assertValueEqual(VillageMood.NONE, overview(h), "with nobody in the village");
+			v[0] = NeedsTestSupport.spawn(h, 3);
+			v[0].get(2).setAge(-24000);
+			PeopleSystem.census(server(h), village(h));
+			long day = PeopleBook.day(server(h));
+			PeopleBook.update(server(h), p -> p.withScore(v[0].get(0).getUUID(), v[0].get(1).getUUID(), 45, day));
+			eat(h);
+			assertShown(h, v[0]);
+			h.assertValueEqual(Balance.MOOD_START, overview(h).average().orElse(-1), "nobody's mood has moved yet");
+			h.assertValueEqual(Optional.of(new VillageMood.Complaint(MoodKind.MISSED_DINNER, 3)), overview(h).complaint(), "all three went without dinner");
+			h.assertTrue(page(h, v[0].get(2).getUUID()).mood().orElseThrow().reasons().contains(new MoodReason(MoodKind.MISSED_DINNER, Balance.MOOD_MISSED_ONE,
+					List.of("1"))), "the baby's page says why");
+			v[0].get(0).kill(h.getLevel());
+		}).thenWaitUntil(() -> h.assertTrue(village(h).people().remembered(v[0].get(0).getUUID()).isPresent(), "the dead one is remembered"))
+				.thenExecute(() -> {
+					h.assertValueEqual(Optional.empty(), page(h, v[0].get(0).getUUID()).mood(), "the mood of the dead");
+					h.assertTrue(page(h, v[0].get(1).getUUID()).mood().orElseThrow().reasons().stream().anyMatch(r -> r.kind() == MoodKind.FRIEND_DIED),
+							"the friend's page has its grief");
+				});
+		toDawn(h, seq).thenExecute(() -> {
+			assertShown(h, v[0].subList(1, 3));
+			h.assertTrue(overview(h).average().orElseThrow() < Balance.MOOD_START, "the dawn lowered the average: " + overview(h));
 			end(h);
 		});
 	}

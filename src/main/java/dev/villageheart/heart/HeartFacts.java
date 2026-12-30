@@ -254,7 +254,8 @@ public final class HeartFacts {
 				villagers, jobs, buildings, stock(server, state, eats), extra, members(server, state), builds(server),
 				dev.villageheart.core.economy.WageRules.bill(levels), strikers, tierInputs.population(),
 				dev.villageheart.core.tier.TierGoals.evaluate(state.tier(), tierInputs, state.tierProgress()), deaths,
-				state.deaths().nextSeq(), eats, people(server, state, census, villagers), state.appeal()));
+				state.deaths().nextSeq(), eats, people(server, state, census, villagers), state.appeal(),
+				dev.villageheart.mood.Moods.village(server, state)));
 	}
 
 	/**

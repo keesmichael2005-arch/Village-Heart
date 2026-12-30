@@ -47,51 +47,9 @@ final class AppealClientTests {
 			srv.runCommand("gamemode creative @a");
 			HeartScreen.recordLayout = true;
 			try {
-				srv.runCommand("setblock 0 " + y + " 0 minecraft:bell");
-				srv.runCommand("setblock -2 " + y + " 0 villageheart:village_heart");
-				context.waitTicks(10);
-				String claim = srv.computeOnServer(server -> VillageClaims.claim(server.overworld(), new BlockPos(-2, y, 0),
-						server.getPlayerList().getPlayers().get(0)).name());
-				if (!claim.equals("CLAIMED")) throw new AssertionError("the claim failed: " + claim);
-
-				// Storage: shell x -9..-5, two chests (it needs both). House: shell x -3..3, a bed, a torch, two windows, two flower pots.
-				HeartScreenClientTests.room(srv, -9, y, 3, 3, "storage_marker");
-				srv.runCommand("setblock -8 " + y + " 7 minecraft:chest");
-				srv.runCommand("setblock -6 " + y + " 7 minecraft:chest");
-				HeartScreenClientTests.room(srv, -3, y, 5, 4, "house_marker");
-				srv.runCommand("setblock -2 " + y + " 7 minecraft:red_bed[facing=south,part=foot]");
-				srv.runCommand("setblock -2 " + y + " 8 minecraft:red_bed[facing=south,part=head]");
-				srv.runCommand("setblock 2 " + y + " 10 minecraft:torch");
-				srv.runCommand("setblock 2 " + y + " 7 minecraft:flower_pot");
-				srv.runCommand("setblock 1 " + y + " 7 minecraft:potted_poppy");
-				srv.runCommand("setblock -3 " + (y + 1) + " 9 minecraft:glass");
-				srv.runCommand("setblock 3 " + (y + 1) + " 9 minecraft:glass");
-				// a cobblestone path from door to door, a torch and flowers beside it
-				srv.runCommand("fill -7 " + (y - 1) + " 11 -7 " + (y - 1) + " 13 minecraft:cobblestone");
-				srv.runCommand("fill -7 " + (y - 1) + " 13 0 " + (y - 1) + " 13 minecraft:cobblestone");
-				srv.runCommand("fill 0 " + (y - 1) + " 12 0 " + (y - 1) + " 13 minecraft:cobblestone");
-				srv.runCommand("setblock -4 " + y + " 14 minecraft:torch");
-				srv.runCommand("fill -3 " + (y - 1) + " 14 0 " + (y - 1) + " 14 minecraft:grass_block");
-				srv.runCommand("fill -3 " + y + " 14 0 " + y + " 14 minecraft:poppy");
-
-				BlockPos storage = new BlockPos(-7, y + 2, 11), house = new BlockPos(0, y + 2, 12);
-				String state = "";
-				for (int i = 0; i < 200; i++) {
-					state = srv.computeOnServer(server -> HeartScreenClientTests.marker(server.overworld(), storage) + ","
-							+ HeartScreenClientTests.marker(server.overworld(), house) + "," + book(server).house(at(server, house)).isPresent());
-					if (state.equals("VALID,VALID,true")) break;
-					context.waitTicks(1);
-				}
-				if (!state.equals("VALID,VALID,true")) throw new AssertionError("expected two green plaques and a scored House, got " + state);
-
-				// stand south of the Heart, looking at it, and open it with a real right-click
-				double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
-				float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));
-				srv.runCommand("tp @a -1.5 " + y + " " + pz + " 180 " + pitch);
-				context.waitTicks(10);
-				context.runOnClient(mc -> mc.gui.getChat().clearMessages(true));
-				context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-				context.waitForScreen(HeartScreen.class);
+				build(context, srv, y);
+				BlockPos storage = storage(y), house = house(y);
+				openHeart(context, srv, y);
 
 				// ---- the Village before the first survey: the House counts already, the village has no score
 				await(context, "the House's average", s -> s.overview().appeal().houses() != AppealView.NOT_SCORED);
@@ -102,18 +60,7 @@ final class AppealClientTests {
 				HeartScreenClientTests.assertClean(context, "the Village before the first survey");
 
 				// ---- the survey a dawn would start, once the walk map is there
-				boolean mapped = false;
-				int r = Balance.CLAIM_RADIUS / 4;
-				for (int i = 0; i < 400 && !mapped; i++) {
-					mapped = srv.computeOnServer(server -> WalkMaps.ensure(server.overworld(), -r, -r, r, r));
-					context.waitTicks(1);
-				}
-				if (!mapped) throw new AssertionError("the walk map around the Heart was not built");
-				srv.computeOnServer(server -> {
-					VillageAppeal.start(server, VillageClaims.current(server).orElseThrow(), 0);
-					return null;
-				});
-				await(context, "the village's score", s -> s.overview().appeal().scored());
+				survey(context, srv);
 				AppealView view = HeartScreenClientTests.snapshot(context).overview().appeal();
 				AppealView server = srv.computeOnServer(sv -> AppealView.of(book(sv)));
 				if (!view.equals(server)) throw new AssertionError("the client shows " + view + ", the server has " + server);
@@ -165,9 +112,82 @@ final class AppealClientTests {
 		}
 	}
 
-	private static AppealBook book(net.minecraft.server.MinecraftServer server) { return VillageClaims.current(server).orElseThrow().appeal(); }
+	/** The markers of the Storage and the House of {@link #build}. */
+	static BlockPos storage(int y) { return new BlockPos(-7, y + 2, 11); }
 
-	private static HeartLocation at(net.minecraft.server.MinecraftServer server, BlockPos pos) { return VillageClaims.locate(server.overworld(), pos); }
+	static BlockPos house(int y) { return new BlockPos(0, y + 2, 12); }
+
+	/** The scene, also of {@link MoodClientTests}: a claimed Heart, a valid Storage and a valid, scored House, joined by a lit path with flowers. */
+	static void build(ClientGameTestContext context, TestServerContext srv, int y) {
+		srv.runCommand("setblock 0 " + y + " 0 minecraft:bell");
+		srv.runCommand("setblock -2 " + y + " 0 villageheart:village_heart");
+		context.waitTicks(10);
+		String claim = srv.computeOnServer(server -> VillageClaims.claim(server.overworld(), new BlockPos(-2, y, 0),
+				server.getPlayerList().getPlayers().get(0)).name());
+		if (!claim.equals("CLAIMED")) throw new AssertionError("the claim failed: " + claim);
+
+		// Storage: shell x -9..-5, two chests (it needs both). House: shell x -3..3, a bed, a torch, two windows, two flower pots.
+		HeartScreenClientTests.room(srv, -9, y, 3, 3, "storage_marker");
+		srv.runCommand("setblock -8 " + y + " 7 minecraft:chest");
+		srv.runCommand("setblock -6 " + y + " 7 minecraft:chest");
+		HeartScreenClientTests.room(srv, -3, y, 5, 4, "house_marker");
+		srv.runCommand("setblock -2 " + y + " 7 minecraft:red_bed[facing=south,part=foot]");
+		srv.runCommand("setblock -2 " + y + " 8 minecraft:red_bed[facing=south,part=head]");
+		srv.runCommand("setblock 2 " + y + " 10 minecraft:torch");
+		srv.runCommand("setblock 2 " + y + " 7 minecraft:flower_pot");
+		srv.runCommand("setblock 1 " + y + " 7 minecraft:potted_poppy");
+		srv.runCommand("setblock -3 " + (y + 1) + " 9 minecraft:glass");
+		srv.runCommand("setblock 3 " + (y + 1) + " 9 minecraft:glass");
+		// a cobblestone path from door to door, a torch and flowers beside it
+		srv.runCommand("fill -7 " + (y - 1) + " 11 -7 " + (y - 1) + " 13 minecraft:cobblestone");
+		srv.runCommand("fill -7 " + (y - 1) + " 13 0 " + (y - 1) + " 13 minecraft:cobblestone");
+		srv.runCommand("fill 0 " + (y - 1) + " 12 0 " + (y - 1) + " 13 minecraft:cobblestone");
+		srv.runCommand("setblock -4 " + y + " 14 minecraft:torch");
+		srv.runCommand("fill -3 " + (y - 1) + " 14 0 " + (y - 1) + " 14 minecraft:grass_block");
+		srv.runCommand("fill -3 " + y + " 14 0 " + y + " 14 minecraft:poppy");
+
+		BlockPos storage = storage(y), house = house(y);
+		String state = "";
+		for (int i = 0; i < 200; i++) {
+			state = srv.computeOnServer(server -> HeartScreenClientTests.marker(server.overworld(), storage) + ","
+					+ HeartScreenClientTests.marker(server.overworld(), house) + "," + book(server).house(at(server, house)).isPresent());
+			if (state.equals("VALID,VALID,true")) break;
+			context.waitTicks(1);
+		}
+		if (!state.equals("VALID,VALID,true")) throw new AssertionError("expected two green plaques and a scored House, got " + state);
+	}
+
+	/** Opens the Heart of {@link #build} with a real right-click. */
+	static void openHeart(ClientGameTestContext context, TestServerContext srv, int y) {
+		// stand south of the Heart, looking at it, and open it with a real right-click
+		double eyeY = y + 1.62, targetY = y + 0.5, pz = 3.5;
+		float pitch = (float) -Math.toDegrees(Math.atan2(targetY - eyeY, pz - 0.5));
+		srv.runCommand("tp @a -1.5 " + y + " " + pz + " 180 " + pitch);
+		context.waitTicks(10);
+		context.runOnClient(mc -> mc.gui.getChat().clearMessages(true));
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		context.waitForScreen(HeartScreen.class);
+	}
+
+	/** Runs the survey a dawn would start and waits until the open Heart screen has the village's score. */
+	static void survey(ClientGameTestContext context, TestServerContext srv) {
+		boolean mapped = false;
+		int r = Balance.CLAIM_RADIUS / 4;
+		for (int i = 0; i < 400 && !mapped; i++) {
+			mapped = srv.computeOnServer(server -> WalkMaps.ensure(server.overworld(), -r, -r, r, r));
+			context.waitTicks(1);
+		}
+		if (!mapped) throw new AssertionError("the walk map around the Heart was not built");
+		srv.computeOnServer(server -> {
+			VillageAppeal.start(server, VillageClaims.current(server).orElseThrow(), 0);
+			return null;
+		});
+		await(context, "the village's score", s -> s.overview().appeal().scored());
+	}
+
+	static AppealBook book(net.minecraft.server.MinecraftServer server) { return VillageClaims.current(server).orElseThrow().appeal(); }
+
+	static HeartLocation at(net.minecraft.server.MinecraftServer server, BlockPos pos) { return VillageClaims.locate(server.overworld(), pos); }
 
 	private static BuildingRow row(HeartSnapshot s, BlockPos marker) {
 		return s.buildings().stream().filter(b -> b.x() == marker.getX() && b.y() == marker.getY() && b.z() == marker.getZ()).findFirst()
@@ -175,7 +195,7 @@ final class AppealClientTests {
 	}
 
 	/** Waits until the client's snapshot passes, then three ticks more, so the page is drawn from it. */
-	private static void await(ClientGameTestContext context, String what, Predicate<HeartSnapshot> ok) {
+	static void await(ClientGameTestContext context, String what, Predicate<HeartSnapshot> ok) {
 		for (int i = 0; i < 400; i++) {
 			if (ok.test(HeartScreenClientTests.snapshot(context))) {
 				context.waitTicks(3);
@@ -187,7 +207,7 @@ final class AppealClientTests {
 	}
 
 	/** Whether the page has {@code text} on it: its lines joined, so a wrapped text is found whole. */
-	private static void written(ClientGameTestContext context, String text, boolean expected) {
+	static void written(ClientGameTestContext context, String text, boolean expected) {
 		List<String> shown = context.computeOnClient(mc -> HeartScreenClientTests.screen(mc).textsShown());
 		String page = String.join(" ", shown.stream().map(String::strip).toList());
 		if (page.contains(text) != expected) throw new AssertionError("\"" + text + "\" should " + (expected ? "" : "not ") + "be on the page: " + shown);

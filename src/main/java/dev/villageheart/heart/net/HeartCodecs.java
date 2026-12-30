@@ -19,6 +19,7 @@ import dev.villageheart.core.heart.HeartLimits;
 import dev.villageheart.core.heart.HeartSnapshot;
 import dev.villageheart.core.heart.JobChoice;
 import dev.villageheart.core.heart.MemberRow;
+import dev.villageheart.core.heart.MoodView;
 import dev.villageheart.core.heart.NeedsFlags;
 import dev.villageheart.core.heart.Overview;
 import dev.villageheart.core.heart.RowStatus;
@@ -27,11 +28,15 @@ import dev.villageheart.core.heart.Stock;
 import dev.villageheart.core.heart.StockLine;
 import dev.villageheart.core.heart.TextLine;
 import dev.villageheart.core.heart.VillagerRow;
+import dev.villageheart.core.mood.MoodKind;
+import dev.villageheart.core.mood.MoodReason;
+import dev.villageheart.core.mood.VillageMood;
 import dev.villageheart.core.stock.StorageAlert;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.core.UUIDUtil;
@@ -149,11 +154,27 @@ public final class HeartCodecs {
 				INT.encode(buf, a.greenery());
 			});
 
+	private static final StreamCodec<ByteBuf, MoodKind> MOOD_KIND = enumCodec(MoodKind.class);
+	private static final StreamCodec<ByteBuf, Optional<VillageMood.Complaint>> COMPLAINT = ByteBufCodecs.optional(codec(
+			buf -> new VillageMood.Complaint(MOOD_KIND.decode(buf), INT.decode(buf)),
+			(buf, c) -> {
+				MOOD_KIND.encode(buf, c.kind());
+				INT.encode(buf, c.villagers());
+			}));
+	/** The village's mood (#133). */
+	private static final StreamCodec<ByteBuf, VillageMood> VILLAGE_MOOD = codec(
+			buf -> new VillageMood(BOOL.decode(buf) ? OptionalInt.of(INT.decode(buf)) : OptionalInt.empty(), COMPLAINT.decode(buf)),
+			(buf, m) -> {
+				BOOL.encode(buf, m.average().isPresent());
+				m.average().ifPresent(v -> INT.encode(buf, v));
+				COMPLAINT.encode(buf, m.complaint());
+			});
+
 	public static final StreamCodec<ByteBuf, Overview> OVERVIEW = codec(
 			buf -> new Overview(NAME.decode(buf), TIER.decode(buf), NEXT_TIER.decode(buf), GOALS.decode(buf), INT.decode(buf),
 					INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf),
 					INT.decode(buf), INT.decode(buf), ALERTS.decode(buf), INT.decode(buf), DEATHS.decode(buf), LONG.decode(buf),
-					APPEAL_VIEW.decode(buf)),
+					APPEAL_VIEW.decode(buf), VILLAGE_MOOD.decode(buf)),
 			(buf, o) -> {
 				NAME.encode(buf, o.ownerName());
 				TIER.encode(buf, o.tier());
@@ -173,6 +194,7 @@ public final class HeartCodecs {
 				DEATHS.encode(buf, o.recentDeaths());
 				LONG.encode(buf, o.deathsLogged());
 				APPEAL_VIEW.encode(buf, o.appeal());
+				VILLAGE_MOOD.encode(buf, o.mood());
 			});
 
 	private static final StreamCodec<ByteBuf, NeedsFlags> NEEDS = codec(
@@ -507,12 +529,30 @@ public final class HeartCodecs {
 				MATES.encode(buf, p.mates());
 			});
 
+	private static final StreamCodec<ByteBuf, List<String>> MOOD_ARGS = NAME.apply(ByteBufCodecs.list(HeartLimits.MAX_MOOD_ARGS));
+	private static final StreamCodec<ByteBuf, MoodReason> MOOD_REASON = codec(
+			buf -> new MoodReason(MOOD_KIND.decode(buf), INT.decode(buf), MOOD_ARGS.decode(buf)),
+			(buf, r) -> {
+				MOOD_KIND.encode(buf, r.kind());
+				INT.encode(buf, r.points());
+				MOOD_ARGS.encode(buf, r.args());
+			});
+	private static final StreamCodec<ByteBuf, List<MoodReason>> MOOD_REASONS = MOOD_REASON.apply(ByteBufCodecs.list(HeartLimits.MAX_MOOD_REASONS));
+	/** A villager's mood on its page (#133); none for the remembered. */
+	private static final StreamCodec<ByteBuf, Optional<MoodView>> MOOD_VIEW = ByteBufCodecs.optional(codec(
+			buf -> new MoodView(INT.decode(buf), MOOD_REASONS.decode(buf), INT.decode(buf)),
+			(buf, m) -> {
+				INT.encode(buf, m.score());
+				MOOD_REASONS.encode(buf, m.reasons());
+				INT.encode(buf, m.more());
+			}));
+
 	public static final StreamCodec<ByteBuf, dev.villageheart.core.heart.PersonPage> PERSON_PAGE = codec(
 			buf -> new dev.villageheart.core.heart.PersonPage(UUIDUtil.STREAM_CODEC.decode(buf), NAME.decode(buf), ID.decode(buf), INT.decode(buf),
 					INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf), INT.decode(buf),
 					LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_FAMILY)).decode(buf), LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_LINKS)).decode(buf),
 					LINK_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_LINKS)).decode(buf), STORY_LINE.apply(ByteBufCodecs.list(HeartLimits.MAX_STORY)).decode(buf),
-					ID.decode(buf), PLACE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PLACES)).decode(buf)),
+					ID.decode(buf), PLACE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PLACES)).decode(buf), MOOD_VIEW.decode(buf)),
 			(buf, p) -> {
 				UUIDUtil.STREAM_CODEC.encode(buf, p.id());
 				NAME.encode(buf, p.name());
@@ -529,6 +569,7 @@ public final class HeartCodecs {
 				STORY_LINE.apply(ByteBufCodecs.list(HeartLimits.MAX_STORY)).encode(buf, p.story());
 				ID.encode(buf, p.placesJob());
 				PLACE_ROW.apply(ByteBufCodecs.list(HeartLimits.MAX_PLACES)).encode(buf, p.places());
+				MOOD_VIEW.encode(buf, p.mood());
 			});
 
 	/** One day of the history (#139): its day, its raid and siege marks, and each series in order (0: not recorded, else the value + 1). */

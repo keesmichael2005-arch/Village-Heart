@@ -142,7 +142,7 @@ public final class MoodRules {
 	 * them the most points together, then to {@link MoodKind} order.
 	 */
 	public static VillageMood village(Collection<Mood> all) {
-		if (all.isEmpty()) return new VillageMood(OptionalInt.empty(), Optional.empty());
+		if (all.isEmpty()) return VillageMood.NONE;
 		long sum = 0;
 		Map<MoodKind, int[]> minus = new TreeMap<>(); // {villagers, points}
 		for (Mood m : all) {

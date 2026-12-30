@@ -3,6 +3,7 @@ package dev.villageheart.core.heart;
 import dev.villageheart.core.Tier;
 import dev.villageheart.core.appeal.AppealBook;
 import dev.villageheart.core.appeal.HouseFacts;
+import dev.villageheart.core.mood.VillageMood;
 import dev.villageheart.core.stock.StorageAlert;
 import java.util.List;
 import java.util.Objects;
@@ -28,20 +29,21 @@ import java.util.UUID;
  * @param deathsLogged {@code DeathLog.nextSeq}: deaths assigned a sequence, including ones the list has dropped
  * @param foodDemand   nutrition the village eats a day with every villager's appetite (#132); -1: adults 10 and babies 5
  * @param appeal       the village's appeal as last measured (#134)
+ * @param mood         the village's average mood and most common complaint (#133)
  */
 public record VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
 		List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
 		List<AlertLine> extraAlerts, List<MemberFact> members, List<BuildRow> builds, int wageBill, int strikers,
 		int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged, long foodDemand,
-		PeopleView people, AppealBook appeal) {
-	/** Not scored for appeal (the shape before #134). */
+		PeopleView people, AppealBook appeal, VillageMood mood) {
+	/** Not scored for appeal, and with no mood (the shape before #134 and #133). */
 	public VillageFacts(String ownerName, Tier tier, int treasury, int adults, int babies, int beds, int workerSlots,
 			List<VillagerFact> villagers, List<JobFact> jobs, List<BuildingFact> buildings, StockFacts stock,
 			List<AlertLine> extraAlerts, List<MemberFact> members, List<BuildRow> builds, int wageBill, int strikers,
 			int population, dev.villageheart.core.tier.TierReport tierReport, List<DeathRow> recentDeaths, long deathsLogged, long foodDemand,
 			PeopleView people) {
 		this(ownerName, tier, treasury, adults, babies, beds, workerSlots, villagers, jobs, buildings, stock, extraAlerts, members, builds, wageBill,
-				strikers, population, tierReport, recentDeaths, deathsLogged, foodDemand, people, AppealBook.EMPTY);
+				strikers, population, tierReport, recentDeaths, deathsLogged, foodDemand, people, AppealBook.EMPTY, VillageMood.NONE);
 	}
 
 	/** Without the Population tab (the shape before #132's list). */
@@ -109,11 +111,17 @@ public record VillageFacts(String ownerName, Tier tier, int treasury, int adults
 		if (deathsLogged < 0) deathsLogged = 0;
 		Objects.requireNonNull(people, "people");
 		Objects.requireNonNull(appeal, "appeal");
+		Objects.requireNonNull(mood, "mood");
 	}
 
 	public VillageFacts withAppeal(AppealBook book) {
 		return new VillageFacts(ownerName, tier, treasury, adults, babies, beds, workerSlots, villagers, jobs, buildings, stock, extraAlerts, members,
-				builds, wageBill, strikers, population, tierReport, recentDeaths, deathsLogged, foodDemand, people, book);
+				builds, wageBill, strikers, population, tierReport, recentDeaths, deathsLogged, foodDemand, people, book, mood);
+	}
+
+	public VillageFacts withMood(VillageMood m) {
+		return new VillageFacts(ownerName, tier, treasury, adults, babies, beds, workerSlots, villagers, jobs, buildings, stock, extraAlerts, members,
+				builds, wageBill, strikers, population, tierReport, recentDeaths, deathsLogged, foodDemand, people, appeal, m);
 	}
 
 	/** What the village eats a day: {@code foodDemand}, or adults 10 and babies 5 when it was not given. */

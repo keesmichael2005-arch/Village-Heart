@@ -138,7 +138,7 @@ public final class HeartSnapshotBuilder {
 		return new Overview(HeartLimits.cut(f.ownerName(), HeartLimits.MAX_NAME), f.tier(), f.tierReport().next(), goals(f.tierReport()),
 				f.population(), f.adults(), f.babies(), f.beds(), workers, f.workerSlots(),
 				foodDaysTenths(f), f.treasury(), f.wageBill(), shown, more, deathRows(f),
-				Math.max(0, f.deathsLogged()), AppealView.of(f.appeal()));
+				Math.max(0, f.deathsLogged()), AppealView.of(f.appeal()), f.mood());
 	}
 
 	/** The newest death rows, re-cut, and never more than the screen shows. */
