@@ -163,6 +163,17 @@ public final class VillageTestSupport {
 		}
 	}
 
+	/** Vanilla puts a new raid's centre at the average of the occupied village points this close to where it is started. */
+	static final int RAID_CENTRE_REACH = 64;
+
+	/** A raid whose centre chunk is not loaded never ticks: say so when it starts, not as something else when the test runs out of ticks (#154). */
+	static void assertRaidTicks(GameTestHelper h, net.minecraft.world.entity.raid.Raid raid, BlockPos startedAt) {
+		h.assertTrue(h.getLevel().hasChunkAt(raid.getCenter()), "the raid's centre " + raid.getCenter().toShortString() + " is in a chunk that is not loaded; yard "
+				+ h.getBounds() + ", occupied village points " + h.getLevel().getPoiManager().getInRange(t -> t.is(net.minecraft.tags.PoiTypeTags.VILLAGE),
+						startedAt, RAID_CENTRE_REACH, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.IS_OCCUPIED)
+						.map(p -> p.getPos().toShortString()).toList());
+	}
+
 	/** Twelve taken beds about 55 blocks from the Heart, as another test's houses leave them: they pull a raid's centre into an unloaded chunk (#154). */
 	static void leaveBeds(GameTestHelper h) {
 		var poi = h.getLevel().getPoiManager();

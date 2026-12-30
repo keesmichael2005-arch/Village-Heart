@@ -67,12 +67,14 @@ public class StuckRaiderGameTests {
 		h.getLevel().getServer().setDifficulty(Difficulty.NORMAL, true);
 		Raid raid = RaidStart.start(BuildingTestSupport.owner(), h.absolutePos(new BlockPos(3, 0, 1)), 1);
 		RaidStart.holdWaves(raid);
+		VillageTestSupport.assertRaidTicks(h, raid, h.absolutePos(new BlockPos(3, 0, 1)));
 		return raid;
 	}
 
 	/** Vanilla counts a spot as a village only while one of its POIs is occupied. Nobody is hired here, so the bell is taken. */
 	private static GameTestSequence village(GameTestHelper h, GameTestSequence seq) {
 		seq = seq.thenExecute(() -> {
+			VillageTestSupport.forgetLeftoverPoi(h, h.absolutePos(new BlockPos(3, 0, 1)), VillageTestSupport.RAID_CENTRE_REACH);
 			BlockPos bell = h.absolutePos(BuildingTestSupport.BELL);
 			h.getLevel().getPoiManager().take(type -> type.is(net.minecraft.tags.PoiTypeTags.VILLAGE), (type, pos) -> pos.equals(bell), bell, 1);
 		});

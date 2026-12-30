@@ -243,7 +243,8 @@ clean-up (`WorkerTestSupport.spawnVillager` or `track` for villagers in loaded c
 **A raid's centre and other tests' beds (#154).** Vanilla puts a raid's centre at the average of the occupied village points within 64
 blocks, and a raid whose centre chunk is not loaded never ticks or ends. Twelve taken beds 55 blocks out reproduce `raidVictoryClearsAsWon`'s
 "cleared" at tick 2002; that this was the cause of the original failure is not proven. `RaidGameTests.village` drops the points outside the
-yard (`VillageTestSupport.forgetLeftoverPoi`), `start` fails at once when the centre is not loaded, and `leftoverBedsDoNotMoveTheRaid` guards it.
+yard (`VillageTestSupport.forgetLeftoverPoi`), `start` fails at once when the centre is not loaded, and `leftoverBedsDoNotMoveTheRaid` guards it. `StuckRaiderGameTests` does the same
+(`sealedRaiderFleesBesideLeftoverBeds`): there the raider fled but the frozen raid still counted it ("raiders alive in the raid: 1").
 
 `RaidLayoutGameTests.raidLayoutValid` (`villageheart-gametest:raid_layout`, structure `raid_yard`) builds `sim/scenarios/raid.json` without the site finder or the raid: grass, the prefabs, the `build` action's walls and gates, the hires. It asserts 438 defence cells, the wall lengths, four guard slots, and a threat score in 400..800.
 
