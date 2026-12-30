@@ -99,13 +99,19 @@ public class StuckRaiderGameTests {
 	 * {@code GRACE} more it flees: gone, with the chat line, not counted as a guard kill, and the raid no longer counts it.
 	 */
 	@GameTest(environment = "villageheart-gametest:stuck_raider_flees", structure = YARD, skyAccess = true, maxTicks = 3000)
-	public void sealedRaiderGlowsThenFlees(GameTestHelper h) {
+	public void sealedRaiderGlowsThenFlees(GameTestHelper h) { glowsThenFlees(h, () -> {}); }
+
+	/** The same with other tests' beds still taken nearby: the raid's centre stays here, so the raid ticks and drops the raider (#154). */
+	@GameTest(environment = "villageheart-gametest:stuck_raider_beds", structure = YARD, skyAccess = true, maxTicks = 3000)
+	public void sealedRaiderFleesBesideLeftoverBeds(GameTestHelper h) { glowsThenFlees(h, () -> VillageTestSupport.leaveBeds(h)); }
+
+	private void glowsThenFlees(GameTestHelper h, Runnable beforeRaid) {
 		begin(h);
 		Raider[] raider = new Raider[1];
 		Raid[] raid = new Raid[1];
 		List<Note> notes = new ArrayList<>();
 		int[] t0 = new int[1];
-		GameTestSequence seq = village(h, scene(h)).thenExecute(() -> {
+		GameTestSequence seq = village(h, scene(h).thenExecute(beforeRaid)).thenExecute(() -> {
 			listen(notes);
 			BlockPos feet = new BlockPos(28, 1, 28);
 			seal(h, feet);

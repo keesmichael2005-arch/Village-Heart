@@ -163,6 +163,17 @@ public final class VillageTestSupport {
 		}
 	}
 
+	/** Twelve taken beds about 55 blocks from the Heart, as another test's houses leave them: they pull a raid's centre into an unloaded chunk (#154). */
+	static void leaveBeds(GameTestHelper h) {
+		var poi = h.getLevel().getPoiManager();
+		var home = net.minecraft.core.registries.BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME);
+		for (int i = 0; i < 12; i++) {
+			BlockPos at = h.absolutePos(new BlockPos(3 + i, 1, -55));
+			if (!poi.exists(at, t -> true)) poi.add(at, home);
+			poi.take(t -> true, (t, p) -> p.equals(at), at, 1);
+		}
+	}
+
 	/** Hands a player joined elsewhere to {@code reset}, so a test that fails part way does not leave them online for the next one. */
 	static void track(ServerPlayer p) { PLAYERS.add(p); }
 

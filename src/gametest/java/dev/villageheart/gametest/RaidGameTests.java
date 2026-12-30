@@ -195,15 +195,7 @@ public class RaidGameTests {
 	 */
 	@GameTest(environment = "villageheart-gametest:raid_leftover_beds", structure = YARD, skyAccess = true, maxTicks = 2000)
 	public void leftoverBedsDoNotMoveTheRaid(GameTestHelper h) {
-		victory(h, () -> {
-			var poi = h.getLevel().getPoiManager();
-			var home = net.minecraft.core.registries.BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME);
-			for (int i = 0; i < 12; i++) {
-				BlockPos at = h.absolutePos(new BlockPos(3 + i, 1, -55));
-				if (!poi.exists(at, t -> true)) poi.add(at, home);
-				poi.take(t -> true, (t, p) -> p.equals(at), at, 1);
-			}
-		});
+		victory(h, () -> VillageTestSupport.leaveBeds(h));
 	}
 
 	private void victory(GameTestHelper h, Runnable beforeRaid) {
