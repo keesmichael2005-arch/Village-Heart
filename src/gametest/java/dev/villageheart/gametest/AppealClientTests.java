@@ -54,9 +54,10 @@ final class AppealClientTests {
 						server.getPlayerList().getPlayers().get(0)).name());
 				if (!claim.equals("CLAIMED")) throw new AssertionError("the claim failed: " + claim);
 
-				// Storage: shell x -9..-5, a chest. House: shell x -3..3, a bed, a torch, two windows, two flower pots.
+				// Storage: shell x -9..-5, two chests (it needs both). House: shell x -3..3, a bed, a torch, two windows, two flower pots.
 				HeartScreenClientTests.room(srv, -9, y, 3, 3, "storage_marker");
 				srv.runCommand("setblock -8 " + y + " 7 minecraft:chest");
+				srv.runCommand("setblock -6 " + y + " 7 minecraft:chest");
 				HeartScreenClientTests.room(srv, -3, y, 5, 4, "house_marker");
 				srv.runCommand("setblock -2 " + y + " 7 minecraft:red_bed[facing=south,part=foot]");
 				srv.runCommand("setblock -2 " + y + " 8 minecraft:red_bed[facing=south,part=head]");
@@ -136,7 +137,7 @@ final class AppealClientTests {
 				HeartScreenClientTests.assertClean(context, "the House's page");
 				HeartScreenClientTests.bookShot(context, "appeal_house");
 
-				// ---- no torch: the House is invalid and its page has no score; no chest: the Storage is invalid too
+				// ---- no torch: the House is invalid and its page has no score; a chest gone: the Storage is invalid too
 				srv.runCommand("setblock 2 " + y + " 10 minecraft:air");
 				srv.runCommand("setblock -8 " + y + " 7 minecraft:air");
 				await(context, "two invalid buildings", s -> row(s, house).status() == RowStatus.INVALID && row(s, storage).status() == RowStatus.INVALID
